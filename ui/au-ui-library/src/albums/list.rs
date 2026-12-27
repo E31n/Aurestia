@@ -20,6 +20,8 @@ use gpui_kit::{
     TestSupportExt as _, UniformListScrollHandle, Window, div, point, px, text, uniform_list,
 };
 
+use crate::tracks::ui::format_duration_ms;
+
 const PAGE_SIZE: u32 = 200;
 const MAX_PAGES: usize = 5;
 const SETTLE: Duration = Duration::from_millis(60);
@@ -422,8 +424,9 @@ impl Render for AlbumList {
                         if let Some(album) = list.item(index) {
                             let title = SharedString::from(album.title.clone());
                             let artist = album_artist(album);
-                            let year = album.year;
-                            let track_count = album.track_count;
+                            let year = album.year.map(|year| year.to_string());
+                            let count = (album.track_count > 0).then(|| t!("kit.songs", count = album.track_count));
+                            let duration = (album.duration_ms > 0).then(|| format_duration_ms(album.duration_ms));
                             let cover_id = album.cover;
                             let selected = list.selection.contains(index);
                             let menu = list.selection.menu(
@@ -461,7 +464,14 @@ impl Render for AlbumList {
                                     list.selection.select(index, event.modifiers(), false, cx);
                                     cx.notify();
                                 }));
-                            let label = row_label(&title, &artist, year, track_count);
+                            let mut label = format!("{title} — {artist}");
+                            for value in [year.as_deref(), count.as_deref(), duration.as_deref()]
+                                .into_iter()
+                                .flatten()
+                            {
+                                label.push_str(", ");
+                                label.push_str(value);
+                            }
                             let click = cx.listener(
                                 move |list: &mut AlbumList,
                                       _: &ClickEvent,
@@ -524,31 +534,24 @@ impl Render for AlbumList {
                                                 .child(text!(artist)),
                                         ),
                                 );
-                            if !crate::page::narrow(window)
-                                && let Some(year) = year
-                            {
-                                row = row.child(
-                                    div()
-                                        .flex()
-                                        .flex_shrink_0()
-                                        .justify_end()
-                                        .w(px(52.0))
-                                        .text_size(px(13.0))
-                                        .text_color(tokens.ink_muted)
-                                        .child(text!(year.to_string())),
-                                );
+                            // Reserve each column even if the source lacks a year or duration.
+                            let field = |width, value: Option<SharedString>| {
+                                div()
+                                    .flex()
+                                    .flex_shrink_0()
+                                    .justify_end()
+                                    .w(px(width))
+                                    .text_size(px(13.0))
+                                    .text_color(tokens.ink_muted)
+                                    .children(value.map(|value| text!(value)))
+                            };
+                            let narrow = crate::page::narrow(window);
+                            if !narrow {
+                                row = row.child(field(52., year.map(Into::into)));
                             }
-                            if track_count > 0 {
-                                row = row.child(
-                                    div()
-                                        .flex()
-                                        .flex_shrink_0()
-                                        .justify_end()
-                                        .w(px(84.0))
-                                        .text_size(px(13.0))
-                                        .text_color(tokens.ink_muted)
-                                        .child(text!(t!("kit.songs", count = track_count))),
-                                );
+                            row = row.child(field(84., count));
+                            if !narrow {
+                                row = row.child(field(68., duration.map(Into::into)));
                             }
                             rows.push(
                                 row.context_menu(move |popup, window, cx| menu.clone().apply(popup, window, cx))
@@ -642,15 +645,4 @@ fn album_artist(album: &Album) -> SharedString {
                 t!("kit.unknown-artist")
             }
         })
-}
-
-fn row_label(title: &str, artist: &str, year: Option<u16>, track_count: u32) -> SharedString {
-    let mut label = format!("{title} — {artist}");
-    if let Some(year) = year {
-        label.push_str(&format!(", {year}"));
-    }
-    if track_count > 0 {
-        label.push_str(&format!(", {}", t!("kit.songs", count = track_count)));
-    }
-    label.into()
 }

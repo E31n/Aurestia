@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use au_contracts::engine::{
-    AlbumFilter, AlbumPage, AlbumSort, AlbumSortKey, Intent, LibrarySlice, Query, QueryResult, SettingKey,
-    SettingsIntent, SettingsSlice, SourceState, SourceStatus, SourcesSlice, TrackFilter, TrackPage, TrackSort,
+    AlbumDetail, AlbumFilter, AlbumPage, AlbumSort, AlbumSortKey, Intent, LibrarySlice, PlayTarget, Query, QueryResult,
+    QueueIntent, SettingKey, SettingsIntent, SettingsSlice, SourceState, SourceStatus, SourcesSlice, Start,
+    TrackFilter, TrackPage, TrackSort,
 };
 use au_contracts::ids::{AlbumId, ArtistId, SourceId, TrackId};
 use au_contracts::model::{Album, ArtistRef, Track, TrackState, Trim};
@@ -530,7 +531,10 @@ fn albums_list_shows_fields_and_opens_on_click(cx: &mut TestAppContext) {
         AlbumFilter::All,
         AlbumSort::default(),
         vec![
-            make_album(1, "Amber Nights", Some((1, "Mira")), Some(1999), 10),
+            Album {
+                duration_ms: 3_725_000,
+                ..make_album(1, "Amber Nights", Some((1, "Mira")), Some(1999), 10)
+            },
             make_album(2, "Quiet Echo", Some((2, "Juno")), None, 0),
         ],
     );
@@ -545,6 +549,7 @@ fn albums_list_shows_fields_and_opens_on_click(cx: &mut TestAppContext) {
     assert!(first_label.contains("Mira"), "{first_label}");
     assert!(first_label.contains("1999"), "{first_label}");
     assert!(first_label.contains(&ten_songs), "{first_label}");
+    assert!(first_label.contains("1:02:05"), "{first_label}");
 
     let second_label = cx
         .update(|window, _| window.find(("album-list-row", 1usize)).label().map(str::to_owned))
@@ -552,6 +557,7 @@ fn albums_list_shows_fields_and_opens_on_click(cx: &mut TestAppContext) {
     assert!(second_label.contains("Quiet Echo"), "{second_label}");
     assert!(second_label.contains("Juno"), "{second_label}");
     assert!(!second_label.contains(&zero_songs), "{second_label}");
+    assert!(!second_label.contains("0:00"), "{second_label}");
 
     cx.update(|window, cx| window.click(("album-list-cover", 0usize), cx));
     frame(cx);
@@ -566,8 +572,8 @@ fn albums_list_shows_fields_and_opens_on_click(cx: &mut TestAppContext) {
     frame(cx);
     assert!(matches!(
         engine.intents().last(),
-        Some(Intent::Queue(au_contracts::engine::QueueIntent::Append {
-            what: au_contracts::engine::PlayTarget::Album(AlbumId(1))
+        Some(Intent::Queue(QueueIntent::Append {
+            what: PlayTarget::Album(AlbumId(1))
         }))
     ));
     cx.update(|window, cx| window.click(("album-list-row", 0usize), cx));
@@ -578,6 +584,115 @@ fn albums_list_shows_fields_and_opens_on_click(cx: &mut TestAppContext) {
             kind: RouteKind::Album,
             id: Some(1),
             text: None,
+        }
+    );
+}
+
+#[gpui_kit::test]
+fn disc_actions_keep_the_tagged_disc_and_album_order(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let detail = AlbumDetail {
+        album: make_album(8, "Three Parts", Some((1, "Mira")), Some(2024), 0),
+        discs: vec![
+            vec![make_track(10, "First")],
+            vec![
+                Track {
+                    disc_no: Some(3),
+                    track_no: Some(4),
+                    ..make_track(9, "Prelude")
+                },
+                Track {
+                    disc_no: Some(3),
+                    track_no: Some(7),
+                    ..make_track(2, "Finale")
+                },
+            ],
+        ],
+    };
+    engine.answer(Query::Album { id: AlbumId(8) }, QueryResult::Album(detail));
+    let (_, cx) = open(
+        cx,
+        engine.clone(),
+        Route {
+            id: Some(8),
+            ..route(RouteKind::Album)
+        },
+    );
+    let nodes = tree_nodes(cx);
+    assert!(contains_text(&nodes, "Disc 3"));
+    assert!(!contains_text(&nodes, "Disc 2"));
+    assert!(contains_text(&nodes, "2 songs · 6:00"));
+    assert!(contains_text(&nodes, "2024 · 3 songs · 9:00"));
+
+    let disc = PlayTarget::Tracks(vec![TrackId(9), TrackId(2)]);
+    cx.update(|window, cx| window.click(("album-disc-play", 1usize), cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: disc.clone(),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    cx.update(|window, cx| window.click(("album-disc-more", 1usize), cx));
+    frame(cx);
+    cx.update(|window, cx| window.within("popup-menu").click(1usize, cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Append { what: disc }))
+    );
+
+    cx.update(|window, cx| window.double_click(("album-track-2", 2usize), cx));
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Album(AlbumId(8)),
+            start: Start::Song { id: TrackId(2) },
+            shuffle: None,
+        }))
+    );
+}
+
+#[gpui_kit::test]
+fn album_track_menu_targets_one_song_and_artist_link_opens_artist(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let detail = AlbumDetail {
+        album: make_album(5, "Duets", Some((3, "Juno")), None, 2),
+        discs: vec![vec![make_track(4, "Morning"), make_track(7, "Night")]],
+    };
+    engine.answer(Query::Album { id: AlbumId(5) }, QueryResult::Album(detail));
+    let (ui, cx) = open(
+        cx,
+        engine.clone(),
+        Route {
+            id: Some(5),
+            ..route(RouteKind::Album)
+        },
+    );
+    let nodes = tree_nodes(cx);
+    assert!(contains_text(&nodes, "Mira"));
+    assert!(!contains_text(&nodes, "Disc 1"));
+    cx.update(|window, cx| window.right_click(("album-track-7", 1usize), cx));
+    frame(cx);
+    cx.simulate_keystrokes("down down enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::PlayNext {
+            what: PlayTarget::Tracks(vec![TrackId(7)]),
+        }))
+    );
+
+    cx.update(|window, cx| window.click("album-artist", cx));
+    frame(cx);
+    assert_eq!(
+        cx.read(|cx| ui.nav.current(cx)),
+        Route {
+            id: Some(3),
+            ..route(RouteKind::Artist)
         }
     );
 }

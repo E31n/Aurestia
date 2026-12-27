@@ -2,17 +2,13 @@
 
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::rc::Rc;
 
-use au_contracts::engine::{
-    AlbumDetail, DownloadIntent, Intent, PlayTarget, Query, QueryResult, QueueIntent, ShuffleMode, Start,
-};
-use au_contracts::ids::AlbumId;
+use au_contracts::engine::{AlbumDetail, Intent, PlayTarget, Query, QueryResult, QueueIntent, Start};
+use au_contracts::ids::{AlbumId, TrackId};
 use au_contracts::model::Album;
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{
-    ButtonVariants as _, DropdownMenu as _, IconName, button, empty_state, icon_button, menu_item,
-};
-use au_ui_kit::cover::cover;
+use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, icon_button};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
@@ -20,31 +16,50 @@ use gpui_kit::{
     IntoElement, ParentElement, Render, SharedString, Styled, Task, Window, div, px, text, uniform_list,
 };
 
-use crate::tracks::ui::{Load, artists_line, detail_loading, format_duration_ms, song_row};
+use crate::tracks::ui::{Load, SONG_ROW_HEIGHT, artists_line, detail_loading, format_duration_ms, song_row};
 
 pub(super) fn open(route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) -> AnyView {
     let id = route.id.map(AlbumId);
     cx.new(|cx| AlbumView::new(ui, id, cx)).into()
 }
 
-/// A disc's first row is its heading on multi-disc albums. Keep one
-/// offset per disc so scrolling never needs to flatten or scan the songs.
+/// A disc's first row is its heading on multi-disc albums.
+struct DiscHeading {
+    start: usize,
+    number: usize,
+    duration_ms: u64,
+    ids: Rc<[TrackId]>,
+}
+
 struct AlbumContents {
     detail: AlbumDetail,
-    starts: Vec<usize>,
+    headings: Vec<DiscHeading>,
     rows: usize,
 }
 
 impl AlbumContents {
     fn new(mut detail: AlbumDetail) -> Self {
-        let mut starts = Vec::with_capacity(detail.discs.len());
-        let heading = usize::from(detail.discs.len() > 1);
+        detail.discs.retain(|tracks| !tracks.is_empty());
+        let mut headings = Vec::new();
         let mut songs = 0;
         let mut duration = 0;
-        for disc in &detail.discs {
-            starts.push(songs + starts.len() * heading);
-            songs += disc.len();
-            duration += disc.iter().map(|track| u64::from(track.duration_ms)).sum::<u64>();
+        for (index, tracks) in detail.discs.iter().enumerate() {
+            let duration_ms = tracks.iter().map(|track| u64::from(track.duration_ms)).sum::<u64>();
+            if detail.discs.len() > 1 {
+                // A partial library may have discs 1 and 3, or only some tracks of either.
+                let number = tracks
+                    .iter()
+                    .find_map(|track| track.disc_no)
+                    .map_or(index + 1, usize::from);
+                headings.push(DiscHeading {
+                    start: songs + index,
+                    number,
+                    duration_ms,
+                    ids: tracks.iter().map(|track| track.id).collect(),
+                });
+            }
+            songs += tracks.len();
+            duration += duration_ms;
         }
         if songs > 0 {
             detail.album.track_count = songs as u32;
@@ -52,8 +67,37 @@ impl AlbumContents {
         if duration > 0 {
             detail.album.duration_ms = duration;
         }
-        let rows = if songs == 0 { 0 } else { songs + starts.len() * heading };
-        Self { detail, starts, rows }
+        let rows = songs + headings.len();
+        Self { detail, headings, rows }
+    }
+}
+
+/// Visible row indices include headings. Song identity uses album order,
+/// while untagged song numbers restart at the beginning of each disc.
+#[derive(Debug, PartialEq, Eq)]
+enum Row {
+    Heading(usize),
+    Song { disc: usize, within: usize, index: usize },
+}
+
+fn row_at(headings: &[DiscHeading], row: usize) -> Row {
+    if headings.is_empty() {
+        return Row::Song {
+            disc: 0,
+            within: row,
+            index: row,
+        };
+    }
+    let disc = headings.partition_point(|heading| heading.start <= row) - 1;
+    let start = headings[disc].start;
+    if row == start {
+        Row::Heading(disc)
+    } else {
+        Row::Song {
+            disc,
+            within: row - start - 1,
+            index: row - disc - 1,
+        }
     }
 }
 
@@ -146,7 +190,7 @@ impl Render for AlbumView {
                 };
                 v_flex()
                     .size_full()
-                    .gap_6()
+                    .gap(px(16.))
                     .child(header)
                     .child(div().relative().flex_1().min_h_0().w_full().child(list))
                     .into_any_element()
@@ -164,29 +208,6 @@ fn album_header(ui: &UiCx, album: &Album, narrow: bool, tokens: &Tokens) -> AnyE
         Some(year) => format!("{year} · {songs} · {length_text}"),
         None => format!("{songs} · {length_text}"),
     };
-
-    let engine = ui.engine.clone();
-    let play = button("album-play", t!("library.play"))
-        .primary()
-        .icon(IconName::Play)
-        .on_click(move |_, _, _| {
-            engine.dispatch(Intent::Queue(QueueIntent::Play {
-                what: PlayTarget::Album(album_id),
-                start: Start::First,
-                shuffle: None,
-            }));
-        });
-    let engine = ui.engine.clone();
-    let shuffle = button("album-shuffle", t!("library.shuffle"))
-        .icon(IconName::Shuffle)
-        .on_click(move |_, _, _| {
-            engine.dispatch(Intent::Queue(QueueIntent::Play {
-                what: PlayTarget::Album(album_id),
-                start: Start::First,
-                shuffle: Some(ShuffleMode::Tracks),
-            }));
-        });
-    let more = album_more(ui, album_id);
 
     let artist: AnyElement = match &album.artist {
         Some(artist) => {
@@ -221,55 +242,67 @@ fn album_header(ui: &UiCx, album: &Album, narrow: bool, tokens: &Tokens) -> AnyE
         }
     };
 
-    let mut info = v_flex().min_w_0().gap_2();
-    if narrow {
-        info = info.w_full();
-    } else {
-        info = info.flex_1();
-    }
-    let info = info
-        .child(
-            div()
-                .truncate()
-                .text_size(px(28.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(text!(SharedString::from(album.title.clone()))),
-        )
-        .child(div().flex().child(artist)) // else the button fills the line and centres its text
-        .child(
-            div()
-                .text_size(px(14.0))
-                .text_color(tokens.ink_muted)
-                .child(text!(meta)),
-        )
-        .child(
-            h_flex()
-                .pt_2()
-                .gap_2()
-                .flex_wrap()
-                .items_center()
-                .child(play)
-                .child(shuffle)
-                .child(more),
-        );
+    crate::detail::header(
+        ui,
+        PlayTarget::Album(album_id),
+        album.cover,
+        album.title.clone().into(),
+        Some(artist),
+        meta.into(),
+        narrow,
+    )
+}
 
-    if narrow {
-        v_flex()
-            .w_full()
-            .flex_shrink_0()
-            .items_start()
-            .gap_4()
-            .child(cover(album.cover, px(112.0)))
-            .child(info)
-            .into_any_element()
-    } else {
+impl DiscHeading {
+    fn render(&self, index: usize, ui: &UiCx, tokens: &Tokens) -> AnyElement {
+        let songs = t!("kit.songs", count = self.ids.len());
+        let duration = format_duration_ms(self.duration_ms);
+        let engine = ui.engine.clone();
+        let ids = self.ids.clone();
+        let play = icon_button(
+            ("album-disc-play", index),
+            IconName::Play,
+            t!("library.play-disc", number = self.number),
+        )
+        .on_click(move |_, _, _| {
+            engine.dispatch(Intent::Queue(QueueIntent::Play {
+                what: PlayTarget::Tracks(ids.to_vec()),
+                start: Start::First,
+                shuffle: None,
+            }));
+        });
+        let more = crate::detail::more(
+            ("album-disc-more", index).into(),
+            ui,
+            PlayTarget::Tracks(self.ids.to_vec()),
+        );
         h_flex()
+            .id(("album-disc", index))
             .w_full()
-            .flex_shrink_0()
-            .items_start()
-            .gap_6()
-            .child(cover(album.cover, px(232.0)))
-            .child(info)
+            .h(px(SONG_ROW_HEIGHT))
+            .items_center()
+            .gap_2()
+            .px(px(8.))
+            .border_b_1()
+            .border_color(tokens.border)
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_size(px(14.))
+                    .child(text!(t!("library.disc", number = self.number))),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(12.))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(format!("{songs} · {duration}"))),
+            )
+            .child(play)
+            .child(more)
             .into_any_element()
     }
 }
@@ -281,38 +314,23 @@ impl AlbumView {
         };
         let album = &contents.detail.album;
         let album_id = album.id;
-        let tokens = *Tokens::get(cx);
-        let headings = usize::from(contents.starts.len() > 1);
+
         if range.len() > 1 {
             self.focus.retain(|row, _| range.contains(row));
         }
         let mut rows = Vec::with_capacity(range.len());
         for row in range {
-            let disc_index = contents.starts.partition_point(|&start| start <= row) - 1;
-            let within = row - contents.starts[disc_index];
-            if headings == 1 && within == 0 {
-                rows.push(
-                    div()
-                        .id(("album-disc", disc_index))
-                        .w_full()
-                        .h(px(44.))
-                        .flex()
-                        .items_center()
-                        .px(px(8.0))
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(tokens.ink_muted)
-                        .child(text!(t!("library.disc", number = disc_index + 1)))
-                        .into_any_element(),
-                );
-                continue;
-            }
-            let track = &contents.detail.discs[disc_index][within - headings];
-            let index = row - (disc_index + 1) * headings;
+            let (track, within, index) = match row_at(&contents.headings, row) {
+                Row::Heading(disc) => {
+                    rows.push(contents.headings[disc].render(disc, &self.ui, Tokens::get(cx)));
+                    continue;
+                }
+                Row::Song { disc, within, index } => (&contents.detail.discs[disc][within], within, index),
+            };
             let number = track
                 .track_no
                 .map(|number| number.to_string())
-                .unwrap_or_else(|| (index + 1).to_string());
+                .unwrap_or_else(|| (within + 1).to_string());
             let duration = format_duration_ms(u64::from(track.duration_ms));
             let show_artist = album.compilation
                 || track
@@ -342,6 +360,7 @@ impl AlbumView {
                     duration,
                     play,
                 )
+                .actions(&self.ui, track.id)
                 .into_any_element(),
             );
         }
@@ -349,42 +368,35 @@ impl AlbumView {
     }
 }
 
-fn album_more(ui: &UiCx, album_id: AlbumId) -> impl IntoElement {
-    let quality = ui.engine.slices().settings.borrow().downloads_quality();
-    let engine = ui.engine.clone();
-    icon_button("album-more", IconName::MenuDots, t!("kit.more")).dropdown_menu(move |menu, window, _| {
-        let menu = au_ui_kit::controls::popup_menu(menu, window);
-        let engine_next = engine.clone();
-        let engine_queue = engine.clone();
-        let engine_download = engine.clone();
-        menu.item(menu_item(
-            t!("kit.menu-play-next"),
-            IconName::ListArrowUp,
-            move |_, _| {
-                engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
-                    what: PlayTarget::Album(album_id),
-                }));
-            },
-        ))
-        .item(menu_item(
-            t!("kit.menu-add-to-queue"),
-            IconName::ListArrowDown,
-            move |_, _| {
-                engine_queue.dispatch(Intent::Queue(QueueIntent::Append {
-                    what: PlayTarget::Album(album_id),
-                }));
-            },
-        ))
-        .separator()
-        .item(menu_item(
-            t!("kit.menu-download"),
-            IconName::CloudDownload,
-            move |_, _| {
-                engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                    what: PlayTarget::Album(album_id),
-                    quality,
-                }));
-            },
-        ))
-    })
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn disc_positions_restart_without_resetting_album_order() {
+        let heading = |start, number| DiscHeading {
+            start,
+            number,
+            duration_ms: 0,
+            ids: Rc::default(),
+        };
+        let headings = [heading(0, 1), heading(3, 3)];
+        assert_eq!(row_at(&headings, 3), Row::Heading(1));
+        assert_eq!(
+            row_at(&headings, 4),
+            Row::Song {
+                disc: 1,
+                within: 0,
+                index: 2
+            }
+        );
+        assert_eq!(
+            row_at(&[], 4),
+            Row::Song {
+                disc: 0,
+                within: 4,
+                index: 4
+            }
+        );
+    }
 }
