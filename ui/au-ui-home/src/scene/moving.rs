@@ -126,6 +126,11 @@ impl Movie {
 }
 
 impl Player {
+    pub fn failed_scene(&self, art: &ArtState) -> bool {
+        matches!(art, ArtState::Ready { path, moving: true, .. }
+            if self.base.as_ref().is_some_and(|movie| movie.path == *path && movie.clip.problem().is_some()))
+    }
+
     #[cfg(not(target_family = "wasm"))]
     pub fn trigger_rig(&mut self, special: bool) -> bool {
         self.rig.as_mut().is_some_and(|pack| {

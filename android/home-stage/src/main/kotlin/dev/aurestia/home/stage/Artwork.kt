@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.shape.CircleShape
 import dev.aurestia.design.AppIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.aurestia.bridge.*
 import dev.aurestia.design.Cover
+import dev.aurestia.design.rememberCoverModel
 import dev.aurestia.design.Tokens
 import java.io.File
 import kotlin.math.*
@@ -112,8 +115,9 @@ private fun decode(context: Context, path: String, limit: Int): Drawable? {
 }
 
 @Composable
-fun Picture(art: ArtState?, fit: Fit, modifier: Modifier, moving: Boolean, limit: Int = 768) {
-    if (art !is ArtState.Ready) return
+fun Picture(art: ArtState?, fit: Fit, modifier: Modifier, moving: Boolean, limit: Int = 768,
+            fallback: @Composable () -> Unit = {}) {
+    if (art !is ArtState.Ready) return fallback()
     val context = LocalContext.current
     val picture by produceState<Drawable?>(null, art.path, limit) {
         value = null
@@ -123,7 +127,7 @@ fun Picture(art: ArtState?, fit: Fit, modifier: Modifier, moving: Boolean, limit
             catch (_: Exception) { null }
         }
     }
-    val drawable = picture ?: return
+    val drawable = picture ?: return fallback()
     AndroidView(factory = { ImageView(it) }, modifier = modifier, update = {
         it.scaleType = if (fit == Fit.Cover) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
         it.setImageDrawable(drawable)
@@ -133,6 +137,19 @@ fun Picture(art: ArtState?, fit: Fit, modifier: Modifier, moving: Boolean, limit
         if (moving) animation?.start()
         onDispose { animation?.stop() }
     }
+}
+
+@Composable
+private fun SceneFallback(core: CoreClient, cover: CoverId?) {
+    val model = rememberCoverModel(core, cover, 1024)
+    var failed by remember(model) { mutableStateOf(false) }
+    AsyncImage(
+        model = if (failed || model == null) R.drawable.lobby_default else model,
+        contentDescription = null,
+        modifier = Modifier.fillMaxSize(),
+        contentScale = ContentScale.Crop,
+        onError = { failed = true },
+    )
 }
 
 @Composable
@@ -218,7 +235,9 @@ internal fun ArtLayer(core: CoreClient, home: HomeSlice, foreground: Boolean, mo
     val prefix = if (foreground) "hero" else "scene"
     val clip = answer?.clip?.let { home.pictures["$prefix/${reactions.indexOf(answer)}"] as? ArtState.Ready }
     val art = clip ?: base
-    val ratio = (art as? ArtState.Ready)?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: 1f
+    val cover = if (ref == ArtRef.Cover) playback.track?.cover else null
+    val ratio = (art as? ArtState.Ready)?.let { it.width.toFloat() / it.height.coerceAtLeast(1) }
+        ?: if (hero == null && cover == null) 16f / 9f else 1f
     val parallax = (hero?.parallax ?: scene.parallax) * home.doc.motion.gyro
     val idle = if (motion && hero != null && hero.idle != Idle.Still) {
         rememberInfiniteTransition(label = "idle").animateFloat(-1f, 1f,
@@ -281,9 +300,10 @@ internal fun ArtLayer(core: CoreClient, home: HomeSlice, foreground: Boolean, mo
                 scaleX = if (hero?.flip == true) -1f else 1f
                 scaleY = 1f + breath * .009f - if (response?.gesture == Gesture.Nod) wave * .05f else 0f
             }.then(touch).then(if (hero == null && scene.blur > 0f) Modifier.blur(scene.blur.coerceAtMost(64f).dp) else Modifier)) {
-            if (art is ArtState.Ready) Picture(art, Fit.Cover, Modifier.fillMaxSize(), motion, 2048)
-            else if (ref == ArtRef.Cover && playback.track?.cover != null)
-                Cover(core, playback.track?.cover, Modifier.fillMaxSize(), px = 1024)
+            Picture(art, Fit.Cover, Modifier.fillMaxSize(), motion, 2048) {
+                if (hero == null) SceneFallback(core, cover)
+                else if (cover != null) Cover(core, cover, Modifier.fillMaxSize(), px = 1024)
+            }
         }
         if (hero != null && art !is ArtState.Ready && ref !is ArtRef.Cover) {
             val portrait = maxHeight > maxWidth

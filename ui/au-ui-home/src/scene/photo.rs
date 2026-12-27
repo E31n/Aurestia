@@ -18,7 +18,10 @@ use super::masks::{Mask, separate};
 enum Source {
     Path(String),
     Cover(CoverId),
+    Backdrop,
 }
+
+const BACKDROP: &[u8] = include_bytes!("../../../../assets/backgrounds/drawable-nodpi/lobby_default.png");
 
 #[derive(Clone, Hash, PartialEq)]
 pub(super) struct Request {
@@ -32,6 +35,17 @@ pub(super) struct Request {
 }
 
 impl Request {
+    pub fn backdrop(blur: f32, window: &Window) -> Self {
+        Self {
+            source: Source::Backdrop,
+            hero: false,
+            flip: false,
+            masks: false,
+            blur: blur.ceil().clamp(0., 64.) as u8,
+            limit: longest(window),
+        }
+    }
+
     pub fn new(
         art: &ArtRef,
         state: &ArtState,
@@ -41,13 +55,26 @@ impl Request {
         window: &Window,
     ) -> Option<Self> {
         let source = if *art == ArtRef::Cover {
-            let id = ui.engine.slices().playback.borrow().track.as_ref()?.cover?;
-            Source::Cover(id)
+            match ui
+                .engine
+                .slices()
+                .playback
+                .borrow()
+                .track
+                .as_ref()
+                .and_then(|t| t.cover)
+            {
+                Some(id) => Source::Cover(id),
+                None if hero.is_none() => return Some(Self::backdrop(blur, window)),
+                None => return None,
+            }
         } else if let ArtState::Ready {
             path, moving: false, ..
         } = state
         {
             Source::Path(path.clone())
+        } else if hero.is_none() && !matches!(state, ArtState::Ready { moving: true, .. }) {
+            return Some(Self::backdrop(blur, window));
         } else {
             return None;
         };
@@ -110,6 +137,7 @@ impl Asset for Photo {
         let source = request.source.clone();
         cx.spawn(async move |_| {
             let result = match source {
+                Source::Backdrop => return,
                 Source::Path(path) => CoverData::Path(path),
                 Source::Cover(id) => {
                     let Some(engine) = &engine else { return };
@@ -133,21 +161,53 @@ impl Asset for Photo {
         })
         .detach();
         async move {
-            let bytes = match receive.await.ok()? {
-                CoverData::Bytes(bytes) => bytes,
-                #[cfg(not(target_family = "wasm"))]
-                CoverData::Path(path) => {
-                    let meta = std::fs::metadata(&path).ok()?;
-                    if !meta.is_file() || meta.len() > 32 << 20 {
-                        return None;
-                    }
-                    std::fs::read(path).ok()?
-                }
-                _ => return None,
-            };
-            decode(&bytes, &request).map(Arc::new)
+            let data = receive.await.ok().and_then(read);
+            picture(data.as_deref(), &request).map(Arc::new)
         }
     }
+}
+
+fn read(data: CoverData) -> Option<Vec<u8>> {
+    match data {
+        CoverData::Bytes(bytes) => Some(bytes),
+        #[cfg(not(target_family = "wasm"))]
+        CoverData::Path(path) => {
+            let meta = std::fs::metadata(&path).ok()?;
+            if !meta.is_file() || meta.len() > 32 << 20 {
+                return None;
+            }
+            std::fs::read(path).ok()
+        }
+        _ => None,
+    }
+}
+
+fn picture(data: Option<&[u8]>, request: &Request) -> Option<Photo> {
+    data.and_then(|bytes| decode(bytes, request)).or_else(|| {
+        if request.hero {
+            return None;
+        }
+        decode(BACKDROP, request)
+    })
+}
+
+#[test]
+fn missing_and_corrupt_backgrounds_use_the_embedded_scene_only() {
+    let mut request = Request::picture(String::new());
+    let scene = picture(None, &request).expect("packaged background");
+    assert!(scene.opaque);
+    assert_eq!(scene.dimensions, (320., 180.));
+    assert_eq!(
+        picture(Some(b"invalid"), &request).unwrap().dimensions,
+        scene.dimensions
+    );
+    let mut bytes = Cursor::new(Vec::new());
+    RgbaImage::new(24, 36).write_to(&mut bytes, ImageFormat::Png).unwrap();
+    let custom = picture(Some(bytes.get_ref()), &request).expect("theme overrides the default");
+    assert_eq!(custom.dimensions, (24., 36.));
+    request.hero = true;
+    assert!(picture(None, &request).is_none());
+    assert!(picture(Some(b"invalid"), &request).is_none());
 }
 
 fn decode(bytes: &[u8], request: &Request) -> Option<Photo> {

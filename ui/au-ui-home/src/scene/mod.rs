@@ -313,7 +313,14 @@ pub fn layer(
     } else {
         state.suspend();
     }
-    let source = Request::new(&scene.art, &home.scene, ui, None, scene.blur, window);
+    // Let a healthy movie own the background without also retaining a static bitmap.
+    let source = Request::new(&scene.art, &home.scene, ui, None, scene.blur, window).or_else(|| {
+        state
+            .living
+            .sky
+            .failed_scene(&home.scene)
+            .then(|| Request::backdrop(scene.blur, window))
+    });
     state.sky.update(source, visible, window, cx);
     // The actual aspect ratio can differ from the document, especially for
     // covers, rotated camera pictures and a previous image awaiting a swap.

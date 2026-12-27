@@ -129,7 +129,7 @@ Each skin restyles tiles, icons, badges, gauges and press feedback, not only col
 
 ## Default art
 
-- The app draws no figure of its own. While a picture loads, or when it cannot be had, the ground is a quiet gradient in the colours of the theme and nobody stands there (2026-12-25). `dawn-relay` and `muse-01` are only the names of that state.
+- Every theme can replace the bundled static waterfall scene. If the selected background is absent or unreadable, use the bundled image. A theme-coloured gradient covers the brief wait for decoding. Never substitute the scene for a missing character.
 - Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The eleven that come with the app show Amiya, Rosmontis, Phantom, SilverAsh, Lappland, Shu, Zima, Aphrissa, Virtuosa, Skadi and Dorothy, from arkpedia.net or its files on jsDelivr, always at a fixed revision.
 - Transparent character art suits the hero slot. Full illustrations suit the scene slot.
 - Only links that a person checked: the right character, safe for work, correct page.

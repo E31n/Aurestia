@@ -10,7 +10,7 @@ Open **Lobby** and select the sliders in the control strip. The edit toolbar let
 
 - **Layout.** Drag tiles into position and resize them. Arrange the clock, playback controls, queue, recent albums, favourites, playlists and shortcuts around the space you want to leave open. Check the layout at the window size you actually use.
 - **Widgets.** Start from a tile in the picker or open the widget builder. Combine text, pictures, controls, rows, columns, plots and playback information. Bind each block to a value or action, then preview the result. A useful first widget pairs a cover and track title with a play button.
-- **Themes.** Try Signal for a palette that follows the cover. The other presets are Snowline, Velvet, Harvest, Shelf, Night watch, Samizdat, Radiograph, Afterimage, Witching Hour, Orrery, Remnant and Under the Flaming Dome. The presets include layout and typography. A linked portrait may need a network connection.
+- **Themes.** Try Signal for a palette that follows the cover. The other presets are Snowline, Velvet, Harvest, Shelf, Night watch, Samizdat, Radiograph, Afterimage, Witching Hour, Orrery, Remnant and Under the Flaming Dome. The presets include layout and typography. A linked portrait may need a network connection. Every theme can override the bundled waterfall background. If the chosen image is missing or unreadable, the waterfall scene is available offline.
 - **Characters.** Select the portrait to adjust its size, position or orientation, or remove it. The picker accepts a local file or link. Desktop supports compatible Spine 3.8 skeleton, atlas and texture packs. Backdrops and particles depend on the supplied layers. The L2D label here refers to these animations. Cubism model files are a different format.
 - **Optional content.** If a matching catalog ships alongside the executable, the theme card offers an install button with the compressed size. Browsing does not download the animation library. Installed packs stay in the profile and can be reused offline. The standard source and release archives exclude third-party character models. See [pack preparation](../tools/README.md#desktop-animation-and-dictionary-packs).
 - **Comfort.** Use Appearance to change contrast, colour mode, accent, language or reduced motion. Turn on reduced motion when an animated lobby makes the controls harder to follow.
@@ -37,7 +37,7 @@ Open the queue beside Now Playing. Played tracks, the current song, explicit req
 
 ## Lyrics, bookmarks and practice
 
-Aurestia looks for lyrics in embedded tags, a neighbouring LRC file, the music server and, when enabled, LRCLIB. A sidecar for `Blue Hours.flac` should be named `Blue Hours.lrc`. You can also search for another version or paste your own text.
+Aurestia looks for lyrics in embedded tags, a neighbouring LRC file, the music server and, when enabled, LRCLIB. A sidecar for `Butterflies.mp3` should be named `Butterflies.lrc`. You can also search for another version or paste your own text.
 
 Select a timed line to seek. Word highlighting requires word timestamps. Plain text stays readable without synchronization. Use the earlier and later controls to correct an offset in tenths of a second. **Back to now** returns from manual scrolling to the current line.
 

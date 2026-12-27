@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun Cover(core: CoreClient, cover: CoverId?, modifier: Modifier = Modifier, description: String? = null, px: Int = 192) {
+fun rememberCoverModel(core: CoreClient, cover: CoverId?, px: Int): Any? {
     val model by produceState<Any?>(null, core, cover, px) {
         value = null
         if (cover != null) value = try {
@@ -40,6 +40,12 @@ fun Cover(core: CoreClient, cover: CoverId?, modifier: Modifier = Modifier, desc
             throw e
         } catch (_: Exception) { null }
     }
+    return model
+}
+
+@Composable
+fun Cover(core: CoreClient, cover: CoverId?, modifier: Modifier = Modifier, description: String? = null, px: Int = 192) {
+    val model = rememberCoverModel(core, cover, px)
     val c = Tokens.colors
     Box(modifier.aspectRatio(1f).clip(Tokens.shapes.small)
         .background(Brush.linearGradient(listOf(c.accentSoft, c.surfaceRaised)))
