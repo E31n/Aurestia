@@ -1883,18 +1883,19 @@
     "GOLDEN-04": {
       "id": "GOLDEN-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_QBi8CodyYOXskf7Ao21X8WzS",
       "runId": "run_31af939a265411af",
       "resources": [
         "crates/au-contracts/tests/golden/engine.json",
         "ui/au-ui-shell/tests/motion.rs"
       ],
       "claimedAt": "2026-12-27T01:02:28Z",
-      "updatedAt": "2026-12-27T01:02:28Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:17:02Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:17:02Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "BUS-04": {
       "id": "BUS-04",
@@ -4094,6 +4095,15 @@
       "type": "release",
       "kind": "task",
       "id": "BUS-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:17:02Z",
+      "type": "release",
+      "kind": "task",
+      "id": "GOLDEN-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
