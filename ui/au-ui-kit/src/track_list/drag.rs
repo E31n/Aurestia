@@ -29,6 +29,7 @@ pub(super) enum Target {
         sort: TrackSort,
         revision: u64,
         total: u32,
+        base: usize,
         rows: Rc<[usize]>,
     },
 }
@@ -46,19 +47,20 @@ impl DragTracks {
             return;
         }
         let ui = ui.clone();
-        let (source, sort, revision, total, rows) = match self.target.clone() {
+        let (source, sort, revision, total, base, rows) = match self.target.clone() {
             Target::Ready(what) => return apply(what, ui, window, cx),
             Target::Rows {
                 source,
                 sort,
                 revision,
                 total,
+                base,
                 rows,
-            } => (source, sort, revision, total, rows),
+            } => (source, sort, revision, total, base, rows),
         };
         let handle = window.window_handle();
         cx.spawn(async move |cx| {
-            let target = read_rows(&ui, source.as_ref(), sort, revision, total, &rows).await;
+            let target = read_rows(&ui, source.as_ref(), sort, revision, total, base, &rows).await;
             let _ = handle.update(cx, |_, window, cx| {
                 if let Some(what) = target {
                     apply(what, ui, window, cx);
@@ -82,6 +84,7 @@ async fn read_rows(
     sort: TrackSort,
     revision: u64,
     total: u32,
+    base: usize,
     rows: &[usize],
 ) -> Option<PlayTarget> {
     let current = || ui.engine.slices().library.borrow().revision == revision;
@@ -89,7 +92,7 @@ async fn read_rows(
     // The output positions belong to the selection, not the page traversal.
     let mut pages = BTreeMap::<_, Vec<_>>::new();
     for (position, &row) in rows.iter().enumerate() {
-        let row = u32::try_from(row).ok()?;
+        let row = u32::try_from(base + row).ok()?;
         let offset = row / PAGE_SIZE * PAGE_SIZE;
         pages
             .entry(offset)

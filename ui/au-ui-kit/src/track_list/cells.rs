@@ -28,10 +28,13 @@ fn selection_box(
     let selection = &delegate.selection;
     let all = total > 0 && (selection.all || selection.rows.len() == total);
     let checked = row.map_or(all, |i| selection.contains(i));
-    let label = row.map_or_else(|| t!("kit.select-all"), |i| t!("kit.select-song", number = i + 1));
+    let label = row.map_or_else(
+        || t!("kit.select-all"),
+        |i| t!("kit.select-song", number = delegate.pager.absolute(i) + 1),
+    );
     let id = row.map_or_else(
         || gpui_kit::ElementId::from("tracks-check-all"),
-        |i| ("tracks-check", i).into(),
+        |i| ("tracks-check", delegate.pager.absolute(i)).into(),
     );
     div()
         .size_full()
@@ -229,7 +232,7 @@ pub(super) fn render_tr(
     let track_id = delegate.pager.item(row_ix).map(|track| track.id);
     let playing = track_id.is_some_and(|id| delegate.playing == Some(id));
     let mut row = div()
-        .id(("track-row", row_ix))
+        .id(("track-row", delegate.pager.absolute(row_ix)))
         .relative()
         .w_full()
         .on_click(cx.listener(move |table, event: &gpui_kit::ClickEvent, window, cx| {
@@ -251,7 +254,7 @@ pub(super) fn render_tr(
     if playing {
         row = row.child(
             div()
-                .id(("playing-row", row_ix))
+                .id(("playing-row", delegate.pager.absolute(row_ix)))
                 .test_support()
                 .absolute()
                 .left_0()
@@ -373,7 +376,7 @@ fn artists_line(track: &Track) -> String {
 fn number_text(delegate: &TrackDelegate, track: &Track, row_ix: usize) -> String {
     match track.track_no {
         Some(number) if delegate.source.is_album() => number.to_string(),
-        _ => (row_ix + 1).to_string(),
+        _ => (delegate.pager.absolute(row_ix) + 1).to_string(),
     }
 }
 

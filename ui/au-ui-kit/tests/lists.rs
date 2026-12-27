@@ -168,12 +168,13 @@ fn track_query_count(engine: &FakeEngine) -> usize {
 
 struct TracksView {
     ui: UiCx,
+    filter: TrackFilter,
 }
 
 impl Render for TracksView {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div().size_full().child(TrackList::new(
-            TrackSource::new("tracks", TrackFilter::All),
+            TrackSource::new("tracks", self.filter.clone()),
             vec![Column::Number, Column::Title, Column::Artist, Column::Duration],
             &self.ui,
         ))
@@ -187,7 +188,10 @@ fn open_tracks(cx: &mut TestAppContext, engine: Arc<dyn EngineApi>) -> (Entity<T
             nav: Nav::new(home(), cx),
         };
         ui.share(cx);
-        cx.new(|_| TracksView { ui })
+        cx.new(|_| TracksView {
+            ui,
+            filter: TrackFilter::All,
+        })
     })
 }
 
@@ -241,13 +245,15 @@ fn scrolls_50k_rows(cx: &mut TestAppContext) {
     prepare_pages(&engine, 50_000, TrackFilter::All);
     let api: Arc<dyn EngineApi> = engine.clone();
     let (_, cx) = open_tracks(cx, api);
+    frame(cx);
     assert!(track_query_count(&engine) <= 2);
-
-    click_row(cx, 0, Modifiers::default());
+    cx.update(|window, cx| window.click("pagination-last", cx));
+    frame(cx);
+    click_row(cx, 49_000, Modifiers::default());
     key(cx, "end");
     assert!(
         track_query_count(&engine) <= 2,
-        "nothing beyond the first page is asked for until the view rests"
+        "only the first chunk of each visited page is needed before the view rests"
     );
 
     cx.executor().advance_clock(Duration::from_millis(60));
@@ -256,6 +262,94 @@ fn scrolls_50k_rows(cx: &mut TestAppContext) {
     assert!(pages <= 3, "jumping to the end asked for {pages} pages");
     let label = row_label(cx, 49_999).expect("the last row is painted");
     assert!(label.contains("Track 49999"), "{label}");
+}
+
+#[gpui_kit::test]
+fn replacing_the_filter_resets_the_page_even_with_the_same_table_name(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 1001, TrackFilter::All);
+    prepare_pages(&engine, 1000, TrackFilter::Liked);
+    let (view, cx) = open_tracks(cx, engine.clone());
+    frame(cx);
+    cx.update(|window, cx| window.click("pagination-next", cx));
+    frame(cx);
+    assert!(row_label(cx, 1000).is_some());
+    view.update(cx, |view, cx| {
+        view.filter = TrackFilter::Liked;
+        cx.notify();
+    });
+    frame(cx);
+    frame(cx);
+    assert!(row_label(cx, 0).is_some());
+    assert!(cx.update(|window, _| window.try_find("pagination-next").is_none()));
+    assert!(engine.asked().iter().any(|query| matches!(
+        query,
+        Query::Tracks {
+            filter: TrackFilter::Liked,
+            offset: 0,
+            limit: 200,
+            ..
+        }
+    )));
+}
+
+#[gpui_kit::test]
+fn later_song_pages_keep_absolute_order_and_clear_old_picks(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 1003, TrackFilter::All);
+    let (_, cx) = open_tracks(cx, engine.clone());
+    click_row(cx, 1, Modifiers::default());
+    cx.update(|window, cx| window.click("pagination-next", cx));
+    frame(cx);
+    assert_eq!(row_selected(cx, 1001), Some(false));
+    assert!(row_label(cx, 1000).is_some_and(|s| s.contains("Track 1000")));
+    assert_eq!(row_label(cx, 1003), None);
+    let play = |what, start| {
+        Intent::Queue(QueueIntent::Play {
+            what,
+            start,
+            shuffle: None,
+        })
+    };
+    click_row(cx, 1002, Modifiers::default());
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&play(
+            PlayTarget::List {
+                filter: TrackFilter::All,
+                sort: TrackSort::default()
+            },
+            Start::Song { id: TrackId(1003) },
+        ))
+    );
+    click_row(
+        cx,
+        1000,
+        Modifiers {
+            control: true,
+            ..Default::default()
+        },
+    );
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&play(
+            PlayTarget::Tracks(vec![TrackId(1003), TrackId(1001)]),
+            Start::First,
+        ))
+    );
+    key(cx, "ctrl-a enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&play(
+            PlayTarget::Tracks(vec![TrackId(1001), TrackId(1002), TrackId(1003)]),
+            Start::First,
+        ))
+    );
+    cx.update(|window, cx| window.click("pagination-previous", cx));
+    frame(cx);
+    assert_eq!(row_selected(cx, 1), Some(false));
 }
 
 #[gpui_kit::test]
@@ -499,14 +593,14 @@ fn selection_never_submits_a_partial_list(cx: &mut TestAppContext) {
     let middle = Query::Tracks {
         filter: TrackFilter::All,
         sort: TrackSort::default(),
-        offset: 800,
+        offset: 400,
         limit: 200,
     };
     engine.answer(
         middle.clone(),
         QueryResult::Tracks(TrackPage {
-            items: vec![track(800)],
-            offset: 800,
+            items: vec![track(400)],
+            offset: 400,
             total: 1600,
         }),
     );
@@ -520,7 +614,7 @@ fn selection_never_submits_a_partial_list(cx: &mut TestAppContext) {
             .any(|i| matches!(i, Intent::Queue(QueueIntent::Play { .. })))
     );
     let before = engine.asked().len();
-    choose_row_menu(cx, 1599, 4, false);
+    choose_row_menu(cx, 999, 4, false);
     assert!(engine.asked()[before..].contains(&middle));
     assert!(
         !engine
@@ -1018,6 +1112,42 @@ fn tile_selected(cx: &mut VisualTestContext, index: usize) -> Option<bool> {
 }
 
 #[gpui_kit::test]
+fn cover_pages_start_on_a_new_grid_row_and_open_absolute_indices(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    for offset in [0, 1000] {
+        engine.answer(
+            Query::Albums {
+                filter: AlbumFilter::All,
+                sort: AlbumSort::default(),
+                offset,
+                limit: 200,
+            },
+            QueryResult::Albums(AlbumPage {
+                items: (offset..(offset + 200).min(1002)).map(|i| album(i as usize)).collect(),
+                total: 1002,
+                offset,
+            }),
+        );
+    }
+    let (view, cx) = open(cx, move |_, cx| {
+        let ui = UiCx {
+            engine,
+            nav: Nav::new(home(), cx),
+        };
+        ui.share(cx);
+        cx.new(|_| GridView { ui })
+    });
+    frame(cx);
+    cx.update(|window, cx| window.click("pagination-next", cx));
+    frame(cx);
+    assert_eq!(tile_selected(cx, 1000), Some(false));
+    assert_eq!(tile_selected(cx, 1002), None);
+    cx.update(|window, cx| window.click(("grid-tile", 1000usize), cx));
+    key(cx, "end enter");
+    assert_eq!(cx.read(|cx| view.read(cx).ui.nav.current(cx).id), Some(1201));
+}
+
+#[gpui_kit::test]
 fn grid_moves_and_opens_on_enter(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let albums: Vec<Album> = (0..30).map(album).collect();
@@ -1095,7 +1225,11 @@ fn lists_in_dark_and_light() {
                 nav: Nav::new(home(), cx),
             };
             ui.share(cx);
-            cx.new(|_| TracksView { ui }).into()
+            cx.new(|_| TracksView {
+                ui,
+                filter: TrackFilter::All,
+            })
+            .into()
         });
     }
 }

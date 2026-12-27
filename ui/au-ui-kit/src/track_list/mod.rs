@@ -99,6 +99,7 @@ impl RenderOnce for TrackList {
         let hidden = self.hidden;
         let compact = self.compact;
         let key: ElementId = format!("track-list:{name}").into();
+        let initial_source = source.clone();
         let state = window.use_keyed_state::<TableState<TrackDelegate>>(key, cx, move |window, cx| {
             let layout = ColumnLayout::load(&ui, &layout_name, &columns, &hidden);
             let pager = Pager::new(ui.engine.slices().library.borrow().revision);
@@ -110,7 +111,7 @@ impl RenderOnce for TrackList {
                 .track
                 .as_ref()
                 .map(|track| track.id);
-            let mut delegate = TrackDelegate::new(ui.clone(), source, layout, pager, compact, layout_name);
+            let mut delegate = TrackDelegate::new(ui.clone(), initial_source, layout, pager, compact, layout_name);
             delegate.playing = playing;
             delegate.checkboxes = self.checkboxes;
             let mut state = TableState::new(delegate, window, cx)
@@ -153,12 +154,27 @@ impl RenderOnce for TrackList {
                 &ui.engine.slices().library,
                 cx,
                 |state: &mut TableState<TrackDelegate>, slice, cx| {
-                    state.delegate_mut().on_revision(slice.revision, cx);
+                    if let Some(plan) = state.delegate_mut().pager.set_revision(slice.revision) {
+                        state.clear_selection(cx);
+                        let delegate = state.delegate_mut();
+                        delegate.cursor = None;
+                        delegate.before_click = None;
+                        delegate.selection = Default::default();
+                        delegate.apply_plan(plan, cx);
+                    }
                 },
             );
             state.delegate_mut().begin(cx);
             state
         });
+        let sort = state.read(cx).delegate().layout.track_sort();
+        if state.read(cx).delegate().source.query(sort, 0, 1) != source.query(sort, 0, 1) {
+            state.update(cx, |state, cx| {
+                state.delegate_mut().source = source;
+                TrackDelegate::change_page(state, 0, cx);
+            });
+        }
+        let pagination = state.read(cx).delegate().pager.pagination();
         let tokens = *Tokens::get(cx);
         let row_height = if compact { 34.0 } else { 44.0 };
         let measured = state.downgrade();
@@ -179,7 +195,7 @@ impl RenderOnce for TrackList {
         )
         .absolute()
         .size_full();
-        div()
+        let body = div()
             .relative()
             .size_full()
             .text_color(tokens.ink)
@@ -210,6 +226,7 @@ impl RenderOnce for TrackList {
                     .top(px(row_height - 1.))
                     .h(px(1.))
                     .bg(tokens.background),
-            )
+            );
+        pagination.wrap(body, &state, TrackDelegate::change_page)
     }
 }

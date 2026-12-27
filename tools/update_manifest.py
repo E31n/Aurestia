@@ -40,4 +40,3 @@ def sign(version, paths, key, public=PUBLIC):
         if len(signature) != 64:
             raise ValueError("Expected an Ed25519 signature")
     return json.dumps({"signed": signed, "signature": list(signature)}, separators=(",", ":")).encode()
-

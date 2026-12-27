@@ -6,6 +6,11 @@ close = Close
 more = More
 undo = Undo
 dropdown-search = Search
+page-first = First page
+page-previous = Previous page
+page-next = Next page
+page-last = Last page
+page-position = Page { $current } of { $count }
 
 # Languages by their tag. The list is in `strings.rs`.
 language = { $tag ->

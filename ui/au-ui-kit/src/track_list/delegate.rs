@@ -116,13 +116,19 @@ impl TrackDelegate {
         }
     }
 
-    pub(super) fn on_revision(&mut self, revision: u64, cx: &mut Context<TableState<Self>>) {
-        if let Some(plan) = self.pager.set_revision(revision) {
-            self.rest = None;
-            for page in plan.pages {
-                self.request_page(page, cx);
-            }
-        }
+    pub(super) fn change_page(state: &mut TableState<Self>, index: usize, cx: &mut Context<TableState<Self>>) {
+        state.clear_selection(cx);
+        state.delegate_mut().restart(index, cx);
+        state.scroll_to_row(0, cx);
+    }
+
+    fn restart(&mut self, index: usize, cx: &mut Context<TableState<Self>>) {
+        self.rest = None;
+        self.selection = SelectionSnapshot::default();
+        self.before_click = None;
+        self.cursor = None;
+        let page = self.pager.restart(index);
+        self.request_page(page, cx);
     }
 
     pub(super) fn on_table_event(&mut self, event: &TableEvent, cx: &mut Context<TableState<Self>>) {
@@ -173,7 +179,9 @@ impl TrackDelegate {
         let sort = self.layout.track_sort();
         let count = self.pager.rows_count();
         let rows = if self.selection.all {
-            if let Some(what) = self.source.target(sort) {
+            if count == self.pager.total().unwrap_or_default() as usize
+                && let Some(what) = self.source.target(sort)
+            {
                 return DragTracks {
                     count,
                     target: Target::Ready(what),
@@ -200,6 +208,7 @@ impl TrackDelegate {
                 sort,
                 revision: self.pager.revision(),
                 total: self.pager.total().unwrap_or_default(),
+                base: self.pager.absolute(0),
                 rows,
             },
         }
@@ -228,6 +237,10 @@ impl TrackDelegate {
                             .pager
                             .on_page_answer(page, generation, revision, page_data.items, page_data.total)
                         {
+                            if delegate.pager.needs_clamp() {
+                                let index = delegate.pager.pagination().index();
+                                Self::change_page(state, index, cx);
+                            }
                             cx.notify();
                         }
                     }
@@ -241,7 +254,7 @@ impl TrackDelegate {
         self.pager.attach_task(page, task);
     }
 
-    fn apply_plan(&mut self, plan: Plan, cx: &mut Context<TableState<Self>>) {
+    pub(super) fn apply_plan(&mut self, plan: Plan, cx: &mut Context<TableState<Self>>) {
         self.rest = None;
         if plan.wait {
             self.rest = Some(cx.spawn(async move |table, cx| {
@@ -331,15 +344,11 @@ impl TableDelegate for TrackDelegate {
         let layout_changed = self.layout.set_sort(col_ix, sort);
         let after = self.layout.track_sort();
         if before != after {
-            self.rest = None;
-            self.selection = SelectionSnapshot::default();
-            self.before_click = None;
-            self.cursor = None;
-            cx.defer_in(window, |state, _, cx| state.clear_selection(cx));
-            let pages = self.pager.restart();
-            for page in pages {
-                self.request_page(page, cx);
-            }
+            self.restart(0, cx);
+            cx.defer_in(window, |state, _, cx| {
+                state.clear_selection(cx);
+                state.scroll_to_row(0, cx);
+            });
         }
         if layout_changed {
             self.schedule_save(cx);
@@ -406,7 +415,10 @@ impl TableDelegate for TrackDelegate {
         _window: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) {
-        let plan = self.pager.visible_changed(visible_range);
+        let rows = self.pager.pagination().range();
+        let plan = self.pager.visible_changed(
+            rows.start + visible_range.start.min(rows.len())..rows.start + visible_range.end.min(rows.len()),
+        );
         self.apply_plan(plan, cx);
     }
 

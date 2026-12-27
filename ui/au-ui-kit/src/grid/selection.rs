@@ -174,15 +174,22 @@ impl CoverSelection {
     }
 
     pub fn shortcut(&mut self, event: &KeyDownEvent, total: usize, cx: &App) -> bool {
+        self.shortcut_in(event, 0..total, cx)
+    }
+
+    pub fn shortcut_in(&mut self, event: &KeyDownEvent, rows: std::ops::Range<usize>, cx: &App) -> bool {
+        if rows.is_empty() {
+            return false;
+        }
         let mods = event.keystroke.modifiers;
         match event.keystroke.key.as_str() {
             "a" if mods.secondary(cx) && !mods.shift => {
-                self.cursor = self.cursor.or(Some(0));
+                self.cursor = self.cursor.filter(|i| rows.contains(i)).or(Some(rows.start));
                 self.anchor = self.cursor;
-                self.ordered = Rc::new((0..total).collect());
-                self.picked = (0..total).collect();
+                self.ordered = Rc::new(rows.clone().collect());
+                self.picked = rows.collect();
             }
-            "space" if mods.secondary(cx) && !event.is_held => self.toggle(self.cursor.unwrap_or(0)),
+            "space" if mods.secondary(cx) && !event.is_held => self.toggle(self.cursor.unwrap_or(rows.start)),
             "escape" if !self.picked.is_empty() => *self = Self::default(),
             _ => return false,
         }
