@@ -215,7 +215,7 @@ def release_text(targets):
     return title, body.strip().replace("<!-- downloads -->", table) + "\n"
 
 
-def publish(out, targets, commit):
+def publish(out, targets, commit, *, prerelease=False):
     # Require a clean checkout of the reviewed commit and its exact remote tag.
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
@@ -248,8 +248,9 @@ def publish(out, targets, commit):
     sums = out / "SHA256SUMS"
     sums.write_bytes("".join(f"{sha(p)}  {p.name}\n" for p in paths).encode())
     title, notes = release_text(targets)
+    flags = ["--prerelease", "--latest=false"] if prerelease else []
     subprocess.run(["gh", "release", "create", TAG, "--repo", REPO, "--verify-tag",
-                    "--title", title, "--notes-file", "-", *paths, sums],
+                    "--title", title, "--notes-file", "-", *flags, *paths, sums],
                    input=notes.encode(), check=True)
 
 
@@ -260,13 +261,14 @@ if __name__ == "__main__":
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--bin", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "dist")
     cli.add_argument("--commit")
+    cli.add_argument("--prerelease", action="store_true", help="publish as a GitHub pre-release")
     args = cli.parse_args()
     if set(args.targets) - set(PLATFORMS):
         cli.error("unexpected target")
     if args.action == "aur":
         aur(args.out)
     elif args.action == "publish":
-        publish(args.out, args.targets, args.commit)
+        publish(args.out, args.targets, args.commit, prerelease=args.prerelease)
     elif len(args.targets) == 1:
         pack(args.targets[0], args.out, args.bin)
     else:

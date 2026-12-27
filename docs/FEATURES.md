@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Install](INSTALL.md) · [Screenshots](SCREENSHOTS.md) · [Architecture](ARCHITECTURE.md)
 
-This guide follows the desktop interface in 0.1.0. Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
+This guide follows the desktop interface in 0.0.2. Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
 
 ## Build a lobby
 
@@ -78,4 +78,4 @@ Wi-Fi and metered streaming quality are independent of download quality. Whether
 
 ## Scope of the first release
 
-The desktop build is the reference for this guide. The command-line controller, casting, remote handoff and synchronized rooms are not advertised as working end-to-end in this version. Native media integration, device output choices, offline storage and background playback vary by client. See the [release notes](releases/v0.1.0.md) for what to test first.
+The desktop build is the reference for this guide. The command-line controller, casting, remote handoff and synchronized rooms are not advertised as working end-to-end in this version. Native media integration, device output choices, offline storage and background playback vary by client. See the [release notes](releases/v0.0.2.md) for what to test first.

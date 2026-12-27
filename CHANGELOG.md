@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+## [0.0.2] - 2026-12-28
+
+Second pre-release. See the [release notes](docs/releases/v0.0.2.md) for upgrade instructions and known limitations.
+
 ### Added
 
 - Choose a per-user Windows installer, a portable ZIP that stores your profile beside the player, or a standalone relay ZIP. Both player packages use the portable archive for updates. Release packages now include attribution notices from the source tree.
@@ -24,15 +28,15 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
-- The installation guides identify the combined Windows ZIP published for v0.1.0 and explain the separate downloads in newer builds.
+- The installation guides identify the combined Windows ZIP from the first preview and explain the separate downloads in v0.0.2.
 - Album and artist titles now adjust selection when holding Ctrl/Command or Shift or while multiple items are selected, and plain-clicking a selected item during multi-selection narrows the selection to that item instead of navigating.
 - Web releases and the web container encode the bundled background as full-resolution WebP to keep the initial download within 12 MB. The build reports missing FFmpeg or libwebp support directly.
 - Android release builds let Cargo create its own temporary target directory so it can safely clean up between stages. UniFFI metadata stays within the workspace and R8 handles JNA's desktop-only references.
 - Maintainers can verify a single release build on `develop` without creating a tag or uploading release artifacts.
 
-## [0.1.0] - 2026-12-27
+## [0.0.1] - 2026-12-27
 
-First release. See the [release notes](docs/releases/v0.1.0.md) and [installation guide](docs/INSTALL.md) for platform details.
+First pre-release. The original binaries and filenames still use 0.1.0. The original v0.1.0 tag and v0.0.1 point to the same source. See the [release notes](docs/releases/v0.1.0.md) and [installation guide](docs/INSTALL.md).
 
 ### Library and playback
 
@@ -63,5 +67,6 @@ First release. See the [release notes](docs/releases/v0.1.0.md) and [installatio
 - Desktop, web and Android feature sets differ. Casting, handoff and listening rooms remain experimental.
 - The relay needs external access controls for exposure beyond loopback. Third-party animation packs, music and the optional Japanese dictionary are excluded from standard builds.
 
-[Unreleased]: https://github.com/E31n/Aurestia/compare/v0.1.0...develop
-[0.1.0]: https://github.com/E31n/Aurestia/releases/tag/v0.1.0
+[Unreleased]: https://github.com/E31n/Aurestia/compare/v0.0.2...develop
+[0.0.2]: https://github.com/E31n/Aurestia/releases/tag/v0.0.2
+[0.0.1]: https://github.com/E31n/Aurestia/releases/tag/v0.0.1

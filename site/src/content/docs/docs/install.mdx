@@ -8,7 +8,7 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 Choose a file listed under **Assets** on the [GitHub Releases](https://github.com/E31n/Aurestia/releases) page for your operating system. Source code archives contain the project source, not a runnable application.
 
 <Aside type="caution" title="Early build notice">
-The first release (v0.1.0) is an early build. Keep a backup of any existing profile before testing it. Windows 0.1.0 executables have no Authenticode signature, and macOS builds are ad hoc signed without Apple Developer ID notarization.
+Aurestia v0.0.2 is a pre-release. Keep a backup of any existing profile before testing it. Windows executables have no Authenticode signature, and macOS builds are ad hoc signed without Apple Developer ID notarization.
 </Aside>
 
 ## Verify your download
@@ -18,33 +18,33 @@ Compare the SHA-256 hash of your downloaded archive against the matching line of
 <Tabs>
   <TabItem label="Windows (PowerShell)">
 ```powershell
-Get-FileHash .\aurestia-0.1.0-windows-x86_64.zip -Algorithm SHA256
+Get-FileHash .\aurestia-0.0.2-windows-x86_64-setup.exe -Algorithm SHA256
 ```
   </TabItem>
   <TabItem label="Linux">
 ```sh
-sha256sum aurestia-0.1.0-linux-x86_64.tar.gz
+sha256sum aurestia-0.0.2-linux-x86_64.tar.gz
 ```
   </TabItem>
   <TabItem label="macOS">
 ```sh
-shasum -a 256 aurestia-0.1.0-macos-arm64.tar.gz
+shasum -a 256 aurestia-0.0.2-macos-arm64.tar.gz
 ```
   </TabItem>
 </Tabs>
 
 ## Windows
 
-For **v0.1.0**, extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive includes the relay. Pass `--portable` to keep your profile beside the player.
+For **v0.0.1** (original build 0.1.0), extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive includes the relay. Pass `--portable` to keep your profile beside the player.
 
-Newer builds split Windows into three packages. Choose one according to its filename.
+Starting with v0.0.2, Windows has three packages. Choose one according to its filename.
 
 - **Setup** (`-windows-x86_64-setup.exe`) installs for your account without administrator privileges. Uninstalling keeps your profile.
 - **Portable** (`-windows-x86_64-portable.zip`) stores your profile beside the player automatically using `portable.txt`. Keep that folder when upgrading.
 - **Relay** (`-windows-x86_64-relay.zip`) supplies `aurestia-relay.exe` for [self-hosting the browser player](/docs/deploy/).
 
 <Aside type="note" title="Publisher signature">
-Early Windows v0.1.0 builds have no Authenticode signature, so Windows may display an unknown-publisher warning. Check the source repository and `SHA256SUMS` checksum before deciding whether to run it.
+Windows preview builds have no Authenticode signature, so Windows may display an unknown-publisher warning. Check the source repository and `SHA256SUMS` checksum before deciding whether to run it.
 </Aside>
 
 Aurestia runs one desktop player per user account. Launching it again brings the player to the front and passes any music files to the running instance. To switch profiles, quit Aurestia first (including the tray icon if running), then launch with your chosen flags:

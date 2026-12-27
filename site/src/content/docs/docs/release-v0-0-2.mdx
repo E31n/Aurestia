@@ -1,0 +1,26 @@
+---
+title: Aurestia v0.0.2
+description: Second pre-release, downloads and upgrade instructions.
+---
+
+This preview follows [v0.0.1](https://github.com/E31n/Aurestia/releases/tag/v0.0.1). The first preview's original downloads and About screen still say 0.1.0. **Install this update manually** and back up your profile first. Android uses a higher version code so it can update the first APK in place.
+
+## What's new
+
+- Browse large libraries a page at a time. Subsonic and Jellyfin artists can now have portraits, with collages for shared credits.
+- Find English lyrics in manual searches. On supported desktop builds, install IPADIC or SudachiDict and switch Japanese readings offline.
+- Keep song information at the top left of the visualizer, switch the blurred backdrop on or off, and control rotation for Ring, Spokes and Halo.
+- Choose a Windows installer for your account or a portable ZIP that keeps its profile beside the player. The Windows relay is a separate download.
+- Manage desktop updates in Settings → About. GitHub pre-releases require a manual download.
+
+## Downloads
+
+[Download v0.0.2 on GitHub](https://github.com/E31n/Aurestia/releases/tag/v0.0.2)
+
+Compare your file with the matching entry in SHA256SUMS. See the [installation guide](https://github.com/E31n/Aurestia/blob/v0.0.2/docs/INSTALL.md) and [changelog](https://github.com/E31n/Aurestia/blob/v0.0.2/CHANGELOG.md).
+
+## Known limitations
+
+- Windows builds have no Authenticode publisher signature. The macOS bundles use ad hoc signatures and are not notarized.
+- Linux builds include a D-Bus dependency affected by [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724). An unexpected message header can interrupt D-Bus communication.
+- Desktop, Android and web features differ. Casting, handoff and listening rooms remain experimental.
