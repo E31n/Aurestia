@@ -167,10 +167,16 @@ impl Queue {
 
     /// Fill missing durations without changing the order or replacing other per-entry metadata.
     pub fn learn_length(&mut self, track: TrackId, duration_ms: u32) -> bool {
+        self.fill_lengths(|id| if id == track { duration_ms } else { 0 })
+    }
+
+    /// A metadata refresh can supply lengths for many songs in the same queue.
+    pub fn fill_lengths(&mut self, length: impl Fn(TrackId) -> u32) -> bool {
         let mut changed = false;
-        if duration_ms > 0 {
-            for slot in self.slots.iter_mut().flatten() {
-                if slot.entry.track == track && slot.entry.duration_ms == 0 {
+        for slot in self.slots.iter_mut().flatten() {
+            if slot.entry.duration_ms == 0 {
+                let duration_ms = length(slot.entry.track);
+                if duration_ms > 0 {
                     slot.entry.duration_ms = duration_ms;
                     changed = true;
                 }

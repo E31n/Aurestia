@@ -75,7 +75,11 @@ impl Source {
     }
 
     pub fn duration_ms(&self, hint: u32) -> u32 {
-        self.decoder.frames().map_or(hint, |n| ms(n, self.native))
+        self.decoder
+            .frames()
+            .map(|n| ms(n, self.native))
+            .filter(|ms| *ms > 0)
+            .unwrap_or(hint)
     }
 
     pub fn reset(&mut self, at: u64, rate: u32, trim: Trim, range: Option<Span>) -> u64 {

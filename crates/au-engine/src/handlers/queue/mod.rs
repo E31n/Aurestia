@@ -65,7 +65,10 @@ pub(crate) fn item(ordinal: u32, entry: &QueueEntry, song: Option<&Track>) -> Qu
             .map(|names| names.collect::<Vec<_>>().join(", "))
             .unwrap_or_default(),
         cover: song.and_then(|song| song.cover),
-        duration_ms: entry.duration_ms,
+        duration_ms: match entry.duration_ms {
+            0 => song.map_or(0, |song| song.duration_ms),
+            ms => ms,
+        },
         origin: entry.origin,
     }
 }

@@ -6,7 +6,7 @@ use au_contracts::audio::{AmbientLayer, AudioEvent, DspSettings, PlayItem, PlayT
 use au_contracts::engine::{Notice, PlayTarget, PlaybackIntent, QueueEntry, QueueIntent};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{SourceId, TrackId, VersionId};
-use au_contracts::model::Track;
+use au_contracts::model::{AudioFormat, Track};
 use tokio::sync::oneshot;
 
 use super::Saved;
@@ -86,6 +86,11 @@ pub enum Effect {
 pub enum Question {
     /// Something that the backend can play.
     Find(Search),
+    Measure {
+        token: PlayToken,
+        path: String,
+        format: AudioFormat,
+    },
     Expand(PlayTarget),
     /// Songs that go on after these.
     More(Vec<TrackId>),
@@ -104,6 +109,7 @@ pub enum Question {
 
 pub enum Answer {
     Found(Result<Box<Found>, Lost>),
+    Measured(PlayToken, Option<u32>),
     Expanded(Result<Vec<QueueEntry>, CoreError>),
     More(Vec<QueueEntry>),
     Songs {

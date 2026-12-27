@@ -70,7 +70,14 @@ pub(crate) fn extract(
     let year = find_year(&decoded);
     let genres = split_genres(&values_in_first_tag(&decoded, ItemKey::Genre));
     let properties = tagged.properties();
-    let duration_ms = u32::try_from(properties.duration().as_millis()).unwrap_or(u32::MAX);
+    // TLEN is in milliseconds. Prefer measured properties when both are present.
+    let duration_ms = match u32::try_from(properties.duration().as_millis()).unwrap_or(u32::MAX) {
+        0 => find_value(&decoded, ItemKey::Length, |value| {
+            value.trim().parse::<u32>().ok().filter(|ms| *ms > 0)
+        })
+        .unwrap_or(0),
+        ms => ms,
+    };
     let format = audio_format(file_type, mp4_codec, properties);
     let gain = ReplayGain {
         track_db: find_value(&decoded, ItemKey::ReplayGainTrackGain, parse_db)

@@ -81,6 +81,11 @@ impl Player {
         slice.status = status;
         slice.play = self.last_play;
         slice.track = play.and_then(|play| self.songs.get(play.track)).cloned();
+        if let Some(track) = &mut slice.track
+            && self.clock.end_ms > 0
+        {
+            track.duration_ms = self.clock.end_ms;
+        }
         slice.version = play.and_then(Self::version_of);
         slice.format = load.map(|load| load.format);
         slice.position_ms = self.clock.ms;
@@ -139,7 +144,31 @@ impl Player {
 
     /// Asks the library for what is missing on the screen.
     pub(super) fn read_songs(&mut self) {
+        // A restored queue or an old expansion may predate the scanner's answer. Repair it in one
+        // pass when metadata changes, without changing ordinals, queue revision or the seek clock.
         let on_screen = self.on_screen();
+        if self.shown != Some((self.entries.version(), self.songs.version()))
+            && on_screen.iter().all(|id| self.songs.is_known(*id))
+        {
+            self.entries.fill_lengths(&self.songs);
+        }
+        if self.clock.end_ms == 0
+            && let Some(play) = &self.play
+        {
+            self.clock.end_ms = self
+                .entries
+                .current()
+                .filter(|(_, entry)| entry.track == play.track && entry.duration_ms > 0)
+                .map(|(_, entry)| entry.duration_ms)
+                .or_else(|| {
+                    self.songs
+                        .get(play.track)
+                        .map(|song| song.duration_ms)
+                        .filter(|ms| *ms > 0)
+                })
+                .or_else(|| self.load().map(|load| load.found.track.duration_ms))
+                .unwrap_or(0);
+        }
         if let Some((round, ids)) = self.songs.begin_reading(&on_screen) {
             self.ask(Question::Songs { round, ids });
         }

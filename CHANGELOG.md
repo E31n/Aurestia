@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Fixed
+
+- The player restores the end time and seek controls when a track duration becomes available from metadata, audio events or the completed file.
+
 ## [0.0.2] - 2026-12-28
 
 Second pre-release. See the [release notes](docs/releases/v0.0.2.md) for upgrade instructions and known limitations.

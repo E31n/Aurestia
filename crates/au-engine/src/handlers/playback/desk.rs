@@ -276,6 +276,9 @@ fn around(cx: &EngineCx) -> Around {
 async fn answer(cx: &EngineCx, question: Question, known: impl Fn(&Track)) -> Answer {
     match question {
         Question::Find(search) => Answer::Found(find(cx, search, known).await.map(Box::new)),
+        Question::Measure { token, path, format } => {
+            Answer::Measured(token, super::duration::measure(path, format, cx.rt.as_ref()).await)
+        }
         Question::Expand(what) => Answer::Expanded(cx.library().expand(&what).await),
         Question::More(heard) => Answer::More(more(cx, cx.more(&heard).await, ItemOrigin::Autoplay).await),
         Question::Refill { seed, heard, skipped } => {

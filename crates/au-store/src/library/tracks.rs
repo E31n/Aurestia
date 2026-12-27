@@ -19,6 +19,7 @@ use super::{LibraryCounts, LibraryRepo, marks, not_found};
 
 struct LoadedVersion {
     version: TrackVersion,
+    duration_ms: u32,
     disc_no: Option<u16>,
     track_no: Option<u16>,
     missing: u8,
@@ -144,7 +145,7 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
             "SELECT v.id, v.track_id, v.source_id, v.item, v.title, v.album_id, al.title, v.disc_no, v.track_no, \
              v.codec, v.sample_rate_hz, v.bit_depth, v.channels, v.bitrate_kbps, v.size_bytes, v.missing_since, \
              s.kind, s.priority, EXISTS(SELECT 1 FROM downloads d WHERE d.version_id = v.id AND d.state = 'done'), \
-             an.loudness_lufs, v.rg_track_db, v.rg_track_peak, v.rg_album_db, v.rg_album_peak \
+             an.loudness_lufs, v.rg_track_db, v.rg_track_peak, v.rg_album_db, v.rg_album_peak, v.duration_ms \
              FROM track_versions v JOIN sources s ON s.id = v.source_id AND s.enabled = 1 \
              LEFT JOIN albums al ON al.id = v.album_id LEFT JOIN analysis an ON an.track_id = v.track_id \
              WHERE v.track_id IN ({marks})"
@@ -205,6 +206,7 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
             Ok((
                 row.get::<_, i64>(1)?,
                 LoadedVersion {
+                    duration_ms: row.get(24)?,
                     version: TrackVersion {
                         id: VersionId(id),
                         source: SourceId(source_id),
@@ -253,6 +255,10 @@ fn load_chunk(conn: &Connection, chunk: &[i64], out: &mut HashMap<i64, Track>) -
             });
             track.disc_no = list.first().and_then(|item| item.disc_no);
             track.track_no = list.first().and_then(|item| item.track_no);
+            // Existing libraries can still have a zero from the preferred version until their next scan.
+            if track.duration_ms == 0 {
+                track.duration_ms = list.iter().map(|item| item.duration_ms).find(|ms| *ms > 0).unwrap_or(0);
+            }
             track.versions = list.into_iter().map(|item| item.version).collect();
         }
     }

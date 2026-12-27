@@ -30,7 +30,13 @@ pub(super) fn encode_meta(meta: &VersionMeta) -> rusqlite::Result<String> {
 }
 
 const BEST_SQL: &str = r#"
-SELECT v.title, v.album_id, v.year, v.duration_ms, v.cover_id, v.meta_json
+SELECT v.title, v.album_id, v.year, coalesce(nullif(v.duration_ms, 0), (
+    SELECT other.duration_ms FROM track_versions other
+    JOIN sources src ON src.id = other.source_id AND src.enabled
+    WHERE other.track_id = v.track_id AND other.duration_ms > 0
+    ORDER BY other.missing_since IS NOT NULL, src.kind = 'local' DESC, src.priority DESC, other.id
+    LIMIT 1
+), 0), v.cover_id, v.meta_json
 FROM track_versions v
 JOIN sources s ON s.id = v.source_id
 WHERE v.track_id = ?1 AND s.enabled

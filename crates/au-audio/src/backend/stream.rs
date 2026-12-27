@@ -53,7 +53,9 @@ impl Song {
         self.item = item;
         if self.source.is_some() {
             self.item.format = format;
-            self.item.duration_ms = duration_ms;
+            if duration_ms > 0 {
+                self.item.duration_ms = duration_ms;
+            }
         }
         self.start_ms = start_ms;
         self.prepared = false;

@@ -13,6 +13,7 @@
 //! while another one plays, [`look_again()`] for whoever changes what comes next.
 
 mod desk;
+mod duration;
 mod find;
 mod message;
 mod player;

@@ -230,13 +230,18 @@ impl Player {
     pub(super) fn new_token(&mut self, found: &Found) -> PlayToken {
         self.last_token += 1;
         let token = PlayToken(self.last_token);
-        self.loads.truncate(REMEMBERED - 1);
+        if self.loads.len() == REMEMBERED
+            && let Some(job) = self.loads.pop_back().and_then(|load| load.measuring)
+        {
+            self.out.push(Effect::Forget(job));
+        }
         self.loads.push_front(Loaded {
             token,
             track: found.track.id,
             format: found.format(),
             original: (!found.transcoded).then_some(found.version.id),
             unmeasured: (found.track.duration_ms == 0).then_some(found.version.id),
+            measuring: None,
         });
         token
     }

@@ -274,6 +274,15 @@ impl Entries {
         }
     }
 
+    pub fn fill_lengths(&mut self, songs: &super::songs::Songs) {
+        if self
+            .queue
+            .fill_lengths(|id| songs.get(id).map_or(0, |song| song.duration_ms))
+        {
+            self.version += 1;
+        }
+    }
+
     /// A new list, from the entry at `start` on.
     pub fn replace(
         &mut self,

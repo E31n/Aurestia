@@ -20,10 +20,18 @@ pub(crate) fn map_track(item: &ItemDto) -> Option<RemoteTrack> {
     let album_artist = nonempty(&item.album_artist)
         .map(str::to_owned)
         .or_else(|| names_from_pairs(item.album_artists.as_deref()).map(|names| names.join(", ")));
-    let ticks = item
+    let duration_ms = item
         .run_time_ticks
-        .or_else(|| source.and_then(|source| source.run_time_ticks));
-    let duration_ms = ticks.map(time::ticks_to_ms).unwrap_or(0);
+        .into_iter()
+        .chain(
+            item.media_sources
+                .iter()
+                .flatten()
+                .filter_map(|source| source.run_time_ticks),
+        )
+        .map(time::ticks_to_ms)
+        .find(|ms| *ms > 0)
+        .unwrap_or(0);
     let size_bytes = source
         .and_then(|source| source.size)
         .and_then(|size| u64::try_from(size).ok());

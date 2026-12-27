@@ -4,11 +4,12 @@ use au_contracts::audio::{AudioEvent, PlayToken};
 use au_contracts::engine::NoticeLevel;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::model::AudioFormat;
+use au_contracts::provider::StreamSource;
 
 use super::Player;
 use super::ahead::Next;
 use super::stage::{Over, Stage, Wish};
-use crate::handlers::playback::message::Effect;
+use crate::handlers::playback::message::{Effect, Question};
 use crate::spine::Event;
 
 /// Who has heard so much of a song could hear it. Those before it were no row of failures.
@@ -65,6 +66,7 @@ impl Player {
                 }
             }
             AudioEvent::Stored { token, path } => {
+                self.measure(token, &path);
                 let Some(load) = self.loads.iter().find(|load| load.token == token) else {
                     return;
                 };
@@ -87,25 +89,75 @@ impl Player {
         }
     }
 
-    fn opened(&mut self, token: PlayToken, format: AudioFormat, duration_ms: u32) {
-        if duration_ms > 0
-            && let Some(load) = self.loads.iter_mut().find(|load| load.token == token)
+    fn measure(&mut self, token: PlayToken, path: &str) {
+        let Some(index) = self.loads.iter().position(|load| load.token == token) else {
+            return;
+        };
+        let load = &self.loads[index];
+        if load.unmeasured.is_some() && load.measuring.is_none() {
+            let job = self.ask(Question::Measure {
+                token,
+                path: path.to_owned(),
+                format: load.format,
+            });
+            self.loads[index].measuring = Some(job);
+        }
+    }
+
+    pub(super) fn measured(&mut self, token: PlayToken, duration: Option<u32>) {
+        let Some(load) = self.loads.iter_mut().find(|load| load.token == token) else {
+            return;
+        };
+        load.measuring = None;
+        if load.unmeasured.is_some()
+            && let Some(ms) = duration
+        {
+            self.learn_length(token, ms);
+        }
+    }
+
+    fn learn_length(&mut self, token: PlayToken, duration_ms: u32) {
+        if let Some(load) = self.loads.iter_mut().find(|load| load.token == token)
             && let Some(version) = load.unmeasured.take()
         {
+            if let Some(job) = load.measuring.take() {
+                self.out.push(Effect::Forget(job));
+            }
             self.entries.learn_length(load.track, duration_ms);
             self.out
                 .push(Effect::Tell(Event::LengthLearned { version, duration_ms }));
         }
-        if let Some(load) = self.load_of(token) {
+        if self.load().is_some_and(|load| load.token == token) {
+            self.clock.end_ms = duration_ms;
+        } else if let Next::Ready(ready) = &mut self.ahead.next
+            && ready.token == Some(token)
+            && let Some((_, length)) = &mut ready.opened
+        {
+            *length = duration_ms;
+        }
+    }
+
+    fn opened(&mut self, token: PlayToken, format: AudioFormat, duration_ms: u32) {
+        let file = |source: &StreamSource| match source {
+            StreamSource::File { path } if duration_ms == 0 => Some(path.clone()),
+            _ => None,
+        };
+        let local = if let Some(load) = self.load_of(token) {
             load.open = true;
             load.format = format;
-            if duration_ms > 0 {
-                self.clock.end_ms = duration_ms;
-            }
+            file(&load.found.source)
         } else if let Next::Ready(ready) = &mut self.ahead.next
             && ready.token == Some(token)
         {
             ready.opened = Some((format, duration_ms));
+            file(&ready.found.source)
+        } else {
+            None
+        };
+        if duration_ms > 0 {
+            self.learn_length(token, duration_ms);
+        } else if let Some(path) = local {
+            self.measure(token, &path);
         }
     }
 
