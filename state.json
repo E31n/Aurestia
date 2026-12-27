@@ -2559,10 +2559,9 @@
     "PICK-10": {
       "id": "PICK-10",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_l2rQy3Ia_ZAkvnxkD7sPyB5b",
       "runId": "run_87ce8f041f5fc69d",
       "resources": [
         "ui/au-ui-kit/src/grid/selection.rs",
@@ -2573,8 +2572,10 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-27T08:59:33Z",
-      "updatedAt": "2026-12-27T08:59:33Z",
-      "featureId": "PLAYER-10"
+      "updatedAt": "2026-12-27T09:31:40Z",
+      "featureId": "PLAYER-10",
+      "releasedAt": "2026-12-27T09:31:40Z",
+      "releaseReason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
     },
     "VIZ-10": {
       "id": "VIZ-10",
@@ -2659,16 +2660,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T18:18:51Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "LEAN-29",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_69e175ec14884cad",
-      "resources": []
-    },
     {
       "at": "2026-12-26T18:19:28Z",
       "type": "claim",
@@ -5052,6 +5043,15 @@
       "resources": [
         "ui/au-ui-library/tests/artist_index.rs"
       ]
+    },
+    {
+      "at": "2026-12-27T09:31:40Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PICK-10",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
     }
   ]
 }
