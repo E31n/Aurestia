@@ -323,7 +323,12 @@ fn ornaments_and_emblems_move(cx: &mut TestAppContext) {
     let tree = nodes(view);
     assert_eq!(tree.iter().filter(|n| n["role"] == "Button").count(), 2);
     assert!(!tree.iter().any(|n| n["role"] == "Image"));
-    // A timed sprite is presented by the compositor. No next-frame view callback is needed.
+    // Let the initial background decode and viewport resize settle before
+    // checking that the compositor runs the ornaments without a redraw loop.
+    view.executor().advance_clock(Duration::from_millis(600));
+    paint(view);
+    // A timed sprite is presented by the compositor. No ongoing view callback is needed.
+    assert_eq!(paint(view), 0);
     assert_eq!(paint(view), 0);
     view.simulate_click(point(px(324.), px(84.)), Modifiers::none());
     assert_eq!(actions(&engine), ["second"]);

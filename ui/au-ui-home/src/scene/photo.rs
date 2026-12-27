@@ -35,6 +35,10 @@ pub(super) struct Request {
 }
 
 impl Request {
+    pub fn is_backdrop(&self) -> bool {
+        matches!(self.source, Source::Backdrop)
+    }
+
     pub fn backdrop(blur: f32, window: &Window) -> Self {
         Self {
             source: Source::Backdrop,

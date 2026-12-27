@@ -63,7 +63,10 @@ impl Slot {
         let old = std::mem::replace(&mut self.photo, next);
         retire(std::mem::replace(&mut self.previous, old), Some(window), cx);
         self.generation = self.generation.wrapping_add(1);
-        self.finished = visible.then(|| Rc::new(Cell::new(false)));
+        // The packaged image is the initial ground. Animate replacements only
+        // once there is a picture to transition from.
+        let initial_ground = self.previous.is_none() && self.request.as_ref().is_some_and(Request::is_backdrop);
+        self.finished = (visible && !initial_ground).then(|| Rc::new(Cell::new(false)));
         if !visible {
             retire(self.previous.take(), Some(window), cx);
         }

@@ -16,6 +16,10 @@ use super::support::{document, engine, fixture, page};
 #[test]
 fn rects_match_layout() {
     let mut doc = document();
+    // Keep the backdrop flat so the edge samples measure tile geometry
+    // independently of the contrast and detail of the packaged picture.
+    doc.scene.dim = 1.;
+    doc.scene.effects.clear();
     for layout in [&mut doc.layouts.landscape, &mut doc.layouts.portrait] {
         for tile in &mut layout.tiles {
             tile.style = serde_json::from_value(json!({"fill":"accent", "corner":"square", "shadow":0})).expect("flat");
@@ -43,7 +47,7 @@ fn rects_match_layout() {
             page(au_ui_kit::home(), engine(slice.clone()), window, cx).1
         })
         .expect("picture");
-        // The scene behind has shapes of its own, so a tile is told apart by its flat colour.
+        // A tile is distinguished from the dark background by its flat colour.
         let apart = |a: (u32, u32), b: (u32, u32)| {
             let (a, b) = (image.get_pixel(a.0, a.1).0, image.get_pixel(b.0, b.1).0);
             (0..3).map(|i| a[i].abs_diff(b[i])).max().unwrap_or(0)
