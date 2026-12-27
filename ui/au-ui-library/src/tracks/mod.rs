@@ -103,6 +103,7 @@ impl Render for TracksView {
                 "tracks",
                 crate::page::narrow(window),
             )
+            .selection_column()
             .hidden_by_default([Column::Rating, Column::Plays, Column::Added]);
             page = page.child(div().flex_1().min_h_0().w_full().child(list));
         }

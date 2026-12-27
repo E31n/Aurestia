@@ -118,3 +118,7 @@ pack-install = Install · { $size } MB
 pack-download = Download · { $size } MB
 pack-install-animation = Install animation · { $size } MB
 pack-download-animation = Download animation · { $size } MB
+
+select-all = Select all songs
+select-song = Select song { $number }
+select-cover = Select { $name }

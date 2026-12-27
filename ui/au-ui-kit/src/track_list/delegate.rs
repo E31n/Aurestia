@@ -20,6 +20,7 @@ use super::source::PageSource;
 use crate::controls::PopupMenu;
 use crate::registry::UiCx;
 
+const CHECK_WIDTH: f32 = 42.;
 const SAVE_DELAY: Duration = Duration::from_millis(500);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +39,7 @@ pub(super) struct TrackDelegate {
     pub layout: ColumnLayout,
     pub pager: Pager<Track>,
     pub compact: bool,
+    pub checkboxes: bool,
     pub playing: Option<TrackId>,
     pub selection: SelectionSnapshot,
     pub before_click: Option<(usize, SelectionSnapshot)>,
@@ -65,6 +67,7 @@ impl TrackDelegate {
             layout,
             pager,
             compact,
+            checkboxes: false,
             playing: None,
             selection: SelectionSnapshot::default(),
             before_click: None,
@@ -92,9 +95,18 @@ impl TrackDelegate {
 
     /// Whether the columns are other ones now.
     pub(super) fn set_room(&mut self, width: f32) -> bool {
+        let width = if self.checkboxes {
+            (width - CHECK_WIDTH).max(0.)
+        } else {
+            width
+        };
         let changed = (self.layout.room - width).abs() > 0.5;
         self.layout.room = width;
         changed && !self.layout.by_hand
+    }
+
+    pub(super) fn data_column(&self, index: usize) -> Option<usize> {
+        index.checked_sub(usize::from(self.checkboxes))
     }
 
     pub(super) fn set_playing(&mut self, id: Option<TrackId>, cx: &mut Context<TableState<Self>>) {
@@ -115,7 +127,8 @@ impl TrackDelegate {
 
     pub(super) fn on_table_event(&mut self, event: &TableEvent, cx: &mut Context<TableState<Self>>) {
         if let TableEvent::ColumnWidthsChanged(widths) = event {
-            self.layout.set_widths(widths);
+            self.layout
+                .set_widths(widths.get(usize::from(self.checkboxes)..).unwrap_or_default());
             self.schedule_save(cx);
         }
     }
@@ -282,7 +295,7 @@ impl Drop for TrackDelegate {
 
 impl TableDelegate for TrackDelegate {
     fn columns_count(&self, _: &App) -> usize {
-        self.layout.visible_count()
+        self.layout.visible_count() + usize::from(self.checkboxes)
     }
 
     fn rows_count(&self, _: &App) -> usize {
@@ -290,6 +303,15 @@ impl TableDelegate for TrackDelegate {
     }
 
     fn column(&self, col_ix: usize, _: &App) -> TableColumn {
+        let Some(col_ix) = self.data_column(col_ix) else {
+            return TableColumn::new("selection", crate::t!("kit.select-all"))
+                .width(gpui_kit::px(CHECK_WIDTH))
+                .fixed_left()
+                .resizable(false)
+                .movable(false)
+                .selectable(false)
+                .p_0();
+        };
         self.layout
             .table_columns(self.source.can_sort())
             .into_iter()
@@ -304,6 +326,7 @@ impl TableDelegate for TrackDelegate {
         window: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) {
+        let Some(col_ix) = self.data_column(col_ix) else { return };
         let before = self.layout.track_sort();
         let layout_changed = self.layout.set_sort(col_ix, sort);
         let after = self.layout.track_sort();
@@ -388,7 +411,10 @@ impl TableDelegate for TrackDelegate {
     }
 
     fn move_column(&mut self, col_ix: usize, to_ix: usize, _window: &mut Window, cx: &mut Context<TableState<Self>>) {
-        self.layout.move_column(col_ix, to_ix);
+        let (Some(from), Some(to)) = (self.data_column(col_ix), self.data_column(to_ix)) else {
+            return;
+        };
+        self.layout.move_column(from, to);
         self.schedule_save(cx);
     }
 }

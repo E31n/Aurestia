@@ -128,19 +128,7 @@ pub(super) fn key_down(state: &mut Table, event: &KeyDownEvent, window: &mut Win
         if event.is_held {
             return;
         }
-        let mut rows = state.selected_rows(cx);
-        if state.is_row_selected(row, cx) {
-            rows.retain(|&other| other != row);
-            state.set_selected_rows(rows, cx);
-            // The lead can be unselected. Keep the keyboard cursor there for another toggle.
-            cx.defer_in(window, move |state, _, cx| {
-                state.delegate_mut().cursor = Some(row);
-                cx.notify();
-            });
-        } else {
-            // The first and last indices set the table's anchor and lead, respectively.
-            state.set_selected_rows([row].into_iter().chain(rows).chain([row]), cx);
-        }
+        toggle(state, row, window, cx);
     } else if mods.shift {
         let anchor = current.unwrap_or(row);
         let rows = state.selected_rows(cx);
@@ -153,4 +141,20 @@ pub(super) fn key_down(state: &mut Table, event: &KeyDownEvent, window: &mut Win
         state.scroll_to_row(row, cx);
     }
     cx.notify();
+}
+
+pub(super) fn toggle(state: &mut Table, row: usize, window: &mut Window, cx: &mut Context<Table>) {
+    let mut rows = state.selected_rows(cx);
+    if state.is_row_selected(row, cx) {
+        rows.retain(|&other| other != row);
+        state.set_selected_rows(rows, cx);
+        // The lead can be unselected. Keep the keyboard cursor there for another toggle.
+        cx.defer_in(window, move |state, _, cx| {
+            state.delegate_mut().cursor = Some(row);
+            cx.notify();
+        });
+    } else {
+        // The first and last indices set the table's anchor and lead, respectively.
+        state.set_selected_rows([row].into_iter().chain(rows).chain([row]), cx);
+    }
 }

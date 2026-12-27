@@ -386,6 +386,11 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             theme.light_theme = config.clone();
         }
         theme.apply_config(&config);
+        // The schema caps table.active.background at 20%. Resolve the selected
+        // row against the table surface so stripes don't dilute its colour.
+        let selected = mix(tokens.background, tokens.accent, 0.36);
+        theme.colors.table_active = selected;
+        theme.tokens.table_active = selected.into();
     });
 }
 

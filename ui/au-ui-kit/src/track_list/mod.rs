@@ -46,6 +46,7 @@ pub struct TrackList {
     columns: Vec<Column>,
     hidden: Vec<Column>,
     compact: bool,
+    checkboxes: bool,
 }
 
 impl TrackList {
@@ -59,12 +60,19 @@ impl TrackList {
             columns,
             hidden: Vec::new(),
             compact: false,
+            checkboxes: false,
         }
     }
 
     /// Shares its columns and sorting with every other list of this name.
     pub fn layout(mut self, name: impl Into<String>) -> Self {
         self.layout = name.into();
+        self
+    }
+
+    /// A fixed leading selection column, independent of the saved metadata columns.
+    pub fn selection_column(mut self) -> Self {
+        self.checkboxes = true;
         self
     }
 
@@ -104,6 +112,7 @@ impl RenderOnce for TrackList {
                 .map(|track| track.id);
             let mut delegate = TrackDelegate::new(ui.clone(), source, layout, pager, compact, layout_name);
             delegate.playing = playing;
+            delegate.checkboxes = self.checkboxes;
             let mut state = TableState::new(delegate, window, cx)
                 .multiple(true)
                 .col_selectable(false)
