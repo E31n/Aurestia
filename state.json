@@ -2190,25 +2190,24 @@
       "claimedAt": "2026-12-27T03:02:57Z",
       "updatedAt": "2026-12-27T03:02:57Z",
       "featureId": "DETAIL-07"
+    },
+    "SONG-ACTIONS-07": {
+      "id": "SONG-ACTIONS-07",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_cdw0v8_bqzwIgPvEaZQ2V5cd",
+      "runId": "run_6ca7065dacd00084",
+      "resources": [
+        "ui/au-ui-library/src/tracks/ui.rs"
+      ],
+      "claimedAt": "2026-12-27T03:04:51Z",
+      "updatedAt": "2026-12-27T03:04:51Z",
+      "featureId": "DETAIL-07"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T03:56:50Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "MOTION-EDITOR",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_d3de4380bf501ab0",
-      "resources": [
-        "ui/au-ui-home/src/editor/art.rs",
-        "ui/au-ui-home/src/editor/art/",
-        "ui/au-ui-home/src/editor/sheet/characters.rs",
-        "ui/au-ui-home/i18n/en/editor.ftl",
-        "ui/au-ui-kit/src/clip/mod.rs"
-      ]
-    },
     {
       "at": "2026-12-26T04:29:49Z",
       "type": "claim",
@@ -4575,6 +4574,18 @@
       "resources": [
         "ui/au-ui-kit/src/track_list/menu.rs",
         "ui/au-ui-kit/src/track_list/mod.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T03:04:51Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SONG-ACTIONS-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_6ca7065dacd00084",
+      "resources": [
+        "ui/au-ui-library/src/tracks/ui.rs"
       ]
     }
   ]
