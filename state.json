@@ -2555,18 +2555,29 @@
       "featureId": "PIPE-011",
       "releasedAt": "2026-12-27T07:58:56Z",
       "releaseReason": "Verified Android and web release builds on develop"
+    },
+    "PICK-10": {
+      "id": "PICK-10",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_l2rQy3Ia_ZAkvnxkD7sPyB5b",
+      "runId": "run_87ce8f041f5fc69d",
+      "resources": [
+        "ui/au-ui-kit/src/grid/selection.rs",
+        "ui/au-ui-kit/src/grid/state.rs",
+        "ui/au-ui-library/src/albums/list.rs",
+        "ui/au-ui-library/tests/library.rs",
+        "ui/au-ui-library/tests/albums.rs",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-27T08:59:33Z",
+      "updatedAt": "2026-12-27T08:59:33Z",
+      "featureId": "PLAYER-10"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T13:25:38Z",
-      "type": "release",
-      "kind": "task",
-      "id": "BULK-28",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 4fb1b5a"
-    },
     {
       "at": "2026-12-26T13:25:45Z",
       "type": "release",
@@ -4910,6 +4921,23 @@
       "environment": "ThunderBlaze",
       "runId": "run_daa94b782d3e77e9",
       "resources": []
+    },
+    {
+      "at": "2026-12-27T08:59:33Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PICK-10",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_87ce8f041f5fc69d",
+      "resources": [
+        "ui/au-ui-kit/src/grid/selection.rs",
+        "ui/au-ui-kit/src/grid/state.rs",
+        "ui/au-ui-library/src/albums/list.rs",
+        "ui/au-ui-library/tests/library.rs",
+        "ui/au-ui-library/tests/albums.rs",
+        "CHANGELOG.md"
+      ]
     }
   ]
 }
