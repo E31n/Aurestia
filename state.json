@@ -2265,24 +2265,24 @@
       "claimedAt": "2026-12-27T03:31:02Z",
       "updatedAt": "2026-12-27T03:31:02Z",
       "featureId": "LIBRARY-08"
+    },
+    "COMPACT-08": {
+      "id": "COMPACT-08",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_ZOt-Fng1pR4MTmQtfJr6Xjnc",
+      "runId": "run_4d8ed581b4c37ad1",
+      "resources": [
+        "ui/au-ui-library/src/albums/list.rs"
+      ],
+      "claimedAt": "2026-12-27T03:31:29Z",
+      "updatedAt": "2026-12-27T03:31:29Z",
+      "featureId": "LIBRARY-08"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T09:29:59Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "CONTINUITY-FIX-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_d236e5acf201231d",
-      "resources": [
-        "crates/au-platform/src/discord/",
-        "crates/au-platform/tests/extras.rs",
-        "ui/au-ui-home/src/spine/",
-        "ui/au-ui-home/tests/living.rs"
-      ]
-    },
     {
       "at": "2026-12-26T09:40:22Z",
       "type": "release",
@@ -4625,6 +4625,18 @@
         "ui/au-ui-library/src/mixes/",
         "ui/au-ui-library/tests/",
         "ui/au-ui-library/i18n/en/"
+      ]
+    },
+    {
+      "at": "2026-12-27T03:31:29Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "COMPACT-08",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4d8ed581b4c37ad1",
+      "resources": [
+        "ui/au-ui-library/src/albums/list.rs"
       ]
     }
   ]
