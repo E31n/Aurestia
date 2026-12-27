@@ -2720,37 +2720,26 @@
       "updatedAt": "2026-12-27T22:15:13Z",
       "featureId": "PLAYER-97A28B",
       "registryRevision": 9
+    },
+    "SETTINGS-97A28B": {
+      "id": "SETTINGS-97A28B",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_VKb68T_q0HC5i1NNh0CfGnjM",
+      "runId": "run_78c5a5c791b36c8b",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-kit/src/controls/choices.rs"
+      ],
+      "claimedAt": "2026-12-27T22:27:47Z",
+      "updatedAt": "2026-12-27T22:27:47Z",
+      "featureId": "PLAYER-97A28B",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:02:38Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "CONTENT-30",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_b2cbc811ed9a39c7",
-      "resources": [
-        "Cargo.lock",
-        "apps/desktop/Cargo.toml",
-        "apps/desktop/src/window.rs",
-        "crates/au-engine/src/compose/desktop.rs",
-        "crates/au-engine/src/compose/desktop/",
-        "crates/au-engine/src/compose/readings.rs",
-        "crates/au-engine/Cargo.toml",
-        "ui/au-ui-kit/src/lib.rs",
-        "ui/au-ui-kit/src/optional.rs",
-        "ui/au-ui-kit/i18n/en/kit.ftl",
-        "ui/au-ui-home/src/customise/",
-        "ui/au-ui-home/src/spine/library.rs",
-        "ui/au-ui-shell/src/settings/",
-        "ui/au-ui-shell/i18n/en/settings.ftl",
-        "tools/README.md",
-        "tools/optional_packs.py",
-        "tools/tests/test_optional_packs.py"
-      ]
-    },
     {
       "at": "2026-12-26T19:03:01Z",
       "type": "claim",
@@ -5113,6 +5102,19 @@
         "ui/au-ui-library/src/playlists/",
         "crates/au-engine/src/handlers/playlists/",
         "crates/au-store/src/playlists/"
+      ]
+    },
+    {
+      "at": "2026-12-27T22:27:47Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SETTINGS-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_78c5a5c791b36c8b",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-kit/src/controls/choices.rs"
       ]
     }
   ]
