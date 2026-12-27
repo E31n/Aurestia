@@ -182,6 +182,58 @@ fn all_lobbies_are_there(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn gallery_uses_widget_icons_for_skin_emblems_and_picture_overrides(cx: &mut TestAppContext) {
+    let mut doc = calm_doc(
+        "active",
+        "Active",
+        json!([
+            { "id": "mix", "widget": "mixes", "rect": [12, 16, 34, 24] },
+            { "id": "fav", "widget": "favourites", "rect": [50, 16, 34, 24],
+              "config": { "aurestia.emblem": "@picture" } },
+            { "id": "custom", "widget": "custom", "rect": [88, 16, 34, 24] }
+        ]),
+    );
+    doc.skin.id = "aurestia.samizdat".into();
+    let mut home = fixture(doc);
+    home.pictures.insert(
+        "fav".into(),
+        ArtState::Ready {
+            path: String::new(),
+            width: 32,
+            height: 32,
+            moving: false,
+            page: None,
+        },
+    );
+    let mut other = preview_for(PresetId(2));
+    other.doc.skin.id = "aurestia.radiograph".into();
+    home.presets = presets();
+    home.presets.truncate(2);
+    home.presets[0].skin = home.doc.skin.id.clone();
+    home.presets[1].builtin = true;
+    home.presets[1].skin = other.doc.skin.id.clone();
+    let fake = engine(home);
+    fake.answer(
+        Query::Lobby { preset: PresetId(2) },
+        QueryResult::Lobby(Box::new(other)),
+    );
+
+    let (_, view) = open(cx, fake);
+    paint(view);
+    for selector in [
+        "lobby-icon-stars-minimalistic",
+        "lobby-icon-heart",
+        "lobby-icon-widget",
+        "lobby-icon-library",
+        "lobby-icon-playlist",
+        "lobby-icon-radio",
+        "lobby-cover",
+    ] {
+        assert!(view.debug_bounds(selector).is_some(), "missing {selector}");
+    }
+}
+
+#[gpui_kit::test]
 fn own_copies_have_a_separate_row_and_actions_without_hover(cx: &mut TestAppContext) {
     let (_, view) = open(cx, sample(ThemeMode::Dark));
     let mine = bounds(view, "lobby-card-2");
