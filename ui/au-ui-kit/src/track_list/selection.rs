@@ -43,7 +43,9 @@ impl SelectionSnapshot {
             );
             let added = sorted.iter().copied().filter(|row| !self.contains(*row));
             // Shift can add many rows at once. Visit them towards the new lead.
-            if lead.is_some_and(|lead| self.rows.last().is_some_and(|old| lead < *old)) {
+            // Ctrl navigation can move the cursor independently of the last pick.
+            // A descending range ends at its lowest row, even across existing picks.
+            if lead.is_some_and(|lead| added.clone().next().is_some_and(|first| lead <= first)) {
                 rows.extend(added.rev());
             } else {
                 rows.extend(added);

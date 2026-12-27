@@ -453,6 +453,23 @@ fn keyboard_selection_distinguishes_a_reverse_range_from_select_all(cx: &mut Tes
 }
 
 #[gpui_kit::test]
+fn range_order_starts_at_the_keyboard_cursor_after_a_jump(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 10, TrackFilter::All);
+    let (_, cx) = open_tracks(cx, engine.clone());
+    click_row(cx, 9, Modifiers::default());
+    key(cx, "ctrl-home ctrl-shift-down enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(10), TrackId(1), TrackId(2)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+}
+
+#[gpui_kit::test]
 fn keyboard_picks_keep_their_positions_across_pages(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     prepare_pages(&engine, 1000, TrackFilter::All);
