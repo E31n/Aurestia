@@ -72,7 +72,7 @@ pub(super) struct Setup {
     pub(super) gain: u16,
     #[serde(default)]
     pub(super) look: SpectrumLook,
-    /// Rotate the ring and burst rays slowly while playing.
+    /// Kept in the existing per-style format for older installations.
     #[serde(default, skip_serializing_if = "is_false")]
     pub(super) rotate: bool,
     /// Gap between album art and ring/burst bars: 0 (snug) to 100 (wide).
@@ -113,8 +113,27 @@ impl Prefs {
         !self.setups.contains_key(style.name())
     }
 
-    /// `None`: as it was in the beginning.
+    /// Ring, Spokes and Halo share the same switch. Burst keeps its own setting.
+    fn rotation(&mut self, rotate: bool) {
+        for style in [Kind::Ring, Kind::Spokes, Kind::Halo] {
+            let mut setup = self.setup(style);
+            setup.rotate = rotate;
+            self.store(style, Some(setup));
+        }
+    }
+
+    /// Resetting a radial style also resets its shared switch.
     pub(super) fn set_up(&mut self, style: Kind, setup: Option<Setup>) {
+        if matches!(style, Kind::Ring | Kind::Spokes | Kind::Halo) {
+            let rotate = setup.as_ref().is_some_and(|s| s.rotate);
+            if self.setup(style).rotate != rotate {
+                self.rotation(rotate);
+            }
+        }
+        self.store(style, setup);
+    }
+
+    fn store(&mut self, style: Kind, setup: Option<Setup>) {
         match setup.filter(|setup| *setup != self.usual()) {
             Some(setup) => self.setups.insert(style.name().to_owned(), setup),
             None => self.setups.remove(style.name()),
@@ -146,6 +165,14 @@ pub(super) fn load(ui: &UiCx, route_style: Option<&str>) -> (Kind, Prefs) {
         .ui::<Prefs>(KEY)
         .unwrap_or_default();
     let saved_style = Kind::named(&prefs.style).unwrap_or_default();
+    // Migrate per-style preferences using the saved view as the tie breaker.
+    let radial = [Kind::Ring, Kind::Spokes, Kind::Halo];
+    let chosen = if radial.contains(&saved_style) && !prefs.is_usual(saved_style) {
+        prefs.setup(saved_style).rotate
+    } else {
+        radial.into_iter().any(|kind| prefs.setup(kind).rotate)
+    };
+    prefs.rotation(chosen);
     let style = route_style.and_then(Kind::named).unwrap_or(saved_style);
     prefs.style = style.name().to_owned();
     (style, prefs)
@@ -157,5 +184,26 @@ pub(super) fn save(engine: &dyn EngineApi, prefs: &Prefs) {
             key: SettingKey::Ui(KEY.into()),
             value,
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn one_rotation_choice_keeps_individual_style_settings() {
+        let mut prefs = Prefs::default();
+        let mut spokes = prefs.setup(Kind::Spokes);
+        assert!(!spokes.rotate);
+        spokes.gain = 140;
+        prefs.set_up(Kind::Spokes, Some(spokes));
+        let mut ring = prefs.setup(Kind::Ring);
+        ring.rotate = true;
+        prefs.set_up(Kind::Ring, Some(ring));
+        assert!(prefs.setup(Kind::Halo).rotate && prefs.setup(Kind::Spokes).rotate);
+        assert!(!prefs.setup(Kind::Burst).rotate);
+        prefs.set_up(Kind::Halo, None);
+        assert!(!prefs.setup(Kind::Ring).rotate);
+        assert_eq!(prefs.setup(Kind::Spokes).gain, 140);
     }
 }

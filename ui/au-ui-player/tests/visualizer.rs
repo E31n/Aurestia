@@ -580,3 +580,19 @@ fn blurred_background_option_persists_and_survives_reset(cx: &mut TestAppContext
     assert!(shown(view, "visualizer-backdrop"));
     assert!(legacy.intents().is_empty());
 }
+
+#[gpui_kit::test]
+fn visualizer_reserves_only_the_rows_on_the_active_line(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, Some("ring"), FakeEngine::new());
+    engine.set_playback(sample_playback());
+    let mut lyrics = sample_lyrics(SyncLevel::Line);
+    engine.set_lyrics(lyrics.clone());
+    draw(view);
+    let height =
+        |view: &mut VisualTestContext| view.update(|window, _| window.find("visualizer-lyric").bounds().size.height);
+    let translated = height(view);
+    Arc::make_mut(lyrics.doc.as_mut().unwrap()).lines[0].translation = None;
+    engine.set_lyrics(lyrics);
+    draw(view);
+    assert!(height(view) < translated);
+}

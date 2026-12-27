@@ -18,11 +18,12 @@ const SECONDARY_SCALE: f32 = 0.62;
 const SECONDARY_LINE_HEIGHT: f32 = 1.15;
 const GAP: f32 = 4.0;
 
-pub(super) fn element(line: &LyricLine, now: Cursor, look: &SungLook) -> AnyElement {
+pub(super) fn element(line: &LyricLine, now: Cursor, look: &SungLook, longest: Option<f32>) -> AnyElement {
     SungLine {
         line: line.clone(),
         now,
         look: *look,
+        longest,
     }
     .into_any_element()
 }
@@ -31,6 +32,30 @@ struct SungLine {
     line: LyricLine,
     now: Cursor,
     look: SungLook,
+    longest: Option<f32>,
+}
+
+fn fitted(mut look: SungLook, longest: Option<f32>, available: Option<Pixels>) -> SungLook {
+    if let (Some(em), Some(width)) = (longest, available) {
+        let max = look.size.as_f32();
+        look.size = px((width.as_f32() / em.max(1.0)).clamp(14.0_f32.min(max), max));
+    }
+    look
+}
+
+/// Measure with the actual lyric font. The result scales with the available
+/// width in layout, including when the side panel opens or the window resizes.
+pub fn longest_line_em(lines: &[LyricLine], window: &Window) -> f32 {
+    let font = lyric_font();
+    lines
+        .iter()
+        .map(|line| {
+            shape(window, &line.text, px(24.0), &font, Hsla::default())
+                .width()
+                .as_f32()
+                / 24.0
+        })
+        .fold(1.0, f32::max)
 }
 
 impl Element for SungLine {
@@ -55,6 +80,7 @@ impl Element for SungLine {
         let line = self.line.clone();
         let now = self.now;
         let look = self.look;
+        let longest = self.longest;
         let style = Style {
             size: Size {
                 width: relative(1.0).into(),
@@ -70,7 +96,7 @@ impl Element for SungLine {
             let built = build(
                 &line,
                 now,
-                &look,
+                &fitted(look, longest, wrap),
                 wrap.map(|width| width.as_f32()),
                 !crate::motion::Category::Lyrics.enabled(cx),
                 window,
@@ -93,7 +119,7 @@ impl Element for SungLine {
         Some(build(
             &self.line,
             self.now,
-            &self.look,
+            &fitted(self.look, self.longest, Some(bounds.size.width)),
             Some(bounds.size.width.as_f32()),
             !crate::motion::Category::Lyrics.enabled(cx),
             window,

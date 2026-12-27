@@ -2,7 +2,7 @@
 
 use au_contracts::lyrics::SyncLevel;
 use au_lyrics::timing::Timing;
-use au_ui_kit::sung_line::{SungLook, sung_line};
+use au_ui_kit::sung_line::{SungLook, fitted_line, longest_line_em};
 use au_ui_kit::{Tokens, UiCx};
 use gpui_kit::{
     AnyElement, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, Styled as _,
@@ -121,9 +121,21 @@ pub(super) fn has_synced_lyrics(ui: &UiCx) -> bool {
     lyrics.track == playback.track.as_ref().map(|t| t.id)
 }
 
+#[derive(Default)]
+pub(super) struct LyricWidth {
+    doc: std::sync::Weak<au_contracts::lyrics::LyricsDoc>,
+    em: f32,
+}
+
 /// Active synced lyric line centred above the control pill, with reading or translation if present.
 /// Returns `None` when there are no synced lyrics or no active line at the current position.
-pub(super) fn lyric(ui: &UiCx, full: bool, clearance: f32, tokens: &Tokens) -> Option<AnyElement> {
+pub(super) fn lyric(
+    ui: &UiCx,
+    full: bool,
+    tokens: &Tokens,
+    metrics: &mut LyricWidth,
+    window: &gpui_kit::Window,
+) -> Option<AnyElement> {
     let slices = ui.engine.slices();
     let lyrics = slices.lyrics.borrow();
     let doc = lyrics.doc.as_ref()?;
@@ -140,12 +152,18 @@ pub(super) fn lyric(ui: &UiCx, full: bool, clearance: f32, tokens: &Tokens) -> O
     if line.end_ms > line.start_ms && i64::from(at) + i64::from(lyrics.offset_ms) >= i64::from(line.end_ms) {
         return None;
     }
+    let weak = std::sync::Arc::downgrade(doc);
+    if !metrics.doc.ptr_eq(&weak) {
+        metrics.doc = weak;
+        metrics.em = longest_line_em(&doc.lines, window);
+    }
     let look = SungLook {
         size: px(if full { 24.0 } else { 20.0 }),
         active: tokens.lyric_active,
         idle: tokens.lyric_idle,
         reading: true,
-        romanized: lyrics.layers.romanized || (line.translation.is_none() && line.romanized.is_some()),
+        romanized: lyrics.layers.romanized
+            || (line.translation.as_deref().is_none_or(|t| t.trim().is_empty()) && line.romanized.is_some()),
         translation: true,
         max_lines: Some(2),
     };
@@ -154,20 +172,19 @@ pub(super) fn lyric(ui: &UiCx, full: bool, clearance: f32, tokens: &Tokens) -> O
         div()
             .id("visualizer-lyric")
             .test_support()
-            .absolute()
-            .bottom(px(80.0 + clearance))
-            .left(px(28.0))
-            .right(px(28.0))
+            .w_full()
+            .flex_shrink_0()
+            .px(px(28.0))
             .flex()
             .justify_center()
             .child(
                 div()
-                    .max_w(px(760.0))
+                    .w_full()
                     .flex()
                     .flex_col()
                     .items_center()
                     .text_center()
-                    .child(sung_line(line, now, &look)),
+                    .child(fitted_line(line, now, &look, metrics.em)),
             )
             .into_any_element(),
     )

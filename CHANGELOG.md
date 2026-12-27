@@ -15,6 +15,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Ring, Spokes and Halo share a Rotation switch, off by default. Visualizers leave room for the current lyric line and its visible readings and translation.
 - Use the same approved local configuration for coordination, development and review. Remote execution remains disabled.
 - Maintainers can deploy the documentation site to GitHub Pages manually. The test, web and configuration workflows skip unrelated directories.
 - The visualizer keeps song details at the top left in windowed and fullscreen views. Choose a blurred cover or plain background and enjoy smoother waveforms and curves.

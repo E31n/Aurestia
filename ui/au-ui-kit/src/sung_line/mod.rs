@@ -39,5 +39,12 @@ pub struct SungLook {
 /// A page that draws every line clears the cursor for the lines that are not current, so
 /// each line is drawn in its own state. A line without words lights up as a whole.
 pub fn sung_line(line: &LyricLine, now: Cursor, look: &SungLook) -> AnyElement {
-    draw::element(line, now, look)
+    draw::element(line, now, look, None)
+}
+
+pub use draw::longest_line_em;
+
+/// Scale to the longest line of the song using the actual layout width.
+pub fn fitted_line(line: &LyricLine, now: Cursor, look: &SungLook, longest_em: f32) -> AnyElement {
+    draw::element(line, now, look, Some(longest_em))
 }

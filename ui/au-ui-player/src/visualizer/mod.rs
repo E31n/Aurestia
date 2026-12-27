@@ -76,6 +76,7 @@ struct Visualizer {
     hidden: bool,
     timeout: Option<Task<()>>,
     lyric_tick: Option<Task<()>>,
+    lyric_width: overlay::LyricWidth,
     _playback: Task<()>,
     _lyrics: Task<()>,
     _keys: Subscription,
@@ -195,6 +196,7 @@ impl Visualizer {
             hidden: false,
             timeout: None,
             lyric_tick: None,
+            lyric_width: Default::default(),
             _playback: playback_task,
             _lyrics: lyrics_task,
             _keys: keys,
@@ -361,12 +363,16 @@ impl Render for Visualizer {
             );
         }
 
-        // The lyric line keeps its place between two lines too, so that the picture does not jump.
         // The toolbar's two groups occupy separate rows on phone-sized windows.
         let wrapped = window.viewport_size().width < px(404.0);
         let clearance = if wrapped { 42.0 } else { 0.0 };
-        let bottom = if self.prefs.lyrics && overlay::has_synced_lyrics(&self.ui) {
-            if full { 184.0 } else { 168.0 }
+        let lyric = if self.prefs.lyrics {
+            overlay::lyric(&self.ui, full, &tokens, &mut self.lyric_width, window)
+        } else {
+            None
+        };
+        let bottom = if lyric.is_some() {
+            88.0
         } else if full {
             16.0
         } else {
@@ -391,11 +397,25 @@ impl Render for Visualizer {
                 setup.art_gap,
             ));
         }
+        let info = if self.prefs.info {
+            overlay::info(&self.ui, &tokens, narrow)
+        } else {
+            None
+        };
+        if info.is_some() {
+            stage = stage.child(overlay::top_scrim(&tokens));
+        }
+        if lyric.is_some() {
+            stage = stage.child(overlay::bottom_scrim(&tokens));
+        }
+        // Only the current line's measured rows take space from the picture.
+        // Its column spans the whole stage, including both sides of a ring.
         stage = stage.child(
             div()
                 .absolute()
                 .inset_0()
-                .px(px(24.0))
+                .flex()
+                .flex_col()
                 .pt(px(if narrow && self.prefs.info {
                     88.0
                 } else if self.prefs.info {
@@ -406,30 +426,11 @@ impl Render for Visualizer {
                     70.0
                 }))
                 .pb(px(bottom + clearance))
-                .child(picture),
+                .child(div().w_full().flex_1().min_h_0().px(px(24.0)).child(picture))
+                .children(lyric),
         );
-
-        let info = if self.prefs.info {
-            overlay::info(&self.ui, &tokens, narrow)
-        } else {
-            None
-        };
-        let lyric = if self.prefs.lyrics {
-            overlay::lyric(&self.ui, full, clearance, &tokens)
-        } else {
-            None
-        };
-        if info.is_some() {
-            stage = stage.child(overlay::top_scrim(&tokens));
-        }
-        if lyric.is_some() {
-            stage = stage.child(overlay::bottom_scrim(&tokens));
-        }
         if let Some(info) = info {
             stage = stage.child(info);
-        }
-        if let Some(lyric) = lyric {
-            stage = stage.child(lyric);
         }
 
         if self.ui.engine.slices().playback.borrow().track.is_none() {
