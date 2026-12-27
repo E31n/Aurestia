@@ -2772,18 +2772,25 @@
       "updatedAt": "2026-12-27T22:38:35Z",
       "featureId": "PLAYER-97A28B",
       "registryRevision": 9
+    },
+    "TITLE-97A28B": {
+      "id": "TITLE-97A28B",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_TxKkNCjO0KLQa7qEEbS0hL2t",
+      "runId": "run_bfc7a6542fceef49",
+      "resources": [
+        "ui/au-ui-shell/src/window/title_bar.rs"
+      ],
+      "claimedAt": "2026-12-27T22:39:29Z",
+      "updatedAt": "2026-12-27T22:39:29Z",
+      "featureId": "PLAYER-97A28B",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:34:20Z",
-      "type": "release",
-      "kind": "task",
-      "id": "CONTENT-30",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop"
-    },
     {
       "at": "2026-12-26T19:34:27Z",
       "type": "release",
@@ -5153,6 +5160,18 @@
       "resources": [
         "ui/au-ui-player/src/visualizer/",
         "ui/au-ui-kit/src/visualizer/"
+      ]
+    },
+    {
+      "at": "2026-12-27T22:39:29Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "TITLE-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_bfc7a6542fceef49",
+      "resources": [
+        "ui/au-ui-shell/src/window/title_bar.rs"
       ]
     }
   ]
