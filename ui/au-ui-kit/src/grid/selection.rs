@@ -33,6 +33,19 @@ impl CoverSelection {
         self.picked.contains(&index)
     }
 
+    /// Animate only the surface behind visible cards. Artwork and hit targets stay fixed.
+    pub fn highlight(&self, index: usize, window: &mut Window, cx: &mut App) -> f32 {
+        let id = gpui_kit::ElementId::from(("cover-selection", index));
+        let amount = crate::motion::spring(
+            (id, "highlight"),
+            self.contains(index),
+            crate::motion::Preset::Snappy,
+            window,
+            cx,
+        );
+        0.36 * amount.0.clamp(0., 1.)
+    }
+
     pub fn indices(&self) -> &[usize] {
         &self.ordered
     }

@@ -432,6 +432,7 @@ impl Render for GridState {
                                     cover, title, second, ..
                                 } = item;
                                 let selected = grid.selection.contains(index);
+                                let highlight = grid.selection.highlight(index, window, cx);
                                 let cursor = grid.selection.cursor() == Some(index);
                                 let side = (tile - 16.).max(1.);
                                 let label = format!("{title} — {second}");
@@ -502,7 +503,7 @@ impl Render for GridState {
                                     .relative()
                                     .rounded(px(12.))
                                     .cursor_pointer()
-                                    .when(selected, |this| this.bg(tokens.accent.opacity(0.36)))
+                                    .when(highlight > 0., |this| this.bg(tokens.accent.opacity(highlight)))
                                     .when(!selected, |this| {
                                         this.hover(move |style| style.bg(tokens.hover))
                                             .active(move |style| style.bg(tokens.press))

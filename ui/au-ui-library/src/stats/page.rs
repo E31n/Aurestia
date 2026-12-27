@@ -104,10 +104,10 @@ impl StatsView {
         let mut row = tab_strip("stats-ranges", t!("discover.stats-range-label"), &tokens);
         for range in RANGES {
             let on = range == self.range;
-            row = row.child(
-                tab_button(range_button_id(range), range_label(range), on, &tokens)
-                    .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.set_range(range, cx))),
-            );
+            let id = range_button_id(range);
+            let button = tab_button(id, range_label(range), on, &tokens)
+                .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.set_range(range, cx)));
+            row = row.child(au_ui_kit::controls::navigation_button(id, button, on, &tokens));
         }
         div().max_w_full().child(row).into_any_element()
     }
@@ -165,7 +165,7 @@ impl StatsView {
             .size_full()
             .child(content)
             .with_animation(
-                range_button_id(self.range),
+                ("stats-report", self.range as usize),
                 Animation::new(std::time::Duration::from_millis(160)),
                 |panel, t| panel.opacity(1. - 0.6 * (1. - t).powi(3)),
             )

@@ -429,6 +429,7 @@ impl Render for AlbumList {
                             let duration = (album.duration_ms > 0).then(|| format_duration_ms(album.duration_ms));
                             let cover_id = album.cover;
                             let selected = list.selection.contains(index);
+                            let highlight = list.selection.highlight(index, window, cx);
                             let menu = list.selection.menu(
                                 &list.ui,
                                 list.revision,
@@ -490,7 +491,7 @@ impl Render for AlbumList {
                                 .items_center()
                                 .rounded(px(8.0))
                                 .cursor_pointer()
-                                .when(selected, |this| this.bg(tokens.accent.opacity(0.36)))
+                                .when(highlight > 0., |this| this.bg(tokens.accent.opacity(highlight)))
                                 .when(!selected, |this| this.hover(|style| style.bg(tokens.surface)))
                                 .when(!selected && list.selection.cursor() == Some(index), |this| {
                                     this.bg(tokens.hover)

@@ -177,6 +177,7 @@ impl PlaylistsView {
         let click_route = route.clone();
         let key_route = route;
         let selected = self.selection.contains(index);
+        let highlight = self.selection.highlight(index, window, cx);
         let side = (size - 16.).max(1.);
         let mut row = div()
             .id(element_id)
@@ -194,7 +195,7 @@ impl PlaylistsView {
             .p(px(8.))
             .rounded(px(12.))
             .aria_selected(selected)
-            .when(selected, |row| row.bg(tokens.accent.opacity(0.36)))
+            .when(highlight > 0., |row| row.bg(tokens.accent.opacity(highlight)))
             .when(!selected, |row| row.hover(|style| style.bg(tokens.hover)))
             .on_click(move |_: &ClickEvent, window, cx| {
                 window.focus(&click_focus, cx);

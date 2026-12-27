@@ -75,6 +75,7 @@ pub(crate) fn discover_tabs(active: DiscoverTab, ui: &UiCx, tokens: &Tokens) -> 
         let label = tab.label();
         let item =
             tab_button(tab.button_id(), label, selected, tokens).on_click(move |_, _, cx| nav.go(route.clone(), cx));
+        let item = au_ui_kit::controls::navigation_button(tab.button_id(), item, selected, tokens);
         row = row.child(div().id(tab.id()).test_support().flex().child(item));
     }
     row.into_any_element()
@@ -108,7 +109,7 @@ pub(crate) fn tab_button(
         .aria_selected(selected)
         .accessibility_label(label);
     if selected {
-        item.bg(tokens.accent_soft).text_color(tokens.accent_soft_ink)
+        item.text_color(tokens.accent_soft_ink)
     } else {
         item.text_color(tokens.ink_muted)
     }
