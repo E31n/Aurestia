@@ -2952,18 +2952,26 @@
       "updatedAt": "2026-12-27T23:36:09Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "ROWS-97A-2": {
+      "id": "ROWS-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_i_jEjKa-BiAipusmr1-ELKlc",
+      "runId": "run_af30512657eace67",
+      "resources": [
+        "ui/au-ui-player/src/queue/",
+        "ui/au-ui-player/i18n/en/queue.ftl"
+      ],
+      "claimedAt": "2026-12-27T23:36:15Z",
+      "updatedAt": "2026-12-27T23:36:15Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:26:34Z",
-      "type": "release",
-      "kind": "task",
-      "id": "DIST-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Release batch merged and tagged"
-    },
     {
       "at": "2026-12-26T20:26:41Z",
       "type": "release",
@@ -5367,6 +5375,19 @@
         "ui/au-ui-kit/src/controls/seek_bar.rs",
         "ui/au-ui-shell/src/mini/bar.rs",
         "ui/au-ui-player/src/now_playing/"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:36:15Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ROWS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_af30512657eace67",
+      "resources": [
+        "ui/au-ui-player/src/queue/",
+        "ui/au-ui-player/i18n/en/queue.ftl"
       ]
     }
   ]
