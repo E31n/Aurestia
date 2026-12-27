@@ -2296,18 +2296,30 @@
       "featureId": "LIBRARY-08",
       "releasedAt": "2026-12-27T03:58:44Z",
       "releaseReason": "Completed selection, statistics and animations"
+    },
+    "MOTION-09": {
+      "id": "MOTION-09",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_WMZlBgpKYKHfqFjQaqRrJB4W",
+      "runId": "run_fde3bd0baf67a23f",
+      "resources": [
+        "ui/au-ui-shell/",
+        "ui/au-ui-kit/src/controls/",
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-kit/src/motion.rs",
+        "ui/au-ui-kit/src/lib.rs",
+        "ui/au-ui-kit/tests/kit.rs",
+        "ui/au-ui-player/src/"
+      ],
+      "claimedAt": "2026-12-27T04:13:22Z",
+      "updatedAt": "2026-12-27T04:13:22Z",
+      "featureId": "TABLES-09"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T09:59:55Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "LISTENING-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 588af03"
-    },
     {
       "at": "2026-12-26T10:17:10Z",
       "type": "claim",
@@ -4650,6 +4662,24 @@
       "environment": "ThunderBlaze",
       "runId": "run_2b492c957de449fc",
       "resources": []
+    },
+    {
+      "at": "2026-12-27T04:13:22Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "MOTION-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_fde3bd0baf67a23f",
+      "resources": [
+        "ui/au-ui-shell/",
+        "ui/au-ui-kit/src/controls/",
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-kit/src/motion.rs",
+        "ui/au-ui-kit/src/lib.rs",
+        "ui/au-ui-kit/tests/kit.rs",
+        "ui/au-ui-player/src/"
+      ]
     }
   ]
 }
