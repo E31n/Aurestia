@@ -169,7 +169,10 @@ impl Render for Splash {
             return div().into_any_element();
         }
         let theme = self.ui.engine.slices().theme.borrow().clone();
-        let still = theme.reduce_motion || cx.reduce_motion();
+        // The splash can paint before the shell has subscribed to saved preferences.
+        let still = theme.reduce_motion
+            || cx.reduce_motion()
+            || !au_ui_kit::motion::Category::Splash.preferred(&self.ui.engine.slices().settings.borrow());
         let now = self.ui.engine.mono_ms();
         let passed = now.saturating_sub(self.last_ms.replace(now).unwrap_or(now)) as f32 / 1000.0;
         let ready = self.pour.level >= 1.0 || self.pour.time >= PATIENCE || ready(&self.ui, window, cx);

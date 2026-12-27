@@ -246,7 +246,6 @@ impl BookmarksView {
             .gap_3()
             .items_center()
             .rounded(px(8.0))
-            .hover(|style| style.bg(tokens.hover))
             .active(|style| style.bg(tokens.press))
             .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
                 window.focus(&click_focus, cx);
@@ -270,6 +269,6 @@ impl BookmarksView {
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
             row = row.focus_ring_style(window, cx);
         }
-        row.into_any_element()
+        au_ui_kit::controls::hover_background(row, tokens.hover).into_any_element()
     }
 }

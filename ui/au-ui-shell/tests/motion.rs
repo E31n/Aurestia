@@ -3,12 +3,13 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use au_contracts::engine::{PlayStatus, PlaybackSlice, ThemeSlice};
+use au_contracts::engine::{PlayStatus, PlaybackSlice, SettingsSlice, ThemeSlice};
 use au_contracts::ids::TrackId;
 use au_contracts::model::{Track, TrackState, Trim};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
+use au_ui_kit::motion::Category;
 use au_ui_kit::testing::{DESKTOP, theme};
 use au_ui_kit::{Nav, Registry, UiCx, set_theme};
 use au_ui_shell::window::Shell;
@@ -141,6 +142,38 @@ fn visits_move_in_opposite_directions_and_stop(cx: &mut TestAppContext) {
     cx.update(|_, cx| nav.go(route(RouteKind::Search), cx));
     frame(cx, 0);
     assert_eq!(origin(cx, "motion-page"), rest, "peer destinations have no direction");
+}
+
+#[gpui_kit::test]
+fn navigation_can_stop_mid_visit_without_disabling_the_player(cx: &mut TestAppContext) {
+    let (nav, engine, cx) = open(cx);
+    let rest = origin(cx, "motion-page");
+    cx.update(|_, cx| nav.go(route(RouteKind::Album), cx));
+    frame(cx, 0);
+    assert!(origin(cx, "motion-page").x > rest.x);
+    engine.set_settings(SettingsSlice {
+        values: Arc::new([(Category::Navigation.key(), false.into())].into()),
+        logins: Vec::new(),
+    });
+    frame(cx, 40);
+    assert_eq!(origin(cx, "motion-page"), rest);
+    assert_eq!(frame(cx, 40), 0);
+    cx.update(|_, cx| {
+        assert!(!Category::Navigation.enabled(cx));
+        assert!(Category::Player.enabled(cx));
+        nav.back(cx);
+    });
+    frame(cx, 0);
+    assert_eq!(origin(cx, "motion-page"), rest);
+    engine.set_settings(SettingsSlice {
+        values: Arc::default(),
+        logins: Vec::new(),
+    });
+    frame(cx, 0);
+    assert_eq!(frame(cx, 40), 0, "no replay on reset");
+    cx.update(|_, cx| nav.go(route(RouteKind::Album), cx));
+    frame(cx, 0);
+    assert!(origin(cx, "motion-page").x > rest.x);
 }
 
 #[gpui_kit::test]

@@ -17,7 +17,8 @@ pub use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, Pop
 pub use gpui_kit::component::{Disableable, Selectable, Sizable};
 
 pub use self::buttons::{
-    Chip, IconSized, IconToggle, button, chip, icon, icon_button, icon_toggle, moving_icon, navigation_button,
+    Chip, IconSized, IconToggle, button, chip, hover_background, icon, icon_button, icon_toggle, moving_icon,
+    navigation_button,
 };
 pub use self::choices::{Segmented, segmented, switch, switch_only};
 pub use self::dropdown::{DropdownState, Entry, dropdown, dropdown_state, on_choose};

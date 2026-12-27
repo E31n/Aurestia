@@ -1,10 +1,155 @@
 //! How things move: springs only, and at once when the user wants less motion.
 
+use std::collections::BTreeSet;
 use std::f32::consts::TAU;
 use std::time::Duration;
 
+use au_contracts::engine::{SettingKey, SettingsSlice};
 use gpui_kit::base::motion::{self, Spring, TransitionId};
-use gpui_kit::{App, SpringAnimation, SpringConfig, SpringTarget, Window};
+use gpui_kit::component::{MotionTokens, Theme};
+use gpui_kit::{App, Global, SpringAnimation, SpringConfig, SpringTarget, Window};
+
+/// Independently saved effects. Keep the storage names stable across releases.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Category {
+    Hover,
+    Controls,
+    Dropdowns,
+    Menus,
+    Navigation,
+    Selection,
+    Stats,
+    Player,
+    Titles,
+    Waveform,
+    Loading,
+    Lyrics,
+    Visualizer,
+    Covers,
+    Theme,
+    Splash,
+}
+
+impl Category {
+    pub const ALL: [Self; 16] = [
+        Self::Hover,
+        Self::Controls,
+        Self::Dropdowns,
+        Self::Menus,
+        Self::Navigation,
+        Self::Selection,
+        Self::Stats,
+        Self::Player,
+        Self::Titles,
+        Self::Waveform,
+        Self::Loading,
+        Self::Lyrics,
+        Self::Visualizer,
+        Self::Covers,
+        Self::Theme,
+        Self::Splash,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Hover => "animations.hover",
+            Self::Controls => "animations.controls",
+            Self::Dropdowns => "animations.dropdowns",
+            Self::Menus => "animations.menus",
+            Self::Navigation => "animations.navigation",
+            Self::Selection => "animations.selection",
+            Self::Stats => "animations.stats",
+            Self::Player => "animations.player",
+            Self::Titles => "animations.titles",
+            Self::Waveform => "animations.waveform",
+            Self::Loading => "animations.loading",
+            Self::Lyrics => "animations.lyrics",
+            Self::Visualizer => "animations.visualizer",
+            Self::Covers => "animations.covers",
+            Self::Theme => "animations.theme",
+            Self::Splash => "animations.splash",
+        }
+    }
+
+    pub fn key(self) -> SettingKey {
+        SettingKey::Ui(self.name().into())
+    }
+
+    /// Before the shell starts, the splash reads its preference directly.
+    pub fn preferred(self, settings: &SettingsSlice) -> bool {
+        settings.ui::<bool>(self.name()) != Some(false)
+    }
+
+    pub fn from_key(key: &SettingKey) -> Option<Self> {
+        let SettingKey::Ui(name) = key else { return None };
+        Self::ALL.into_iter().find(|category| category.name() == name)
+    }
+
+    /// Saved choices survive the master switch and the system accessibility override.
+    pub fn enabled(self, cx: &App) -> bool {
+        !cx.reduce_motion()
+            && cx
+                .try_global::<Preferences>()
+                .is_none_or(|prefs| !prefs.disabled.contains(&self))
+    }
+
+    /// Keep sampling while disabled so a cancelled transition cannot replay on reset.
+    pub fn spring<T: SpringTarget>(
+        self,
+        id: impl Into<TransitionId>,
+        target: T,
+        preset: Preset,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> T::Output {
+        spring_with_travel(id, target, preset, self.enabled(cx), window, cx)
+    }
+}
+
+/// One snapshot shared by all windows. Only explicit false values turn off effects.
+#[derive(Default, PartialEq, Eq)]
+pub struct Preferences {
+    disabled: BTreeSet<Category>,
+}
+
+impl Global for Preferences {}
+
+impl From<&SettingsSlice> for Preferences {
+    fn from(settings: &SettingsSlice) -> Self {
+        Self {
+            disabled: Category::ALL
+                .into_iter()
+                .filter(|category| !category.preferred(settings))
+                .collect(),
+        }
+    }
+}
+
+impl Preferences {
+    pub fn apply(self, cx: &mut App) {
+        let previous = cx.try_global::<Self>();
+        if previous == Some(&self) {
+            return;
+        }
+        let controls = !self.disabled.contains(&Category::Controls);
+        let previous_controls = previous.is_none_or(|prefs| !prefs.disabled.contains(&Category::Controls));
+        let finish_blend = self.disabled.contains(&Category::Theme);
+        cx.set_global(self);
+        if controls != previous_controls {
+            // Switch supplies its own travel flag. A zero response also pins that thumb.
+            Theme::update(cx, |theme| {
+                let defaults = MotionTokens::default();
+                let instant = Spring::new(Duration::ZERO);
+                theme.motion.spring_move = if controls { defaults.spring_move } else { instant };
+                theme.motion.spring_control = if controls { defaults.spring_control } else { instant };
+            });
+        }
+        if finish_blend {
+            crate::theme::finish_blend(cx);
+        }
+        cx.refresh_windows();
+    }
+}
 
 /// The three springs of the app, by stiffness and damping.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

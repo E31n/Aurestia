@@ -6,6 +6,7 @@ use gpui_kit::{
     Styled as _, Subscription, TestSupportExt as _, Window, div,
 };
 
+use crate::motion::Category;
 use crate::t;
 use crate::theme::Tokens;
 
@@ -37,6 +38,11 @@ impl SearchableListItem for Entry {
 
     fn value(&self) -> &SharedString {
         &self.value
+    }
+
+    fn render(&self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let row = div().min_w_0().truncate().child(self.title());
+        super::overlays::reveal_choice(row, Category::Dropdowns, window, cx)
     }
 }
 

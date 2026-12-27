@@ -9,6 +9,7 @@ use au_ui_kit::backdrop::veil;
 use au_ui_kit::controls::{
     ButtonVariants as _, Disableable as _, IconSized as _, Sizable as _, button, empty_state, icon_button, skeleton,
 };
+use au_ui_kit::motion::Category;
 use au_ui_kit::sung_line::{SungLook, sung_line};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::{
@@ -41,7 +42,7 @@ impl Render for LyricsView {
         } else {
             f32::from(viewport.width)
         };
-        let reduce_motion = cx.reduce_motion() || !window.is_visible();
+        let reduce_motion = !Category::Lyrics.enabled(cx) || !window.is_visible();
         let now = self.ui.engine.mono_ms();
         let position = self.playhead.at(playback.as_ref(), now);
 
@@ -56,7 +57,11 @@ impl Render for LyricsView {
         let speed = f64::from(playback.dsp.speed);
         let wait_ms = if visible && playing && playback.duration_ms > 0 && slice.state == LyricsState::Ready {
             match (doc.as_deref(), self.timing.as_ref()) {
-                (Some(doc), Some(timing)) => frame_wait_ms(doc, timing, position, slice.offset_ms, cursor, speed),
+                (Some(doc), Some(timing)) => {
+                    // Instant word highlights only need the next timing boundary.
+                    let tick = if reduce_motion { Cursor::default() } else { cursor };
+                    frame_wait_ms(doc, timing, position, slice.offset_ms, tick, speed)
+                }
                 _ => None,
             }
         } else {

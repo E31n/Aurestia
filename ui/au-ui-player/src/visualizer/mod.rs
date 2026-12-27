@@ -14,6 +14,7 @@ use au_contracts::model::AudioFormat;
 use au_contracts::nav::RouteKind;
 use au_ui_kit::backdrop::{self, veil};
 use au_ui_kit::cover::cover;
+use au_ui_kit::motion::Category;
 use au_ui_kit::visualizer::{Kind, spectrum};
 use au_ui_kit::{Registry, Tokens, UiCx};
 use gpui_kit::component::WindowExt as _;
@@ -355,7 +356,9 @@ impl Render for Visualizer {
         let setup = self.prefs.setup(self.style);
         let hole = f32::from(setup.look.hole) / 100.0;
         let mut picture = div().relative().size_full().child(spectrum(
-            self.style.with(setup.look).rotate(setup.rotate && !cx.reduce_motion()),
+            self.style
+                .with(setup.look)
+                .rotate(setup.rotate && Category::Visualizer.enabled(cx)),
             setup.bars,
             f32::from(setup.gain) / 100.0,
             None,
@@ -463,7 +466,7 @@ impl Render for Visualizer {
 fn center_art(id: Option<CoverId>, hole: f32, art_gap: u16) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
-            let bass = if cx.reduce_motion() {
+            let bass = if !Category::Visualizer.enabled(cx) {
                 0.0
             } else {
                 au_ui_kit::visualizer::bass(cx)

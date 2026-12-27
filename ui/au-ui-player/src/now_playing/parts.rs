@@ -106,7 +106,7 @@ impl Page<'_> {
             .font_weight(FontWeight::BOLD)
             .line_height(relative(1.25))
             .text_color(self.tokens.ink);
-        if !overflows || self.reduce_motion || !self.animating {
+        if !overflows || !self.scroll_title {
             let base = if rtl { base.text_right() } else { base };
             return base
                 .child(
@@ -263,7 +263,7 @@ impl Page<'_> {
                 4.0,
                 2.0,
                 &self.tokens,
-                self.reduce_motion,
+                self.static_loading,
             )
         } else if duration == 0 {
             // Until there is a scale there is no meaningful position for a thumb.
@@ -379,7 +379,7 @@ impl Page<'_> {
                 play_size,
                 self.play_radius,
                 &self.tokens,
-                self.reduce_motion,
+                self.static_loading,
             )
         } else {
             let button = icon_button("now-playing-play", play_icon, play_label)

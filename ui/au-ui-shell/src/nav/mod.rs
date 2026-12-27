@@ -101,9 +101,14 @@ impl PageMotion {
 
     pub(crate) fn sample(&mut self, travel: bool, window: &mut Window, cx: &mut App) -> (f32, f32, f32) {
         let left = self.reveal.remaining("shell-page", Preset::Smooth, travel, window, cx);
-        // Keep the replacement readable even on the first frame, then finish
-        // the fade before the last few pixels settle.
-        (self.offset.0 * left, self.offset.1 * left, 1.0 - 0.55 * left * left)
+        // A peer visit is a pure dissolve. Keep more contrast during a slide
+        // so text stays readable and the last few pixels settle at full ink.
+        let opacity = if self.offset == (0.0, 0.0) {
+            1.0 - 0.42 * left
+        } else {
+            1.0 - 0.35 * left * left
+        };
+        (self.offset.0 * left, self.offset.1 * left, opacity)
     }
 }
 

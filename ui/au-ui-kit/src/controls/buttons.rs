@@ -1,14 +1,14 @@
 use std::rc::Rc;
 
-use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::{Icon, Sizable, Size};
 use gpui_kit::{
-    AnimationExt as _, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
+    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
+    Pixels, RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 
 use crate::icons::IconName;
-use crate::motion::{Preset, spring};
+use crate::motion::{Category, Preset, spring_with_travel};
 use crate::theme::{Tokens, mix};
 
 type OnPress = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -48,6 +48,47 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Butto
     Button::new(id).label(label)
 }
 
+fn hover_response(
+    id: ElementId,
+    window: &mut Window,
+    cx: &mut App,
+) -> (f32, impl Fn(&bool, &mut Window, &mut App) + use<>) {
+    let hovered = window.use_keyed_state(id.clone(), cx, |_, _| false);
+    let amount = Category::Hover
+        .spring((id, "hover"), *hovered.read(cx), Preset::Snappy, window, cx)
+        .0
+        .clamp(0.0, 1.0);
+    (amount, move |over: &bool, _: &mut Window, cx: &mut App| {
+        hovered.update(cx, |value, cx| {
+            if *value != *over {
+                *value = *over;
+                cx.notify();
+            }
+        });
+    })
+}
+
+/// Fade a row's hover background without changing its layout, focus or click target.
+pub fn hover_background(row: Stateful<Div>, color: Hsla) -> impl IntoElement {
+    HoverBackground { row, color }
+}
+
+#[derive(IntoElement)]
+struct HoverBackground {
+    row: Stateful<Div>,
+    color: Hsla,
+}
+
+impl RenderOnce for HoverBackground {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let Some(id) = gpui_kit::Element::id(&self.row) else {
+            return self.row;
+        };
+        let (amount, update) = hover_response(id, window, cx);
+        self.row.bg(self.color.opacity(amount)).on_hover(update)
+    }
+}
+
 /// Keep navigation's hit targets and selected semantics immediate while the highlight changes hands.
 pub fn navigation_button<I: Into<ElementId>>(
     id: I,
@@ -55,15 +96,41 @@ pub fn navigation_button<I: Into<ElementId>>(
     selected: bool,
     tokens: &Tokens,
 ) -> impl IntoElement + use<I> {
-    let accent = tokens.accent_soft;
-    let target = if selected { 1.0 } else { 0.0 };
-    button.with_spring(id, Preset::Snappy.toward(target), move |button, amount| {
-        if amount <= 0.0 && !selected {
-            button
-        } else {
-            button.bg(accent.opacity(amount))
-        }
-    })
+    NavigationButton {
+        id: id.into(),
+        button,
+        selected,
+        tokens: *tokens,
+    }
+}
+
+#[derive(IntoElement)]
+struct NavigationButton {
+    id: ElementId,
+    button: Button,
+    selected: bool,
+    tokens: Tokens,
+}
+
+impl RenderOnce for NavigationButton {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let (hover, update) = hover_response(self.id.clone(), window, cx);
+        let selected = Category::Navigation
+            .spring((self.id, "highlight"), self.selected, Preset::Snappy, window, cx)
+            .0
+            .clamp(0.0, 1.0);
+        let bg = mix(self.tokens.hover.opacity(hover), self.tokens.accent_soft, selected);
+        // A native ghost button would paint its full hover color over the first spring frame.
+        let style = ButtonCustomVariant::new(cx)
+            .foreground(if self.selected {
+                self.tokens.accent_soft_ink
+            } else {
+                self.tokens.ink_muted
+            })
+            .hover(bg)
+            .active(self.tokens.accent_soft);
+        self.button.custom(style).bg(bg).on_hover(update)
+    }
 }
 
 #[derive(IntoElement)]
@@ -86,12 +153,23 @@ pub fn moving_icon(id: impl Into<ElementId>, button: Button, size: Pixels, icon:
 
 impl RenderOnce for MovingIcon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        if cx.reduce_motion() {
-            return self.button.sized(self.size, self.icon).into_any_element();
-        }
-        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| 0.0_f32);
-        let target = *state.read(cx);
-        let emphasis = spring((self.id.clone(), "icon-size"), target, Preset::Snappy, window, cx);
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| (false, false));
+        let (over, pressed) = *state.read(cx);
+        let respond = |event: bool, category: Category, channel: &'static str, window: &mut Window, cx: &mut App| {
+            let travel = category.enabled(cx);
+            spring_with_travel(
+                (self.id.clone(), channel),
+                event && travel,
+                Preset::Snappy,
+                travel,
+                window,
+                cx,
+            )
+            .0
+        };
+        let hover_size = respond(over, Category::Hover, "icon-hover", window, cx);
+        let press_size = respond(pressed, Category::Controls, "icon-press", window, cx);
+        let scale = 1.0 + 0.08 * hover_size - 0.16 * press_size;
         let set = move |value, cx: &mut App| {
             if *state.read(cx) != value {
                 state.update(cx, |current, cx| {
@@ -108,12 +186,11 @@ impl RenderOnce for MovingIcon {
             .id(self.id)
             .size(self.size)
             .flex_shrink_0()
-            .child(self.button.sized(self.size, self.icon * (1.0 + 0.07 * emphasis)))
-            .on_hover(move |over, _, cx| hover(if *over { 1.0 } else { 0.0 }, cx))
-            .on_mouse_down(MouseButton::Left, move |_, _, cx| down(-1.5, cx))
-            .on_mouse_up(MouseButton::Left, move |_, _, cx| up(1.0, cx))
-            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| set(0.0, cx))
-            .into_any_element()
+            .child(self.button.sized(self.size, self.icon * scale))
+            .on_hover(move |over, _, cx| hover((*over, false), cx))
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| down((true, true), cx))
+            .on_mouse_up(MouseButton::Left, move |_, _, cx| up((true, false), cx))
+            .on_mouse_up_out(MouseButton::Left, move |_, _, cx| set((false, false), cx))
     }
 }
 
@@ -161,7 +238,8 @@ impl IconToggle {
 
 impl RenderOnce for IconToggle {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let amount = spring((self.id.clone(), "toggle"), self.on, Preset::Snappy, window, cx)
+        let amount = Category::Controls
+            .spring((self.id.clone(), "toggle"), self.on, Preset::Snappy, window, cx)
             .0
             .clamp(0.0, 1.0);
         let tokens = Tokens::get(cx);
@@ -210,7 +288,8 @@ impl Chip {
 
 impl RenderOnce for Chip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let amount = spring((self.id.clone(), "chip"), self.on, Preset::Snappy, window, cx)
+        let amount = Category::Controls
+            .spring((self.id.clone(), "chip"), self.on, Preset::Snappy, window, cx)
             .0
             .clamp(0.0, 1.0);
         let tokens = Tokens::get(cx);

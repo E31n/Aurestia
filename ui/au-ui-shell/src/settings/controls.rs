@@ -5,6 +5,7 @@ use au_ui_kit::controls::{
     Disableable as _, DropdownState, Entry, Sizable as _, SliderEvent, SliderState, dropdown, dropdown_state, field,
     on_choose, slider, switch_only,
 };
+use au_ui_kit::motion::Category;
 use au_ui_kit::{Tokens, UiCx, follow_when, strings, t};
 use gpui_kit::base::A11yDisabledExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -79,6 +80,7 @@ impl KeyControl {
             };
             let mut subs = Vec::new();
             let kind = match &key {
+                key if Category::from_key(key).is_some() => Kind::Bool,
                 SettingKey::PlaybackAutoplay
                 | SettingKey::PlaybackAutomix
                 | SettingKey::DownloadsMetered
@@ -269,21 +271,22 @@ impl KeyControl {
     fn bool_control(&self, current: &Value, label: &SharedString, blocked: bool) -> AnyElement {
         // The stored preference is negative. Enabling animations releases the override
         // and lets the system decide, just like resetting this row.
-        let animations = self.key == SettingKey::ThemeReduceMotion;
-        let stored = current.as_bool().unwrap_or(false);
-        let on = if animations { !stored } else { stored };
+        let master = self.key == SettingKey::ThemeReduceMotion;
+        let category = Category::from_key(&self.key).is_some();
+        let stored = current.as_bool().unwrap_or(category);
+        let on = if master { !stored } else { stored };
         let engine = self.ui.engine.clone();
         let key = self.key.clone();
         switch_only(format!("switch-{}", self.key), label.clone(), on)
             .disabled(blocked)
             .on_change(move |next: &bool, _, _| {
                 let key = key.clone();
-                engine.dispatch(Intent::Settings(if animations && *next {
+                engine.dispatch(Intent::Settings(if (master || category) && *next {
                     SettingsIntent::Reset { key }
                 } else {
                     SettingsIntent::Set {
                         key,
-                        value: Value::Bool(if animations { !*next } else { *next }),
+                        value: Value::Bool(if master { !*next } else { *next }),
                     }
                 }));
             })

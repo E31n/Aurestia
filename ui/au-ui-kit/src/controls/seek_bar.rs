@@ -13,6 +13,7 @@ use gpui_kit::{
 };
 
 use super::{SliderEvent, SliderState, slider};
+use crate::motion::Category;
 use crate::theme::{Tokens, font_family};
 
 #[derive(Clone)]
@@ -289,7 +290,7 @@ fn growth(id: EntityId, window: &mut Window, cx: &mut App) -> f32 {
     let now = cx.background_executor().now();
     let start = window.use_keyed_state(("seek-arrival", id), cx, |_, _| now);
     let t = (now.saturating_duration_since(*start.read(cx)).as_secs_f32() / 0.3).min(1.0);
-    if cx.reduce_motion() || t >= 1.0 {
+    if !Category::Waveform.enabled(cx) || !window.is_visible() || t >= 1.0 {
         return 1.0;
     }
     window.request_animation_frame();
@@ -320,7 +321,8 @@ impl Wave {
         let clock = clock.read(cx);
         let (last, mut wave, was_moving) = clock.get();
         let dt = now.saturating_duration_since(last).as_secs_f32();
-        if cx.reduce_motion() {
+        let travel = Category::Waveform.enabled(cx) && window.is_visible();
+        if !travel {
             wave.amplitude = target;
         } else {
             if was_moving {
@@ -331,7 +333,7 @@ impl Wave {
                 window.request_animation_frame();
             }
         }
-        clock.set((now, wave, moving));
+        clock.set((now, wave, moving && travel));
         wave
     }
 }

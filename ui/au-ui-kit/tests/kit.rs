@@ -18,7 +18,7 @@ use au_contracts::theme::{ThemeMode, ThemeTokens};
 use au_contracts::widget::Permission;
 use au_testkit::FakeEngine;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider, slider_state};
-use au_ui_kit::motion::{Preset, spring};
+use au_ui_kit::motion::{Category, Preferences, Preset, spring};
 use au_ui_kit::testing::{self, DESKTOP, draw, shot, theme};
 use au_ui_kit::{
     BLEND, Command, LONGEST, Nav, Playhead, Refused, Registry, SettingsPage, Tokens, UiCx, colour, follow, home,
@@ -187,6 +187,36 @@ fn theme_crossfade(cx: &mut TestAppContext) {
 
     cx.update(|cx| set_theme(&theme(ThemeMode::Dark), cx));
     assert_eq!(shown(cx), dark, "with less motion it is there at once");
+}
+
+#[gpui_kit::test]
+fn disabling_theme_motion_finishes_only_the_current_blend(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        cx.set_reduce_motion(false);
+        set_theme(&moving(ThemeMode::Light), cx);
+    });
+    cx.executor().advance_clock(BLEND / 2);
+    cx.run_until_parked();
+    cx.update(|cx| {
+        let goal = colour(theme(ThemeMode::Light).tokens.background);
+        assert_ne!(Tokens::get(cx).background, goal);
+        let settings = au_contracts::engine::SettingsSlice {
+            values: Arc::new([(Category::Theme.key(), false.into())].into()),
+            logins: Vec::new(),
+        };
+        Preferences::from(&settings).apply(cx);
+        assert_eq!(Tokens::get(cx).background, goal);
+        assert!(Category::Controls.enabled(cx));
+        set_theme(&moving(ThemeMode::Dark), cx);
+        assert_eq!(
+            Tokens::get(cx).background,
+            colour(theme(ThemeMode::Dark).tokens.background)
+        );
+        Preferences::default().apply(cx);
+        set_theme(&moving(ThemeMode::Light), cx);
+        assert_ne!(Tokens::get(cx).background, goal);
+    });
 }
 
 #[gpui_kit::test]
@@ -741,6 +771,77 @@ impl Render for Moving {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.at = spring("at", self.target, self.preset, window, cx);
         div()
+    }
+}
+
+#[gpui_kit::test]
+fn animation_categories_default_on_and_respect_both_overrides(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        cx.set_reduce_motion(false);
+        let mut settings = au_contracts::engine::SettingsSlice {
+            values: Arc::default(),
+            logins: Vec::new(),
+        };
+        for category in Category::ALL {
+            assert!(category.enabled(cx));
+            let key = category.key();
+            assert_eq!(Category::from_key(&key), Some(category));
+            Arc::make_mut(&mut settings.values).insert(key.clone(), false.into());
+            Preferences::from(&settings).apply(cx);
+            for other in Category::ALL {
+                assert_eq!(other.enabled(cx), other != category);
+            }
+            Arc::make_mut(&mut settings.values).insert(key, "invalid".into());
+            Preferences::from(&settings).apply(cx);
+            assert!(category.enabled(cx));
+        }
+        set_theme(&theme(ThemeMode::Dark), cx);
+        assert!(Category::ALL.into_iter().all(|category| !category.enabled(cx)));
+        set_theme(&moving(ThemeMode::Dark), cx);
+        assert!(Category::ALL.into_iter().all(|category| category.enabled(cx)));
+        cx.set_reduce_motion(true);
+        assert!(Category::ALL.into_iter().all(|category| !category.enabled(cx)));
+    });
+}
+
+#[gpui_kit::test]
+fn menu_and_dropdown_entrances_stop_without_replaying_on_reset(cx: &mut TestAppContext) {
+    use au_ui_kit::controls::{Entry, PopupMenuItem, menu_choice};
+    use gpui_kit::component::searchable_list::SearchableListItem as _;
+
+    struct Choice(Category);
+    impl Render for Choice {
+        fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            if self.0 == Category::Menus {
+                let PopupMenuItem::ElementItem { render, .. } = menu_choice("Action") else {
+                    panic!("custom menu content");
+                };
+                render(window, cx)
+            } else {
+                Entry::new("option", "Option").render(window, cx).into_any_element()
+            }
+        }
+    }
+
+    for category in [Category::Menus, Category::Dropdowns] {
+        let (_, cx) = open(cx, |_, cx| cx.new(|_| Choice(category)));
+        let requests = |cx: &mut VisualTestContext| cx.update(|window, cx| window.simulate_next_frame(cx));
+        assert!(requests(cx) > 0, "{category:?} starts moving on mount");
+        cx.update(|_, cx| {
+            let settings = au_contracts::engine::SettingsSlice {
+                values: Arc::new([(category.key(), false.into())].into()),
+                logins: Vec::new(),
+            };
+            Preferences::from(&settings).apply(cx);
+        });
+        frame(cx);
+        requests(cx);
+        frame(cx);
+        assert_eq!(requests(cx), 0, "{category:?} stops when disabled");
+        cx.update(|_, cx| Preferences::default().apply(cx));
+        frame(cx);
+        assert_eq!(requests(cx), 0, "{category:?} stays at rest");
     }
 }
 

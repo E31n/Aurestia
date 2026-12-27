@@ -12,7 +12,7 @@ use au_ui_kit::controls::{
     menu_choice, menu_item, moving_icon, popup_menu, slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line, loading_ring};
-use au_ui_kit::motion::{Preset, spring_with_travel};
+use au_ui_kit::motion::{Category, Preset, spring_with_travel};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
@@ -98,6 +98,7 @@ pub(super) struct BarView<'a> {
     pub(super) playing: bool,
     pub(super) has_track: bool,
     pub(super) reduce_motion: bool,
+    pub(super) static_loading: bool,
     pub(super) song_left: f32,
     pub(super) seek: &'a Entity<SliderState>,
     pub(super) volume: &'a Entity<SliderState>,
@@ -351,7 +352,7 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
     );
     if view.slice.status == PlayStatus::Loading {
         let label = t!("shell.loading-song");
-        let button = loading_button("shell-play", label, size, radius, view.tokens, view.reduce_motion);
+        let button = loading_button("shell-play", label, size, radius, view.tokens, view.static_loading);
         return slot("shell-play-slot", button);
     }
     let (play_icon, play_label) = if view.loading || view.playing {
@@ -383,7 +384,7 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
             .items_center()
             .justify_center()
             .child(btn)
-            .child(loading_ring("shell-play-ring", color, view.reduce_motion))
+            .child(loading_ring("shell-play-ring", color, view.static_loading))
             .into_any_element()
     } else {
         btn
@@ -448,7 +449,7 @@ pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
 
 pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
     let inner: AnyElement = if view.loading {
-        loading_band(6.0, 3.0, view.tokens, view.reduce_motion)
+        loading_band(6.0, 3.0, view.tokens, view.static_loading)
     } else if view.slice.duration_ms == 0 {
         empty_seek_track(6.0, 3.0, view.tokens)
     } else {
@@ -479,12 +480,12 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32, window: &mut Windo
             base_height
         },
         Preset::Snappy,
-        interactive && !view.reduce_motion,
+        interactive && Category::Hover.enabled(cx),
         window,
         cx,
     );
     let bar: AnyElement = if view.loading {
-        loading_band(base_height, 0.0, view.tokens, view.reduce_motion)
+        loading_band(base_height, 0.0, view.tokens, view.static_loading)
     } else if view.slice.duration_ms == 0 {
         empty_seek_track(base_height, 0.0, view.tokens)
     } else {

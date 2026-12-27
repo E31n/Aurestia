@@ -393,6 +393,34 @@ fn animations_switch_releases_the_reduced_motion_override(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn category_switches_keep_their_own_preferences_with_the_master_off(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let key = SettingKey::Ui("animations.hover".into());
+    engine.set_settings(settings(&[(SettingKey::ThemeReduceMotion, json!(true))], Vec::new()));
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-animations");
+    let id = "switch-ui.animations.hover";
+    assert_eq!(checked(cx, id), Some(true));
+    click(cx, id);
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!(false),
+        })]
+    );
+    engine.set_settings(settings(&[(key.clone(), json!(false))], Vec::new()));
+    frame(cx);
+    assert_eq!(checked(cx, id), Some(false));
+    assert_eq!(checked(cx, "switch-ui.animations.controls"), Some(true));
+    click(cx, id);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key }))
+    );
+}
+
+#[gpui_kit::test]
 fn reset_single_setting(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_settings(settings(
@@ -957,6 +985,11 @@ fn every_setting_appears_once() {
                 *seen.entry(key.clone()).or_default() += 1;
             }
         }
+    }
+    // The open UI namespace has no entries in SettingKey::ALL. Check every
+    // declared animation preference exactly once before checking core keys.
+    for category in au_ui_kit::motion::Category::ALL {
+        assert_eq!(seen.remove(&category.key()), Some(1), "{category:?}");
     }
     let left_out = |key: &SettingKey| -> Option<&'static str> {
         match key {

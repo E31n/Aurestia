@@ -109,7 +109,6 @@ impl Ambient {
             sound = name.as_ref(),
             level = format!("{:.0}", level.unwrap_or(0.0) * 100.0)
         );
-        let hover = tokens.hover;
         let focus = tokens.focus;
         let head = div()
             .id(format!("ambient-{sound}"))
@@ -126,7 +125,6 @@ impl Ambient {
             .rounded(px(14.0))
             .cursor_pointer()
             .text_color(ink)
-            .hover(move |style| style.bg(hover))
             .active(|style| style.bg(tokens.press))
             .border_2()
             .border_color(focus.opacity(0.0))
@@ -150,7 +148,7 @@ impl Ambient {
             .flex_grow(1.0)
             .rounded(px(14.0))
             .bg(tokens.pressable(if level.is_some() { 0.09 } else { 0.04 }))
-            .child(head)
+            .child(au_ui_kit::controls::hover_background(head, tokens.hover))
             .child(
                 // Always there, so nothing jumps when a sound is turned on.
                 div()

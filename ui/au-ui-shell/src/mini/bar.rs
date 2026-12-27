@@ -93,14 +93,16 @@ impl Mini {
 }
 
 impl Render for Mini {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let song = self.ui.engine.slices().playback.borrow().clone();
         let playing = matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering);
         let loading = (song.status == PlayStatus::Loading).then(|| {
             (
                 tokens,
-                cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion,
+                !window.is_visible()
+                    || !au_ui_kit::motion::Category::Loading.enabled(cx)
+                    || self.ui.engine.slices().theme.borrow().reduce_motion,
             )
         });
         let track = song.track.as_ref();
