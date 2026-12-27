@@ -2797,35 +2797,23 @@
     "BAR-97A28B": {
       "id": "BAR-97A28B",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Xkf8g18woYYjFtzG3yS4mais",
       "runId": "run_8ff03434d3429887",
       "resources": [
         "ui/au-ui-shell/src/player_bar/parts.rs",
         "ui/au-ui-shell/src/player_bar/state.rs"
       ],
       "claimedAt": "2026-12-27T22:42:27Z",
-      "updatedAt": "2026-12-27T22:42:27Z",
+      "updatedAt": "2026-12-27T22:52:18Z",
       "featureId": "PLAYER-97A28B",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:52:18Z",
+      "releaseReason": "local edits integrated"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:12:19Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "STOP-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_42ae12cf0f9b5b2e",
-      "resources": [
-        "crates/au-engine/src/compose/providers.rs",
-        "crates/au-engine/src/spine/run.rs"
-      ]
-    },
     {
       "at": "2026-12-26T20:19:45Z",
       "type": "claim",
@@ -5172,6 +5160,15 @@
       "type": "release",
       "kind": "task",
       "id": "TITLE-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T22:52:18Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BAR-97A28B",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
