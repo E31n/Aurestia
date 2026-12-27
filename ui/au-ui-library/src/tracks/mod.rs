@@ -102,7 +102,8 @@ impl Render for TracksView {
                 self.filter.clone(),
                 "tracks",
                 crate::page::narrow(window),
-            );
+            )
+            .hidden_by_default([Column::Rating, Column::Plays, Column::Added]);
             page = page.child(div().flex_1().min_h_0().w_full().child(list));
         }
         page

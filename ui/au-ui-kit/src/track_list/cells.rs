@@ -172,7 +172,22 @@ pub(super) fn render_tr(
     let tokens = *Tokens::get(cx);
     let track_id = delegate.pager.item(row_ix).map(|track| track.id);
     let playing = track_id.is_some_and(|id| delegate.playing == Some(id));
-    let mut row = div().id(("track-row", row_ix)).relative().w_full();
+    let mut row = div()
+        .id(("track-row", row_ix))
+        .relative()
+        .w_full()
+        .on_click(cx.listener(move |table, event: &gpui_kit::ClickEvent, _, _| {
+            if event.click_count() == 1 {
+                // DataTable's own click listener runs next and can collapse the selection.
+                let delegate = table.delegate_mut();
+                let selection = &delegate.selection;
+                delegate.before_click = (selection.contains(row_ix) && (selection.all || selection.rows.len() > 1))
+                    .then(|| (row_ix, selection.clone()));
+            }
+        }));
+    if delegate.cursor == Some(row_ix) {
+        row = row.child(div().absolute().inset_0().border_1().border_color(tokens.accent));
+    }
     if playing {
         row = row.child(
             div()

@@ -4,7 +4,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::time::Duration;
 
-use au_contracts::engine::{Intent, PlayTarget, QueryResult, QueueIntent, SettingsIntent, Start};
+use au_contracts::engine::{Intent, PlayTarget, QueryResult, SettingsIntent, Start};
 use au_contracts::ids::{PlaylistId, TrackId};
 use au_contracts::model::Track;
 use gpui_kit::component::table::{Column as TableColumn, ColumnSort, TableDelegate, TableEvent, TableState};
@@ -15,17 +15,12 @@ use super::columns::{Column, ColumnLayout};
 use super::drag::{DragTracks, Target};
 use super::menu::{Menu, TrackInfo};
 use super::pages::{PAGE_SIZE, Pager, Plan, SETTLE};
+use super::selection::SelectionSnapshot;
 use super::source::PageSource;
 use crate::controls::PopupMenu;
 use crate::registry::UiCx;
 
 const SAVE_DELAY: Duration = Duration::from_millis(500);
-
-#[derive(Clone, Default)]
-pub(super) struct SelectionSnapshot {
-    pub rows: Rc<[usize]>,
-    pub all: bool,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum MenuAction {
@@ -45,6 +40,8 @@ pub(super) struct TrackDelegate {
     pub compact: bool,
     pub playing: Option<TrackId>,
     pub selection: SelectionSnapshot,
+    pub before_click: Option<(usize, SelectionSnapshot)>,
+    pub cursor: Option<usize>,
     rest: Option<Task<()>>,
     save: Option<Task<()>>,
     dirty: bool,
@@ -70,6 +67,8 @@ impl TrackDelegate {
             compact,
             playing: None,
             selection: SelectionSnapshot::default(),
+            before_click: None,
+            cursor: None,
             rest: None,
             save: None,
             dirty: false,
@@ -115,15 +114,9 @@ impl TrackDelegate {
     }
 
     pub(super) fn on_table_event(&mut self, event: &TableEvent, cx: &mut Context<TableState<Self>>) {
-        match event {
-            TableEvent::DoubleClickedRow(row_ix) => {
-                self.play_row(*row_ix);
-            }
-            TableEvent::ColumnWidthsChanged(widths) => {
-                self.layout.set_widths(widths);
-                self.schedule_save(cx);
-            }
-            _ => {}
+        if let TableEvent::ColumnWidthsChanged(widths) = event {
+            self.layout.set_widths(widths);
+            self.schedule_save(cx);
         }
     }
 
@@ -134,61 +127,33 @@ impl TrackDelegate {
         }
     }
 
-    pub(super) fn play_row(&mut self, row_ix: usize) -> bool {
-        let Some(id) = self.pager.item(row_ix).map(|track| track.id) else {
-            return false;
-        };
-        let what = match self.source.target(self.layout.track_sort()) {
-            Some(target) => target,
-            None => {
-                let ids: Vec<TrackId> = self
+    pub(super) fn play(&self, row: usize, window: &mut Window, cx: &mut App) {
+        let chosen = self.chosen(row);
+        // A single song starts playback at its position in the source list.
+        let source = if chosen.count == 1 && !self.selection.all {
+            self.source.target(self.layout.track_sort()).or_else(|| {
+                self.pager.item(row)?;
+                let ids = self
                     .pager
                     .loaded_rows()
                     .into_iter()
                     .map(|(_, track)| track.id)
                     .collect();
-                if ids.is_empty() {
-                    return false;
-                }
-                PlayTarget::Tracks(ids)
-            }
+                Some(PlayTarget::Tracks(ids))
+            })
+        } else {
+            None
         };
-        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
-            what,
-            start: Start::Song { id },
-            shuffle: None,
-        }));
-        true
-    }
-
-    pub(super) fn play_all(&mut self) {
-        let what = match self.source.target(self.layout.track_sort()) {
-            Some(target) => target,
-            None => {
-                let ids: Vec<TrackId> = self
-                    .pager
-                    .loaded_rows()
-                    .into_iter()
-                    .map(|(_, track)| track.id)
-                    .collect();
-                if ids.is_empty() {
-                    return;
-                }
-                PlayTarget::Tracks(ids)
+        chosen.with_target(&self.ui, window, cx, move |what, ui, _, _| {
+            if let Some(source) = source
+                && let PlayTarget::Tracks(ids) = &what
+                && let Some(&id) = ids.first()
+            {
+                super::menu::dispatch_action(&ui, MenuAction::Play, source, Start::Song { id });
+            } else {
+                super::menu::dispatch_action(&ui, MenuAction::Play, what, Start::First);
             }
-        };
-        let start = self
-            .pager
-            .item(0)
-            .map(|track| track.id)
-            .or_else(|| self.pager.loaded_rows().first().map(|(_, track)| track.id))
-            .map(|id| Start::Song { id })
-            .unwrap_or(Start::First);
-        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
-            what,
-            start,
-            shuffle: None,
-        }));
+        });
     }
 
     pub(super) fn chosen(&self, row: usize) -> DragTracks {
@@ -202,7 +167,7 @@ impl TrackDelegate {
                 };
             }
             (0..count).collect::<Rc<[_]>>()
-        } else if self.selection.rows.binary_search(&row).is_ok() {
+        } else if self.selection.contains(row) {
             self.selection.rows.clone()
         } else {
             Rc::from([row])
@@ -336,7 +301,7 @@ impl TableDelegate for TrackDelegate {
         &mut self,
         col_ix: usize,
         sort: ColumnSort,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) {
         let before = self.layout.track_sort();
@@ -345,6 +310,9 @@ impl TableDelegate for TrackDelegate {
         if before != after {
             self.rest = None;
             self.selection = SelectionSnapshot::default();
+            self.before_click = None;
+            self.cursor = None;
+            cx.defer_in(window, |state, _, cx| state.clear_selection(cx));
             let pages = self.pager.restart();
             for page in pages {
                 self.request_page(page, cx);
@@ -400,8 +368,13 @@ impl TableDelegate for TrackDelegate {
         cx: &mut Context<TableState<Self>>,
     ) -> PopupMenu {
         let info = self.pager.item(row_ix).map(TrackInfo::from_track);
-        let start = self.pager.item(row_ix).map(|track| track.id);
-        Menu::rows(self.ui.clone(), self.chosen(row_ix), start, info).apply_in(menu, window, cx)
+        let chosen = self.chosen(row_ix);
+        let start = self
+            .pager
+            .item(row_ix)
+            .filter(|_| chosen.count == 1)
+            .map(|track| track.id);
+        Menu::rows(self.ui.clone(), chosen, start, info).apply_in(menu, window, cx)
     }
 
     fn visible_rows_changed(
