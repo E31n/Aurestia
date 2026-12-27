@@ -242,14 +242,15 @@
     "DEFAULT-05": {
       "id": "DEFAULT-05",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_11uKRkiLGpt2X_cSlKqIKYK4",
       "runId": "run_23b1b67c51eb14dc",
       "resources": [],
       "claimedAt": "2026-12-27T01:28:26Z",
-      "updatedAt": "2026-12-27T01:28:26Z"
+      "updatedAt": "2026-12-27T01:58:44Z",
+      "releasedAt": "2026-12-27T01:58:44Z",
+      "releaseReason": "Completed bundled lobby default and release fixes"
     }
   },
   "tasks": {
@@ -2030,22 +2031,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T12:54:39Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ENV-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_e107dc1f11e441d9",
-      "resources": [
-        "AGENTS.md",
-        "plan/COMMON.md",
-        "tools/enter.ps1",
-        "tools/enter.sh",
-        "tools/tests/enter.test.ps1"
-      ]
-    },
     {
       "at": "2026-12-24T12:59:10Z",
       "type": "claim",
@@ -4388,6 +4373,15 @@
       "type": "release",
       "kind": "task",
       "id": "BACKGROUND-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed bundled lobby default and release fixes"
+    },
+    {
+      "at": "2026-12-27T01:58:44Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "DEFAULT-05",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed bundled lobby default and release fixes"
