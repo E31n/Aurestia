@@ -2687,10 +2687,9 @@
     "MENU-97A28B": {
       "id": "MENU-97A28B",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_F6UfwNZM3LPblErtrgApRbJs",
       "runId": "run_9f642a299bef9c3d",
       "resources": [
         "ui/au-ui-kit/src/controls/overlays.rs",
@@ -2698,9 +2697,11 @@
         "ui/au-ui-shell/src/player_bar/render.rs"
       ],
       "claimedAt": "2026-12-27T22:15:06Z",
-      "updatedAt": "2026-12-27T22:15:06Z",
+      "updatedAt": "2026-12-27T22:51:44Z",
       "featureId": "PLAYER-97A28B",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:51:44Z",
+      "releaseReason": "local edits integrated"
     },
     "PLAYLIST-97A28B": {
       "id": "PLAYLIST-97A28B",
@@ -2808,16 +2809,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:48:04Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "RELEASE-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_229c9d96b4c36eb9",
-      "resources": []
-    },
     {
       "at": "2026-12-26T19:48:13Z",
       "type": "claim",
@@ -5194,6 +5185,15 @@
         "ui/au-ui-shell/src/player_bar/parts.rs",
         "ui/au-ui-shell/src/player_bar/state.rs"
       ]
+    },
+    {
+      "at": "2026-12-27T22:51:44Z",
+      "type": "release",
+      "kind": "task",
+      "id": "MENU-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
     }
   ]
 }
