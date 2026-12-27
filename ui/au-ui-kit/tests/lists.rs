@@ -1093,28 +1093,37 @@ fn lists_in_dark_and_light() {
 
 #[test]
 fn albums_in_dark() {
-    shot("lists/albums-dark", DESKTOP, ThemeMode::Dark, |_window, cx| {
-        let engine = FakeEngine::new();
-        let albums: Vec<Album> = (0..24).map(album).collect();
-        engine.answer(
-            Query::Albums {
-                filter: AlbumFilter::All,
-                sort: AlbumSort::default(),
-                offset: 0,
-                limit: 200,
-            },
-            QueryResult::Albums(AlbumPage {
-                items: albums,
-                total: 24,
-                offset: 0,
-            }),
-        );
-        let api: Arc<dyn EngineApi> = engine;
-        let ui = UiCx {
-            engine: api,
-            nav: Nav::new(home(), cx),
-        };
-        ui.share(cx);
-        cx.new(|_| GridView { ui }).into()
-    });
+    au_ui_kit::testing::shot_after(
+        "lists/albums-dark",
+        DESKTOP,
+        ThemeMode::Dark,
+        |_window, cx| {
+            let engine = FakeEngine::new();
+            let albums: Vec<Album> = (0..24).map(album).collect();
+            engine.answer(
+                Query::Albums {
+                    filter: AlbumFilter::All,
+                    sort: AlbumSort::default(),
+                    offset: 0,
+                    limit: 200,
+                },
+                QueryResult::Albums(AlbumPage {
+                    items: albums,
+                    total: 24,
+                    offset: 0,
+                }),
+            );
+            let api: Arc<dyn EngineApi> = engine;
+            let ui = UiCx {
+                engine: api,
+                nav: Nav::new(home(), cx),
+            };
+            ui.share(cx);
+            cx.new(|_| GridView { ui }).into()
+        },
+        |window, cx| {
+            window.click(("grid-check", 1usize), cx);
+            window.click(("grid-check", 3usize), cx);
+        },
+    );
 }

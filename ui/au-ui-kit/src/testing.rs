@@ -33,6 +33,15 @@ pub fn draw(
     mode: ThemeMode,
     build: impl FnOnce(&mut Window, &mut App) -> AnyView,
 ) -> Result<RgbaImage> {
+    draw_after(size, mode, build, None::<fn(&mut Window, &mut App)>)
+}
+
+fn draw_after(
+    size: Size<Pixels>,
+    mode: ThemeMode,
+    build: impl FnOnce(&mut Window, &mut App) -> AnyView,
+    interact: Option<impl FnOnce(&mut Window, &mut App)>,
+) -> Result<RgbaImage> {
     // Each one has a renderer of its own, and that takes memory.
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
@@ -56,6 +65,13 @@ pub fn draw(
     // Else a pixel of the window would be four in the picture.
     cx.simulate_window_scale_factor_change(window.into(), 1.0);
     cx.run_until_parked();
+    if let Some(interact) = interact {
+        cx.update_window(window.into(), |_, window, cx| {
+            window.draw(cx).clear(cx);
+            interact(window, cx);
+        })?;
+        cx.run_until_parked();
+    }
     cx.capture_screenshot(window.into())
 }
 
@@ -68,7 +84,24 @@ pub fn draw(
 /// When they differ. What was drawn lies next to the old picture then, with a map of the difference.
 #[track_caller]
 pub fn shot(name: &str, size: Size<Pixels>, mode: ThemeMode, build: impl FnOnce(&mut Window, &mut App) -> AnyView) {
-    let done = draw(size, mode, build).and_then(|new| {
+    check_picture(name, draw(size, mode, build));
+}
+
+/// Capture a state reached by interacting with the rendered controls.
+#[track_caller]
+pub fn shot_after(
+    name: &str,
+    size: Size<Pixels>,
+    mode: ThemeMode,
+    build: impl FnOnce(&mut Window, &mut App) -> AnyView,
+    interact: impl FnOnce(&mut Window, &mut App),
+) {
+    check_picture(name, draw_after(size, mode, build, Some(interact)));
+}
+
+#[track_caller]
+fn check_picture(name: &str, picture: Result<RgbaImage>) {
+    let done = picture.and_then(|new| {
         // Asked when the test runs: at build time it would be the folder of this crate.
         let folder = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join("tests/shots");
         std::fs::create_dir_all(&folder)?;

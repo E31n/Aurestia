@@ -317,7 +317,7 @@ fn double_click_plays_from_here(cx: &mut TestAppContext) {
         }))
     );
 
-    cx.update(|window, cx| window.click(("icon-sort", 2usize), cx));
+    cx.update(|window, cx| window.click(("icon-sort", 3usize), cx));
     frame(cx);
     frame(cx);
     assert!(
@@ -739,32 +739,41 @@ fn sample_songs() -> Vec<Track> {
 
 #[test]
 fn songs_page_in_dark() {
-    shot("library/songs-dark", DESKTOP, ThemeMode::Dark, |window, cx| {
-        let engine = FakeEngine::new();
-        let songs = sample_songs();
-        engine.set_library(LibrarySlice {
-            tracks: songs.len() as u32,
-            albums: 3,
-            artists: 4,
-            total_ms: 0,
-            analysed: 0,
-            revision: 1,
-        });
-        engine.answer(
-            Query::Tracks {
-                filter: TrackFilter::All,
-                sort: TrackSort::default(),
-                offset: 0,
-                limit: 200,
-            },
-            QueryResult::Tracks(TrackPage {
-                items: songs.clone(),
-                total: songs.len() as u32,
-                offset: 0,
-            }),
-        );
-        screenshot(window, cx, engine, at(RouteKind::Tracks, None))
-    });
+    au_ui_kit::testing::shot_after(
+        "library/songs-dark",
+        DESKTOP,
+        ThemeMode::Dark,
+        |window, cx| {
+            let engine = FakeEngine::new();
+            let songs = sample_songs();
+            engine.set_library(LibrarySlice {
+                tracks: songs.len() as u32,
+                albums: 3,
+                artists: 4,
+                total_ms: 0,
+                analysed: 0,
+                revision: 1,
+            });
+            engine.answer(
+                Query::Tracks {
+                    filter: TrackFilter::All,
+                    sort: TrackSort::default(),
+                    offset: 0,
+                    limit: 200,
+                },
+                QueryResult::Tracks(TrackPage {
+                    items: songs.clone(),
+                    total: songs.len() as u32,
+                    offset: 0,
+                }),
+            );
+            screenshot(window, cx, engine, at(RouteKind::Tracks, None))
+        },
+        |window, cx| {
+            window.click(("tracks-check", 1usize), cx);
+            window.click(("tracks-check", 3usize), cx);
+        },
+    );
 }
 
 #[test]
@@ -843,4 +852,202 @@ fn empty_library_in_light() {
     shot("library/empty-light", DESKTOP, ThemeMode::Light, |window, cx| {
         screenshot(window, cx, FakeEngine::new(), at(RouteKind::Tracks, None))
     });
+}
+
+#[gpui_kit::test]
+fn checkboxes_accumulate_in_click_order_and_select_all(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 5,
+        revision: 1,
+        ..Default::default()
+    });
+    answer_tracks_page(&engine, 0, 5, |i| format!("Song {i}"));
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Tracks, None));
+    let selected = |cx: &mut VisualTestContext, i: usize| {
+        cx.update(|window, _| window.find(("track-row", i)).selected()) == Some(true)
+    };
+    for index in [3usize, 0, 2, 0] {
+        cx.update(|window, cx| window.click(("tracks-check", index), cx));
+        frame(cx);
+    }
+    assert!(selected(cx, 3) && selected(cx, 2) && !selected(cx, 0));
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(4), TrackId(3)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    for on in [true, false] {
+        cx.update(|window, cx| window.click("tracks-check-all", cx));
+        frame(cx);
+        assert!((0..5).all(|i| selected(cx, i) == on));
+    }
+}
+
+#[gpui_kit::test]
+fn artist_grid_selects_thumbnails_and_opens_captions(cx: &mut TestAppContext) {
+    use au_contracts::engine::ArtistPage;
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 10,
+        artists: 3,
+        revision: 1,
+        ..Default::default()
+    });
+    engine.answer(
+        Query::Artists { offset: 0, limit: 200 },
+        QueryResult::Artists(ArtistPage {
+            items: vec![artist(1, "One"), artist(2, "Two"), artist(3, "Three")],
+            total: 3,
+            offset: 0,
+        }),
+    );
+    for id in [1, 2, 3] {
+        engine.answer(
+            Query::Tracks {
+                filter: TrackFilter::Artist(ArtistId(id)),
+                sort: TrackSort {
+                    by: TrackSortKey::Album,
+                    descending: false,
+                },
+                offset: 0,
+                limit: 200,
+            },
+            QueryResult::Tracks(TrackPage {
+                items: vec![track(id, "Song", (id, "Artist"))],
+                offset: 0,
+                total: 1,
+            }),
+        );
+    }
+    let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Artists, None));
+    let selected = |cx: &mut VisualTestContext, i: usize| {
+        cx.update(|window, _| window.find(("grid-tile", i)).selected()) == Some(true)
+    };
+    cx.update(|w, c| w.click(("grid-tile", 2usize), c));
+    frame(cx);
+    cx.update(|w, c| w.click(("grid-check", 0usize), c));
+    frame(cx);
+    assert!(selected(cx, 2) && selected(cx, 0) && !selected(cx, 1));
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)).kind, RouteKind::Artists);
+    cx.update(|w, c| w.right_click(("grid-tile", 0usize), c));
+    frame(cx);
+    key(cx, "down");
+    key(cx, "enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(3), TrackId(1)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    // Right-click outside the selection targets the new artist alone.
+    cx.update(|w, c| w.right_click(("grid-tile", 1usize), c));
+    frame(cx);
+    key(cx, "down down");
+    key(cx, "enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::PlayNext {
+            what: PlayTarget::Artist(ArtistId(2)),
+        }))
+    );
+    cx.update(|w, c| w.click(("grid-caption", 1usize), c));
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Artist, Some(2)));
+}
+
+#[gpui_kit::test]
+fn album_grid_range_and_context_actions_use_selection_order(cx: &mut TestAppContext) {
+    use au_contracts::engine::{AlbumFilter, AlbumPage, AlbumSort};
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 3,
+        albums: 3,
+        revision: 1,
+        ..Default::default()
+    });
+    let albums: Vec<_> = (1..=3).map(|id| album(id, "Album", None, false)).collect();
+    for item in &albums {
+        engine.answer(
+            Query::Album { id: item.id },
+            QueryResult::Album(AlbumDetail {
+                album: item.clone(),
+                discs: vec![vec![track(item.id.0, "Song", (1, "Band"))]],
+            }),
+        );
+    }
+    engine.answer(
+        Query::Albums {
+            filter: AlbumFilter::All,
+            sort: AlbumSort::default(),
+            offset: 0,
+            limit: 200,
+        },
+        QueryResult::Albums(AlbumPage {
+            items: albums,
+            offset: 0,
+            total: 3,
+        }),
+    );
+    let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Albums, None));
+    cx.update(|w, c| w.click(("grid-tile", 2usize), c));
+    frame(cx);
+    cx.update(|w, c| {
+        w.click_with_modifiers(
+            ("grid-tile", 0usize),
+            Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+            c,
+        )
+    });
+    frame(cx);
+    for i in 0..3usize {
+        assert_eq!(cx.update(|w, _| w.find(("grid-tile", i)).selected()), Some(true));
+    }
+    cx.update(|w, c| w.right_click(("grid-tile", 1usize), c));
+    frame(cx);
+    key(cx, "down down down");
+    key(cx, "enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Append {
+            what: PlayTarget::Tracks(vec![TrackId(3), TrackId(2), TrackId(1)])
+        }))
+    );
+    cx.update(|w, c| w.click(("grid-tile", 0usize), c));
+    frame(cx);
+    key(cx, "ctrl-right ctrl-right ctrl-space");
+    assert_eq!(cx.update(|w, _| w.find(("grid-tile", 2usize)).selected()), Some(true));
+    key(cx, "enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(1), TrackId(3)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    let before = engine.intents();
+    engine.refuse(
+        Query::Album { id: AlbumId(3) },
+        au_contracts::error::CoreError::new(au_contracts::error::ErrorCode::NotFound, "album"),
+    );
+    key(cx, "enter");
+    frame(cx);
+    assert_eq!(engine.intents(), before, "never start a partial group");
+    cx.update(|w, c| w.click(("grid-caption", 0usize), c));
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Album, Some(1)));
 }

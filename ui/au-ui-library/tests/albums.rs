@@ -553,6 +553,23 @@ fn albums_list_shows_fields_and_opens_on_click(cx: &mut TestAppContext) {
     assert!(second_label.contains("Juno"), "{second_label}");
     assert!(!second_label.contains(&zero_songs), "{second_label}");
 
+    cx.update(|window, cx| window.click(("album-list-cover", 0usize), cx));
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+    assert_eq!(
+        cx.update(|w, _| w.find(("album-list-row", 0usize)).selected()),
+        Some(true)
+    );
+    cx.update(|w, c| w.right_click(("album-list-row", 0usize), c));
+    frame(cx);
+    cx.simulate_keystrokes("down down down enter");
+    frame(cx);
+    assert!(matches!(
+        engine.intents().last(),
+        Some(Intent::Queue(au_contracts::engine::QueueIntent::Append {
+            what: au_contracts::engine::PlayTarget::Album(AlbumId(1))
+        }))
+    ));
     cx.update(|window, cx| window.click(("album-list-row", 0usize), cx));
     frame(cx);
     assert_eq!(
