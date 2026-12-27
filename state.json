@@ -1831,6 +1831,21 @@
       "claimedAt": "2026-12-27T00:21:45Z",
       "updatedAt": "2026-12-27T00:21:45Z",
       "featureId": "LIBRARY-04"
+    },
+    "HUD-TEST-04": {
+      "id": "HUD-TEST-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_-ceFZT64UbYV8UV4ULRXF-mR",
+      "runId": "run_08b8fca5044e8f16",
+      "resources": [
+        "crates/au-widgets/tests/golden/hud-status/"
+      ],
+      "claimedAt": "2026-12-27T00:24:06Z",
+      "updatedAt": "2026-12-27T00:24:06Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3943,6 +3958,18 @@
       "runId": "run_77272cea05f93379",
       "resources": [
         "crates/au-store/src/media/cache.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:24:06Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "HUD-TEST-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_08b8fca5044e8f16",
+      "resources": [
+        "crates/au-widgets/tests/golden/hud-status/"
       ]
     }
   ]
