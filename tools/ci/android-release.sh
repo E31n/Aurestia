@@ -4,7 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
-targets=$(mktemp -d "${RUNNER_TEMP:-/tmp}/aurestia-android.XXXXXXXX")
+# Cargo only writes its CACHEDIR.TAG safety marker when it creates the
+# directory itself. Reserve a private parent and leave the child absent.
+scratch=$(mktemp -d "${RUNNER_TEMP:-/tmp}/aurestia-android.XXXXXXXX")
+targets="$scratch/target"
 export CARGO_TARGET_DIR="$targets"
 gradle=(bash android/gradlew -p android --no-daemon --max-workers=2 --no-configuration-cache)
 output=android/core-bridge/build/rust/release

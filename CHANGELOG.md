@@ -7,7 +7,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Fixed
 
 - Web releases and the web container encode the bundled background as full-resolution WebP to keep the initial download within 12 MB. The build reports missing FFmpeg or libwebp support directly.
-- Android release builds free compiler output between stages, limit UniFFI metadata to the workspace and handle JNA's desktop-only references during R8 optimization.
+- Android release builds let Cargo create its own temporary target directory so it can safely clean up between stages. UniFFI metadata stays within the workspace and R8 handles JNA's desktop-only references.
 - Maintainers can verify a single release build on `develop` without creating a tag or uploading release artifacts.
 
 ## [0.1.0] - 2026-12-27

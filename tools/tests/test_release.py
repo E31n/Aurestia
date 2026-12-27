@@ -40,10 +40,12 @@ case "$*" in
     test -s "$base/kotlin/bindings.kt"
     echo apk >> phases ;;
   *:core-bridge:generateUniFfiRelease*)
+    test ! -e "$CARGO_TARGET_DIR"
     echo bindings >> phases
     mkdir -p "$base/kotlin"
     if [ "$MISSING" != bindings ]; then echo kotlin > "$base/kotlin/bindings.kt"; fi ;;
   *:core-bridge:cargoNdkRelease*)
+    test ! -e "$CARGO_TARGET_DIR"
     echo native >> phases
     for abi in arm64-v8a x86_64; do
       mkdir -p "$base/jniLibs/$abi"
@@ -56,7 +58,7 @@ esac
                 cargo.write_text("""#!/bin/sh
 set -eu
 test "$*" = "clean --target-dir $CARGO_TARGET_DIR"
-test "$(dirname "$CARGO_TARGET_DIR")" = "$RUNNER_TEMP"
+test "$(dirname "$(dirname "$CARGO_TARGET_DIR")")" = "$RUNNER_TEMP"
 echo clean >> phases
 """, newline="\n")
                 cargo.chmod(0o755)
