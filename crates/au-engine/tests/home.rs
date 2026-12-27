@@ -398,7 +398,7 @@ fn blob_reads_only_our_files() {
 }
 
 #[test]
-fn art_problem_keeps_the_picture() {
+fn a_failed_scene_replacement_falls_back_without_losing_the_hero_or_tiles() {
     let kit = Kit::new();
     let engine = kit.start();
     // One black pixel.
@@ -442,7 +442,13 @@ fn art_problem_keeps_the_picture() {
         ));
     }
     let failed = set("/data/missing");
-    assert_eq!(failed.scene, good.scene);
+    assert!(matches!(
+        failed.scene,
+        ArtState::Fallback {
+            reason: ArtProblem::NotFound,
+            ..
+        }
+    ));
     assert_eq!(failed.hero, good.hero);
     assert_eq!(failed.pictures, good.pictures);
     for path in ["scene.art", "hero.art", "].style.picture"] {
@@ -456,4 +462,5 @@ fn art_problem_keeps_the_picture() {
     kit.rt.block_on(kit.files.write("/data/missing", gif.to_vec())).unwrap();
     kit.send(&engine, HomeIntent::RetryArt);
     assert!(home(&engine).problems.is_empty());
+    assert_eq!(home(&engine).scene, good.scene, "retry restores the imported image");
 }

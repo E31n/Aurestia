@@ -73,6 +73,8 @@ struct Picture {
     source: ArtRef,
     path: String,
     state: ArtState,
+    // A previous theme's background is useful only while the new one loads.
+    borrowed_scene: bool,
     problem: Option<ArtProblem>,
     generation: u64,
     // Dropping the slot also drops the receiver, including while offline.
@@ -85,7 +87,11 @@ impl Picture {
             ArtState::Fallback { reason, .. } => Some(reason),
             _ => None,
         };
-        if self.problem.is_none() || !matches!(self.state, ArtState::Ready { .. }) {
+        if self.borrowed_scene && matches!(state, ArtState::Loading { .. }) {
+            return;
+        }
+        if self.borrowed_scene || self.problem.is_none() || !matches!(self.state, ArtState::Ready { .. }) {
+            self.borrowed_scene = false;
             self.state = state;
         }
     }
@@ -158,6 +164,7 @@ impl Pictures {
                 source: source.clone(),
                 path,
                 state: loading(source),
+                borrowed_scene: false,
                 problem: None,
                 generation: self.generation,
                 _watcher: None,
@@ -166,6 +173,10 @@ impl Pictures {
                 if let Some(previous) = previous
                     && matches!(previous.state, ArtState::Ready { .. })
                 {
+                    item.borrowed_scene = key == Slot::Scene
+                        && (previous.borrowed_scene
+                            || previous.source != *source
+                            || (item.source == ArtRef::Cover && self.cover != cover));
                     item.state = previous.state;
                 }
                 item._watcher = self.watch(cx, &mut item, cover);
