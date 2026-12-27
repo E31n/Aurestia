@@ -277,6 +277,18 @@
       "updatedAt": "2026-12-27T03:27:06Z",
       "releasedAt": "2026-12-27T03:27:06Z",
       "releaseReason": "Completed detail pages and player controls"
+    },
+    "LIBRARY-08": {
+      "id": "LIBRARY-08",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_XOO8PkeZ-GuagRNT6-anC4iv",
+      "runId": "run_c242943a9c4c4717",
+      "resources": [],
+      "claimedAt": "2026-12-27T03:30:21Z",
+      "updatedAt": "2026-12-27T03:30:21Z"
     }
   },
   "tasks": {
@@ -2215,15 +2227,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T09:07:08Z",
-      "type": "release",
-      "kind": "task",
-      "id": "DISCORD-ID-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 3da0d6c"
-    },
     {
       "at": "2026-12-26T09:07:15Z",
       "type": "release",
@@ -4556,6 +4559,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed detail pages and player controls"
+    },
+    {
+      "at": "2026-12-27T03:30:21Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "LIBRARY-08",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_c242943a9c4c4717",
+      "resources": []
     }
   ]
 }
