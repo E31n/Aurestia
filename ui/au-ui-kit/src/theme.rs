@@ -16,7 +16,7 @@ use serde_json::json;
 pub const BLEND: Duration = Duration::from_millis(400);
 const STEP: Duration = Duration::from_millis(16);
 
-/// The family of all text. It is part of the app, so it looks the same on every computer.
+/// The bundled face, also used by lyrics and skins that ask for the app's default.
 pub const FONT: &str = "Inter Variable";
 
 /// What DirectWrite calls it: it takes the optical size for a part of the name.
@@ -27,6 +27,18 @@ static FAMILY: OnceLock<&str> = OnceLock::new();
 /// The name under which this system knows our font.
 pub fn font_family() -> &'static str {
     FAMILY.get().copied().unwrap_or(FONT)
+}
+
+/// Set the inherited interface face. Explicit fonts and the bundled fallback stay independent.
+pub fn set_ui_font(installed: Option<&str>, cx: &mut App) {
+    let family = installed.unwrap_or(font_family());
+    if cx.global::<Colours>().ui_font == family {
+        return;
+    }
+    let colours = cx.global_mut::<Colours>();
+    family.clone_into(&mut colours.ui_font);
+    let shown = colours.shown;
+    dress(&shown, cx);
 }
 
 /// Once the font is there.
@@ -119,6 +131,7 @@ fn ease_out_cubic(share: f32) -> f32 {
 }
 
 struct Colours {
+    ui_font: String,
     shown: Tokens,
     goal: Tokens,
     backdrop: Option<CoverId>,
@@ -178,6 +191,7 @@ pub(crate) fn brand() -> ThemeTokens {
 pub(crate) fn init(cx: &mut App) {
     let shown = Tokens::from(&brand());
     cx.set_global(Colours {
+        ui_font: font_family().to_owned(),
         shown,
         goal: shown,
         backdrop: None,
@@ -239,13 +253,11 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
         return;
     }
     if cx.reduce_motion() || paused {
-        cx.set_global(Colours {
-            shown: goal,
-            goal,
-            backdrop,
-            paused,
-            blend: None,
-        });
+        let colours = cx.global_mut::<Colours>();
+        colours.shown = goal;
+        colours.goal = goal;
+        colours.backdrop = backdrop;
+        colours.blend = None;
         dress(&goal, cx);
         return;
     }
@@ -290,7 +302,7 @@ fn dress(tokens: &Tokens, cx: &mut App) {
     let config = json!({
         "name": "Aurestia",
         "mode": if dark { "dark" } else { "light" },
-        "font.family": font_family(),
+        "font.family": cx.global::<Colours>().ui_font,
         "mono_font.family": font_family(),
         "font.size": 14.0,
         "radius": 10,
