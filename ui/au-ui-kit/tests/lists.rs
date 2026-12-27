@@ -1045,10 +1045,19 @@ fn grid_moves_and_opens_on_enter(cx: &mut TestAppContext) {
     });
     frame(cx);
     assert_eq!(tile_selected(cx, 0), Some(false));
+    assert!(cx.update(|w, _| w.try_find(("grid-check", 0usize)).is_none()));
 
     cx.update(|window, cx| window.click(("grid-tile", 0usize), cx));
     frame(cx);
     assert_eq!(tile_selected(cx, 0), Some(true));
+    cx.update(|window, _| {
+        for index in 0..=1usize {
+            let cover = window.find(("grid-art", index)).bounds();
+            let check = window.find(("grid-check", index)).bounds();
+            assert!(check.is_contained_within(&cover));
+            assert!(check.right() < cover.center().x && check.top() > cover.center().y);
+        }
+    });
 
     key(cx, "end");
     assert_eq!(tile_selected(cx, 29), Some(true));

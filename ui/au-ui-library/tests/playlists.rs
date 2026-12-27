@@ -857,6 +857,14 @@ fn liked_songs_entry_opens(cx: &mut TestAppContext) {
         click(cx, ("playlist-art", 1usize));
         frame(cx);
         assert_eq!(cx.update(|_, cx| ui.nav.current(cx)), at(RouteKind::Playlists, None));
+        cx.update(|window, _| {
+            for index in 0..=1usize {
+                let art = window.find(("playlist-art", index)).bounds();
+                let check = window.find(("playlist-check", index)).bounds();
+                assert!(check.is_contained_within(&art));
+                assert!(check.right() < art.center().x && check.top() > art.center().y);
+            }
+        });
         click(cx, ("playlist-check", 0usize));
         frame(cx);
         click(cx, "playlists-enqueue");

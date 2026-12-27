@@ -559,9 +559,29 @@ fn albums_list_shows_fields_and_opens_on_click(cx: &mut TestAppContext) {
     assert!(!second_label.contains(&zero_songs), "{second_label}");
     assert!(!second_label.contains("0:00"), "{second_label}");
 
+    assert!(cx.update(|w, _| w.try_find(("album-list-check", 0usize)).is_none()));
     cx.update(|window, cx| window.click(("album-list-cover", 0usize), cx));
     frame(cx);
     assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+    cx.update(|window, cx| {
+        let cover = window.find(("album-list-cover", 1usize)).bounds();
+        let check = window.find(("album-list-check", 1usize)).bounds();
+        assert!(check.is_contained_within(&cover));
+        assert!(check.right() < cover.center().x && check.top() > cover.center().y);
+        window.click(("album-list-check", 1usize), cx);
+    });
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)), route(RouteKind::Albums));
+    assert_eq!(
+        cx.update(|w, _| w.find(("album-list-row", 1usize)).selected()),
+        Some(true)
+    );
+    cx.update(|w, c| w.click(("album-list-check", 1usize), c));
+    frame(cx);
+    assert_eq!(
+        cx.update(|w, _| w.find(("album-list-row", 1usize)).selected()),
+        Some(false)
+    );
     assert_eq!(
         cx.update(|w, _| w.find(("album-list-row", 0usize)).selected()),
         Some(true)

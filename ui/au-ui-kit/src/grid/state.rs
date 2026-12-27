@@ -23,7 +23,6 @@ use crate::registry::UiCx;
 use crate::t;
 use crate::theme::Tokens;
 use crate::track_list::pages::{PAGE_SIZE, Pager, Plan, SETTLE};
-use gpui_kit::component::checkbox::Checkbox;
 
 const TILE_MIN: f32 = 140.0;
 const TILE_MAX: f32 = 260.0;
@@ -445,29 +444,27 @@ impl Render for GridState {
                                 );
                                 let route = item.route.clone();
                                 let art = div()
+                                    .id(("grid-art", index))
+                                    .test_support()
                                     .relative()
                                     .size(px(side))
                                     .flex_shrink_0()
                                     .rounded(px(8.))
                                     .overflow_hidden()
-                                    .child(crate::cover::cover(*cover, px(side)));
+                                    .child(crate::cover::cover(*cover, px(side)))
+                                    .children(grid.selection.checkbox(
+                                        ("grid-check", index),
+                                        title,
+                                        side,
+                                        &grid.focus_handle,
+                                        |grid| &mut grid.selection,
+                                        cx,
+                                    ));
                                 let open = route.clone();
-                                let check = (!grid.selection.indices().is_empty()).then(|| {
-                                    Checkbox::new(("grid-check", index))
-                                        .tab_stop(false)
-                                        .accessibility_label(t!("kit.select-cover", name = title.to_string()))
-                                        .checked(selected)
-                                        .on_click(cx.listener(move |grid, _, window, cx| {
-                                            cx.stop_propagation();
-                                            window.focus(&grid.focus_handle, cx);
-                                            grid.selection.click_check(index, window.modifiers(), cx);
-                                            cx.notify();
-                                        }))
-                                });
                                 let caption = v_flex()
                                     .id(("grid-caption", index))
                                     .test_support()
-                                    .flex_1()
+                                    .w_full()
                                     .min_w_0()
                                     .gap(px(2.))
                                     .child(
@@ -510,7 +507,7 @@ impl Render for GridState {
                                     })
                                     .when(cursor && !selected, |this| this.bg(tokens.hover))
                                     .child(art)
-                                    .child(h_flex().w_full().items_center().gap_2().children(check).child(caption))
+                                    .child(caption)
                                     .on_click(cx.listener(move |grid, event: &ClickEvent, window, cx| {
                                         window.focus(&grid.focus_handle, cx);
                                         if grid.selection.click_cover(index, event.modifiers(), cx) {
