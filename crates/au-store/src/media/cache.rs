@@ -71,32 +71,46 @@ impl MediaRepo {
         })
     }
 
-    /// Removes only the requested (key, path) pairs still belonging to this cache. A download can
-    /// still depend on its previous file while a replacement is running. Protect it in any state.
-    /// Only the returned files may be unlinked by the caller.
-    pub fn cache_take_unpinned(
+    /// Check that each candidate still belongs to the playback cache, leaving
+    /// the row intact until the offline worker has actually removed the file.
+    pub async fn cache_unpinned(
         &self,
         kind: &str,
         candidates: Vec<(String, String)>,
-    ) -> BoxFut<'static, Result<Vec<(String, String)>, CoreError>> {
-        let db = self.db.clone();
+    ) -> Result<Vec<(String, String)>, CoreError> {
         let kind = kind.to_owned();
-        Box::pin(async move {
-            db.write("media.cache_take_unpinned", move |tx| {
-                let mut delete = tx.prepare(
-                    "DELETE FROM cache_entries WHERE kind = ?1 AND key = ?2 AND path = ?3 \
-                     AND NOT EXISTS (SELECT 1 FROM downloads WHERE path = ?3)",
+        self.db
+            .read(move |conn| {
+                let mut eligible = conn.prepare(
+                    "SELECT 1 FROM cache_entries WHERE kind = ?1 AND key = ?2 AND path = ?3
+                 AND NOT EXISTS (SELECT 1 FROM downloads WHERE path = ?3)",
                 )?;
-                let mut removed = Vec::new();
+                let mut result = Vec::new();
                 for (key, path) in candidates {
-                    if delete.execute(params![kind, key, path])? != 0 {
-                        removed.push((key, path));
+                    if eligible.exists(params![kind, key, path])? {
+                        result.push((key, path));
                     }
                 }
-                Ok(removed)
+                Ok(result)
             })
             .await
-        })
+    }
+
+    /// Forget only files that were unlinked successfully or already absent.
+    pub async fn cache_forget(&self, kind: &str, removed: Vec<(String, String)>) -> Result<(), CoreError> {
+        let kind = kind.to_owned();
+        self.db
+            .write("media.cache_forget", move |tx| {
+                let mut delete = tx.prepare(
+                    "DELETE FROM cache_entries WHERE kind = ?1 AND key = ?2 AND path = ?3
+                 AND NOT EXISTS (SELECT 1 FROM downloads WHERE path = ?3)",
+                )?;
+                for (key, path) in removed {
+                    delete.execute(params![kind, key, path])?;
+                }
+                Ok(())
+            })
+            .await
     }
 
     /// Evicts the least recently used entries of one kind until their bytes are at most `limit`, and returns them

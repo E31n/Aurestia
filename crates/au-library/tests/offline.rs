@@ -778,7 +778,20 @@ async fn manual_clear_only_removes_unpinned_playback_copies() {
         (pinned.0.to_string(), pin_path.clone()),
         (disposable.0.to_string(), "/cache/playback/old.flac".to_owned()),
     ];
-    assert!(repo.cache_take_unpinned(CACHE_KIND, stale).await.unwrap().is_empty());
+    assert!(repo.cache_unpinned(CACHE_KIND, stale).await.unwrap().is_empty());
+    // Cancellation after eligibility checks must leave every file discoverable.
+    let eligible = vec![(disposable.0.to_string(), copy_path.clone())];
+    assert_eq!(
+        repo.cache_unpinned(CACHE_KIND, eligible.clone()).await.unwrap(),
+        eligible
+    );
+    assert!(
+        repo.cache_entries(CACHE_KIND)
+            .await
+            .unwrap()
+            .iter()
+            .any(|row| row.path == copy_path)
+    );
     let (tx, playback) = watch::channel(Arc::new(PlaybackSlice {
         status: PlayStatus::Paused,
         version: Some(disposable),

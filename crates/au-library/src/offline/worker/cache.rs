@@ -135,31 +135,32 @@ impl Worker {
         if candidates.is_empty() {
             return Ok(false);
         }
-        let taken = self.media.cache_take_unpinned(CACHE_KIND, candidates).await?;
-        let mut cleared = false;
+        let eligible = self.media.cache_unpinned(CACHE_KIND, candidates).await?;
+        let mut removed = Vec::new();
         let mut failure = None;
-        for (key, path) in taken {
+        for (key, path) in eligible {
             let Ok(id) = key.parse::<i64>() else { continue };
             let version = VersionId(id);
             // Stop handing out the path before unlinking it. Playback may have advanced during the transaction.
             self.lock_paths().local.remove(&version);
             if Some(version) == active() {
-                self.touch_cache(version).await;
                 continue;
             }
             if let Err(error) = self.files.remove(&path).await
                 && error.code != ErrorCode::NotFound
             {
-                // Keep failed removals discoverable and retryable.
-                self.touch_cache(version).await;
                 failure = Some(hide_error(error, "a playback cache file could not be removed"));
                 continue;
             }
             self.cache.remove(&version);
-            cleared = true;
+            removed.push((key, path));
         }
         self.update_cache_bytes();
         self.sync_shared_paths();
+        let cleared = !removed.is_empty();
+        if cleared {
+            self.media.cache_forget(CACHE_KIND, removed).await?;
+        }
         failure.map_or(Ok(cleared), Err)
     }
 
