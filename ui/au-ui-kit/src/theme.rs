@@ -12,6 +12,8 @@ use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Task};
 use serde_json::json;
 
+use crate::motion::Category;
+
 /// How long the colours of one album take to become those of the next.
 pub const BLEND: Duration = Duration::from_millis(400);
 const STEP: Duration = Duration::from_millis(16);
@@ -211,22 +213,22 @@ pub(crate) fn init(cx: &mut App) {
 
 /// Stops colour animations while the window is hidden. When paused, pending changes jump straight to their goal.
 pub fn set_theme_paused(paused: bool, cx: &mut App) {
-    let (changed, jump) = {
+    cx.global_mut::<Colours>().paused = paused;
+    if paused {
+        finish_blend(cx);
+    }
+}
+
+pub(crate) fn finish_blend(cx: &mut App) {
+    let goal = {
         let colours = cx.global_mut::<Colours>();
-        if colours.paused == paused {
+        if colours.blend.take().is_none() || colours.shown == colours.goal {
             return;
         }
-        colours.paused = paused;
-        if paused && colours.blend.take().is_some() {
-            colours.shown = colours.goal;
-            (true, Some(colours.shown))
-        } else {
-            (true, None)
-        }
+        colours.shown = colours.goal;
+        colours.shown
     };
-    if changed && let Some(goal) = jump {
-        dress(&goal, cx);
-    }
+    dress(&goal, cx);
 }
 
 /// Shows these colours from now on. They blend into each other, unless the user wants less motion.
@@ -260,7 +262,7 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
             colours.shown,
         )
     };
-    let instant = cx.reduce_motion() || paused;
+    let instant = !Category::Theme.enabled(cx) || paused;
     if same_goal && same_backdrop && (!instant || from == goal) {
         return;
     }
@@ -284,7 +286,7 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
             cx.background_executor().timer(STEP).await;
             let arrived = cx.update(|cx| {
                 let since = cx.background_executor().now().saturating_duration_since(began);
-                let share = if cx.reduce_motion() {
+                let share = if !Category::Theme.enabled(cx) {
                     1.0
                 } else {
                     (since.as_secs_f32() / BLEND.as_secs_f32()).min(1.0)

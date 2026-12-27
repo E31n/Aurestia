@@ -3,6 +3,7 @@
 use au_contracts::engine::PlayStatus;
 use au_ui_kit::Tokens;
 use au_ui_kit::controls::ContextMenuExt as _;
+use au_ui_kit::motion::Category;
 use gpui_kit::{
     AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement, Render, Styled, TestSupportExt as _,
     Window, div, px,
@@ -31,7 +32,8 @@ impl Render for PlayerBar {
         let width = f32::from(window.viewport_size().width);
         let phone = width < 720.0;
         let roomy = width >= 1100.0;
-        let reduce_motion = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
+        let still = !window.is_visible() || self.ui.engine.slices().theme.borrow().reduce_motion;
+        let reduce_motion = still || !Category::Player.enabled(cx);
         let loading = matches!(slice.status, PlayStatus::Loading | PlayStatus::Buffering);
         let failed = slice.status == PlayStatus::Failed;
         let playing = matches!(slice.status, PlayStatus::Playing | PlayStatus::Buffering);
@@ -52,6 +54,7 @@ impl Render for PlayerBar {
             playing,
             has_track,
             reduce_motion,
+            static_loading: still || !Category::Loading.enabled(cx),
             song_left,
             seek: &self.seek,
             volume: &self.volume,

@@ -1,6 +1,6 @@
 //! Sizes, text measuring and animation curves for the calm Now Playing page.
 
-use au_ui_kit::motion::{Preset, spring};
+use au_ui_kit::motion::{Category, Preset};
 use gpui_kit::{Context, FontWeight, Pixels, TextRun, Window, px};
 
 use super::NowPlaying;
@@ -77,7 +77,7 @@ pub(super) fn measure_title(window: &Window, title: &str, size: f32) -> Pixels {
 /// Corner radius of the play button: circle when paused, rounded square when playing.
 pub(super) fn play_radius(playing: bool, size: f32, window: &mut Window, cx: &mut Context<NowPlaying>) -> f32 {
     let target = if playing { (size * 0.29).round() } else { size * 0.5 };
-    spring("now-playing-play-radius", target, Preset::Smooth, window, cx)
+    Category::Player.spring("now-playing-play-radius", target, Preset::Smooth, window, cx)
 }
 
 /// A long title pauses, glides to its end, pauses and glides back.

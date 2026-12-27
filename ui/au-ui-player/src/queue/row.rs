@@ -133,12 +133,6 @@ impl QueueView {
         if selected {
             row = row.bg(tokens.selection);
         }
-        if active && !current && !selected {
-            let hover = tokens.hover;
-            row = row
-                .hover(move |style| style.bg(hover))
-                .active(|style| style.bg(tokens.press));
-        }
         if current {
             row = row.child(
                 div()
@@ -218,7 +212,13 @@ impl QueueView {
                     view.drop_entry(drag, Some(ordinal), cx);
                 }));
         }
-        row.test_support().into_any_element()
+        let row = row.test_support();
+        if active && !current && !selected {
+            let row = row.active(|style| style.bg(tokens.press));
+            au_ui_kit::controls::hover_background(row, tokens.hover).into_any_element()
+        } else {
+            row.into_any_element()
+        }
     }
 
     pub(super) fn drop_entry(&mut self, drag: &DragEntry, before: Option<u32>, cx: &mut Context<Self>) {

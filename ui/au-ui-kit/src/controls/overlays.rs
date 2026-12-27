@@ -3,10 +3,13 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::sheet::Sheet;
 use gpui_kit::component::{Icon, Placement, Sizable as _, WindowExt};
-use gpui_kit::{AnimationExt as _, App, Entity, ParentElement as _, SharedString, Styled as _, Window, div, px};
+use gpui_kit::{
+    AnimationExt as _, App, Div, Entity, IntoElement, ParentElement as _, SharedString, SpringPlayback, Styled as _,
+    Window, div, px,
+};
 
 use crate::icons::IconName;
-use crate::motion::Preset;
+use crate::motion::{Category, Preset};
 use crate::registry::UiCx;
 use crate::{strings, t};
 
@@ -64,20 +67,31 @@ pub fn menu_choice(label: impl Into<SharedString>) -> PopupMenuItem {
     menu_label(label.into(), false)
 }
 
+/// Move only the contents. The list keeps its measured width, focus and hit targets.
+pub(super) fn reveal_choice(row: Div, category: Category, window: &Window, cx: &App) -> impl IntoElement + use<> {
+    let mut entrance = Preset::Snappy.toward(1.0).from(0.0);
+    if !category.enabled(cx) || !window.is_visible() {
+        entrance = entrance.playback(SpringPlayback::Completed);
+    }
+    row.relative().with_spring("choice-reveal", entrance, |row, progress| {
+        let left = 1.0 - progress.clamp(0.0, 1.0);
+        row.top(px(-4.0 * left)).opacity(1.0 - 0.45 * left)
+    })
+}
+
 fn menu_label(label: SharedString, native_size: bool) -> PopupMenuItem {
     let name = label.clone();
-    PopupMenuItem::element(move |_, _| {
+    PopupMenuItem::element(move |window, cx| {
         let row = if native_size { div() } else { div().text_size(px(14.)) };
-        row.min_w_0()
+        let row = row
+            .min_w_0()
             .flex_grow(1.)
             .min_h(px(38.))
             .flex()
             .items_center()
             .px(px(6.))
-            .child(div().min_w_0().truncate().child(label.clone()))
-            .with_spring("menu-label", Preset::Snappy.toward(1.0).from(0.0), |row, progress| {
-                row.opacity(0.65 + 0.35 * progress.clamp(0.0, 1.0))
-            })
+            .child(div().min_w_0().truncate().child(label.clone()));
+        reveal_choice(row, Category::Menus, window, cx)
     })
     .accessibility_label(name)
 }

@@ -72,7 +72,7 @@ impl Element for SungLine {
                 now,
                 &look,
                 wrap.map(|width| width.as_f32()),
-                cx.reduce_motion(),
+                !crate::motion::Category::Lyrics.enabled(cx),
                 window,
             );
             let width = known.width.or(wrap).unwrap_or_else(|| px(built.content_width));
@@ -95,7 +95,7 @@ impl Element for SungLine {
             self.now,
             &self.look,
             Some(bounds.size.width.as_f32()),
-            cx.reduce_motion(),
+            !crate::motion::Category::Lyrics.enabled(cx),
             window,
         ))
     }

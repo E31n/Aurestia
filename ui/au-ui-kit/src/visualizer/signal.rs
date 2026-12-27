@@ -493,7 +493,7 @@ pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App) -> Option<&'a Di
     // GPUI drains deferred effects after the draw. All the canvases painted during it see
     // precisely the same snapshot, even when the millisecond clock ticks between tiles.
     if !cx.try_global::<Shared>().is_some_and(|s| s.fresh) {
-        let reduced = cx.reduce_motion();
+        let reduced = !crate::motion::Category::Visualizer.enabled(cx);
         let engine = UiCx::shared(cx).map(|ui| ui.engine.clone());
         let shared = cx.default_global::<Shared>();
         if let Some(engine) = engine {

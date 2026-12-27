@@ -1,6 +1,7 @@
 //! The settings pages this crate brings, written as plain data.
 
 use au_contracts::engine::SettingKey;
+use au_ui_kit::motion::Category;
 use au_ui_kit::{Control, SettingRow, SettingsPage};
 
 use super::{about, cache, info, login, plugins, shortcuts};
@@ -24,17 +25,7 @@ pub(super) fn all() -> Vec<SettingsPage> {
         playback(),
         lyrics(),
         appearance(),
-        page(
-            "animations",
-            "settings.page.animations",
-            "wind",
-            55,
-            vec![row(
-                "settings.animations.enabled-label",
-                "settings.animations.enabled-help",
-                Control::Key(SettingKey::ThemeReduceMotion),
-            )],
-        ),
+        animations(),
         scrobbling(),
         downloads(),
         plugins_page(),
@@ -42,6 +33,54 @@ pub(super) fn all() -> Vec<SettingsPage> {
         shortcuts_page(),
         about_page(),
     ]
+}
+
+fn animations() -> SettingsPage {
+    let mut rows = vec![row(
+        "settings.animations.enabled-label",
+        "settings.animations.enabled-help",
+        Control::Key(SettingKey::ThemeReduceMotion),
+    )];
+    rows.extend(Category::ALL.map(|category| {
+        let (label, help) = match category {
+            Category::Hover => ("settings.animations.hover-label", "settings.animations.hover-help"),
+            Category::Controls => (
+                "settings.animations.controls-label",
+                "settings.animations.controls-help",
+            ),
+            Category::Dropdowns => (
+                "settings.animations.dropdowns-label",
+                "settings.animations.dropdowns-help",
+            ),
+            Category::Menus => ("settings.animations.menus-label", "settings.animations.menus-help"),
+            Category::Navigation => (
+                "settings.animations.navigation-label",
+                "settings.animations.navigation-help",
+            ),
+            Category::Selection => (
+                "settings.animations.selection-label",
+                "settings.animations.selection-help",
+            ),
+            Category::Stats => ("settings.animations.stats-label", "settings.animations.stats-help"),
+            Category::Player => ("settings.animations.player-label", "settings.animations.player-help"),
+            Category::Titles => ("settings.animations.titles-label", "settings.animations.titles-help"),
+            Category::Waveform => (
+                "settings.animations.waveform-label",
+                "settings.animations.waveform-help",
+            ),
+            Category::Loading => ("settings.animations.loading-label", "settings.animations.loading-help"),
+            Category::Lyrics => ("settings.animations.lyrics-label", "settings.animations.lyrics-help"),
+            Category::Visualizer => (
+                "settings.animations.visualizer-label",
+                "settings.animations.visualizer-help",
+            ),
+            Category::Covers => ("settings.animations.covers-label", "settings.animations.covers-help"),
+            Category::Theme => ("settings.animations.theme-label", "settings.animations.theme-help"),
+            Category::Splash => ("settings.animations.splash-label", "settings.animations.splash-help"),
+        };
+        row(label, help, Control::Key(category.key()))
+    }));
+    page("animations", "settings.page.animations", "wind", 55, rows)
 }
 
 fn plugins_page() -> SettingsPage {

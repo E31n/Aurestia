@@ -6,7 +6,7 @@ use au_contracts::engine::{Intent, SettingKey, SettingsIntent, ThemeIntent};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{IconSized as _, Selectable, icon_button, navigation_button};
-use au_ui_kit::motion::{Preset, spring_with_travel};
+use au_ui_kit::motion::{Category, Preferences, Preset, spring_with_travel};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, top_field};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
@@ -95,6 +95,14 @@ impl Shell {
             registry.install(cx);
         }
         crate::settings::fonts::watch(&self.ui, cx);
+        let settings = &self.ui.engine.slices().settings;
+        au_ui_kit::follow_when(
+            settings,
+            cx,
+            |before, after| Preferences::from(before) != Preferences::from(after),
+            |_: &mut Self, settings, cx| Preferences::from(settings.as_ref()).apply(cx),
+        );
+        Preferences::from(settings.borrow().as_ref()).apply(cx);
         // The engine may have loaded the saved override before we subscribed.
         let theme = self.ui.engine.slices().theme.borrow().clone();
         if theme.reduce_motion {
@@ -303,7 +311,7 @@ impl Render for Shell {
         let page = self.page.clone();
         let wide = width >= 1100.0 && frame::wide(cx);
         let target: f32 = if wide { 220.0 } else { 56.0 };
-        let still = cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion;
+        let still = !Category::Navigation.enabled(cx) || self.ui.engine.slices().theme.borrow().reduce_motion;
         let rail_width = spring_with_travel(
             "shell-rail-width",
             target,

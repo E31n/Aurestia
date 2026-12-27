@@ -8,7 +8,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{self, FrostLevel, frosted, veil};
 use au_ui_kit::controls::{ButtonVariants, IconSized as _, Sizable as _, SliderState, button, icon_button};
 use au_ui_kit::cover::cover;
-use au_ui_kit::motion::Preset;
+use au_ui_kit::motion::{Category, Preset};
 use au_ui_kit::{IconName, Tokens, UiCx, t};
 use gpui_kit::base::LayoutDirection;
 use gpui_kit::{
@@ -51,7 +51,8 @@ pub(super) struct Page<'a> {
     pub(super) rtl: bool,
     pub(super) width: f32,
     pub(super) height: f32,
-    pub(super) reduce_motion: bool,
+    pub(super) static_loading: bool,
+    pub(super) scroll_title: bool,
     pub(super) animating: bool,
     pub(super) title_width: Pixels,
     pub(super) title_size: f32,
@@ -113,7 +114,7 @@ impl Render for NowPlaying {
         } else {
             String::new()
         };
-        let reduce_motion = cx.reduce_motion() || !window.visibility().is_visible();
+        let reduce_motion = !Category::Player.enabled(cx) || !window.is_visible();
         let animating = slice.status == PlayStatus::Playing && window.visibility().is_visible();
         let playing = matches!(slice.status, PlayStatus::Playing | PlayStatus::Buffering);
         let play_size = if phone || split { 64.0 } else { 68.0 };
@@ -158,7 +159,8 @@ impl Render for NowPlaying {
             rtl: LayoutDirection::global(cx).is_rtl(),
             width,
             height,
-            reduce_motion,
+            static_loading: !Category::Loading.enabled(cx) || !window.is_visible(),
+            scroll_title: animating && Category::Titles.enabled(cx),
             animating,
             title_width: px(title_width),
             title_size,

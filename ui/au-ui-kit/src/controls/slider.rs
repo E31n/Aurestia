@@ -9,7 +9,7 @@ use gpui_kit::{
 /// `Change` comes with every movement, `Release` once at the end. A key does both at once.
 pub use gpui_kit::component::slider::{SliderEvent, SliderState};
 
-use crate::motion::{Preset, spring};
+use crate::motion::{Category, Preset};
 use crate::theme::Tokens;
 
 /// From `min` to `max`. A finger goes anywhere. The arrow keys move it by a hundredth, which is what the library does
@@ -149,7 +149,7 @@ impl RenderOnce for Slider {
         } else {
             1.0
         };
-        let opacity = spring(
+        let opacity = Category::Controls.spring(
             (("slider", self.state.entity_id()), "opacity"),
             opacity,
             Preset::Snappy,

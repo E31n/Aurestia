@@ -4,6 +4,7 @@ use au_contracts::engine::{CloseAction, Quality, SettingKey, SettingsSlice, Shuf
 use au_contracts::home::Accent;
 use au_contracts::lyrics::LyricLayers;
 use au_contracts::theme::{Rgba, ThemeMode};
+use au_ui_kit::motion::Category;
 use au_ui_kit::{strings, t};
 use gpui_kit::SharedString;
 use serde::de::DeserializeOwned;
@@ -27,6 +28,9 @@ pub(super) fn parse<T: DeserializeOwned>(value: &Value) -> Option<T> {
 }
 
 pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
+    if Category::from_key(key).is_some() {
+        return effective(key, settings).as_bool() == Some(false);
+    }
     effective(key, settings) != key.default_value()
 }
 
@@ -167,6 +171,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
             _ => t!("settings.language-system"),
         },
         SettingKey::PlaybackDsp => t!("settings.sound-default"),
+        SettingKey::Ui(_) if Category::from_key(key).is_some() => bool_label(value.as_bool().unwrap_or(true)),
         SettingKey::Ui(_) => t!("settings.ui-value"),
         _ => t!("settings.value-unknown"),
     }

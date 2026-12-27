@@ -20,7 +20,7 @@ use gpui_kit::{
 use self::cache::CacheKey;
 pub(crate) use self::load::format_of;
 use crate::controls::IconName;
-use crate::motion::{Preset, spring};
+use crate::motion::{Category, Preset};
 use crate::registry::{Registry, UiCx};
 use crate::theme::Tokens;
 
@@ -126,7 +126,7 @@ impl RenderOnce for Cover {
         let image = cached.or_else(|| state.read(cx).image.clone());
         let target: f32 = if image.is_some() { 1.0 } else { 0.0 };
         let fade = cover_key(key, true);
-        let shown = spring(fade, target, Preset::Smooth, window, cx);
+        let shown = Category::Covers.spring(fade, target, Preset::Smooth, window, cx);
         if let Some(image) = image {
             let picture = img(image)
                 .w(self.size)

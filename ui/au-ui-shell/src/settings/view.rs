@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use au_contracts::engine::SettingKey;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::field_state;
-use au_ui_kit::motion::{Preset, Reveal};
+use au_ui_kit::motion::{Category, Preset, Reveal};
 use au_ui_kit::{Control, Registry, Tokens, UiCx, ViewFactory, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -160,9 +160,13 @@ impl Render for SettingsView {
         let widgets = self.ui.engine.slices().widgets.borrow().clone();
         let query = self.query.trim().to_lowercase();
         let filtering = self.modified || !query.is_empty();
-        let left = self
-            .reveal
-            .remaining("settings-section", Preset::Snappy, !filtering, window, cx);
+        let left = self.reveal.remaining(
+            "settings-section",
+            Preset::Smooth,
+            !filtering && Category::Navigation.enabled(cx),
+            window,
+            cx,
+        );
         let changed = |row: &RowData| match &row.control {
             RowControl::Key(key) => settings.values.contains_key(key) && is_changed(key, &settings),
             RowControl::Custom(_) if row.label == "settings.appearance.font-label" => {
