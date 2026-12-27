@@ -2110,25 +2110,26 @@
       "claimedAt": "2026-12-27T03:01:59Z",
       "updatedAt": "2026-12-27T03:01:59Z",
       "featureId": "DETAIL-07"
+    },
+    "ARTIST-07": {
+      "id": "ARTIST-07",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_rctobGSrTvhRSPLGvhW-vQXv",
+      "runId": "run_e01eef96e0645e3a",
+      "resources": [
+        "ui/au-ui-library/src/artists/",
+        "ui/au-ui-library/tests/artists.rs",
+        "ui/au-ui-library/i18n/en/artist.ftl"
+      ],
+      "claimedAt": "2026-12-27T03:02:11Z",
+      "updatedAt": "2026-12-27T03:02:11Z",
+      "featureId": "DETAIL-07"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T03:10:13Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FINISH-ANDROID",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_6129683b9a7aba85",
-      "resources": [
-        "android/home-stage/",
-        "android/home-blocks/",
-        "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
-        "android/app/src/main/res/values/lobby.xml",
-        "android/app/build.gradle.kts"
-      ]
-    },
     {
       "at": "2026-12-26T03:32:44Z",
       "type": "claim",
@@ -4479,6 +4480,20 @@
         "ui/au-ui-library/src/albums/",
         "ui/au-ui-library/tests/albums.rs",
         "ui/au-ui-library/i18n/en/album.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-27T03:02:11Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ARTIST-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e01eef96e0645e3a",
+      "resources": [
+        "ui/au-ui-library/src/artists/",
+        "ui/au-ui-library/tests/artists.rs",
+        "ui/au-ui-library/i18n/en/artist.ftl"
       ]
     }
   ]
