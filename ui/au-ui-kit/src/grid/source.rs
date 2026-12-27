@@ -1,11 +1,14 @@
 //! What a cover grid shows.
 
-use au_contracts::engine::{AlbumFilter, AlbumSort, Query, QueryResult};
+use std::rc::Rc;
+
+use au_contracts::engine::{AlbumFilter, AlbumSort, ArtistPage, Query, QueryResult};
 use au_contracts::ids::CoverId;
+use au_contracts::model::Artist;
 use au_contracts::nav::{Route, RouteKind};
 use gpui_kit::SharedString;
 
-use crate::t;
+use crate::{UiCx, t};
 
 /// One tile of a cover grid.
 #[derive(Clone, Debug)]
@@ -31,6 +34,22 @@ pub trait GridSource: 'static {
     }
     fn query(&self, offset: u32, limit: u32) -> Query;
     fn page(&self, answer: QueryResult) -> Option<GridPage>;
+
+    /// A locally ordered source can supply a page without querying the engine.
+    fn local_page(&self, _offset: u32, _limit: u32) -> Option<QueryResult> {
+        None
+    }
+}
+
+impl dyn GridSource {
+    // Rendering and batch selection must resolve each position in the same order.
+    pub(crate) async fn load_page(&self, ui: &UiCx, offset: u32, limit: u32) -> Option<GridPage> {
+        let answer = match self.local_page(offset, limit) {
+            Some(page) => page,
+            None => ui.engine.query(self.query(offset, limit)).await.ok()?,
+        };
+        self.page(answer)
+    }
 }
 
 /// `Query::Albums`.
@@ -111,12 +130,32 @@ impl GridSource for AlbumSource {
 #[derive(Clone, Debug)]
 pub struct ArtistSource {
     name: String,
+    snapshot: Option<ArtistSnapshot>,
+}
+
+#[derive(Clone, Debug)]
+struct ArtistSnapshot {
+    key: String,
+    artists: Rc<[Rc<Artist>]>,
 }
 
 impl ArtistSource {
     pub fn new() -> Self {
         Self {
             name: "artists".to_owned(),
+            snapshot: None,
+        }
+    }
+
+    /// Use an ordered result for both virtualized tiles and selection. Change
+    /// the key whenever the ordering, membership or library revision changes.
+    pub fn indexed(key: String, artists: Vec<Rc<Artist>>) -> Self {
+        Self {
+            snapshot: Some(ArtistSnapshot {
+                key,
+                artists: artists.into(),
+            }),
+            ..Self::new()
         }
     }
 
@@ -135,6 +174,27 @@ impl Default for ArtistSource {
 impl GridSource for ArtistSource {
     fn name(&self) -> &str {
         &self.name
+    }
+
+    fn key(&self) -> String {
+        self.snapshot
+            .as_ref()
+            .map_or_else(|| self.name.clone(), |s| s.key.clone())
+    }
+
+    fn local_page(&self, offset: u32, limit: u32) -> Option<QueryResult> {
+        let artists = &self.snapshot.as_ref()?.artists;
+        let items = artists
+            .iter()
+            .skip(offset as usize)
+            .take(limit as usize)
+            .map(|artist| Artist::clone(artist))
+            .collect();
+        Some(QueryResult::Artists(ArtistPage {
+            items,
+            total: artists.len() as u32,
+            offset,
+        }))
     }
 
     fn query(&self, offset: u32, limit: u32) -> Query {
