@@ -294,14 +294,15 @@
     "TABLES-09": {
       "id": "TABLES-09",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_GUSYYtvE1kZtwzmgziI2EqCY",
       "runId": "run_2b492c957de449fc",
       "resources": [],
       "claimedAt": "2026-12-27T04:13:14Z",
-      "updatedAt": "2026-12-27T04:13:14Z"
+      "updatedAt": "2026-12-27T05:01:22Z",
+      "releasedAt": "2026-12-27T05:01:22Z",
+      "releaseReason": "Completed tables, catalogue, selection and motion"
     }
   },
   "tasks": {
@@ -2446,19 +2447,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:11:07Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ROTATE-27",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_39e9f35d9ebfd7e8",
-      "resources": [
-        "ui/au-ui-kit/src/visualizer/",
-        "ui/au-ui-home/tests/scene.rs"
-      ]
-    },
     {
       "at": "2026-12-26T12:11:52Z",
       "type": "claim",
@@ -4826,6 +4814,15 @@
       "type": "release",
       "kind": "task",
       "id": "CONTRACT-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed tables, catalogue, selection and motion"
+    },
+    {
+      "at": "2026-12-27T05:01:22Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "TABLES-09",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed tables, catalogue, selection and motion"
