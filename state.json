@@ -2337,21 +2337,31 @@
       "claimedAt": "2026-12-27T04:13:31Z",
       "updatedAt": "2026-12-27T04:13:31Z",
       "featureId": "TABLES-09"
+    },
+    "CARD-09": {
+      "id": "CARD-09",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_bp-ryhhfWmJuyw4XK1E_Jdzj",
+      "runId": "run_39292c4a735a14dd",
+      "resources": [
+        "ui/au-ui-kit/src/grid/state.rs",
+        "ui/au-ui-kit/src/grid/selection.rs",
+        "ui/au-ui-kit/src/grid/mod.rs",
+        "ui/au-ui-library/src/playlists/",
+        "ui/au-ui-library/src/albums/list.rs",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-library/tests/playlists.rs",
+        "ui/au-ui-library/tests/albums.rs"
+      ],
+      "claimedAt": "2026-12-27T04:13:40Z",
+      "updatedAt": "2026-12-27T04:13:40Z",
+      "featureId": "TABLES-09"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T10:17:20Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ART-NOTICE-DOC-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_f0969c0fcedad5bc",
-      "resources": [
-        "NOTICE.md"
-      ]
-    },
     {
       "at": "2026-12-26T10:18:14Z",
       "type": "release",
@@ -4706,6 +4716,25 @@
         "ui/au-ui-library/tests/artist_index.rs",
         "ui/au-ui-library/i18n/en/artist.ftl",
         "ui/au-ui-kit/src/grid/source.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T04:13:40Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "CARD-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_39292c4a735a14dd",
+      "resources": [
+        "ui/au-ui-kit/src/grid/state.rs",
+        "ui/au-ui-kit/src/grid/selection.rs",
+        "ui/au-ui-kit/src/grid/mod.rs",
+        "ui/au-ui-library/src/playlists/",
+        "ui/au-ui-library/src/albums/list.rs",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-library/tests/playlists.rs",
+        "ui/au-ui-library/tests/albums.rs"
       ]
     }
   ]
