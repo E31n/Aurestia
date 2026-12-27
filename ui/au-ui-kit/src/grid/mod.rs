@@ -1,6 +1,9 @@
 //! Grids of covers.
 
+mod selection;
 mod source;
+pub(crate) use selection::CoverChoice;
+pub use selection::CoverSelection;
 mod state;
 
 use std::rc::Rc;

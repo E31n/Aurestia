@@ -1,0 +1,275 @@
+//! Shared pointer and keyboard selection for album rows and cover grids.
+use std::collections::{BTreeMap, HashSet};
+use std::rc::Rc;
+
+use super::GridSource;
+use crate::track_list::{Menu, pages::PAGE_SIZE};
+use crate::{UiCx, t};
+use au_contracts::engine::{
+    Intent, PlayTarget, Query, QueryResult, QueueIntent, Start, TrackFilter, TrackSort, TrackSortKey,
+};
+use au_contracts::ids::{AlbumId, ArtistId};
+use au_contracts::nav::{Route, RouteKind};
+use gpui_kit::component::{
+    WindowExt,
+    notification::{Notification, NotificationType},
+};
+use gpui_kit::{App, KeyDownEvent, Modifiers, Window};
+
+#[derive(Default)]
+pub struct CoverSelection {
+    cursor: Option<usize>,
+    anchor: Option<usize>,
+    ordered: Rc<Vec<usize>>,
+    picked: HashSet<usize>,
+}
+
+impl CoverSelection {
+    pub fn cursor(&self) -> Option<usize> {
+        self.cursor
+    }
+
+    pub fn contains(&self, index: usize) -> bool {
+        self.picked.contains(&index)
+    }
+
+    pub fn multiple(&self) -> bool {
+        self.ordered.len() > 1
+    }
+
+    pub fn clamp(&mut self, total: usize) {
+        if self.cursor.is_some_and(|i| i >= total)
+            || self.anchor.is_some_and(|i| i >= total)
+            || self.picked.len() > total
+        {
+            *self = Self::default();
+        }
+    }
+
+    fn add(&mut self, index: usize) {
+        if self.picked.insert(index) {
+            Rc::make_mut(&mut self.ordered).push(index);
+        }
+    }
+
+    pub fn toggle(&mut self, index: usize) {
+        self.cursor = Some(index);
+        self.anchor = Some(index);
+        if self.picked.remove(&index) {
+            Rc::make_mut(&mut self.ordered).retain(|i| *i != index);
+        } else {
+            self.add(index);
+        }
+    }
+
+    pub fn select(&mut self, index: usize, mods: Modifiers, keyboard: bool, cx: &App) {
+        let additive = mods.secondary(cx);
+        if mods.shift {
+            let anchor = self.anchor.or(self.cursor).unwrap_or(index);
+            if !additive {
+                *self = Self::default();
+            }
+            self.anchor = Some(anchor);
+            for delta in 0..=anchor.abs_diff(index) {
+                self.add(if anchor <= index {
+                    anchor + delta
+                } else {
+                    anchor - delta
+                });
+            }
+        } else if !additive {
+            *self = Self::default();
+            self.anchor = Some(index);
+            self.add(index);
+        } else if keyboard {
+            self.anchor = Some(index);
+        } else {
+            self.toggle(index);
+        }
+        self.cursor = Some(index);
+    }
+
+    pub fn shortcut(&mut self, event: &KeyDownEvent, total: usize, cx: &App) -> bool {
+        let mods = event.keystroke.modifiers;
+        match event.keystroke.key.as_str() {
+            "a" if mods.secondary(cx) && !mods.shift => {
+                self.cursor = self.cursor.or(Some(0));
+                self.anchor = self.cursor;
+                self.ordered = Rc::new((0..total).collect());
+                self.picked = (0..total).collect();
+            }
+            "space" if mods.secondary(cx) && !event.is_held => self.toggle(self.cursor.unwrap_or(0)),
+            "escape" if !self.picked.is_empty() => *self = Self::default(),
+            _ => return false,
+        }
+        true
+    }
+
+    fn batch(&self, ui: &UiCx, source: Rc<dyn GridSource>) -> Batch {
+        Batch {
+            source,
+            rows: self.ordered.clone(),
+            revision: ui.engine.slices().library.borrow().revision,
+        }
+    }
+
+    pub fn menu(&self, ui: &UiCx, source: Rc<dyn GridSource>, index: usize, route: Route) -> Menu {
+        let batch = (self.multiple() && self.contains(index)).then(|| self.batch(ui, source));
+        Menu::covers(ui.clone(), CoverChoice { route, batch })
+    }
+
+    pub fn play(&self, ui: &UiCx, source: Rc<dyn GridSource>, window: &mut Window, cx: &mut App) {
+        if !self.multiple() {
+            return;
+        }
+        self.batch(ui, source)
+            .with_target(ui.clone(), window, cx, |what, ui, _, _| {
+                ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
+                    what,
+                    start: Start::First,
+                    shuffle: None,
+                }));
+            });
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct CoverChoice {
+    pub route: Route,
+    batch: Option<Batch>,
+}
+
+#[derive(Clone)]
+struct Batch {
+    source: Rc<dyn GridSource>,
+    rows: Rc<Vec<usize>>,
+    revision: u64,
+}
+
+fn target(route: &Route) -> Option<PlayTarget> {
+    match route.kind {
+        RouteKind::Album => Some(PlayTarget::Album(AlbumId(route.id?))),
+        RouteKind::Artist => Some(PlayTarget::Artist(ArtistId(route.id?))),
+        _ => None,
+    }
+}
+
+impl CoverChoice {
+    pub fn with_target(
+        &self,
+        ui: &UiCx,
+        window: &mut Window,
+        cx: &mut App,
+        apply: impl FnOnce(PlayTarget, UiCx, &mut Window, &mut App) + 'static,
+    ) {
+        if let Some(batch) = &self.batch {
+            batch.clone().with_target(ui.clone(), window, cx, apply);
+        } else if let Some(what) = target(&self.route) {
+            apply(what, ui.clone(), window, cx);
+        }
+    }
+}
+
+impl Batch {
+    fn with_target(
+        self,
+        ui: UiCx,
+        window: &mut Window,
+        cx: &mut App,
+        apply: impl FnOnce(PlayTarget, UiCx, &mut Window, &mut App) + 'static,
+    ) {
+        window
+            .spawn(cx, async move |cx| {
+                let result = self.resolve(&ui).await;
+                let _ = cx.update(|window, cx| {
+                    if let Some(what) = result {
+                        apply(what, ui, window, cx);
+                    } else {
+                        window.push_notification(
+                            Notification::new()
+                                .with_type(NotificationType::Warning)
+                                .message(t!("kit.selection-incomplete")),
+                            cx,
+                        );
+                    }
+                });
+            })
+            .detach();
+    }
+
+    // Refetch only the selected pages, which may have scrolled out of the cache.
+    // Never apply part of a selection or mix two revisions.
+    async fn resolve(&self, ui: &UiCx) -> Option<PlayTarget> {
+        let current = || ui.engine.slices().library.borrow().revision == self.revision;
+        let mut pages = BTreeMap::<u32, Vec<_>>::new();
+        for (slot, &row) in self.rows.iter().enumerate() {
+            let row = u32::try_from(row).ok()?;
+            pages
+                .entry(row / PAGE_SIZE * PAGE_SIZE)
+                .or_default()
+                .push((slot, (row % PAGE_SIZE) as usize));
+        }
+        let mut targets = vec![None; self.rows.len()];
+        for (offset, rows) in pages {
+            if !current() {
+                return None;
+            }
+            let page = self
+                .source
+                .page(ui.engine.query(self.source.query(offset, PAGE_SIZE)).await.ok()?)?;
+            for (slot, index) in rows {
+                targets[slot] = target(&page.items.get(index)?.route);
+            }
+        }
+        let mut ids = Vec::new();
+        let mut seen = HashSet::new();
+        for what in targets {
+            if !current() {
+                return None;
+            }
+            match what? {
+                PlayTarget::Album(id) => {
+                    let QueryResult::Album(detail) = ui.engine.query(Query::Album { id }).await.ok()? else {
+                        return None;
+                    };
+                    if detail.album.id != id {
+                        return None;
+                    }
+                    ids.extend(detail.discs.into_iter().flatten().map(|track| track.id));
+                }
+                PlayTarget::Artist(id) => {
+                    let mut offset = 0;
+                    loop {
+                        if !current() {
+                            return None;
+                        }
+                        let query = Query::Tracks {
+                            filter: TrackFilter::Artist(id),
+                            sort: TrackSort {
+                                by: TrackSortKey::Album,
+                                descending: false,
+                            },
+                            offset,
+                            limit: PAGE_SIZE,
+                        };
+                        let QueryResult::Tracks(page) = ui.engine.query(query).await.ok()? else {
+                            return None;
+                        };
+                        let count = u32::try_from(page.items.len()).ok()?;
+                        if page.offset != offset || count != PAGE_SIZE.min(page.total.checked_sub(offset)?) {
+                            return None;
+                        }
+                        offset += count;
+                        // A collaboration can appear in more than one artist's catalogue.
+                        ids.extend(page.items.into_iter().map(|t| t.id).filter(|id| seen.insert(*id)));
+                        if offset >= page.total {
+                            break;
+                        }
+                    }
+                }
+                _ => return None,
+            }
+        }
+        (current() && !ids.is_empty()).then_some(PlayTarget::Tracks(ids))
+    }
+}

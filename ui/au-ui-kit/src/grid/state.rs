@@ -9,19 +9,21 @@ use au_contracts::engine::{Intent, SettingKey, SettingsIntent};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role,
-    ScrollDelta, ScrollEvent, ScrollStrategy, StatefulInteractiveElement, Styled, Task, TestSupportExt,
+    App, ClickEvent, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement,
+    Render, Role, ScrollDelta, ScrollEvent, ScrollStrategy, StatefulInteractiveElement, Styled, Task, TestSupportExt,
     UniformListScrollHandle, Window, canvas, div, point, px, uniform_list,
 };
 use serde::{Deserialize, Serialize};
 
+use super::CoverSelection;
 use super::source::{GridItem, GridSource};
-use crate::controls::skeleton;
+use crate::controls::{ContextMenuExt, skeleton};
 use crate::follow::follow;
 use crate::registry::UiCx;
 use crate::t;
 use crate::theme::Tokens;
 use crate::track_list::pages::{PAGE_SIZE, Pager, Plan, SETTLE};
+use gpui_kit::component::checkbox::Checkbox;
 
 const TILE_MIN: f32 = 140.0;
 const TILE_MAX: f32 = 260.0;
@@ -58,7 +60,7 @@ pub(super) struct GridState {
     container_width: f32,
     measured: Rc<Cell<f32>>,
     visible: Range<usize>,
-    selected: Option<usize>,
+    selection: CoverSelection,
     focus_handle: FocusHandle,
     scroll: UniformListScrollHandle,
     rest: Option<Task<()>>,
@@ -99,7 +101,7 @@ impl GridState {
             container_width: 0.0,
             measured: Rc::new(Cell::new(0.0)),
             visible: 0..0,
-            selected: None,
+            selection: CoverSelection::default(),
             focus_handle: cx.focus_handle().tab_stop(true),
             scroll: UniformListScrollHandle::new(),
             rest: None,
@@ -143,7 +145,7 @@ impl GridState {
         self.source_key = source_key;
         self.rest = None;
         self.visible = 0..0;
-        self.selected = None;
+        self.selection = CoverSelection::default();
         self.scroll.0.borrow().base_handle.set_offset(point(px(0.0), px(0.0)));
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
         let revision = self.ui.engine.slices().library.borrow().revision;
@@ -164,14 +166,7 @@ impl GridState {
     }
 
     fn clamp_selection(&mut self) {
-        let total = self.pager.rows_count();
-        if total == 0 {
-            self.selected = None;
-        } else if let Some(selected) = self.selected
-            && selected >= total
-        {
-            self.selected = Some(total - 1);
-        }
+        self.selection.clamp(self.pager.rows_count());
     }
 
     fn change_size(&mut self, delta: f32, cx: &mut Context<Self>) {
@@ -211,6 +206,7 @@ impl GridState {
 
     fn on_revision(&mut self, revision: u64, cx: &mut Context<Self>) {
         if let Some(plan) = self.pager.set_revision(revision) {
+            self.selection = CoverSelection::default();
             self.apply_plan(plan, cx);
         }
     }
@@ -282,32 +278,21 @@ impl GridState {
         self.apply_plan(plan, cx);
     }
 
-    fn select(&mut self, index: usize, open: bool, cx: &mut Context<Self>) {
-        self.selected = Some(index);
-        if open {
-            self.open_selected(cx);
+    fn activate(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.selection.multiple() {
+            self.selection.play(&self.ui, self.source.clone(), window, cx);
+        } else if let Some(item) = self.selection.cursor().and_then(|i| self.pager.item(i)) {
+            self.ui.nav.go(item.route.clone(), cx);
         }
-        cx.notify();
     }
 
-    fn open_selected(&mut self, cx: &mut Context<Self>) {
-        let Some(index) = self.selected else {
-            return;
-        };
-        let Some(item) = self.pager.item(index) else {
-            return;
-        };
-        let route = item.route.clone();
-        self.ui.nav.go(route, cx);
-    }
-
-    fn move_selection(&mut self, key: &str, cx: &mut Context<Self>) {
+    fn move_selection(&mut self, key: &str, mods: gpui_kit::Modifiers, cx: &mut Context<Self>) {
         let total = self.pager.rows_count();
         if total == 0 {
             return;
         }
         let cols = self.cols.max(1);
-        let next = match (self.selected, key) {
+        let next = match (self.selection.cursor(), key) {
             (_, "home") => 0,
             (_, "end") => total - 1,
             (None, _) => self.visible.start.min(total - 1),
@@ -319,24 +304,40 @@ impl GridState {
                 _ => return,
             },
         };
-        self.selected = Some(next);
+        self.selection.select(next, mods, true, cx);
         self.scroll.scroll_to_item(next / cols, ScrollStrategy::Nearest);
         cx.notify();
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.modifiers.modified() {
+        let mods = event.keystroke.modifiers;
+        let total = self.pager.rows_count();
+        if mods.alt || total == 0 {
+            return;
+        }
+        if self.selection.shortcut(event, total, cx) {
+            cx.notify();
+            window.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
+        if mods.modified()
+            && !matches!(
+                event.keystroke.key.as_str(),
+                "left" | "right" | "up" | "down" | "home" | "end"
+            )
+        {
             return;
         }
         let key = event.keystroke.key.as_str();
         match key {
             "left" | "right" | "up" | "down" | "home" | "end" => {
-                self.move_selection(key, cx);
+                self.move_selection(key, mods, cx);
                 window.prevent_default();
                 cx.stop_propagation();
             }
             "enter" if !event.is_held => {
-                self.open_selected(cx);
+                self.activate(window, cx);
                 window.prevent_default();
                 cx.stop_propagation();
             }
@@ -429,59 +430,123 @@ impl Render for GridState {
                                 let GridItem {
                                     cover, title, second, ..
                                 } = item;
-                                let selected = grid.selected == Some(index);
-                                let click = cx.listener(
-                                    move |grid: &mut GridState,
-                                          event: &ClickEvent,
-                                          window: &mut Window,
-                                          cx: &mut Context<GridState>| {
-                                        window.focus(&grid.focus_handle, cx);
-                                        grid.select(index, event.click_count() == 2, cx);
-                                    },
-                                );
+                                let selected = grid.selection.contains(index);
+                                let cursor = grid.selection.cursor() == Some(index);
+                                let side = (tile - 16.).max(1.);
                                 let label = format!("{title} — {second}");
-                                let tile_element = v_flex()
-                                    .id(("grid-tile", index))
-                                    .w(px(tile))
-                                    .gap(px(4.0))
-                                    .role(Role::Button)
-                                    .aria_label(label)
-                                    .aria_selected(selected)
-                                    .when(selected, |this| this.aria_active_descendant())
+                                let menu =
+                                    grid.selection
+                                        .menu(&grid.ui, grid.source.clone(), index, item.route.clone());
+                                let route = item.route.clone();
+                                let art = div()
                                     .relative()
-                                    .rounded(px(10.0))
-                                    .cursor_pointer()
-                                    .hover(move |style| style.bg(tokens.hover))
-                                    .active(move |style| style.bg(tokens.press))
-                                    .child(crate::cover::cover(*cover, px(tile)))
+                                    .size(px(side))
+                                    .flex_shrink_0()
+                                    .rounded(px(8.))
+                                    .overflow_hidden()
+                                    .child(crate::cover::cover(*cover, px(side)))
+                                    .when(selected, |art| {
+                                        art.child(
+                                            div()
+                                                .absolute()
+                                                .inset_0()
+                                                .rounded(px(8.))
+                                                .bg(tokens.accent.opacity(0.36)),
+                                        )
+                                    })
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .bottom(px(7.))
+                                            .left(px(7.))
+                                            .rounded(px(6.))
+                                            .bg(tokens.surface)
+                                            .shadow_sm()
+                                            .p(px(4.))
+                                            .child(
+                                                Checkbox::new(("grid-check", index))
+                                                    .tab_stop(false)
+                                                    .accessibility_label(t!(
+                                                        "kit.select-cover",
+                                                        name = title.to_string()
+                                                    ))
+                                                    .checked(selected)
+                                                    .on_click(cx.listener(move |grid, _, window, cx| {
+                                                        cx.stop_propagation();
+                                                        window.focus(&grid.focus_handle, cx);
+                                                        let mods = window.modifiers();
+                                                        if mods.shift {
+                                                            grid.selection.select(index, mods, false, cx);
+                                                        } else {
+                                                            grid.selection.toggle(index);
+                                                        }
+                                                        cx.notify();
+                                                    })),
+                                            ),
+                                    );
+                                let caption = v_flex()
+                                    .id(("grid-caption", index))
+                                    .test_support()
+                                    .w_full()
+                                    .min_w_0()
+                                    .gap(px(2.))
                                     .child(
                                         div()
                                             .truncate()
-                                            .text_size(px(13.0))
+                                            .text_size(px(13.))
+                                            .line_height(px(18.))
                                             .text_color(tokens.ink)
                                             .child(title.clone()),
                                     )
                                     .child(
                                         div()
                                             .truncate()
-                                            .text_size(px(12.0))
-                                            .text_color(tokens.ink_muted)
+                                            .text_size(px(12.))
+                                            .line_height(px(17.))
+                                            .text_color(if selected { tokens.ink } else { tokens.ink_muted })
                                             .child(second.clone()),
                                     )
-                                    .on_click(click)
-                                    .test_support();
-                                let tile_element = if selected {
-                                    tile_element.child(
-                                        div()
-                                            .absolute()
-                                            .inset_0()
-                                            .rounded(px(10.0))
-                                            .border_2()
-                                            .border_color(tokens.focus),
+                                    .on_click(cx.listener(move |grid, _: &ClickEvent, _, cx| {
+                                        cx.stop_propagation();
+                                        grid.ui.nav.go(route.clone(), cx);
+                                    }));
+                                let tile_element = v_flex()
+                                    .id(("grid-tile", index))
+                                    .test_support()
+                                    .w(px(tile))
+                                    .p(px(8.))
+                                    .gap(px(7.))
+                                    .role(Role::Button)
+                                    .aria_label(label)
+                                    .aria_selected(selected)
+                                    .when(cursor, |this| this.aria_active_descendant())
+                                    .relative()
+                                    .rounded(px(12.))
+                                    .cursor_pointer()
+                                    .when(selected, |this| this.bg(tokens.accent.opacity(0.36)))
+                                    .when(!selected, |this| {
+                                        this.hover(move |style| style.bg(tokens.hover))
+                                            .active(move |style| style.bg(tokens.press))
+                                    })
+                                    .when(cursor && !selected, |this| this.bg(tokens.hover))
+                                    .child(art)
+                                    .child(caption)
+                                    .on_click(cx.listener(move |grid, event: &ClickEvent, window, cx| {
+                                        window.focus(&grid.focus_handle, cx);
+                                        grid.selection.select(index, event.modifiers(), false, cx);
+                                        cx.notify();
+                                    }))
+                                    .on_mouse_down(
+                                        MouseButton::Right,
+                                        cx.listener(move |grid, _, window, cx| {
+                                            window.focus(&grid.focus_handle, cx);
+                                            if !grid.selection.contains(index) {
+                                                grid.selection.select(index, Default::default(), false, cx);
+                                                cx.notify();
+                                            }
+                                        }),
                                     )
-                                } else {
-                                    tile_element
-                                };
+                                    .context_menu(move |popup, window, cx| menu.clone().apply(popup, window, cx));
                                 row = row.child(tile_element);
                             } else {
                                 row = row.child(

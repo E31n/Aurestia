@@ -35,6 +35,7 @@ pub struct Menu {
 
 #[derive(Clone)]
 enum Origin {
+    Covers(crate::grid::CoverChoice),
     Ids { ids: Vec<TrackId>, start: Option<TrackId> },
     Rows { chosen: DragTracks, start: Option<TrackId> },
 }
@@ -66,6 +67,14 @@ pub fn track_menu(ids: Vec<TrackId>, cx: &UiCx) -> Menu {
 }
 
 impl Menu {
+    pub(crate) fn covers(ui: UiCx, choice: crate::grid::CoverChoice) -> Self {
+        Self {
+            ui,
+            origin: Origin::Covers(choice),
+            info: None,
+        }
+    }
+
     pub(super) fn rows(ui: UiCx, chosen: DragTracks, start: Option<TrackId>, info: Option<TrackInfo>) -> Self {
         Self {
             ui,
@@ -171,6 +180,25 @@ impl Menu {
         let submenu_label = t!("kit.menu.add-to-playlist");
         menu = menu.item(menu_submenu(submenu_label, IconName::ListPlus, submenu));
 
+        if let Origin::Covers(choice) = &self.origin {
+            let route = choice.route.clone();
+            let (label, icon) = if route.kind == RouteKind::Album {
+                (t!("kit.menu.go-to-album"), IconName::Vinyl)
+            } else {
+                (t!("kit.menu.go-to-artist"), IconName::UserSpeakRounded)
+            };
+            let nav = self.ui.nav.clone();
+            return menu
+                .separator()
+                .item(track_menu_item(label, icon, move |_, cx| nav.go(route.clone(), cx)))
+                .item(entry(
+                    t!("kit.menu.download"),
+                    IconName::CloudDownload,
+                    &self.origin,
+                    &self.ui,
+                    MenuAction::Download,
+                ));
+        }
         menu = menu.separator();
         menu = match info.and_then(|info| info.album) {
             Some(album) => {
@@ -295,6 +323,7 @@ fn open_create_from_origin(origin: Origin, ui: UiCx, window: &mut Window, cx: &m
                 open_create_playlist_dialog(PlayTarget::Tracks(ids), ui, window, cx);
             }
         }
+        Origin::Covers(choice) => choice.with_target(&ui, window, cx, open_create_playlist_dialog),
         Origin::Rows { chosen, .. } => chosen.with_target(&ui, window, cx, open_create_playlist_dialog),
     }
 }
@@ -513,6 +542,9 @@ fn run_origin(origin: Origin, action: MenuAction, ui: &UiCx, window: &mut Window
             let start = start.map(|id| Start::Song { id }).unwrap_or(Start::First);
             dispatch_action(ui, action, what, start);
         }
+        Origin::Covers(choice) => choice.with_target(ui, window, cx, move |what, ui, _, _| {
+            dispatch_action(&ui, action, what, Start::First);
+        }),
         Origin::Rows { chosen, start } => chosen.with_target(ui, window, cx, move |what, ui, _, _| {
             dispatch_action(
                 &ui,

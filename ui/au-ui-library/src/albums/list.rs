@@ -8,8 +8,9 @@ use std::time::Duration;
 use au_contracts::engine::{AlbumFilter, AlbumSort, Query, QueryResult};
 use au_contracts::model::Album;
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::skeleton;
+use au_ui_kit::controls::{ContextMenuExt, skeleton};
 use au_ui_kit::cover::cover;
+use au_ui_kit::grid::{AlbumSource, CoverSelection};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -41,7 +42,7 @@ pub(super) struct AlbumList {
     revision: u64,
     generation: u64,
     failed: BTreeSet<u32>,
-    selected: Option<usize>,
+    selection: CoverSelection,
     focus_handle: FocusHandle,
     scroll: UniformListScrollHandle,
     rest: Option<Task<()>>,
@@ -78,7 +79,7 @@ impl AlbumList {
             revision,
             generation: 0,
             failed: BTreeSet::new(),
-            selected: None,
+            selection: CoverSelection::default(),
             focus_handle: cx.focus_handle().tab_stop(true),
             scroll: UniformListScrollHandle::new(),
             rest: None,
@@ -103,7 +104,7 @@ impl AlbumList {
         self.tasks.clear();
         self.visible = 0..0;
         self.direction_down = true;
-        self.selected = None;
+        self.selection = CoverSelection::default();
         self.rest = None;
         self.scroll.0.borrow().base_handle.set_offset(point(px(0.0), px(0.0)));
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
@@ -122,14 +123,7 @@ impl AlbumList {
     }
 
     fn clamp_selection(&mut self) {
-        let total = self.rows_count();
-        if total == 0 {
-            self.selected = None;
-        } else if let Some(selected) = self.selected
-            && selected >= total
-        {
-            self.selected = Some(total - 1);
-        }
+        self.selection.clamp(self.rows_count());
     }
 
     fn on_revision(&mut self, revision: u64, cx: &mut Context<Self>) {
@@ -137,6 +131,7 @@ impl AlbumList {
             return;
         }
         self.revision = revision;
+        self.selection = CoverSelection::default();
         self.pages.clear();
         self.failed.clear();
         self.in_flight.clear();
@@ -340,7 +335,6 @@ impl AlbumList {
     }
 
     fn open_index(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.selected = Some(index);
         let Some(album) = self.item(index) else {
             cx.notify();
             return;
@@ -353,45 +347,50 @@ impl AlbumList {
         self.ui.nav.go(route, cx);
     }
 
-    fn move_selection(&mut self, down: bool, cx: &mut Context<Self>) {
+    fn move_selection(&mut self, key: &str, mods: gpui_kit::Modifiers, cx: &mut Context<Self>) {
         let total = self.rows_count();
         if total == 0 {
             return;
         }
-        let next = match self.selected {
+        let next = match self.selection.cursor() {
+            _ if key == "home" => 0,
+            _ if key == "end" => total - 1,
             None => 0,
-            Some(current) if down => (current + 1).min(total - 1),
+            Some(current) if key == "down" => (current + 1).min(total - 1),
             Some(current) => current.saturating_sub(1),
         };
-        self.selected = Some(next);
+        self.selection.select(next, mods, true, cx);
         self.scroll.scroll_to_item(next, ScrollStrategy::Nearest);
         cx.notify();
     }
 
     fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.modifiers.modified() {
+        let key = event.keystroke.key.as_str();
+        let mods = event.keystroke.modifiers;
+        let total = self.rows_count();
+        if mods.alt || total == 0 {
             return;
         }
-        match event.keystroke.key.as_str() {
-            "down" => {
-                self.move_selection(true, cx);
-                window.prevent_default();
-                cx.stop_propagation();
+        if self.selection.shortcut(event, total, cx) {
+            cx.notify();
+        } else if matches!(key, "up" | "down" | "home" | "end") {
+            self.move_selection(key, mods, cx);
+        } else if key == "enter" && !mods.modified() && !event.is_held {
+            if self.selection.multiple() {
+                self.selection.play(
+                    &self.ui,
+                    Rc::new(AlbumSource::new(self.filter.clone()).sort(self.sort)),
+                    window,
+                    cx,
+                );
+            } else if let Some(index) = self.selection.cursor() {
+                self.open_index(index, cx);
             }
-            "up" => {
-                self.move_selection(false, cx);
-                window.prevent_default();
-                cx.stop_propagation();
-            }
-            "enter" if !event.is_held => {
-                if let Some(index) = self.selected {
-                    self.open_index(index, cx);
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }
-            }
-            _ => {}
+        } else {
+            return;
         }
+        window.prevent_default();
+        cx.stop_propagation();
     }
 }
 
@@ -416,6 +415,7 @@ impl Render for AlbumList {
                     list.visible_rows(range.clone(), cx);
                     let tokens = *Tokens::get(cx);
                     let mut rows = Vec::with_capacity(range.len());
+                    let source = Rc::new(AlbumSource::new(list.filter.clone()).sort(list.sort));
                     let mut offered_retry = false;
                     for index in range {
                         if let Some(album) = list.item(index) {
@@ -424,7 +424,41 @@ impl Render for AlbumList {
                             let year = album.year;
                             let track_count = album.track_count;
                             let cover_id = album.cover;
-                            let selected = list.selected == Some(index);
+                            let selected = list.selection.contains(index);
+                            let menu = list.selection.menu(
+                                &list.ui,
+                                source.clone(),
+                                index,
+                                Route {
+                                    kind: RouteKind::Album,
+                                    id: Some(album.id.0),
+                                    text: None,
+                                },
+                            );
+                            let art = div()
+                                .id(("album-list-cover", index))
+                                .test_support()
+                                .relative()
+                                .size(px(44.))
+                                .flex_shrink_0()
+                                .rounded(px(6.))
+                                .overflow_hidden()
+                                .child(cover(cover_id, px(44.)))
+                                .when(selected, |el| {
+                                    el.child(
+                                        div()
+                                            .absolute()
+                                            .inset_0()
+                                            .rounded(px(6.))
+                                            .bg(tokens.accent.opacity(0.36)),
+                                    )
+                                })
+                                .on_click(cx.listener(move |list, event: &ClickEvent, window, cx| {
+                                    window.focus(&list.focus_handle, cx);
+                                    cx.stop_propagation();
+                                    list.selection.select(index, event.modifiers(), false, cx);
+                                    cx.notify();
+                                }));
                             let label = row_label(&title, &artist, year, track_count);
                             let click = cx.listener(
                                 move |list: &mut AlbumList,
@@ -441,7 +475,9 @@ impl Render for AlbumList {
                                 .role(Role::Button)
                                 .aria_label(label)
                                 .aria_selected(selected)
-                                .when(selected, |this| this.aria_active_descendant())
+                                .when(list.selection.cursor() == Some(index), |this| {
+                                    this.aria_active_descendant()
+                                })
                                 .w_full()
                                 .h(px(ROW_HEIGHT))
                                 .px(px(8.0))
@@ -449,10 +485,23 @@ impl Render for AlbumList {
                                 .items_center()
                                 .rounded(px(8.0))
                                 .cursor_pointer()
-                                .when(selected, |this| this.bg(tokens.accent_soft))
-                                .hover(|style| style.bg(tokens.surface))
+                                .when(selected, |this| this.bg(tokens.accent.opacity(0.36)))
+                                .when(!selected, |this| this.hover(|style| style.bg(tokens.surface)))
+                                .when(!selected && list.selection.cursor() == Some(index), |this| {
+                                    this.bg(tokens.hover)
+                                })
                                 .on_click(click)
-                                .child(cover(cover_id, px(44.0)))
+                                .on_mouse_down(
+                                    MouseButton::Right,
+                                    cx.listener(move |list, _, window, cx| {
+                                        window.focus(&list.focus_handle, cx);
+                                        if !list.selection.contains(index) {
+                                            list.selection.select(index, Default::default(), false, cx);
+                                            cx.notify();
+                                        }
+                                    }),
+                                )
+                                .child(art)
                                 .child(
                                     v_flex()
                                         .flex_1()
@@ -499,7 +548,10 @@ impl Render for AlbumList {
                                         .child(text!(t!("kit.songs", count = track_count))),
                                 );
                             }
-                            rows.push(row.into_any_element());
+                            rows.push(
+                                row.context_menu(move |popup, window, cx| menu.clone().apply(popup, window, cx))
+                                    .into_any_element(),
+                            );
                         } else if list.failed.contains(&((index / PAGE_SIZE as usize) as u32)) {
                             let page = (index / PAGE_SIZE as usize) as u32;
                             if offered_retry {
@@ -551,6 +603,7 @@ impl Render for AlbumList {
 
         let mut outer = div()
             .id("album-list")
+            .key_context("CoverGrid")
             .test_support()
             .role(Role::List)
             .aria_label(t!("library.albums-title"))
