@@ -2474,18 +2474,24 @@
       "claimedAt": "2026-12-27T05:02:28Z",
       "updatedAt": "2026-12-27T05:02:28Z",
       "featureId": "SHIP-010"
+    },
+    "NOTES-010": {
+      "id": "NOTES-010",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_PK7ZFxe4qfGgbC1gcqAV2BoB",
+      "runId": "run_50a5015de64f9ea2",
+      "resources": [
+        "tools/tests/test_release.py"
+      ],
+      "claimedAt": "2026-12-27T05:04:15Z",
+      "updatedAt": "2026-12-27T05:04:15Z",
+      "featureId": "SHIP-010"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:15:48Z",
-      "type": "release",
-      "kind": "task",
-      "id": "ROTATE-27",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop"
-    },
     {
       "at": "2026-12-26T12:15:55Z",
       "type": "release",
@@ -4859,6 +4865,18 @@
         ".github/PULL_REQUEST_TEMPLATE.md",
         "CHANGELOG.md",
         "AGENTS.md"
+      ]
+    },
+    {
+      "at": "2026-12-27T05:04:15Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "NOTES-010",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_50a5015de64f9ea2",
+      "resources": [
+        "tools/tests/test_release.py"
       ]
     }
   ]
