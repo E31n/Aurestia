@@ -2097,10 +2097,9 @@
     "ALBUM-07": {
       "id": "ALBUM-07",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_3NdXO-OIdAd2gkaHKLrU4-_5",
       "runId": "run_94d69c3245f17188",
       "resources": [
         "ui/au-ui-library/src/albums/",
@@ -2108,8 +2107,10 @@
         "ui/au-ui-library/i18n/en/album.ftl"
       ],
       "claimedAt": "2026-12-27T03:01:59Z",
-      "updatedAt": "2026-12-27T03:01:59Z",
-      "featureId": "DETAIL-07"
+      "updatedAt": "2026-12-27T03:26:20Z",
+      "featureId": "DETAIL-07",
+      "releasedAt": "2026-12-27T03:26:20Z",
+      "releaseReason": "Completed detail pages and player controls"
     },
     "ARTIST-07": {
       "id": "ARTIST-07",
@@ -2208,23 +2209,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T04:29:49Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "MOTION-THEMES",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_f9d9273bc890f920",
-      "resources": [
-        "assets/presets/remnant.json",
-        "assets/presets/flaming-dome.json",
-        "assets/skins/remnant/",
-        "assets/skins/flaming-dome/",
-        "crates/au-home/src/presets/mod.rs",
-        "crates/au-theme/tests/skin.rs"
-      ]
-    },
     {
       "at": "2026-12-26T08:46:22Z",
       "type": "claim",
@@ -4587,6 +4571,15 @@
       "resources": [
         "ui/au-ui-library/src/tracks/ui.rs"
       ]
+    },
+    {
+      "at": "2026-12-27T03:26:20Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ALBUM-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed detail pages and player controls"
     }
   ]
 }
