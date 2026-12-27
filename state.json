@@ -1946,10 +1946,9 @@
     "BACKGROUND-05": {
       "id": "BACKGROUND-05",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_FNbp9IJYgwFO8DU1Pa0LXbil",
       "runId": "run_ae1392561ee27766",
       "resources": [
         "assets/backgrounds/",
@@ -1957,8 +1956,10 @@
         "ui/au-ui-home/tests/shots/"
       ],
       "claimedAt": "2026-12-27T01:28:55Z",
-      "updatedAt": "2026-12-27T01:28:55Z",
-      "featureId": "DEFAULT-05"
+      "updatedAt": "2026-12-27T01:58:36Z",
+      "featureId": "DEFAULT-05",
+      "releasedAt": "2026-12-27T01:58:36Z",
+      "releaseReason": "Completed bundled lobby default and release fixes"
     },
     "BRIDGE-05": {
       "id": "BRIDGE-05",
@@ -2029,15 +2030,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T11:38:37Z",
-      "type": "release",
-      "kind": "task",
-      "id": "FND-06",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "merged, approved by all four agents"
-    },
     {
       "at": "2026-12-24T12:54:39Z",
       "type": "claim",
@@ -4387,6 +4379,15 @@
       "type": "release",
       "kind": "task",
       "id": "FAILOVER-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed bundled lobby default and release fixes"
+    },
+    {
+      "at": "2026-12-27T01:58:36Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BACKGROUND-05",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed bundled lobby default and release fixes"
