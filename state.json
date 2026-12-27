@@ -2044,10 +2044,9 @@
     "PICK-UI-06": {
       "id": "PICK-UI-06",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_NAeselVrto34mJq60pxeLQQ4",
       "runId": "run_29804848cd7d9c5d",
       "resources": [
         "ui/au-ui-kit/src/grid/",
@@ -2061,8 +2060,10 @@
         "ui/au-ui-library/src/tracks/"
       ],
       "claimedAt": "2026-12-27T02:29:01Z",
-      "updatedAt": "2026-12-27T02:29:01Z",
-      "featureId": "PICK-06"
+      "updatedAt": "2026-12-27T02:55:53Z",
+      "featureId": "PICK-06",
+      "releasedAt": "2026-12-27T02:55:53Z",
+      "releaseReason": "Completed library selection and menus"
     },
     "PICK-SHOTS-06": {
       "id": "PICK-SHOTS-06",
@@ -2081,15 +2082,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-25T05:44:10Z",
-      "type": "release",
-      "kind": "task",
-      "id": "SPK-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "merged"
-    },
     {
       "at": "2026-12-25T05:44:17Z",
       "type": "release",
@@ -4446,6 +4438,15 @@
       "resources": [
         "ui/au-ui-kit/src/testing.rs"
       ]
+    },
+    {
+      "at": "2026-12-27T02:55:53Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PICK-UI-06",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed library selection and menus"
     }
   ]
 }
