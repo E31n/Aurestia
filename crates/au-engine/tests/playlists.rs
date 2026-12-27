@@ -595,6 +595,19 @@ fn playlist_sources_only_include_distinct_matching_recordings() {
         query(&kit, &engine, Query::PlaylistSources),
         QueryResult::PlaylistSources(vec![(id, vec![a, b])])
     );
+    // Preserve the visible recording (as with a missing file in a kept playlist).
+    // The remaining source alone must not make the entire list look shareable.
+    kit.rt
+        .block_on(kit.db.write("test.missing", move |tx| {
+            tx.execute("UPDATE track_versions SET missing_since=1 WHERE source_id=?1", [b.0])?;
+            Ok(())
+        }))
+        .unwrap();
+    assert_eq!(named_playlist(&kit, &engine, "Mixed").track_count, 3);
+    assert_eq!(
+        query(&kit, &engine, Query::PlaylistSources),
+        QueryResult::PlaylistSources(vec![])
+    );
 }
 
 #[test]

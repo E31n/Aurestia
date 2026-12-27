@@ -27,24 +27,28 @@ pub(crate) fn load_playlists(conn: &Connection, ids: &[i64]) -> rusqlite::Result
 impl PlaylistRepo {
     /// Pick one effective source per recording. A matching server copy takes
     /// precedence for sync, then a local version, then the earliest other copy.
-    /// Collapse duplicate tracks in SQL so the UI never needs to load every song.
+    /// Omit the whole summary if even one visible song lacks a playable source.
+    /// The UI treats a missing summary for a nonempty list as unknown and disables Share.
     pub async fn sources(&self) -> Result<Vec<(PlaylistId, Vec<SourceId>)>, CoreError> {
         self.db
             .read(|conn| {
                 let mut stmt = conn.prepare(
-                    "SELECT DISTINCT playlist_id, chosen FROM (
+                    "WITH effective AS (
                     SELECT i.playlist_id, coalesce(
-                        min(CASE WHEN v.source_id = p.source_id THEN v.source_id END),
-                        min(CASE WHEN s.kind = 'local' THEN v.source_id END),
-                        min(v.source_id)
+                        min(CASE WHEN s.id = p.source_id THEN s.id END),
+                        min(CASE WHEN s.kind = 'local' THEN s.id END),
+                        min(s.id)
                     ) AS chosen
                     FROM playlist_items i JOIN playlists p ON p.id = i.playlist_id
                     JOIN tracks t ON t.id = i.track_id AND t.hidden = 0
-                    JOIN track_versions v ON v.track_id = i.track_id AND v.missing_since IS NULL
-                    JOIN sources s ON s.id = v.source_id AND s.enabled
+                    LEFT JOIN track_versions v ON v.track_id = i.track_id AND v.missing_since IS NULL
+                    LEFT JOIN sources s ON s.id = v.source_id AND s.enabled
                     WHERE p.kind = 'manual'
                     GROUP BY i.playlist_id, i.track_id
-                ) ORDER BY playlist_id, chosen",
+                )
+                SELECT DISTINCT playlist_id, chosen FROM effective
+                WHERE playlist_id NOT IN (SELECT playlist_id FROM effective WHERE chosen IS NULL)
+                ORDER BY playlist_id, chosen",
                 )?;
                 let rows = stmt.query_map([], |row| Ok((PlaylistId(row.get(0)?), SourceId(row.get(1)?))))?;
                 let mut groups = std::collections::BTreeMap::<_, Vec<_>>::new();
