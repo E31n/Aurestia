@@ -1976,33 +1976,24 @@
       "claimedAt": "2026-12-27T01:36:42Z",
       "updatedAt": "2026-12-27T01:36:42Z",
       "featureId": "DEFAULT-05"
+    },
+    "LAYOUT-05": {
+      "id": "LAYOUT-05",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_rDWuu5hAaJKQgPAwEl30tUzk",
+      "runId": "run_c21d2e3ee99ddc22",
+      "resources": [
+        "ui/au-ui-home/tests/pictures/mod.rs"
+      ],
+      "claimedAt": "2026-12-27T01:41:55Z",
+      "updatedAt": "2026-12-27T01:41:55Z",
+      "featureId": "DEFAULT-05"
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T08:39:40Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FND-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_f26471ce3e6d548b",
-      "resources": [
-        "tools/enter.ps1",
-        "tools/enter.sh",
-        "tools/README.md",
-        "tools/tests/",
-        "rust-toolchain.toml",
-        ".cargo/config.toml",
-        ".gitattributes",
-        ".editorconfig",
-        ".gitignore",
-        "rustfmt.toml",
-        "LICENSE",
-        "NOTICE.md",
-        "README.md"
-      ]
-    },
     {
       "at": "2026-12-24T09:24:15Z",
       "type": "claim",
@@ -4370,6 +4361,18 @@
         "android/core-bridge/generate.py",
         "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/",
         "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/Contracts.kt"
+      ]
+    },
+    {
+      "at": "2026-12-27T01:41:55Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LAYOUT-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_c21d2e3ee99ddc22",
+      "resources": [
+        "ui/au-ui-home/tests/pictures/mod.rs"
       ]
     }
   ]
