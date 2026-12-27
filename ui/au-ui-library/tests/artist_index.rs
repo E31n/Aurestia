@@ -214,6 +214,11 @@ fn reversed_album_sort_and_batch_selection_share_the_filtered_order(cx: &mut Tes
             shuffle: None,
         }))
     );
+    // The first title click narrows the batch without navigating, even in a sorted grid.
+    cx.update(|w, c| w.click(("grid-caption", 0usize), c));
+    frame(cx);
+    assert_eq!(cx.read(|cx| ui.nav.current(cx)).kind, RouteKind::Artists);
+    assert_eq!(cx.update(|w, _| w.find(("grid-tile", 1usize)).selected()), Some(false));
     assert_first(&ui, cx, 3);
 }
 

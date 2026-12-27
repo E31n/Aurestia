@@ -118,7 +118,7 @@ pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
         .bg(au_ui_kit::Tokens::get(cx).surface)
         .child(text!(t!("settings.update.title")));
     if !matches!(&**status, Status::Managed) {
-        for (name, label, help, default) in [
+        for (index, (name, label, help, default)) in [
             (AUTO, t!("settings.update.auto"), t!("settings.update.auto-help"), true),
             (
                 PRIVATE,
@@ -126,7 +126,10 @@ pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
                 t!("settings.update.private-help"),
                 false,
             ),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let engine = ui.engine.clone();
             let on = settings.ui::<bool>(name).unwrap_or(default);
             panel = panel.child(
@@ -138,8 +141,13 @@ pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
                             .flex_1()
                             .min_w_0()
                             .gap_1()
-                            .child(text!(label.clone()))
-                            .child(div().text_size(px(12.)).text_color(muted).child(text!(help))),
+                            .child(text!(id = ("update-label", index), label.clone()))
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(muted)
+                                    .child(text!(id = ("update-description", index), help)),
+                            ),
                     )
                     .child(switch_only(name, label, on).on_change(move |next, _, _| {
                         engine.dispatch(Intent::Settings(SettingsIntent::Set {

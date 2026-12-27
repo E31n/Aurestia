@@ -1050,6 +1050,28 @@ fn every_setting_appears_once() {
 #[test]
 fn settings_looks_right() {
     au_ui_kit::testing::shot_after(
+        "settings/updates",
+        DESKTOP,
+        ThemeMode::Dark,
+        |window, cx| {
+            use au_ui_shell::settings::updates::{Status, Updates};
+            let (_, status) = tokio::sync::watch::channel(Arc::new(Status::Idle));
+            let (check, _) = tokio::sync::mpsc::channel(1);
+            cx.set_global(Updates {
+                status,
+                check,
+                restart: Default::default(),
+            });
+            let engine = FakeEngine::new();
+            engine.set_system(SystemSlice {
+                version: env!("CARGO_PKG_VERSION").into(),
+                ..Default::default()
+            });
+            picture(window, cx, engine)
+        },
+        |window, cx| window.click("settings-page-about", cx),
+    );
+    au_ui_kit::testing::shot_after(
         "settings/animations",
         DESKTOP,
         ThemeMode::Dark,

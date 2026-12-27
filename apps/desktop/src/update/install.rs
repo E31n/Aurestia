@@ -147,3 +147,31 @@ impl Staged {
         Ok(())
     }
 }
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    #[test]
+    fn staging_only_extracts_the_player_and_drops_cancelled_files() -> io::Result<()> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for name in [
+            "aurestia/aurestia-desktop.exe",
+            "aurestia/aurestia-relay.exe",
+            "aurestia/config",
+        ] {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())?;
+            zip.write_all(name.as_bytes())?;
+        }
+        let package = zip.finish()?.into_inner();
+        let staged = stage(package, "0.2.0".into())?;
+        let path = staged.exe.clone();
+        assert_eq!(fs::read_to_string(&path)?, "aurestia/aurestia-desktop.exe");
+        assert_eq!(fs::read_dir(staged.folder.path())?.count(), 1);
+        drop(staged);
+        assert!(!path.exists());
+        assert!(stage(vec![0; 32], "0.2.0".into()).is_err());
+        Ok(())
+    }
+}
