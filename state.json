@@ -1686,6 +1686,26 @@
       "claimedAt": "2026-12-27T00:18:52Z",
       "updatedAt": "2026-12-27T00:18:52Z",
       "featureId": "LIBRARY-04"
+    },
+    "CACHE-04": {
+      "id": "CACHE-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_obgoT8TLaaZVODsYogRkzzyN",
+      "runId": "run_5bb108c0b9bdf12f",
+      "resources": [
+        "crates/au-contracts/src/engine/intents.rs",
+        "crates/au-engine/src/handlers/downloads/",
+        "crates/au-engine/tests/downloads.rs",
+        "crates/au-offline/src/",
+        "crates/au-offline/tests/",
+        "ui/au-ui-shell/src/settings/cache.rs"
+      ],
+      "claimedAt": "2026-12-27T00:18:59Z",
+      "updatedAt": "2026-12-27T00:18:59Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3677,6 +3697,23 @@
         "ui/au-ui-home/src/editor/chip.rs",
         "ui/au-ui-home/tests/art.rs",
         "ui/au-ui-home/tests/editor.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:18:59Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "CACHE-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_5bb108c0b9bdf12f",
+      "resources": [
+        "crates/au-contracts/src/engine/intents.rs",
+        "crates/au-engine/src/handlers/downloads/",
+        "crates/au-engine/tests/downloads.rs",
+        "crates/au-offline/src/",
+        "crates/au-offline/tests/",
+        "ui/au-ui-shell/src/settings/cache.rs"
       ]
     }
   ]
