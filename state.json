@@ -1672,10 +1672,9 @@
     "ART-04": {
       "id": "ART-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_5TLCDkM-P8-PQs8K2fFi9cq5",
       "runId": "run_65ec5618d2fef428",
       "resources": [
         "ui/au-ui-home/src/editor/sheet.rs",
@@ -1687,8 +1686,10 @@
         "ui/au-ui-home/tests/editor.rs"
       ],
       "claimedAt": "2026-12-27T00:18:52Z",
-      "updatedAt": "2026-12-27T00:18:52Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:17:31Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:17:31Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "CACHE-04": {
       "id": "CACHE-04",
@@ -4134,6 +4135,15 @@
       "type": "release",
       "kind": "task",
       "id": "PREVIEW-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:17:31Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ART-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
