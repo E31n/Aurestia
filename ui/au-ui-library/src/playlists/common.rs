@@ -150,28 +150,6 @@ pub(super) fn heart_tile(size: Pixels, tokens: &Tokens) -> AnyElement {
         .into_any_element()
 }
 
-pub(super) fn cover_and_info(art: AnyElement, info: AnyElement, narrow: bool) -> AnyElement {
-    if narrow {
-        v_flex()
-            .w_full()
-            .flex_shrink_0()
-            .items_start()
-            .gap_4()
-            .child(art)
-            .child(info)
-            .into_any_element()
-    } else {
-        h_flex()
-            .w_full()
-            .flex_shrink_0()
-            .items_start()
-            .gap_6()
-            .child(art)
-            .child(info)
-            .into_any_element()
-    }
-}
-
 pub(super) fn conflict_banner(ui: &UiCx, playlist: &Playlist, tokens: &Tokens) -> AnyElement {
     let id = playlist.id;
     let songs = t!("kit.songs", count = playlist.track_count).to_string();

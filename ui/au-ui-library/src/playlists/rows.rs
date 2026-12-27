@@ -16,13 +16,11 @@ use gpui_kit::{
     px, text,
 };
 
-use crate::tracks::ui::{artists_line, format_duration_ms};
+use crate::tracks::ui::{SONG_ROW_HEIGHT as ROW_HEIGHT, artists_line, format_duration_ms};
 
 use super::detail::PlaylistView;
 use super::drag::{PlaylistDrag, PlaylistDragPreview};
 use super::logic::{PAGE_SIZE, PItem};
-
-const ROW_HEIGHT: f32 = 44.0;
 
 pub(super) fn loading_rows() -> AnyElement {
     v_flex()
@@ -35,7 +33,7 @@ pub(super) fn loading_rows() -> AnyElement {
                 .h(px(ROW_HEIGHT))
                 .items_center()
                 .gap_3()
-                .child(skeleton(px(32.0), px(32.0)))
+                .child(skeleton(px(36.0), px(36.0)))
                 .child(
                     v_flex()
                         .gap_1()
@@ -53,7 +51,7 @@ fn skeleton_row() -> AnyElement {
         .items_center()
         .gap_3()
         .px(px(8.0))
-        .child(skeleton(px(32.0), px(32.0)))
+        .child(skeleton(px(36.0), px(36.0)))
         .child(
             v_flex()
                 .gap_1()
@@ -137,29 +135,30 @@ impl PlaylistView {
         let check_focus = focus.clone();
         let playlist_id = self.id;
 
-        let mut artists = artists_line(&item.track.artists);
-        if let crate::tracks::ui::Load::Ready(playlist) = &self.playlist
-            && self.sources.as_deref().is_none_or(|ids| match ids {
-                [id] => playlist.source.is_some_and(|source| source != *id),
-                _ => true,
-            })
-        {
-            let source = super::sources::song_source(&self.ui, playlist.source, &item.track);
-            artists = if artists.is_empty() {
-                source.to_string()
-            } else {
-                format!("{source} · {artists}")
-            };
-        }
+        let artists = artists_line(&item.track.artists);
+        let source = match &self.playlist {
+            crate::tracks::ui::Load::Ready(playlist)
+                if self.sources.as_deref().is_none_or(|ids| match ids {
+                    [id] => playlist.source.is_some_and(|source| source != *id),
+                    _ => true,
+                }) =>
+            {
+                Some(super::sources::song_source(&self.ui, playlist.source, &item.track))
+            }
+            _ => None,
+        };
         let title = item.track.title;
         let duration = format_duration_ms(u64::from(item.track.duration_ms));
         let cover_id = item.track.cover;
-        let label = if artists.is_empty() {
+        let mut label = if artists.is_empty() {
             format!("{title} — {duration}")
         } else {
             format!("{title} — {artists}, {duration}")
         };
 
+        if let Some(name) = &source {
+            label.push_str(&format!(", {}", t!("playlists.song-source", name = name.to_string())));
+        }
         let drag_spots: Rc<[Spot]> = if selected {
             self.selected_spots()
         } else {
@@ -297,13 +296,14 @@ impl PlaylistView {
             .w_full()
             .flex()
             .items_center()
-            .gap_3()
-            .px(px(8.0))
-            .rounded(px(6.0))
-            .hover(|style| style.bg(tokens.surface));
-        if selected {
-            row = row.bg(tokens.selection);
-        }
+            .gap(px(if crate::page::narrow(window) { 8. } else { 12. }))
+            .px(px(12.))
+            .rounded(px(8.));
+        row = if selected {
+            row.bg(tokens.accent.opacity(0.18))
+        } else {
+            row.hover(|style| style.bg(tokens.hover))
+        };
         if can_reorder {
             row = row.child(
                 Icon::new(IconName::GripVertical)
@@ -311,18 +311,17 @@ impl PlaylistView {
                     .text_color(tokens.ink_subtle),
             );
         }
-        let mut lines = v_flex()
-            .flex_1()
-            .min_w_0()
-            .gap_1()
-            .child(div().truncate().text_size(px(14.0)).child(text!(
+        let mut lines = v_flex().flex_1().min_w_0().gap(px(2.)).child(
+            div().truncate().line_height(px(18.)).text_size(px(14.0)).child(text!(
                 id = ElementId::NamedInteger("playlist-row-title".into(), row_index as u64),
                 title
-            )));
+            )),
+        );
         if !artists.is_empty() {
             lines = lines.child(
                 div()
                     .truncate()
+                    .line_height(px(16.))
                     .text_size(px(12.0))
                     .text_color(tokens.ink_muted)
                     .child(text!(
@@ -345,8 +344,36 @@ impl PlaylistView {
                         (spot_index + 1).to_string()
                     )),
             )
-            .child(cover(cover_id, px(32.0)))
+            .child(cover(cover_id, px(36.0)))
             .child(lines)
+            .children(source.map(|name| {
+                let width = (window.viewport_size().width.as_f32() * 0.16).clamp(60., 180.);
+                let full = name.clone();
+                div()
+                    .id(("playlist-song-source", row_index))
+                    .tooltip(move |window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
+                    })
+                    .test_support()
+                    .w(px(width))
+                    .flex_shrink_0()
+                    .flex()
+                    .justify_end()
+                    .child(
+                        div()
+                            .min_w_0()
+                            .max_w_full()
+                            .truncate()
+                            .rounded(px(6.))
+                            .px(px(8.))
+                            .py(px(4.))
+                            .bg(tokens.pressable(0.07))
+                            .text_color(tokens.ink_muted)
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .child(text!(id = ("playlist-source-text", row_index), name)),
+                    )
+            }))
             .child(
                 div()
                     .flex()

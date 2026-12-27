@@ -71,3 +71,5 @@ sync-unknown = Sync unknown
 share = Share
 share-copied = Copied the song titles and artists.
 share-failed = Couldn’t copy the full track list.
+
+song-source = Source · { $name }

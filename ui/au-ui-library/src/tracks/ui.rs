@@ -3,10 +3,12 @@
 use std::rc::Rc;
 
 use au_contracts::engine::SourceState;
-use au_contracts::ids::SourceId;
+use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::model::ArtistRef;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, skeleton};
+use au_ui_kit::controls::{ContextMenuExt as _, DropdownMenu as _, icon_button};
+use au_ui_kit::track_list::{Menu, track_menu};
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::button::{Button, ButtonCustomVariant};
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
@@ -124,6 +126,8 @@ pub(crate) enum Load<T> {
     Failed,
 }
 
+pub(crate) const SONG_ROW_HEIGHT: f32 = 52.;
+
 /// A song of an album or an artist's top songs.
 #[derive(IntoElement)]
 pub(crate) struct SongRow {
@@ -134,6 +138,7 @@ pub(crate) struct SongRow {
     artists: Option<SharedString>,
     duration: SharedString,
     play: Rc<dyn Fn()>,
+    menu: Option<Menu>,
 }
 
 pub(crate) fn song_row(
@@ -153,6 +158,14 @@ pub(crate) fn song_row(
         artists,
         duration: duration.into(),
         play: Rc::new(play),
+        menu: None,
+    }
+}
+
+impl SongRow {
+    pub(crate) fn actions(mut self, ui: &UiCx, track: TrackId) -> Self {
+        self.menu = Some(track_menu(vec![track], ui));
+        self
     }
 }
 
@@ -184,6 +197,7 @@ impl RenderOnce for SongRow {
         let play = self.play;
         let click_play = Rc::clone(&play);
         let key_play = play;
+        let more_id = (self.id.clone(), "more");
         let mut row = div()
             .id(self.id)
             .test_support()
@@ -196,8 +210,8 @@ impl RenderOnce for SongRow {
             .items_center()
             .gap_3()
             .w_full()
-            .h(px(44.0))
-            .px(px(8.0))
+            .h(px(SONG_ROW_HEIGHT))
+            .px(px(12.0))
             .rounded(px(6.0))
             .hover(|style| style.bg(tokens.surface))
             .child(
@@ -242,7 +256,17 @@ impl RenderOnce for SongRow {
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
             row = row.focus_ring_style(window, cx);
         }
-        row
+        if let Some(menu) = self.menu {
+            let popup = menu.clone();
+            row.child(
+                icon_button(more_id, IconName::MenuDots, t!("kit.more"))
+                    .dropdown_menu(move |m, w, cx| popup.clone().apply(m, w, cx)),
+            )
+            .context_menu(move |m, w, cx| menu.clone().apply(m, w, cx))
+            .into_any_element()
+        } else {
+            row.into_any_element()
+        }
     }
 }
 

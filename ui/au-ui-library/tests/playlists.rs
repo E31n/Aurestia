@@ -532,6 +532,11 @@ fn mixed_sources_override_synced_and_label_effective_versions(cx: &mut TestAppCo
     );
     let (_, cx) = open(cx, engine.clone(), at(RouteKind::Playlist, Some(1)));
     let shown = tree_nodes(cx);
+    let first = cx.update(|w, _| w.find(("playlist-song-source", 0usize)).bounds());
+    let last = cx.update(|w, _| w.find(("playlist-song-source", 2usize)).bounds());
+    let row = cx.update(|w, _| w.find(("playlist-row", 0usize)).bounds());
+    assert_eq!(first.left(), last.left());
+    assert!(first.left() > row.center().x && first.right() < row.right());
     assert!(contains_text(&shown, t!("playlists.source-many-local").as_ref()));
     assert!(contains_text(&shown, t!("playlists.sync-local").as_ref()));
     assert!(!contains_text(&shown, t!("playlists.sync-synced").as_ref()));
@@ -852,15 +857,28 @@ fn playlists_page_in_dark() {
 
 #[test]
 fn playlist_page_in_dark() {
-    shot("playlists/playlist-dark", DESKTOP, ThemeMode::Dark, |window, cx| {
-        let tracks = sample_tracks();
-        let member = playlist(1, "Road Trip", SyncState::Synced, &tracks);
-        let engine = FakeEngine::new();
-        engine.set_library(library(1));
-        answer_playlists(&engine, std::slice::from_ref(&member));
-        answer_items(&engine, member.id, &tracks);
-        screenshot(window, cx, engine, at(RouteKind::Playlist, Some(member.id.0)))
-    });
+    au_ui_kit::testing::shot_after(
+        "playlists/playlist-dark",
+        DESKTOP,
+        ThemeMode::Dark,
+        |window, cx| {
+            let mut tracks = sample_tracks();
+            for (i, track) in tracks.iter_mut().enumerate() {
+                track.versions = vec![version(if i % 2 == 0 { 1 } else { 2 })];
+            }
+            let member = playlist(1, "Road Trip", SyncState::Synced, &tracks);
+            let engine = FakeEngine::new();
+            engine.set_library(library(1));
+            answer_playlists(&engine, std::slice::from_ref(&member));
+            answer_items(&engine, member.id, &tracks);
+            engine.answer(
+                Query::PlaylistSources,
+                QueryResult::PlaylistSources(vec![(member.id, vec![SourceId(1), SourceId(2)])]),
+            );
+            screenshot(window, cx, engine, at(RouteKind::Playlist, Some(member.id.0)))
+        },
+        |w, cx| w.click(("playlist-row", 1usize), cx),
+    );
 }
 
 #[gpui_kit::test]

@@ -282,7 +282,7 @@ impl DiscHeading {
             .h(px(SONG_ROW_HEIGHT))
             .items_center()
             .gap_2()
-            .px(px(8.))
+            .px(px(12.))
             .border_b_1()
             .border_color(tokens.border)
             .child(

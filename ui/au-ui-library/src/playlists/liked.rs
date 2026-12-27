@@ -1,22 +1,18 @@
 //! Liked songs: a plain song list of everything with a heart.
 
-use au_contracts::engine::{
-    DownloadIntent, Intent, PlayTarget, Query, QueryResult, QueueIntent, ShuffleMode, Start, TrackFilter, TrackSort,
-};
+use au_contracts::engine::{PlayTarget, Query, QueryResult, TrackFilter, TrackSort};
 use au_contracts::nav::Route;
-use au_ui_kit::controls::{
-    ButtonVariants as _, DropdownMenu as _, IconName, button, empty_state, icon_button, menu_item,
-};
+use au_ui_kit::controls::{IconName, empty_state};
 use au_ui_kit::{Tokens, UiCx, follow, t};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, FontWeight, IntoElement, ParentElement as _,
-    Render, SharedString, Styled, Task, Window, div, px, text,
+    AnyElement, AnyView, App, AppContext as _, Context, FontWeight, IntoElement, ParentElement as _, Render,
+    SharedString, Styled, Task, Window, div, px, text,
 };
 
 use crate::tracks::ui::format_duration_ms;
 
-use super::common::{cover_and_info, heart_tile};
+use super::common::heart_tile;
 
 pub(super) fn open(_route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| LikedView::new(ui, cx)).into()
@@ -95,77 +91,14 @@ impl LikedView {
             (Some(songs), None) => songs,
             (None, _) => String::new(),
         };
-        let engine = self.ui.engine.clone();
-        let play = button("liked-play", t!("library.play"))
-            .primary()
-            .icon(IconName::Play)
-            .on_click(move |_: &ClickEvent, _, _| {
-                engine.dispatch(Intent::Queue(QueueIntent::Play {
-                    what: PlayTarget::Liked,
-                    start: Start::First,
-                    shuffle: None,
-                }));
-            });
-        let engine = self.ui.engine.clone();
-        let shuffle = button("liked-shuffle", t!("library.shuffle"))
-            .icon(IconName::Shuffle)
-            .on_click(move |_: &ClickEvent, _, _| {
-                engine.dispatch(Intent::Queue(QueueIntent::Play {
-                    what: PlayTarget::Liked,
-                    start: Start::First,
-                    shuffle: Some(ShuffleMode::Tracks),
-                }));
-            });
-        let engine = self.ui.engine.clone();
-        let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
-        let more = icon_button("liked-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(
-            move |menu, window, _| {
-                let menu = au_ui_kit::controls::popup_menu(menu, window);
-                let engine_next = engine.clone();
-                let engine_append = engine.clone();
-                let engine_download = engine.clone();
-                menu.item(menu_item(
-                    t!("kit.menu-play-next"),
-                    IconName::ListArrowUp,
-                    move |_, _| {
-                        engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
-                            what: PlayTarget::Liked,
-                        }));
-                    },
-                ))
-                .item(menu_item(
-                    t!("kit.menu-add-to-queue"),
-                    IconName::ListArrowDown,
-                    move |_, _| {
-                        engine_append.dispatch(Intent::Queue(QueueIntent::Append {
-                            what: PlayTarget::Liked,
-                        }));
-                    },
-                ))
-                .separator()
-                .item(menu_item(
-                    t!("kit.menu-download"),
-                    IconName::CloudDownload,
-                    move |_, _| {
-                        engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                            what: PlayTarget::Liked,
-                            quality,
-                        }));
-                    },
-                ))
-            },
-        );
+        let actions = crate::detail::playback_actions("liked", &self.ui, &PlayTarget::Liked)
+            .child(crate::detail::more("liked-more".into(), &self.ui, PlayTarget::Liked));
 
-        let mut info = v_flex().min_w_0().gap_2();
-        if narrow {
-            info = info.w_full();
-        } else {
-            info = info.flex_1();
-        }
+        let info = v_flex().min_w_0().flex_1().gap(px(8.));
         let info = info
             .child(
                 div()
-                    .text_size(px(28.0))
+                    .text_size(px(if narrow { 22. } else { 28. }))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(text!(t!("playlists.liked-songs"))),
             )
@@ -175,18 +108,9 @@ impl LikedView {
                     .text_color(tokens.ink_muted)
                     .child(text!(SharedString::from(meta))),
             )
-            .child(
-                h_flex()
-                    .pt_2()
-                    .gap_2()
-                    .flex_wrap()
-                    .items_center()
-                    .child(play)
-                    .child(shuffle)
-                    .child(more),
-            )
+            .child(actions)
             .into_any_element();
-        cover_and_info(heart_tile(px(if narrow { 112. } else { 232. }), tokens), info, narrow)
+        crate::detail::cover_and_info(heart_tile(crate::detail::art_size(narrow), tokens), info, narrow)
     }
 }
 

@@ -35,6 +35,7 @@ pub struct Menu {
 
 #[derive(Clone)]
 enum Origin {
+    Collection(PlayTarget),
     Covers(crate::grid::CoverChoice),
     Ids { ids: Vec<TrackId>, start: Option<TrackId> },
     Rows { chosen: DragTracks, start: Option<TrackId> },
@@ -67,6 +68,15 @@ pub fn track_menu(ids: Vec<TrackId>, cx: &UiCx) -> Menu {
 }
 
 impl Menu {
+    /// Actions for a collection that already has a play button on screen.
+    pub fn collection(ui: &UiCx, target: PlayTarget) -> Self {
+        Self {
+            ui: ui.clone(),
+            origin: Origin::Collection(target),
+            info: None,
+        }
+    }
+
     pub(crate) fn covers(ui: UiCx, choice: crate::grid::CoverChoice) -> Self {
         Self {
             ui,
@@ -121,14 +131,17 @@ impl Menu {
     }
 
     fn build(&self, mut menu: PopupMenu, window: &mut Window, cx: &mut App, info: Option<TrackInfo>) -> PopupMenu {
-        menu = popup_menu(menu, window)
-            .item(entry(
+        menu = popup_menu(menu, window);
+        if !matches!(self.origin, Origin::Collection(_)) {
+            menu = menu.item(entry(
                 t!("kit.menu.play"),
                 IconName::Play,
                 &self.origin,
                 &self.ui,
                 MenuAction::Play,
-            ))
+            ));
+        }
+        menu = menu
             .item(entry(
                 t!("kit.menu.play-next"),
                 IconName::ListArrowUp,
@@ -143,14 +156,16 @@ impl Menu {
                 &self.ui,
                 MenuAction::Append,
             ))
-            .separator()
-            .item(entry(
+            .separator();
+        if !matches!(self.origin, Origin::Collection(PlayTarget::Liked)) {
+            menu = menu.item(entry(
                 t!("kit.menu.like"),
                 IconName::Heart,
                 &self.origin,
                 &self.ui,
                 MenuAction::Like,
             ));
+        }
 
         let submenu_origin = self.origin.clone();
         let submenu_ui = self.ui.clone();
@@ -180,6 +195,15 @@ impl Menu {
         let submenu_label = t!("kit.menu.add-to-playlist");
         menu = menu.item(menu_submenu(submenu_label, IconName::ListPlus, submenu));
 
+        if matches!(self.origin, Origin::Collection(_)) {
+            return menu.separator().item(entry(
+                t!("kit.menu.download"),
+                IconName::CloudDownload,
+                &self.origin,
+                &self.ui,
+                MenuAction::Download,
+            ));
+        }
         if let Origin::Covers(choice) = &self.origin {
             let route = choice.route.clone();
             let (label, icon) = if route.kind == RouteKind::Album {
@@ -318,6 +342,7 @@ fn playlist_entries(mut menu: PopupMenu, playlists: Vec<Playlist>, origin: Origi
 
 fn open_create_from_origin(origin: Origin, ui: UiCx, window: &mut Window, cx: &mut App) {
     match origin {
+        Origin::Collection(what) => open_create_playlist_dialog(what, ui, window, cx),
         Origin::Ids { ids, .. } => {
             if !ids.is_empty() {
                 open_create_playlist_dialog(PlayTarget::Tracks(ids), ui, window, cx);
@@ -534,6 +559,7 @@ pub fn open_playlist_creator(
 
 fn run_origin(origin: Origin, action: MenuAction, ui: &UiCx, window: &mut Window, cx: &mut App) {
     match origin {
+        Origin::Collection(what) => dispatch_action(ui, action, what, Start::First),
         Origin::Ids { ids, start } => {
             if ids.is_empty() {
                 return;

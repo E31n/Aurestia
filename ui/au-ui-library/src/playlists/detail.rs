@@ -389,7 +389,7 @@ impl Render for PlaylistView {
         let body: AnyElement = if let Some(playlist) = loaded {
             let total = self.total.unwrap_or(playlist.track_count);
             let header = self.header(&playlist, narrow, &tokens, cx);
-            let mut page = v_flex().size_full().gap_6().child(header);
+            let mut page = v_flex().size_full().gap(gpui_kit::px(16.)).child(header);
             if playlist.sync == SyncState::Conflict {
                 page = page.child(conflict_banner(&self.ui, &playlist, &tokens));
             }

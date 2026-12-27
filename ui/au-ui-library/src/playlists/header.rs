@@ -1,6 +1,6 @@
 //! The header of one playlist: cover, facts, actions and the rename field.
 
-use au_contracts::engine::{DownloadIntent, Intent, PlayTarget, QueueIntent, ShuffleMode, Start};
+use au_contracts::engine::PlayTarget;
 use au_contracts::model::Playlist;
 use au_ui_kit::controls::{ButtonVariants as _, DropdownMenu as _, IconName, button, field, icon_button, menu_item};
 use au_ui_kit::{Tokens, t};
@@ -12,7 +12,7 @@ use gpui_kit::{
 
 use crate::tracks::ui::format_duration_ms;
 
-use super::common::{ask_delete, cover_and_info, playlist_cover, source_label, sync_badge};
+use super::common::{ask_delete, playlist_cover, source_label, sync_badge};
 use super::detail::PlaylistView;
 use super::logic::PlaylistSort;
 
@@ -31,29 +31,7 @@ impl PlaylistView {
         let meta = format!("{songs} · {length}");
 
         let covers = self.first_covers();
-        let art = playlist_cover(playlist, &covers, px(if narrow { 112. } else { 232. }));
-
-        let engine = self.ui.engine.clone();
-        let play = button("playlist-play", t!("library.play"))
-            .primary()
-            .icon(IconName::Play)
-            .on_click(move |_: &ClickEvent, _, _| {
-                engine.dispatch(Intent::Queue(QueueIntent::Play {
-                    what: PlayTarget::Playlist(id),
-                    start: Start::First,
-                    shuffle: None,
-                }));
-            });
-        let engine = self.ui.engine.clone();
-        let shuffle = button("playlist-shuffle", t!("library.shuffle"))
-            .icon(IconName::Shuffle)
-            .on_click(move |_: &ClickEvent, _, _| {
-                engine.dispatch(Intent::Queue(QueueIntent::Play {
-                    what: PlayTarget::Playlist(id),
-                    start: Start::First,
-                    shuffle: Some(ShuffleMode::Tracks),
-                }));
-            });
+        let art = playlist_cover(playlist, &covers, crate::detail::art_size(narrow));
 
         let current_sort = self.sort;
         let sort_entity = cx.entity();
@@ -87,16 +65,12 @@ impl PlaylistView {
 
         let entity = cx.entity();
         let input = self.input.clone();
-        let engine = self.ui.engine.clone();
         let ui = self.ui.clone();
-        let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
+        let actions = au_ui_kit::track_list::Menu::collection(&ui, PlayTarget::Playlist(id));
         let name = playlist.name.clone();
         let more = icon_button("playlist-more", IconName::MenuDots, t!("playlists.more")).dropdown_menu(
-            move |menu, window, _| {
-                let menu = au_ui_kit::controls::popup_menu(menu, window);
-                let engine_next = engine.clone();
-                let engine_append = engine.clone();
-                let engine_download = engine.clone();
+            move |menu, window, cx| {
+                let menu = actions.clone().apply(menu, window, cx);
                 let ui_delete = ui.clone();
                 let ui_save = ui.clone();
                 let name_save = name.clone();
@@ -105,35 +79,6 @@ impl PlaylistView {
                 let input_rename = input.clone();
                 let name_rename = name.clone();
                 menu.item(menu_item(
-                    t!("kit.menu-play-next"),
-                    IconName::ListArrowUp,
-                    move |_, _| {
-                        engine_next.dispatch(Intent::Queue(QueueIntent::PlayNext {
-                            what: PlayTarget::Playlist(id),
-                        }));
-                    },
-                ))
-                .item(menu_item(
-                    t!("kit.menu-add-to-queue"),
-                    IconName::ListArrowDown,
-                    move |_, _| {
-                        engine_append.dispatch(Intent::Queue(QueueIntent::Append {
-                            what: PlayTarget::Playlist(id),
-                        }));
-                    },
-                ))
-                .separator()
-                .item(menu_item(
-                    t!("kit.menu-download"),
-                    IconName::CloudDownload,
-                    move |_, _| {
-                        engine_download.dispatch(Intent::Download(DownloadIntent::Add {
-                            what: PlayTarget::Playlist(id),
-                            quality,
-                        }));
-                    },
-                ))
-                .item(menu_item(
                     t!("playlists.export"),
                     IconName::Export,
                     move |window, cx| {
@@ -161,19 +106,8 @@ impl PlaylistView {
             },
         );
 
-        let mut info = v_flex().min_w_0().gap_2();
-        if narrow {
-            info = info.w_full();
-        } else {
-            info = info.flex_1();
-        }
-        let mut actions = h_flex()
-            .pt_2()
-            .gap_2()
-            .flex_wrap()
-            .items_center()
-            .child(play)
-            .child(shuffle);
+        let info = v_flex().min_w_0().flex_1().gap(px(8.));
+        let mut actions = crate::detail::playback_actions("playlist", &self.ui, &PlayTarget::Playlist(id));
         if summary.share {
             let ui = self.ui.clone();
             let count = playlist.track_count;
@@ -196,7 +130,7 @@ impl PlaylistView {
             .child(
                 div()
                     .truncate()
-                    .text_size(px(28.0))
+                    .text_size(px(if narrow { 22. } else { 28. }))
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(text!(SharedString::from(playlist.name.clone()))),
             )
@@ -244,6 +178,6 @@ impl PlaylistView {
                 );
             info = info.child(form);
         }
-        cover_and_info(art, info.into_any_element(), narrow)
+        crate::detail::cover_and_info(art, info.into_any_element(), narrow)
     }
 }
