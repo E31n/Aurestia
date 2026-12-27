@@ -1,0 +1,14 @@
+search = Search artists
+sort = Sort artists
+name = Name
+songs = Song count
+albums = Album count
+reverse = Reverse
+filter = Filter artists
+all = All artists
+with-albums = With albums
+without-albums = Without albums
+multiple-songs = Multiple songs
+empty-title = No matching artists
+empty-help = Try a different name or filter.
+show-all = Show all artists

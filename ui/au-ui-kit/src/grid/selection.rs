@@ -251,9 +251,7 @@ impl Batch {
             if !current() {
                 return None;
             }
-            let page = self
-                .source
-                .page(ui.engine.query(self.source.query(offset, PAGE_SIZE)).await.ok()?)?;
+            let page = self.source.load_page(ui, offset, PAGE_SIZE).await?;
             for (slot, index) in rows {
                 targets[slot] = target(&page.items.get(index)?.route);
             }

@@ -231,14 +231,13 @@ impl GridState {
     }
 
     fn request_page(&mut self, page: u32, cx: &mut Context<Self>) {
-        let query = self.source.query(page * PAGE_SIZE, PAGE_SIZE);
         let revision = self.pager.revision();
         let generation = self.pager.next_generation(page, revision);
         let ui = self.ui.clone();
         let source = self.source.clone();
         let source_key = self.source_key.clone();
         let task = cx.spawn(async move |grid, cx| {
-            let answer = ui.engine.query(query).await.ok().and_then(|answer| source.page(answer));
+            let answer = source.load_page(&ui, page * PAGE_SIZE, PAGE_SIZE).await;
             let _ = grid.update(cx, |grid, cx| {
                 if grid.source_key != source_key {
                     return;
