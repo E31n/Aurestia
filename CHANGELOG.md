@@ -15,6 +15,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Changed
 
 - The visualizer uses a lighter album blur, spans the stage and stays in place through lyric gaps. Styles and cover art transition smoothly, and live previews share audio analysis.
+- Hover over the current song to highlight its cover, details and heart together. The playback bar slides out for the lobby and Now Playing and returns on navigation.
 
 ### Fixed
 
@@ -22,6 +23,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it.
 - Romanization stays available in the lyrics menu and shares the Settings preference. Manual lookups show progress and distinguish unsuccessful searches.
 - Floating mini players use a lighter frame on Windows.
+- Right-clicking the current cover, title or artist opens song actions. Long menu labels use a middle ellipsis and checkmarks stay clear of the scrollbar.
 
 ## [0.0.2] - 2026-12-28
 

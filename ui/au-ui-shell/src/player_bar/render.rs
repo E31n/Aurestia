@@ -2,11 +2,12 @@
 
 use au_contracts::engine::PlayStatus;
 use au_ui_kit::Tokens;
-use au_ui_kit::controls::ContextMenuExt as _;
+use au_ui_kit::controls::{ContextMenuExt as _, PopupMenu, hover_response};
 use au_ui_kit::motion::Category;
+use au_ui_kit::track_list::Menu;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement, Render, Styled, TestSupportExt as _,
-    Window, div, px,
+    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement, Render, StatefulInteractiveElement as _,
+    Styled, TestSupportExt as _, Window, div, px,
 };
 
 use super::layout::{BarButton, BarLayout, BarStyle};
@@ -16,6 +17,14 @@ use super::parts::{
     queue_button, repeat_button, right_time, shuffle_button, sleep_button, speed_button, track_meta, volume_control,
 };
 use super::state::PlayerBar;
+
+const PHONE_HEIGHT: f32 = 72.;
+
+impl PlayerBar {
+    pub(crate) fn height(&self, phone: bool) -> f32 {
+        if phone { PHONE_HEIGHT } else { self.layout.style.height() }
+    }
+}
 
 impl Render for PlayerBar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -84,19 +93,12 @@ impl Render for PlayerBar {
         let (shown_extras, overflow_extras) = partition_extras(&self.layout, roomy, side_w);
         let menu_snapshot = MenuSnapshot::from_view(&view, overflow_extras);
 
-        let cover_size = style.cover_size();
-        let cover_radius = style.cover_radius();
-        let mut left = div()
+        let left = div()
             .flex()
             .flex_1()
             .min_w_0()
             .items_center()
-            .gap(px(if style == BarStyle::Compact { 8.0 } else { 12.0 }))
-            .child(cover_art(&view, cover_size, cover_radius))
-            .child(track_meta(&view, style == BarStyle::Compact, false, roomy));
-        if self.layout.shows(BarButton::Like) {
-            left = left.child(like_button(&view));
-        }
+            .child(song_group(&view, false, roomy, window, cx));
 
         let right = div()
             .flex()
@@ -193,6 +195,66 @@ impl Render for PlayerBar {
     }
 }
 
+/// One hover surface without a group click handler. The heart and the song keep independent actions.
+fn song_group(
+    view: &BarView<'_>,
+    phone: bool,
+    roomy: bool,
+    window: &mut Window,
+    cx: &mut Context<PlayerBar>,
+) -> AnyElement {
+    let compact = view.layout.style == BarStyle::Compact;
+    let pad = if phone { 2. } else { 4. };
+    let mut group = div()
+        .id("shell-now-playing")
+        .flex()
+        .min_w_0()
+        .items_center()
+        .p(px(pad))
+        .gap(px(if phone { 6. } else if compact { 8. } else { 12. }))
+        .rounded(px(if phone || compact { 10. } else { 14. }))
+        .children(now_playing(view, phone, roomy));
+    group = if phone {
+        // The phone strip already has vertical padding around the artwork.
+        group.flex_1().my(px(-pad))
+    } else {
+        group.w_full().max_w(px(if roomy { 320. } else { 248. }))
+    };
+    if view.layout.shows(BarButton::Like) {
+        group = group.child(div().ml_auto().flex_shrink_0().child(like_button(view)));
+    }
+    if view.has_track {
+        let (hover, update) = hover_response("shell-song-hover".into(), window, cx);
+        let tint = mix(view.tokens.ink, view.tokens.accent, 0.22);
+        group = group.on_hover(update).bg(tint.opacity(0.085 * hover));
+    }
+    group.test_support().into_any_element()
+}
+
+/// Separate triggers leave the gap and the neighbouring controls to the bar's menu.
+fn now_playing(view: &BarView<'_>, phone: bool, roomy: bool) -> [AnyElement; 2] {
+    let style = view.layout.style;
+    let (size, radius) = if phone {
+        (40.0, 6.0)
+    } else {
+        (style.cover_size(), style.cover_radius())
+    };
+    let cover = cover_art(view, size, radius);
+    let meta = track_meta(view, !phone && style == BarStyle::Compact, phone, roomy);
+    let Some(track) = &view.slice.track else {
+        return [cover, meta];
+    };
+    let song = Menu::for_track(track, view.ui);
+    let open = move |menu, window: &mut Window, cx: &mut Context<PopupMenu>| song.clone().apply(menu, window, cx);
+    let cover = div().id("bar-cover-menu").flex_shrink_0().child(cover);
+    let meta = div().id("bar-meta-menu").flex().min_w_0().child(meta);
+    let meta = if phone { meta.flex_1() } else { meta };
+    [
+        cover.context_menu(open.clone()).into_any_element(),
+        meta.context_menu(open).into_any_element(),
+    ]
+}
+
 fn render_phone(
     view: &BarView<'_>,
     bg: gpui_kit::Hsla,
@@ -200,25 +262,21 @@ fn render_phone(
     cx: &mut Context<PlayerBar>,
 ) -> AnyElement {
     let menu_snapshot = MenuSnapshot::from_view(view, Vec::new());
-    let mut top = div()
+    let top = div()
         .flex()
         .items_center()
         .gap_2()
-        .child(cover_art(view, 40.0, 6.0))
-        .child(track_meta(view, false, true, false));
-    if view.layout.shows(BarButton::Like) {
-        top = top.child(like_button(view));
-    }
-    top = top.child(
-        div()
-            .flex()
-            .flex_shrink_0()
-            .items_center()
-            .gap(px(6.))
-            .child(previous_button(view, 40.0))
-            .child(play_button(view, 40.0, window, cx))
-            .child(next_button(view, 40.0)),
-    );
+        .child(song_group(view, true, false, window, cx))
+        .child(
+            div()
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .gap(px(6.))
+                .child(previous_button(view, 40.0))
+                .child(play_button(view, 40.0, window, cx))
+                .child(next_button(view, 40.0)),
+        );
     let seek_group = div()
         .flex()
         .flex_1()
@@ -236,7 +294,7 @@ fn render_phone(
         .flex_col()
         .items_stretch()
         .w_full()
-        .h(px(72.0))
+        .h(px(PHONE_HEIGHT))
         .flex_shrink_0()
         .gap_1()
         .px_3()

@@ -377,6 +377,8 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             "switch.background": hex(tokens.border_strong),
             "skeleton.background": over(0.10),
             "progress.bar.background": hex(tokens.accent),
+            // Popup scrollbars overlay the menu, including its rounded corners.
+            "scrollbar.background": hex(tokens.background.opacity(0.)),
             "scrollbar.thumb.background": hex(tokens.border_strong),
             // The chosen part has the colour of the page, so the bar needs one that is clearly different.
             "tab_bar.segmented.background": over(0.12),

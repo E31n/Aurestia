@@ -135,6 +135,12 @@ pub(super) fn cover_art(view: &BarView<'_>, size: f32, radius: f32) -> AnyElemen
     let open_ui = view.ui.clone();
     div()
         .id("shell-open-player")
+        .tab_index(0)
+        .focus_visible(|style| {
+            style.shadow(vec![
+                gpui_kit::BoxShadow::new(px(0.), px(0.), view.tokens.focus).spread_radius(px(2.)),
+            ])
+        })
         .test_support()
         .flex()
         .items_center()
@@ -684,7 +690,7 @@ fn populate_output_menu(menu: PopupMenu, ui: &UiCx) -> PopupMenu {
         system_engine.dispatch(Intent::Playback(PlaybackIntent::SelectOutput { device: None }));
     })
     .checked(current.is_none());
-    let mut menu = menu.check_side(Side::Right).item(system_item);
+    let mut menu = menu.check_side(Side::Left).item(system_item);
     for device in &slice.outputs {
         let dev_engine = ui.engine.clone();
         let key = device.key.clone();
@@ -752,7 +758,7 @@ pub(super) fn speed_button(view: &BarView<'_>) -> AnyElement {
 }
 
 fn populate_speed_menu(menu: PopupMenu, current: f32, engine: &Arc<dyn au_contracts::engine::EngineApi>) -> PopupMenu {
-    let mut menu = menu.check_side(Side::Right);
+    let mut menu = menu.check_side(Side::Left);
     for speed in SPEEDS {
         let speed_engine = engine.clone();
         let label = format!("{speed}×");
@@ -792,7 +798,7 @@ fn populate_sleep_menu(
     nav_ui: &au_ui_kit::Nav,
 ) -> PopupMenu {
     let off_engine = engine.clone();
-    let mut menu = menu.check_side(Side::Right);
+    let mut menu = menu.check_side(Side::Left);
     // The menu is made when it opens, so the time is right.
     let ends = engine.slices().playback.borrow().sleep.and_then(|s| s.ends_at_mono_ms);
     if let Some(left) = ends.and_then(|at| at.checked_sub(engine.mono_ms())) {
@@ -891,7 +897,7 @@ pub(super) fn build_bar_menu(
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
-    let mut menu = popup_menu(menu, window).check_side(Side::Right);
+    let mut menu = popup_menu(menu, window).check_side(Side::Left);
 
     if !snapshot.overflow.is_empty() {
         for button in &snapshot.overflow {

@@ -68,6 +68,14 @@ pub fn track_menu(ids: Vec<TrackId>, cx: &UiCx) -> Menu {
 }
 
 impl Menu {
+    /// Use the displayed song's album and artist without fetching the track again.
+    pub fn for_track(track: &Track, ui: &UiCx) -> Self {
+        Self {
+            info: Some(TrackInfo::from_track(track)),
+            ..track_menu(vec![track.id], ui)
+        }
+    }
+
     /// Actions for a collection that already has a play button on screen.
     pub fn collection(ui: &UiCx, target: PlayTarget) -> Self {
         Self {

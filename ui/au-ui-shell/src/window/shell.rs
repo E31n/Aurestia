@@ -10,7 +10,7 @@ use au_ui_kit::motion::{Category, Preferences, Preset, spring_with_travel};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, set_theme, set_theme_paused, top_field};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    AnyView, App, AppContext, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, MouseButton,
+    AnyView, App, AppContext, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, NavigationDirection, ParentElement, Render, Styled, Subscription, Task, TestSupportExt as _,
     Window, WindowAppearance, WindowOptions, div, px,
 };
@@ -223,6 +223,46 @@ impl Shell {
         }
     }
 
+    /// The strip keeps its full layout as the space above the bottom edge opens and closes.
+    fn playback_strip(
+        &mut self,
+        visible: bool,
+        phone: bool,
+        travel: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let shown = spring_with_travel(
+            "shell-player-strip",
+            if visible { 1.0_f32 } else { 0.0 },
+            Preset::Snappy,
+            travel && Category::Player.enabled(cx),
+            window,
+            cx,
+        )
+        .clamp(0., 1.);
+        if shown <= 0.001 {
+            if !visible {
+                self.player_bar = None;
+            }
+            return None;
+        }
+        let bar = self.player_bar.get_or_insert_with(|| {
+            let ui = self.ui.clone();
+            cx.new(|cx| PlayerBar::new(ui, cx))
+        });
+        let mut slot = div().relative().w_full().flex_shrink_0().child(bar.clone());
+        if shown < 1. {
+            let height = bar.read(cx).height(phone);
+            slot = slot.h(px(height * shown)).overflow_hidden().opacity(shown);
+        }
+        if !visible {
+            // A press during dismissal must not activate a control sliding under the pointer.
+            slot = slot.child(div().absolute().inset_0().occlude());
+        }
+        Some(slot)
+    }
+
     fn bottom_nav(
         &self,
         route: &Route,
@@ -300,18 +340,11 @@ impl Render for Shell {
         }
         // The lobby reaches to the edges of the window: its frame is glass over the same blurred cover.
         let frosted_frame = matches!(route.kind, RouteKind::Player | RouteKind::Home);
-        let shows_bar = !matches!(route.kind, RouteKind::Home | RouteKind::Player);
-        if !shows_bar {
-            self.player_bar = None;
-        } else if self.player_bar.is_none() {
-            let ui = self.ui.clone();
-            self.player_bar = Some(cx.new(|cx| PlayerBar::new(ui, cx)));
-        }
-        let bar = self.player_bar.clone();
         let page = self.page.clone();
         let wide = width >= 1100.0 && frame::wide(cx);
         let target: f32 = if wide { 220.0 } else { 56.0 };
         let still = !Category::Navigation.enabled(cx) || self.ui.engine.slices().theme.borrow().reduce_motion;
+        let bar = self.playback_strip(!frosted_frame, phone, !still, window, cx);
         let rail_width = spring_with_travel(
             "shell-rail-width",
             target,

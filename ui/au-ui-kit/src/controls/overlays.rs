@@ -54,11 +54,11 @@ pub fn sheet(
 /// Allow even a short list to scroll when the window is shorter than its rows.
 pub fn popup_menu(menu: PopupMenu, window: &Window) -> PopupMenu {
     let viewport = window.viewport_size();
-    let width = (viewport.width - px(24.)).clamp(px(1.), px(440.));
+    let width = (viewport.width - px(24.)).clamp(px(1.), px(320.));
     menu.min_w(width.min(px(224.)))
         .max_w(width)
         // Use the available height before adding a scroll thumb on long menus.
-        .max_h((viewport.height - px(48.)).clamp(px(40.), px(600.)))
+        .max_h((viewport.height - px(32.)).max(px(1.)))
         .scrollable(true)
 }
 
@@ -85,12 +85,21 @@ fn menu_label(label: SharedString, native_size: bool) -> PopupMenuItem {
         let row = if native_size { div() } else { div().text_size(px(14.)) };
         let row = row
             .min_w_0()
-            .flex_grow(1.)
+            .flex_1()
             .min_h(px(38.))
             .flex()
             .items_center()
             .px(px(6.))
-            .child(div().min_w_0().truncate().child(label.clone()));
+            // Keep both the beginning of a playlist name and its source suffix visible.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis_middle()
+                    .child(label.clone()),
+            );
         reveal_choice(row, Category::Menus, window, cx)
     })
     .accessibility_label(name)
