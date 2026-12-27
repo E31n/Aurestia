@@ -1895,6 +1895,21 @@
       "claimedAt": "2026-12-27T01:02:28Z",
       "updatedAt": "2026-12-27T01:02:28Z",
       "featureId": "LIBRARY-04"
+    },
+    "BUS-04": {
+      "id": "BUS-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_fcd9Dpz4mM3cjUukVr7WGQhi",
+      "runId": "run_e595f1c78fe398c3",
+      "resources": [
+        "crates/au-engine/tests/bus/intents.rs"
+      ],
+      "claimedAt": "2026-12-27T01:10:24Z",
+      "updatedAt": "2026-12-27T01:10:24Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -4059,6 +4074,18 @@
       "resources": [
         "crates/au-contracts/tests/golden/engine.json",
         "ui/au-ui-shell/tests/motion.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T01:10:24Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "BUS-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e595f1c78fe398c3",
+      "resources": [
+        "crates/au-engine/tests/bus/intents.rs"
       ]
     }
   ]
