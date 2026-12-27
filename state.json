@@ -2737,24 +2737,27 @@
       "updatedAt": "2026-12-27T22:27:47Z",
       "featureId": "PLAYER-97A28B",
       "registryRevision": 9
+    },
+    "TIMING-97A28B": {
+      "id": "TIMING-97A28B",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_0I-t_CV5Hg2RNUx6hysWL5yH",
+      "runId": "run_3111c3fb621c5a87",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/player/play.rs",
+        "crates/au-engine/src/handlers/playback/player/stage.rs",
+        "crates/au-engine/src/handlers/playback/player/clock.rs"
+      ],
+      "claimedAt": "2026-12-27T22:27:53Z",
+      "updatedAt": "2026-12-27T22:27:53Z",
+      "featureId": "PLAYER-97A28B",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:03:01Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PERF-30",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_5e97ae4b51179ad6",
-      "resources": [
-        "ui/au-ui-home/src/spine/gpu/mod.rs",
-        "ui/au-ui-home/src/spine/mod.rs",
-        "ui/au-ui-home/src/spine/tests.rs",
-        "ui/au-ui-kit/src/visualizer/signal.rs"
-      ]
-    },
     {
       "at": "2026-12-26T19:34:12Z",
       "type": "release",
@@ -5115,6 +5118,20 @@
       "resources": [
         "ui/au-ui-shell/src/settings/",
         "ui/au-ui-kit/src/controls/choices.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T22:27:53Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "TIMING-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_3111c3fb621c5a87",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/player/play.rs",
+        "crates/au-engine/src/handlers/playback/player/stage.rs",
+        "crates/au-engine/src/handlers/playback/player/clock.rs"
       ]
     }
   ]
