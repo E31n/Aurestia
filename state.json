@@ -1646,6 +1646,25 @@
       "claimedAt": "2026-12-27T00:18:13Z",
       "updatedAt": "2026-12-27T00:18:13Z",
       "featureId": "LIBRARY-04"
+    },
+    "FONT-04": {
+      "id": "FONT-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_LOVYGZTb81mn4LcfXtvO_Fwb",
+      "runId": "run_50416ff0a356291b",
+      "resources": [
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-shell/src/settings/fonts.rs",
+        "ui/au-ui-shell/src/settings/font.rs",
+        "ui/au-ui-shell/tests/fonts.rs",
+        "ui/au-ui-shell/src/window/mod.rs"
+      ],
+      "claimedAt": "2026-12-27T00:18:20Z",
+      "updatedAt": "2026-12-27T00:18:20Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3603,6 +3622,22 @@
         "ui/au-ui-shell/src/window/sidebar.rs",
         "ui/au-ui-shell/tests/shell.rs",
         "ui/au-ui-shell/i18n/en/shell.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:18:20Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "FONT-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_50416ff0a356291b",
+      "resources": [
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-shell/src/settings/fonts.rs",
+        "ui/au-ui-shell/src/settings/font.rs",
+        "ui/au-ui-shell/tests/fonts.rs",
+        "ui/au-ui-shell/src/window/mod.rs"
       ]
     }
   ]
