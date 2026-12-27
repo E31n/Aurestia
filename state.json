@@ -2460,10 +2460,9 @@
     "GUIDE-010": {
       "id": "GUIDE-010",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_21XtP6X61ir8V76cpmejiC1-",
       "runId": "run_56e16f353e9eafe3",
       "resources": [
         ".github/ISSUE_TEMPLATE/",
@@ -2472,8 +2471,10 @@
         "AGENTS.md"
       ],
       "claimedAt": "2026-12-27T05:02:28Z",
-      "updatedAt": "2026-12-27T05:02:28Z",
-      "featureId": "SHIP-010"
+      "updatedAt": "2026-12-27T06:16:12Z",
+      "featureId": "SHIP-010",
+      "releasedAt": "2026-12-27T06:16:12Z",
+      "releaseReason": "Published v0.1.0 with six packages and checksums"
     },
     "NOTES-010": {
       "id": "NOTES-010",
@@ -2507,16 +2508,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:34:51Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "POLISH-28",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_a419fbd58770cd61",
-      "resources": []
-    },
     {
       "at": "2026-12-26T12:34:59Z",
       "type": "claim",
@@ -4896,6 +4887,15 @@
       "resources": [
         "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Contracts.kt"
       ]
+    },
+    {
+      "at": "2026-12-27T06:16:12Z",
+      "type": "release",
+      "kind": "task",
+      "id": "GUIDE-010",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Published v0.1.0 with six packages and checksums"
     }
   ]
 }
