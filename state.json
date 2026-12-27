@@ -1981,17 +1981,18 @@
     "LAYOUT-05": {
       "id": "LAYOUT-05",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_rDWuu5hAaJKQgPAwEl30tUzk",
       "runId": "run_c21d2e3ee99ddc22",
       "resources": [
         "ui/au-ui-home/tests/pictures/mod.rs"
       ],
       "claimedAt": "2026-12-27T01:41:55Z",
-      "updatedAt": "2026-12-27T01:41:55Z",
-      "featureId": "DEFAULT-05"
+      "updatedAt": "2026-12-27T01:58:13Z",
+      "featureId": "DEFAULT-05",
+      "releasedAt": "2026-12-27T01:58:13Z",
+      "releaseReason": "Completed bundled lobby default and release fixes"
     },
     "STAGE-05": {
       "id": "STAGE-05",
@@ -2026,19 +2027,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T09:41:38Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SPK-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_ba1758ca9955249a",
-      "resources": [
-        "spikes/SPK-04/",
-        "plan/spikes/SPK-04.md"
-      ]
-    },
     {
       "at": "2026-12-24T10:08:22Z",
       "type": "claim",
@@ -4402,6 +4390,15 @@
       "type": "release",
       "kind": "task",
       "id": "BRIDGE-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed bundled lobby default and release fixes"
+    },
+    {
+      "at": "2026-12-27T01:58:13Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LAYOUT-05",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed bundled lobby default and release fixes"
