@@ -1,4 +1,7 @@
 import hashlib
+import os
+import shutil
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -6,6 +9,63 @@ from pathlib import Path
 from unittest.mock import patch
 
 from tools import release
+
+
+class AndroidStages(unittest.TestCase):
+    def test_only_clean_after_generated_files_are_ready(self):
+        bash = shutil.which("bash")
+        if os.name == "nt":
+            # The system bash.exe is a WSL launcher. Use the shell shipped with Git.
+            git = shutil.which("git")
+            bash = git and shutil.which("bash.exe", path=str(Path(git).parents[1] / "bin"))
+        if not bash:
+            self.skipTest("Bash is unavailable")
+        for missing, expected in [
+            ("arm64-v8a", ["native"]),
+            ("x86_64", ["native"]),
+            ("bindings", ["native", "clean", "bindings"]),
+            ("none", ["native", "clean", "bindings", "clean", "apk"]),
+        ]:
+            with self.subTest(missing=missing), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                script = Path("tools/ci/android-release.sh")
+                (root / script.parent).mkdir(parents=True)
+                shutil.copy(release.ROOT / script, root / script)
+                (root / "android").mkdir()
+                (root / "android/gradlew").write_text("""
+set -eu
+base=android/core-bridge/build/rust/release
+case "$*" in
+  *:app:assembleRelease*)
+    test -s "$base/kotlin/bindings.kt"
+    echo apk >> phases ;;
+  *:core-bridge:generateUniFfiRelease*)
+    echo bindings >> phases
+    mkdir -p "$base/kotlin"
+    if [ "$MISSING" != bindings ]; then echo kotlin > "$base/kotlin/bindings.kt"; fi ;;
+  *:core-bridge:cargoNdkRelease*)
+    echo native >> phases
+    for abi in arm64-v8a x86_64; do
+      mkdir -p "$base/jniLibs/$abi"
+      if [ "$MISSING" != "$abi" ]; then echo lib > "$base/jniLibs/$abi/libau_ffi.so"; fi
+    done ;;
+  *) exit 1 ;;
+esac
+""", newline="\n")
+                cargo = root / "cargo"
+                cargo.write_text("""#!/bin/sh
+set -eu
+test "$*" = "clean --target-dir $CARGO_TARGET_DIR"
+test "$(dirname "$CARGO_TARGET_DIR")" = "$RUNNER_TEMP"
+echo clean >> phases
+""", newline="\n")
+                cargo.chmod(0o755)
+                result = subprocess.run(
+                    [bash, "-c", 'PATH="$PWD:$PATH" RUNNER_TEMP="$PWD" bash tools/ci/android-release.sh'],
+                    cwd=root, env=dict(os.environ, MISSING=missing),
+                )
+                self.assertEqual(result.returncode == 0, missing == "none")
+                self.assertEqual((root / "phases").read_text().splitlines(), expected)
 
 
 class Distribution(unittest.TestCase):

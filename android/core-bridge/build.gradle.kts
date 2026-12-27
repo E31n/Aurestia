@@ -72,7 +72,9 @@ listOf("debug", "release").forEach { variant ->
         inputs.file(library)
         outputs.dir(output)
         cargo(listOf("run", "--locked", "-p", "au-ffi", "--features", "bindgen", "--bin",
-            "uniffi-bindgen", "--", "generate", "--no-format", "--language", "kotlin",
+            // All exported types live in this workspace. Resolving the full graph also
+            // downloads desktop and browser dependencies on Android build machines.
+            "uniffi-bindgen", "--", "generate", "--metadata-no-deps", "--no-format", "--language", "kotlin",
             "--out-dir", output.absolutePath, library.absolutePath))
     }
     android.sourceSets.maybeCreate(variant).apply {

@@ -2,6 +2,15 @@
 
 Builds are manual. Publishing a tag does not launch a workflow. The [workflow](../.github/workflows/release.yml) has read access and stores build products as Actions artifacts for 14 days. Signing and publication run on the maintainer’s computer. No Android private key belongs in Actions.
 
+## Check a build before tagging
+
+On `develop`, use the reserved input `verify` with one platform at a time. The workflow compiles and packages the selected commit, checks the same size and packaging requirements, and skips the artifact upload. It does not create or move tags.
+
+```powershell
+gh workflow run release.yml --ref develop -f tag=verify -f target=web
+gh workflow run release.yml --ref develop -f tag=verify -f target=android
+```
+
 ## Prepare a version
 
 1. Update the workspace version, lockfile, Android version name and increasing version code. Add release notes under `docs/releases/vX.Y.Z.md`. Keep `tools/release.py` and the Android version in agreement.
@@ -35,9 +44,9 @@ cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --feat
 python tools/release.py pack windows-x86_64 --out ../release
 ```
 
-For web, use Trunk 0.22.3 and Node. Follow the [optimized web build](../apps/web/README.md) and run `node size_budget.mjs` before packaging. The default Cargo release profile omits the size optimizations.
+For web, use Trunk 0.22.3, Node and FFmpeg with libwebp. Follow the [optimized web build](../apps/web/README.md) and run `node size_budget.mjs` before packaging. The default Cargo release profile omits the size optimizations.
 
-For Android, use JDK 21 and the SDK, NDK and cargo-ndk versions in [the catalog](../android/gradle/libs.versions.toml). From `android` run `./gradlew :app:assembleRelease`. The hosted runner builds both native libraries first, checks the copies in Gradle’s output directory and frees Cargo build space before compiling the host binding generator. Use `tools/release.py pack web` or `pack android` from the repository root with `--out`.
+For Android, use JDK 21 and the SDK, NDK and cargo-ndk versions in [the catalog](../android/gradle/libs.versions.toml). From `android` run `./gradlew :app:assembleRelease`. On Linux, [the hosted build script](../tools/ci/android-release.sh) uses a temporary Cargo target directory. It verifies both native libraries and the generated Kotlin bindings, freeing Cargo intermediates after each phase before Gradle packages the APK. Use `tools/release.py pack web` or `pack android` from the repository root with `--out`.
 
 ## Collect, sign and publish
 

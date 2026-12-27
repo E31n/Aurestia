@@ -4,6 +4,12 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Fixed
+
+- Web releases and the web container encode the bundled background as full-resolution WebP to keep the initial download within 12 MB.
+- Android release builds free compiler output between stages, limit UniFFI metadata to the workspace and handle JNA's desktop-only references during R8 optimization.
+- Maintainers can verify a single release build on `develop` without creating a tag or uploading release artifacts.
+
 ## [0.1.0] - 2026-12-27
 
 First release. See the [release notes](docs/releases/v0.1.0.md) and [installation guide](docs/INSTALL.md) for platform details.

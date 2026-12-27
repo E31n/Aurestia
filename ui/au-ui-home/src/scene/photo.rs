@@ -21,7 +21,7 @@ enum Source {
     Backdrop,
 }
 
-const BACKDROP: &[u8] = include_bytes!("../../../../assets/backgrounds/drawable-nodpi/lobby_default.png");
+const BACKDROP: &[u8] = include_bytes!(env!("AURESTIA_BACKDROP"));
 
 #[derive(Clone, Hash, PartialEq)]
 pub(super) struct Request {

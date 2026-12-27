@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing lightweight release tag matching the workspace version
+        description: Existing lightweight release tag on critical, or verify on develop for a single build check
         required: true
         type: string
       target:
@@ -40,10 +40,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          test "$GITHUB_REF" = refs/heads/critical
-          python -c 'import os, tools.release as r; assert r.TAG == os.environ["TAG"]'
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)
-          test "$sha" = "$GITHUB_SHA"
+          if [ "$TAG" = verify ]; then
+            test "$GITHUB_REF" = refs/heads/develop
+            test "$TARGET" != all
+            sha="$GITHUB_SHA"
+          else
+            test "$GITHUB_REF" = refs/heads/critical
+            python -c 'import os, tools.release as r; assert r.TAG == os.environ["TAG"]'
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)
+            test "$sha" = "$GITHUB_SHA"
+          fi
           echo "commit=$sha" >> "$GITHUB_OUTPUT"
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
@@ -97,11 +103,12 @@ jobs:
       - name: Build web bundle
         if: matrix.target == 'web'
         run: |
+          sudo apt-get install -y --no-install-recommends ffmpeg
           cargo install --locked trunk --version 0.22.3
           # Match the size-optimized settings documented in apps/web/README.md.
           export CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_LTO=thin
           export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=debuginfo
-          (cd apps/web && CC_wasm32_unknown_unknown=clang AR_wasm32_unknown_unknown=llvm-ar trunk build --release --dist dist && node size_budget.mjs)
+          (cd apps/web && CC_wasm32_unknown_unknown=clang AR_wasm32_unknown_unknown=llvm-ar trunk build --locked --release --dist dist && node size_budget.mjs)
           python tools/release.py pack web --out artifacts
       - name: Build unsigned Android APK
         if: matrix.target == 'android'
@@ -111,14 +118,7 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.1' 'ndk;28.2.13676358' 'build-tools;36.1.0'
           cargo install --locked cargo-ndk --version 4.1.2
-          # UniFFI builds a host executable in addition to both Android ABIs.
-          # Keep the native .so files with symbols and discard only Cargo intermediates.
-          export CARGO_PROFILE_DEV_DEBUG=0
-          (cd android && bash gradlew --no-daemon --max-workers=2 :core-bridge:cargoNdkRelease)
-          test -s android/core-bridge/build/rust/release/jniLibs/arm64-v8a/libau_ffi.so
-          test -s android/core-bridge/build/rust/release/jniLibs/x86_64/libau_ffi.so
-          cargo clean --release --target aarch64-linux-android --target x86_64-linux-android
-          (cd android && bash gradlew --no-daemon --max-workers=2 :app:assembleRelease -x :core-bridge:cargoNdkRelease)
+          bash tools/ci/android-release.sh
           python tools/release.py pack android --out artifacts
       - name: Prepare Arch package
         if: matrix.target == 'linux-x86_64'
@@ -136,6 +136,7 @@ jobs:
           tar -C artifacts -czf artifacts/aur.tar.gz aurestia-bin
           mv artifacts/aurestia-bin "$RUNNER_TEMP/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.tag != 'verify'
         with:
           name: ${{ inputs.tag }}-${{ matrix.target }}
           path: artifacts/*

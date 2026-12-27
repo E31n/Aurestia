@@ -6,6 +6,8 @@ Serve `dist/` at the origin root over HTTPS or on loopback. The page, library wo
 
 Use Rust 1.100 with the `wasm32-unknown-unknown` target, Trunk 0.22.3, wasm-bindgen CLI 0.2.130, Binaryen 134 (`wasm-opt`), Node.js 22 or newer and npm. Run the snippets from the checkout root. The first Cargo invocation after merging must refresh the workspace lockfile for the new web dependencies. The coordinator owns that change.
 
+Web releases also need FFmpeg with the `libwebp` encoder on PATH. The lobby build script converts the fallback PNG into a full-resolution WebP in Cargo's output directory for release Wasm builds. Debug and native builds keep using the source PNG. The initial compressed download must stay under 12 MB.
+
 The release overrides give Trunk the settings of the workspace web profile and keep the Wasm features section for wasm-bindgen. The Node post-build hook packages the icons, workers and offline file list. Keep all generated subdirectories, including `snippets/`.
 
 ### PowerShell
