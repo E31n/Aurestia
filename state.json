@@ -2404,19 +2404,26 @@
       "claimedAt": "2026-12-27T04:15:15Z",
       "updatedAt": "2026-12-27T04:15:15Z",
       "featureId": "TABLES-09"
+    },
+    "EFFECTS-09": {
+      "id": "EFFECTS-09",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_0WDHtcOSeU9B6r62r3TfVP6B",
+      "runId": "run_2b77d68f47068f67",
+      "resources": [
+        "ui/au-ui-kit/src/cover/mod.rs",
+        "ui/au-ui-kit/src/sung_line/draw.rs",
+        "ui/au-ui-kit/src/visualizer/signal.rs"
+      ],
+      "claimedAt": "2026-12-27T04:16:44Z",
+      "updatedAt": "2026-12-27T04:16:44Z",
+      "featureId": "TABLES-09"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T11:26:34Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "OUTFIT-HD-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_600b72c426f9256c",
-      "resources": []
-    },
     {
       "at": "2026-12-26T11:26:42Z",
       "type": "claim",
@@ -4801,6 +4808,20 @@
         "crates/au-store/tests/library/filters.rs",
         "ui/au-ui-library/src/stats/page.rs",
         "ui/au-ui-library/src/mixes/mod.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T04:16:44Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "EFFECTS-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_2b77d68f47068f67",
+      "resources": [
+        "ui/au-ui-kit/src/cover/mod.rs",
+        "ui/au-ui-kit/src/sung_line/draw.rs",
+        "ui/au-ui-kit/src/visualizer/signal.rs"
       ]
     }
   ]
