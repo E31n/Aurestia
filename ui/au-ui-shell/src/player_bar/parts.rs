@@ -598,6 +598,7 @@ fn empty_seek_track(height: f32, radius: f32, tokens: &Tokens) -> AnyElement {
 }
 
 pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
+    use super::layout::{VOLUME_GAP, VOLUME_MUTE, VOLUME_TRACK};
     let muted = view.slice.dsp.muted || view.slice.dsp.volume <= 0.0;
     let (icon_name, label) = if muted {
         (IconName::VolumeCross, t!("bar.unmute"))
@@ -609,7 +610,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
     let engine = view.ui.engine.clone();
     let next_muted = !muted;
     let mute = icon_button("shell-mute", icon_name, label)
-        .sized(px(28.0), px(16.0))
+        .sized(px(VOLUME_MUTE), px(16.0))
         .text_color(if muted {
             view.tokens.accent
         } else {
@@ -621,7 +622,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
     let slider_slot = slot(
         "shell-volume-slot",
         div()
-            .w(px(96.0))
+            .w(px(VOLUME_TRACK))
             .opacity(if view.slice.dsp.muted { 0.45 } else { 1.0 })
             .child(slider(view.volume, t!("shell.volume"))),
     );
@@ -632,7 +633,8 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         .flex()
         .flex_shrink_0()
         .items_center()
-        .gap(px(2.0))
+        .gap(px(VOLUME_GAP))
+        .pr(px(VOLUME_GAP))
         .on_scroll(move |event: &ScrollEvent, _, cx| {
             let dy = f32::from(event.delta.pixel_delta(px(24.0)).y);
             if dy.abs() > 0.01 {
@@ -650,7 +652,7 @@ pub(super) fn output_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-output-slot",
         icon_button("shell-output", IconName::Speaker, t!("shell.output"))
-            .sized(px(30.0), px(18.0))
+            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, window, _| {
                 populate_output_menu(popup_menu(menu, window), &ui)
             }),
@@ -695,7 +697,7 @@ pub(super) fn queue_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-queue-slot",
         icon_button("shell-queue", IconName::Playlist, t!("shell.queue"))
-            .sized(px(30.0), px(18.0))
+            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .on_click(move |_, _, cx| {
                 ui.nav.go(nav::route(RouteKind::Queue), cx);
             }),
@@ -707,7 +709,7 @@ pub(super) fn lyrics_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-lyrics-slot",
         icon_button("shell-lyrics", IconName::ChatSquareQuote, t!("shell.lyrics"))
-            .sized(px(30.0), px(18.0))
+            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .on_click(move |_, _, cx| {
                 ui.nav.go(nav::route(RouteKind::Lyrics), cx);
             }),
@@ -720,7 +722,7 @@ pub(super) fn speed_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-speed-slot",
         icon_button("shell-speed", IconName::PlaybackSpeed, t!("bar.speed"))
-            .sized(px(30.0), px(18.0))
+            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .text_color(if (current - 1.0).abs() > 0.01 {
                 view.tokens.accent
             } else {
@@ -754,7 +756,7 @@ pub(super) fn sleep_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-sleep-slot",
         icon_button("shell-sleep", IconName::MoonSleep, t!("bar.sleep"))
-            .sized(px(30.0), px(18.0))
+            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .text_color(if active {
                 view.tokens.accent
             } else {
@@ -824,7 +826,7 @@ pub(super) fn mini_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-mini-slot",
         icon_button("shell-mini", IconName::Pip, t!("bar.mini"))
-            .sized(px(30.0), px(18.0))
+            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .on_click(move |_, _, cx| {
                 let _ = Registry::run("mini-player", None, &ui, cx);
             }),
@@ -860,7 +862,7 @@ pub(super) fn more_button(snapshot: MenuSnapshot) -> AnyElement {
     slot(
         "shell-more-slot",
         icon_button("shell-bar-more", IconName::MenuDots, t!("bar.more"))
-            .sized(px(30.0), px(18.0))
+            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, window, cx| {
                 build_bar_menu(menu, &snapshot, window, cx)
             }),

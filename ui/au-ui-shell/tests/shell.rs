@@ -502,6 +502,15 @@ fn narrow_window_switches_layout(cx: &mut TestAppContext) {
     assert!(present(cx, "shell-player-bar"));
     assert!(present(cx, "shell-output-slot"));
     assert!(present(cx, "shell-volume-slot"));
+    let volume = bounds_of(cx, "shell-volume-slot");
+    let output = bounds_of(cx, "shell-output-slot");
+    assert!(
+        output.left() - volume.right() >= px(10.),
+        "the volume thumb clears the output button"
+    );
+    let play = bounds_of(cx, "shell-play-slot");
+    assert!(play.left() - bounds_of(cx, "shell-previous-slot").right() >= px(6.));
+    assert!(bounds_of(cx, "shell-next-slot").left() - play.right() >= px(6.));
 
     let resize = |cx: &mut VisualTestContext, width: f32| {
         cx.simulate_resize(Size {

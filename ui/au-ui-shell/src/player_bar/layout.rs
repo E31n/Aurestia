@@ -4,6 +4,13 @@ use au_contracts::engine::{SettingKey, SettingsSlice};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+// Widths include the thumb overhang so the output button cannot cover it.
+pub(super) const EXTRA_GAP: f32 = 6.;
+pub(super) const EXTRA_BUTTON: f32 = 30.;
+pub(super) const VOLUME_TRACK: f32 = 96.;
+pub(super) const VOLUME_GAP: f32 = 8.;
+pub(super) const VOLUME_MUTE: f32 = 28.;
+
 /// Key suffix under `SettingKey::Ui`.
 pub(super) const SETTING: &str = "player-bar";
 
@@ -144,8 +151,8 @@ impl BarButton {
     /// Estimated width inside the right zone, including its trailing gap.
     pub(super) const fn extra_width(self) -> f32 {
         match self {
-            Self::Volume => 128.0,
-            _ => 32.0,
+            Self::Volume => VOLUME_MUTE + VOLUME_GAP + VOLUME_TRACK + VOLUME_GAP + EXTRA_GAP,
+            _ => EXTRA_BUTTON + EXTRA_GAP,
         }
     }
 }

@@ -73,9 +73,9 @@ impl Render for PlayerBar {
         let style = self.layout.style;
         let inner_w = width - 32.0;
         let centre_w = if roomy {
-            (inner_w - 520.0).clamp(280.0, 560.0)
+            (inner_w - 568.0).clamp(304.0, 560.0)
         } else {
-            (inner_w - 388.0).clamp(280.0, 560.0)
+            (inner_w - 424.0).clamp(304.0, 560.0)
         };
         let side_w = ((inner_w - centre_w) * 0.5).max(0.0);
         let (shown_extras, overflow_extras) = partition_extras(&self.layout, roomy, side_w);
@@ -101,7 +101,7 @@ impl Render for PlayerBar {
             .min_w_0()
             .items_center()
             .justify_end()
-            .gap(px(2.0))
+            .gap(px(super::layout::EXTRA_GAP))
             .overflow_hidden()
             .children(shown_extras.into_iter().map(|button| extra_element(&view, button)))
             .child(more_button(menu_snapshot.clone()));
@@ -211,7 +211,7 @@ fn render_phone(
             .flex()
             .flex_shrink_0()
             .items_center()
-            .gap_1()
+            .gap(px(6.))
             .child(previous_button(view, 40.0))
             .child(play_button(view, 40.0, window, cx))
             .child(next_button(view, 40.0)),
@@ -265,7 +265,9 @@ fn transport_row(
     } else {
         32.0
     };
-    let mut left_side = div().flex().flex_1().min_w_0().items_center().justify_end().gap_1();
+    // Leave room for both 48px time labels at the minimum centre width.
+    let gap = px(if left_time.is_some() { 6. } else { 8. });
+    let mut left_side = div().flex().flex_1().min_w_0().items_center().justify_end().gap(gap);
     if let Some(time) = left_time {
         left_side = left_side.child(time);
     }
@@ -274,7 +276,7 @@ fn transport_row(
     }
     left_side = left_side.child(previous_button(view, btn_size));
 
-    let mut right_side = div().flex().flex_1().min_w_0().items_center().justify_start().gap_1();
+    let mut right_side = div().flex().flex_1().min_w_0().items_center().justify_start().gap(gap);
     right_side = right_side.child(next_button(view, btn_size));
     if view.layout.shows(BarButton::Repeat) {
         right_side = right_side.child(repeat_button(view, btn_size));
@@ -287,7 +289,7 @@ fn transport_row(
         .w_full()
         .flex()
         .items_center()
-        .gap_1()
+        .gap(gap)
         .child(left_side)
         .child(play_button(view, play_size, window, cx))
         .child(right_side)
@@ -295,7 +297,7 @@ fn transport_row(
 }
 
 fn partition_extras(layout: &BarLayout, roomy: bool, side_w: f32) -> (Vec<BarButton>, Vec<BarButton>) {
-    let more_w = 32.0;
+    let more_w = super::layout::EXTRA_BUTTON;
     let budget = (side_w - more_w).max(0.0);
     let mut used = 0.0;
     let mut shown = Vec::new();
