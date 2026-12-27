@@ -1798,10 +1798,9 @@
     "EXTRA-04": {
       "id": "EXTRA-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_AvPwS1x7We4n7zSQ_turuVk1",
       "runId": "run_a2bff68de317a525",
       "resources": [
         "ui/au-ui-shell/src/window/shell.rs",
@@ -1810,8 +1809,10 @@
         "crates/au-library/tests/offline.rs"
       ],
       "claimedAt": "2026-12-27T00:20:55Z",
-      "updatedAt": "2026-12-27T00:20:55Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:18:41Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:18:41Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "FONT-WIRE-04": {
       "id": "FONT-WIRE-04",
@@ -4234,6 +4235,15 @@
       "type": "release",
       "kind": "task",
       "id": "CACHE-STORE-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:18:41Z",
+      "type": "release",
+      "kind": "task",
+      "id": "EXTRA-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
