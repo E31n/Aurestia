@@ -2763,19 +2763,20 @@
     "VIZ-97A28B": {
       "id": "VIZ-97A28B",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_lw1fAJFPvdbaUQaYl8-eidfE",
       "runId": "run_f076f5063ca97f8d",
       "resources": [
         "ui/au-ui-player/src/visualizer/",
         "ui/au-ui-kit/src/visualizer/"
       ],
       "claimedAt": "2026-12-27T22:38:35Z",
-      "updatedAt": "2026-12-27T22:38:35Z",
+      "updatedAt": "2026-12-27T22:54:01Z",
       "featureId": "PLAYER-97A28B",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:54:01Z",
+      "releaseReason": "local edits integrated"
     },
     "TITLE-97A28B": {
       "id": "TITLE-97A28B",
@@ -2814,19 +2815,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:19:45Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "DRAIN-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_3bbc858b6d9d6e6f",
-      "resources": [
-        "crates/au-engine/src/spine/tasks.rs",
-        "crates/au-engine/src/spine/engine.rs"
-      ]
-    },
     {
       "at": "2026-12-26T20:21:10Z",
       "type": "claim",
@@ -5169,6 +5157,15 @@
       "type": "release",
       "kind": "task",
       "id": "BAR-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T22:54:01Z",
+      "type": "release",
+      "kind": "task",
+      "id": "VIZ-97A28B",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
