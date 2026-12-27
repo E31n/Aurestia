@@ -14,12 +14,12 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use au_contracts::engine::{DownloadItem, Quality};
+use au_contracts::engine::{DownloadItem, PlaybackSlice, Quality};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::VersionId;
 use au_contracts::platform::{Dirs, Files};
 use au_contracts::rt::{BoxFut, MaybeSend, MaybeSync, Runtime, TaskHandle};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 
 pub use self::worker::OfflineConfig;
 
@@ -202,6 +202,17 @@ impl Offline {
     pub fn resume_all(&self) {
         self.inner.shared.paused_all.store(false, Ordering::Relaxed);
         let _ = self.inner.to.send(worker::Command::ResumeAll);
+    }
+
+    /// Clears unused playback copies and reports whether any were removed. The limit and downloads stay.
+    pub async fn clear_cache(&self, playback: watch::Receiver<Arc<PlaybackSlice>>) -> Result<bool, CoreError> {
+        let (reply, result) = oneshot::channel();
+        let stopped = || CoreError::new(ErrorCode::Internal, "the offline worker has stopped");
+        self.inner
+            .to
+            .send(worker::Command::ClearCache { playback, reply })
+            .map_err(|_| stopped())?;
+        result.await.map_err(|_| stopped())?
     }
 
     /// Changes the playback cache limit and evicts what no longer fits. Pinned downloads stay.

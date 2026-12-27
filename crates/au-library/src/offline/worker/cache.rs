@@ -1,14 +1,17 @@
 //! The playback cache: copies, uses and least-recently-used eviction.
 
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use au_contracts::engine::DownloadState;
+use au_contracts::engine::{DownloadState, PlayStatus, PlaybackSlice};
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::VersionId;
 use au_contracts::rt::Runtime;
+use tokio::sync::watch;
 
 use crate::offline::cache as cache_copy;
 use crate::offline::names;
-use crate::offline::{CACHE_KIND, cache_key, cache_path, cache_temp_path, file_exists, remove_if_there};
+use crate::offline::{CACHE_KIND, cache_key, cache_path, cache_temp_path, file_exists, hide_error, remove_if_there};
 
 use super::{CachedFile, JobSlot, Worker};
 
@@ -97,6 +100,67 @@ impl Worker {
         self.update_cache_bytes();
         self.sync_shared_paths();
         self.evict_cache().await;
+    }
+
+    pub(super) async fn clear_cache(
+        &mut self,
+        playback: &watch::Receiver<Arc<PlaybackSlice>>,
+    ) -> Result<bool, CoreError> {
+        let active = || {
+            let now = playback.borrow();
+            match now.status {
+                PlayStatus::Idle | PlayStatus::Failed => None,
+                _ => now.version,
+            }
+        };
+        let current = active();
+        let mut candidates = Vec::new();
+        for (&version, cached) in &self.cache {
+            // A pinned copy may be the only download, even if saving its new state failed.
+            if Some(version) == current || self.entries.contains_key(&version) || self.cache_jobs.contains_key(&version)
+            {
+                continue;
+            }
+            // A database path alone is not proof that we own the file.
+            let Some((_, ext)) = cached.path.rsplit_once('.') else {
+                continue;
+            };
+            if !ext.is_empty()
+                && ext.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                && cached.path == cache_path(&self.shared.dirs, version, ext)
+            {
+                candidates.push((cache_key(version), cached.path.clone()));
+            }
+        }
+        if candidates.is_empty() {
+            return Ok(false);
+        }
+        let taken = self.media.cache_take_unpinned(CACHE_KIND, candidates).await?;
+        let mut cleared = false;
+        let mut failure = None;
+        for (key, path) in taken {
+            let Ok(id) = key.parse::<i64>() else { continue };
+            let version = VersionId(id);
+            // Stop handing out the path before unlinking it. Playback may have advanced during the transaction.
+            self.lock_paths().local.remove(&version);
+            if Some(version) == active() {
+                self.touch_cache(version).await;
+                continue;
+            }
+            if let Err(error) = self.files.remove(&path).await
+                && error.code != ErrorCode::NotFound
+            {
+                // Keep failed removals discoverable and retryable.
+                self.touch_cache(version).await;
+                failure = Some(hide_error(error, "a playback cache file could not be removed"));
+                continue;
+            }
+            self.cache.remove(&version);
+            cleared = true;
+        }
+        self.update_cache_bytes();
+        self.sync_shared_paths();
+        failure.map_or(Ok(cleared), Err)
     }
 
     pub(super) async fn evict_cache(&mut self) {

@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use au_contracts::engine::{DownloadItem, DownloadState, Quality, TrackFilter, TrackSort};
+use au_contracts::engine::{DownloadItem, DownloadState, PlayStatus, PlaybackSlice, Quality, TrackFilter, TrackSort};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId, UnixMs, VersionId};
 use au_contracts::model::{AudioFormat, Availability, Codec, ReplayGain};
@@ -737,6 +737,69 @@ async fn cache_respects_limit_and_pins() {
     let left = MediaRepo::new(kit.db.clone()).cache_entries(CACHE_KIND).await.unwrap();
     assert_eq!(left.len(), 1);
     assert_eq!(left[0].path, path_a);
+}
+
+#[tokio::test]
+async fn manual_clear_only_removes_unpinned_playback_copies() {
+    let kit = Kit::new().await;
+    let (_, pinned) = kit
+        .add(remote("one", "One", "Artist", "Album", Some(1), Codec::Flac, 100_000))
+        .await;
+    let (_, disposable) = kit
+        .add(remote("two", "Two", "Artist", "Album", Some(2), Codec::Flac, 110_000))
+        .await;
+    let repo = MediaRepo::new(kit.db.clone());
+    let pin_path = format!("/cache/playback/{}.flac", pinned.0);
+    let copy_path = format!("/cache/playback/{}.flac", disposable.0);
+    let local = "/music/local.flac";
+    let cover = "/cache/covers/one.jpg";
+    for (kind, key, path) in [
+        (CACHE_KIND, pinned.0.to_string(), pin_path.as_str()),
+        (CACHE_KIND, disposable.0.to_string(), copy_path.as_str()),
+        // A stale or malformed playback row is never authority to delete a user's file.
+        (CACHE_KIND, "987654".to_owned(), local),
+        ("cover", "cover-one".to_owned(), cover),
+    ] {
+        kit.files.write(path, vec![1, 2, 3]).await.unwrap();
+        repo.cache_touch(kind, &key, path, 3, START).await.unwrap();
+    }
+    let provider = Arc::new(HttpProvider::new(
+        kit.source,
+        "https://unused.example",
+        audio_format(Codec::Flac),
+    ));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    offline.enqueue(vec![pinned], Quality::Original);
+    wait_state(&mut offline.items(), pinned, DownloadState::Done).await;
+    // Even a stale snapshot that missed a pin or remembered a different path cannot remove those rows.
+    let stale = vec![
+        (pinned.0.to_string(), pin_path.clone()),
+        (disposable.0.to_string(), "/cache/playback/old.flac".to_owned()),
+    ];
+    assert!(repo.cache_take_unpinned(CACHE_KIND, stale).await.unwrap().is_empty());
+    let (tx, playback) = watch::channel(Arc::new(PlaybackSlice {
+        status: PlayStatus::Paused,
+        version: Some(disposable),
+        ..PlaybackSlice::default()
+    }));
+    assert!(!offline.clear_cache(playback.clone()).await.unwrap());
+    assert_eq!(offline.local_path(disposable).as_deref(), Some(copy_path.as_str()));
+    tx.send_replace(Arc::default());
+    assert!(offline.clear_cache(playback.clone()).await.unwrap());
+    assert!(!offline.clear_cache(playback).await.unwrap());
+    assert_eq!(offline.cache_limit(), plain_limits().cache_bytes);
+    assert_eq!(offline.local_path(pinned).as_deref(), Some(pin_path.as_str()));
+    assert_eq!(offline.local_path(disposable), None);
+    assert!(kit.files.read(&copy_path).await.is_err());
+    for path in [pin_path.as_str(), local, cover] {
+        assert_eq!(kit.files.read(path).await.unwrap(), vec![1, 2, 3]);
+    }
+    let remaining = repo.cache_entries(CACHE_KIND).await.unwrap();
+    assert!(remaining.iter().any(|entry| entry.path == pin_path));
+    assert!(!remaining.iter().any(|entry| entry.path == copy_path));
+    assert_eq!(repo.cache_entries("cover").await.unwrap().len(), 1);
 }
 
 #[tokio::test]

@@ -71,6 +71,34 @@ impl MediaRepo {
         })
     }
 
+    /// Removes only the requested (key, path) pairs still belonging to this cache. A download can
+    /// still depend on its previous file while a replacement is running. Protect it in any state.
+    /// Only the returned files may be unlinked by the caller.
+    pub fn cache_take_unpinned(
+        &self,
+        kind: &str,
+        candidates: Vec<(String, String)>,
+    ) -> BoxFut<'static, Result<Vec<(String, String)>, CoreError>> {
+        let db = self.db.clone();
+        let kind = kind.to_owned();
+        Box::pin(async move {
+            db.write("media.cache_take_unpinned", move |tx| {
+                let mut delete = tx.prepare(
+                    "DELETE FROM cache_entries WHERE kind = ?1 AND key = ?2 AND path = ?3 \
+                     AND NOT EXISTS (SELECT 1 FROM downloads WHERE path = ?3)",
+                )?;
+                let mut removed = Vec::new();
+                for (key, path) in candidates {
+                    if delete.execute(params![kind, key, path])? != 0 {
+                        removed.push((key, path));
+                    }
+                }
+                Ok(removed)
+            })
+            .await
+        })
+    }
+
     /// Evicts the least recently used entries of one kind until their bytes are at most `limit`, and returns them
     /// so their files can be removed. An entry whose path is a finished download is pinned and never evicted.
     pub fn cache_evict(&self, kind: &str, limit: u64) -> BoxFut<'static, Result<Vec<CacheEntry>, CoreError>> {

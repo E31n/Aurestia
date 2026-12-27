@@ -967,6 +967,66 @@ async fn downloaded_or_cached_plays_without_a_request() {
 }
 
 #[tokio::test]
+async fn clear_playback_cache_keeps_the_playing_file_and_the_configured_limit() {
+    let kit = Kit::new().await;
+    let source = add_source(&kit.db, SourceKind::Subsonic, "Server").await;
+    let seeded = seed(
+        &kit.db,
+        source,
+        vec![
+            song("a", "Alpha", "Test Artist", "Album", 1),
+            song("b", "Beta", "Test Artist", "Album", 2),
+        ],
+    )
+    .await;
+    let repo = MediaRepo::new(kit.db.clone());
+    for (_, version) in &seeded {
+        let path = format!("/cache/playback/{}.flac", version.0);
+        kit.files.write(&path, vec![5; 900]).await.unwrap();
+        repo.cache_touch(CACHE_KIND, &version.0.to_string(), &path, 900, START)
+            .await
+            .unwrap();
+    }
+    let provider = Arc::new(Provider::new(source, "https://unused.example", flac()));
+    let engine = kit.engine(vec![provider]);
+    engine.ready().await;
+    let limit = 512 << 20;
+    engine.dispatch(Intent::Download(DownloadIntent::SetCacheLimit { bytes: limit }));
+    wait_slice(&engine, "the configured cache", |slice| {
+        slice.cache_limit == limit && slice.cache_bytes == 1800
+    })
+    .await;
+    engine.dispatch(Intent::Queue(QueueIntent::Play {
+        what: PlayTarget::Tracks(vec![seeded[0].0]),
+        start: Start::First,
+        shuffle: None,
+    }));
+    let playing = wait_playing_after(&engine, 0, &kit.audio, seeded[0].1).await;
+    for key in ["downloads.cache-cleared", "downloads.cache-empty"] {
+        engine.dispatch(Intent::Download(DownloadIntent::ClearPlaybackCache));
+        let notice = tokio::time::timeout(Duration::from_secs(10), engine.next_notice())
+            .await
+            .unwrap();
+        assert_eq!(notice.key, key);
+    }
+    let after = wait_slice(&engine, "only the playing file", |slice| slice.cache_bytes == 900).await;
+    assert_eq!(after.cache_limit, limit);
+    assert_eq!(engine.slices().settings.borrow().cache_limit_bytes(), limit);
+    let entries = repo.cache_entries(CACHE_KIND).await.unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].key, seeded[0].1.0.to_string());
+    assert_eq!(kit.files.read(&entries[0].path).await.unwrap(), vec![5; 900]);
+    assert_eq!(
+        playing.source,
+        StreamSource::File {
+            path: entries[0].path.clone()
+        }
+    );
+    assert!(engine.cx(Part::Downloads).local(seeded[1].1).await.is_none());
+    engine.shutdown().await;
+}
+
+#[tokio::test]
 async fn played_streams_are_kept() {
     let kit = Kit::new().await;
     let source = add_source(&kit.db, SourceKind::Subsonic, "Server").await;
