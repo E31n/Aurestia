@@ -9,9 +9,11 @@ use au_ui_kit::{IconName, Registry, UiCx, t};
 use gpui_kit::{App, SharedString, Window};
 
 /// The places of the rail, in their order.
-pub(crate) const RAIL: [(RouteKind, IconName); 8] = [
+pub(crate) const RAIL: [(RouteKind, IconName); 10] = [
     (RouteKind::Home, IconName::HomeSmile),
-    (RouteKind::Tracks, IconName::MusicLibrary2),
+    (RouteKind::Tracks, IconName::MusicNote),
+    (RouteKind::Albums, IconName::Vinyl),
+    (RouteKind::Artists, IconName::UserSpeakRounded),
     (RouteKind::Playlists, IconName::Playlist2),
     (RouteKind::Search, IconName::Search),
     (RouteKind::Mixes, IconName::Shuffle),
@@ -29,30 +31,18 @@ pub(crate) fn route(kind: RouteKind) -> Route {
     }
 }
 
-/// What the rail calls a place. The library opens with its songs.
-pub(crate) fn rail_label(kind: RouteKind) -> SharedString {
-    match kind {
-        RouteKind::Tracks => t!("shell.nav-library"),
-        _ => title(kind),
-    }
-}
-
 /// The place of the rail that a page belongs to.
 pub(crate) fn rail_place(kind: RouteKind) -> RouteKind {
     match kind {
-        RouteKind::Albums
-        | RouteKind::Album
-        | RouteKind::Artists
-        | RouteKind::Artist
-        | RouteKind::Folders
-        | RouteKind::Recent
-        | RouteKind::Bookmarks => RouteKind::Tracks,
+        RouteKind::Album => RouteKind::Albums,
+        RouteKind::Artist => RouteKind::Artists,
+        RouteKind::Folders | RouteKind::Recent | RouteKind::Bookmarks => RouteKind::Tracks,
         RouteKind::Playlist => RouteKind::Playlists,
         _ => kind,
     }
 }
 
-/// The name of a page in the title bar.
+/// The name of a page in the title bar and navigation.
 pub(crate) fn title(kind: RouteKind) -> SharedString {
     match kind {
         RouteKind::Home => t!("shell.nav-lobby"),

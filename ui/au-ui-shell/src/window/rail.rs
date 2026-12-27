@@ -52,7 +52,21 @@ pub(super) fn draw(
     } else {
         rail = rail.bg(tokens.surface);
     }
+    // In a short window the destinations scroll independently of the shelf and Settings.
     let mut places = div()
+        .id("shell-places")
+        .w_full()
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap_1();
+    let last = nav::RAIL.len() - 1;
+    for index in 0..last {
+        places = places.child(place(ui, index, route, icons_only, tokens));
+    }
+    let content = div()
         .flex()
         .flex_col()
         .w(px(width))
@@ -61,12 +75,8 @@ pub(super) fn draw(
         .items_center()
         .gap_1()
         .px_2()
-        .py_3();
-    let last = nav::RAIL.len() - 1;
-    for index in 0..last {
-        places = places.child(place(ui, index, route, icons_only, tokens));
-    }
-    places = places
+        .py_3()
+        .child(places)
         .child(
             div()
                 .w(px(if icons_only { 24.0 } else { width - 32.0 }))
@@ -75,15 +85,15 @@ pub(super) fn draw(
                 .flex_shrink_0()
                 .bg(edge),
         )
-        .child(div().flex_1().min_h_0().w_full().child(shelf))
+        .child(div().flex_1().min_h(px(72.0)).w_full().child(shelf))
         .child(place(ui, last, route, icons_only, tokens));
-    rail.child(places)
+    rail.child(content)
 }
 
 fn place(ui: &UiCx, index: usize, route: &Route, icons_only: bool, tokens: &Tokens) -> AnyElement {
     let (kind, icon) = nav::RAIL[index];
     let selected = nav::rail_place(route.kind) == kind;
-    let label = nav::rail_label(kind);
+    let label = nav::title(kind);
     let nav = ui.nav.clone();
     let fg = if selected {
         tokens.accent_soft_ink

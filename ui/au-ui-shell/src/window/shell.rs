@@ -218,17 +218,25 @@ impl Shell {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let edge = tokens.border;
+        // Keep every destination reachable with a touch target of at least 40 px.
+        let (rows, height, max_target) = if width < 40.0 * nav::RAIL.len() as f32 {
+            (2, 96.0, 44.0)
+        } else {
+            (1, 56.0, 48.0)
+        };
+        let columns = nav::RAIL.len().div_ceil(rows);
         let mut bar = div()
             .id("shell-bottom-nav")
             .test_support()
             .relative()
-            .flex()
+            .grid()
+            .grid_cols(columns as u16)
+            .grid_rows(rows as u16)
             .flex_shrink_0()
             .overflow_hidden()
             .items_center()
-            .justify_around()
             .w_full()
-            .h(px(56.0))
+            .h(px(height))
             .border_t_1()
             .border_color(edge);
         if frosted_frame {
@@ -236,10 +244,10 @@ impl Shell {
         } else {
             bar = bar.bg(tokens.surface);
         }
-        let target = px((width / nav::RAIL.len() as f32).min(48.0));
+        let target = px((width / columns as f32).min(max_target));
         for (index, (kind, icon)) in nav::RAIL.into_iter().enumerate() {
             let selected = nav::rail_place(route.kind) == kind;
-            let label = nav::rail_label(kind);
+            let label = nav::title(kind);
             let fg = if selected {
                 tokens.accent_soft_ink
             } else {
@@ -257,7 +265,7 @@ impl Shell {
             if selected {
                 item = item.bg(tokens.accent_soft);
             }
-            bar = bar.child(div().flex().flex_1().justify_center().child(item));
+            bar = bar.child(div().flex().justify_center().child(item));
         }
         bar
     }
