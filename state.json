@@ -2150,19 +2150,33 @@
       "claimedAt": "2026-12-27T03:02:20Z",
       "updatedAt": "2026-12-27T03:02:20Z",
       "featureId": "DETAIL-07"
+    },
+    "PLAYER-07": {
+      "id": "PLAYER-07",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_gWBaQI5xOla41l0jMlif3TNQ",
+      "runId": "run_414a3e888c88ab0a",
+      "resources": [
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-shell/tests/shots/",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-player/src/lyrics/",
+        "ui/au-ui-player/tests/lyrics.rs",
+        "ui/au-ui-player/tests/shots/",
+        "ui/au-ui-player/i18n/en/lyrics.ftl",
+        "ui/au-ui-kit/src/controls/overlays.rs",
+        "ui/au-ui-kit/tests/menus.rs",
+        "ui/au-ui-kit/tests/shots/"
+      ],
+      "claimedAt": "2026-12-27T03:02:29Z",
+      "updatedAt": "2026-12-27T03:02:29Z",
+      "featureId": "DETAIL-07"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T03:54:30Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "LOBBY-MOTION",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_5e13f0a4c57e51e6",
-      "resources": []
-    },
     {
       "at": "2026-12-26T03:54:37Z",
       "type": "claim",
@@ -4525,6 +4539,27 @@
         "ui/au-ui-library/tests/shots/",
         "ui/au-ui-library/i18n/en/library.ftl",
         "ui/au-ui-library/i18n/en/playlists.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-27T03:02:29Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PLAYER-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_414a3e888c88ab0a",
+      "resources": [
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-shell/tests/shots/",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-player/src/lyrics/",
+        "ui/au-ui-player/tests/lyrics.rs",
+        "ui/au-ui-player/tests/shots/",
+        "ui/au-ui-player/i18n/en/lyrics.ftl",
+        "ui/au-ui-kit/src/controls/overlays.rs",
+        "ui/au-ui-kit/tests/menus.rs",
+        "ui/au-ui-kit/tests/shots/"
       ]
     }
   ]
