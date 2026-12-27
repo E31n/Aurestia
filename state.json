@@ -3072,23 +3072,29 @@
       "updatedAt": "2026-12-27T23:55:43Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "COVERAGE-97A-2": {
+      "id": "COVERAGE-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_sSL04fOtU097Lc9_1KK4qfmI",
+      "runId": "run_16e09252968b2d61",
+      "resources": [
+        "crates/au-audio/tests/bytes.rs",
+        "crates/au-audio/tests/decode.rs",
+        "crates/au-audio/tests/pipeline.rs",
+        "crates/au-engine/tests/playback/others.rs",
+        "ui/au-ui-player/tests/visualizer.rs"
+      ],
+      "claimedAt": "2026-12-27T23:58:53Z",
+      "updatedAt": "2026-12-27T23:58:53Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:53:29Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SCENES-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_99cd3fe8ad4e8c60",
-      "resources": [
-        "ui/au-ui-home/src/scene/",
-        "assets/presets/witching.json",
-        "assets/brand/"
-      ]
-    },
     {
       "at": "2026-12-26T21:16:49Z",
       "type": "claim",
@@ -5531,6 +5537,22 @@
         "ui/au-ui-kit/src/controls/field.rs",
         "ui/au-ui-shell/tests/shell.rs",
         "ui/au-ui-kit/tests/kit.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:58:53Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "COVERAGE-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_16e09252968b2d61",
+      "resources": [
+        "crates/au-audio/tests/bytes.rs",
+        "crates/au-audio/tests/decode.rs",
+        "crates/au-audio/tests/pipeline.rs",
+        "crates/au-engine/tests/playback/others.rs",
+        "ui/au-ui-player/tests/visualizer.rs"
       ]
     }
   ]
