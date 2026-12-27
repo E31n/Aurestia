@@ -1572,10 +1572,9 @@
     "SONGS-04": {
       "id": "SONGS-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_N9g7FTKpNA9ai3tshHg1XNSG",
       "runId": "run_9fcc23d54d9b0799",
       "resources": [
         "ui/au-ui-library/src/tracks/",
@@ -1591,8 +1590,10 @@
         "ui/au-ui-library/i18n/en/tracks.ftl"
       ],
       "claimedAt": "2026-12-27T00:17:44Z",
-      "updatedAt": "2026-12-27T00:17:44Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:17:09Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:17:09Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "PLAYLISTS-04": {
       "id": "PLAYLISTS-04",
@@ -4104,6 +4105,15 @@
       "type": "release",
       "kind": "task",
       "id": "GOLDEN-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:17:09Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SONGS-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
