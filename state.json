@@ -2524,10 +2524,9 @@
     "BUILD-011": {
       "id": "BUILD-011",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_UQduuXxvJPVSOATH2NduULqZ",
       "runId": "run_d7ffd7ac1b1b0892",
       "resources": [
         "CHANGELOG.md",
@@ -2539,24 +2538,13 @@
         "deploy/Dockerfile"
       ],
       "claimedAt": "2026-12-27T06:26:34Z",
-      "updatedAt": "2026-12-27T06:26:34Z",
-      "featureId": "PIPE-011"
+      "updatedAt": "2026-12-27T07:58:56Z",
+      "featureId": "PIPE-011",
+      "releasedAt": "2026-12-27T07:58:56Z",
+      "releaseReason": "Verified Android and web release builds on develop"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T13:14:49Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "VERIFY-28",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_69dc795472e4c098",
-      "resources": [
-        "ui/au-ui-shell/tests/palette.rs",
-        "crates/au-widgets/src/blocks/eval.rs"
-      ]
-    },
     {
       "at": "2026-12-26T13:25:24Z",
       "type": "release",
@@ -4899,6 +4887,15 @@
         "ui/au-ui-home/build.rs",
         "deploy/Dockerfile"
       ]
+    },
+    {
+      "at": "2026-12-27T07:58:56Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BUILD-011",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Verified Android and web release builds on develop"
     }
   ]
 }
