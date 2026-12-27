@@ -1781,18 +1781,19 @@
     "HUD-04": {
       "id": "HUD-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_9mJy5_0KYJOyouRNMYAxviyu",
       "runId": "run_7f60b3b9bb588d31",
       "resources": [
         "assets/widgets/hud-status/widget.json",
         "crates/au-widgets/tests/builtin_live.rs"
       ],
       "claimedAt": "2026-12-27T00:20:01Z",
-      "updatedAt": "2026-12-27T00:20:01Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:18:20Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:18:20Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "EXTRA-04": {
       "id": "EXTRA-04",
@@ -4204,6 +4205,15 @@
       "type": "release",
       "kind": "task",
       "id": "SHOTS-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:18:20Z",
+      "type": "release",
+      "kind": "task",
+      "id": "HUD-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
