@@ -6,6 +6,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Choose IPADIC or SudachiDict for Japanese readings and search on desktop. Install, switch or remove dictionaries in Settings, or turn readings off.
+- Manual LRCLIB searches also find English versions. On narrow screens the lyrics controls wrap below the title.
 - Browse Subsonic and Jellyfin artist portraits and collages for joint credits. The cover cache checks images before storing them and removes unused artwork after sources sync.
 - Explore the new documentation site, preview lobby themes and visualizers, and find project credits in `THANKS.md` from the README and site.
 - Large song, album, artist and playlist views now have page controls every 1,000 entries. Selections stay on the current page, and playing a song continues in the full result order.

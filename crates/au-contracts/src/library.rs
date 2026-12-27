@@ -86,3 +86,15 @@ pub trait Readings: MaybeSend + MaybeSync {
     /// Fills in the readings of a song text that came without them. Leaves other languages alone.
     fn annotate(&self, _doc: &mut LyricsDoc) {}
 }
+
+/// Downloading never selects a dictionary. Only an explicit Use changes the
+/// active choice to another dictionary.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DictionaryAction {
+    Install,
+    Use,
+    Remove,
+    TurnOff,
+    Cancel,
+}

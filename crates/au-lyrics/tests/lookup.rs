@@ -187,3 +187,50 @@ async fn a_translated_title_is_looked_up_at_home() {
     assert!(matches!(net.look("Paper Lanterns", 200, true).await, Lookup::NotFound));
     assert_eq!(net.asked().len(), 3);
 }
+
+#[tokio::test]
+async fn english_versions_beyond_the_first_page() {
+    let original = json!({"trackName":"Pebbles","plainLyrics":"A pebble wears a tiny hat"});
+    let translated = json!({"trackName":"Pebbles (English Translation)","plainLyrics":"Seven hats float by"});
+    let other = json!({"trackName":"Other Pebbles (English)","plainLyrics":"Clouds fold up"});
+    let net = Net::new(vec![
+        ("Pebbles+English", json!([translated, other, translated])),
+        ("Pebbles", Value::Array(vec![original; 20])),
+    ]);
+    let hits = Lrclib::new()
+        .search(&net, "Harbor Trio", "Pebbles", None)
+        .await
+        .unwrap();
+    assert_eq!(hits.len(), 21);
+    assert_eq!(hits[20].title, "Pebbles (English Translation)");
+    assert_eq!(net.asked().len(), 2);
+}
+
+#[tokio::test]
+async fn translations_can_be_listed_on_another_album() {
+    let net = Net::new(vec![
+        (
+            "Pebbles+English",
+            json!([{"trackName":"Pebbles (English)","plainLyrics":"The marble moon rolls uphill"}]),
+        ),
+        (
+            "Pebbles",
+            json!([{"trackName":"Pebbles","plainLyrics":"Four bright circles blink"}]),
+        ),
+    ]);
+    let hits = Lrclib::new()
+        .search(&net, "Harbor Trio", "Pebbles", Some("Corners"))
+        .await
+        .unwrap();
+    assert_eq!(hits.len(), 2);
+    assert!(!net.asked()[1].contains("album_name"));
+    let miss = Net::new(vec![("Pebbles", json!([]))]);
+    assert!(
+        Lrclib::new()
+            .search(&miss, "Harbor Trio", "Pebbles", None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(miss.asked().len(), 1);
+}

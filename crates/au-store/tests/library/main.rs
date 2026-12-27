@@ -138,3 +138,61 @@ async fn trim_round_trip() {
     let missing = repo.set_trim(TrackId(-1), trim).await.unwrap_err();
     assert_eq!(missing.code, ErrorCode::NotFound);
 }
+
+#[tokio::test]
+async fn switching_dictionary_replaces_readings_in_every_version_and_warm_search() {
+    use au_contracts::library::Readings;
+    use au_store::search::SearchRepo;
+    use std::sync::Arc;
+
+    struct Reader(&'static str);
+    impl Readings for Reader {
+        fn for_search(&self, text: &str) -> String {
+            if text == "彼方" { self.0.into() } else { String::new() }
+        }
+        fn annotate(&self, _: &mut au_contracts::lyrics::LyricsDoc) {}
+    }
+    let (db, repo) = harness::open().await;
+    let local = harness::add_source(&db, "Local", "local").await;
+    let remote = harness::add_source(&db, "Remote", "subsonic").await;
+    let mut id = None;
+    for source in [local, remote] {
+        id = Some(
+            harness::upsert(
+                &db,
+                &repo,
+                source,
+                song_args!(
+                    "one",
+                    "彼方",
+                    "kanata|x",
+                    220_000,
+                    None,
+                    None,
+                    None,
+                    &[("Fable", "fable")],
+                    &["pop"],
+                    None,
+                    "flac",
+                    "oldreading",
+                    0
+                ),
+            )
+            .await,
+        );
+    }
+    let search = SearchRepo::new(db.clone());
+    search.warm().await.unwrap();
+    assert_eq!(search.search("oldreading", 10).await.unwrap().tracks.len(), 1);
+    repo.refresh_readings(Arc::new(Reader("kanata")), &search)
+        .await
+        .unwrap();
+    assert!(search.search("oldreading", 10).await.unwrap().tracks.is_empty());
+    assert_eq!(search.search("kanata", 10).await.unwrap().tracks.len(), 1);
+    harness::switch(&db, &repo, local, false).await;
+    assert_eq!(harness::find(&db, "kanata").await, [id.unwrap()]);
+    repo.refresh_readings(Arc::new(Reader("")), &search).await.unwrap();
+    assert!(harness::find(&db, "kanata").await.is_empty());
+    assert!(search.search("kanata", 10).await.unwrap().tracks.is_empty());
+    assert_eq!(harness::find(&db, "fable").await.len(), 1);
+}

@@ -59,7 +59,7 @@ types! {
         Edge, BadgeStyle, GaugeStyle, SkinMotion, Entrance, Press, LayoutKind, EditOp, TileMove, EditError,
         PresetSummary, LobbyPreview, PackReview;
     json: Problem;
-    library: KeyedName, KeyedAlbum, KeyedTrack, UpsertStats, StateField, Outgoing;
+    library: KeyedName, KeyedAlbum, KeyedTrack, UpsertStats, StateField, Outgoing, DictionaryAction;
     lyrics: LyricsDoc, SyncLevel, LyricsOrigin, LyricLine, LyricWord, Ruby, Voice, RawLyrics, LyricsFormat,
         LyricsLayer, LyricsChoice, LyricsState, LyricLayers, Cursor;
     model: Track, ArtistRef, AlbumRef, TrackState, TrackVersion, Availability, AudioFormat, Codec, ReplayGain,

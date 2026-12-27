@@ -7,6 +7,8 @@ mod entries;
 mod filter;
 mod folder;
 mod mutate;
+#[cfg(not(target_family = "wasm"))]
+mod readings;
 mod renew;
 mod stored;
 mod tracks;

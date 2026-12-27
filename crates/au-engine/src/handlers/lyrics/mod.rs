@@ -45,6 +45,8 @@ pub(super) struct Shared {
 }
 
 pub(super) enum Message {
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    ReadingsChanged,
     Translate {
         play: u64,
         track: TrackId,
@@ -117,7 +119,7 @@ pub(super) fn current(cx: &EngineCx) -> Option<(u64, Track)> {
 
 pub(super) async fn lookup(shared: &Shared, track: &Track, play: u64, seq: u64) {
     let places = shared.places();
-    let mut result = shared
+    let result = shared
         .finder
         .find(
             track,
@@ -128,9 +130,6 @@ pub(super) async fn lookup(shared: &Shared, track: &Track, play: u64, seq: u64) 
         )
         .await;
     let offset_ms = stored_offset(shared, track.id, result.chosen.as_ref()).await;
-    if let (Some(readings), Some(doc)) = (&shared.readings, &mut result.chosen) {
-        readings.annotate(doc);
-    }
     shared.send(Message::Found {
         seq,
         play,
@@ -151,5 +150,13 @@ async fn stored_offset(shared: &Shared, track: TrackId, chosen: Option<&LyricsDo
             tracing::debug!(track = track.0, code = ?error.code, "could not read the lyrics offset");
             0
         }
+    }
+}
+
+/// Re-annotate the current song locally, without triggering another lookup.
+#[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+pub(crate) fn readings_changed(cx: &EngineCx) {
+    if let Some(shared) = shared(cx) {
+        shared.send(Message::ReadingsChanged);
     }
 }

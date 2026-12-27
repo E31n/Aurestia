@@ -17,5 +17,12 @@
 ],
 "Outgoing": [
 {"field":{"kind":"liked","on":true},"item":"item","source":4,"version":3}
+],
+"DictionaryAction": [
+"install",
+"use",
+"remove",
+"turnOff",
+"cancel"
 ]
 }

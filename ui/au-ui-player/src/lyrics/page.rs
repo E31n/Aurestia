@@ -191,13 +191,15 @@ impl LyricsView {
                 .test_support()
                 .pl(px(16.0))
                 .pr(px(48.0))
-                .h(px(56.0))
+                .min_h(px(56.0))
                 .flex()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
                 .child(
                     div()
-                        .min_w_0()
+                        .flex_shrink_0()
+                        .max_w_full()
                         .truncate()
                         .text_size(px(16.0))
                         .font_weight(FontWeight::SEMIBOLD)
@@ -207,7 +209,16 @@ impl LyricsView {
                 .into_any_element();
         }
 
-        let mut heading = div().flex_1().min_w_0().flex().flex_col().gap(px(2.0));
+        let mut heading = div()
+            .id("lyrics-heading-block")
+            .test_support()
+            .flex_grow(1.0)
+            .flex_shrink_0()
+            .max_w_full()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(2.0));
         if let Some(track) = playback.track.as_ref() {
             let artists = track
                 .artists
@@ -257,6 +268,7 @@ impl LyricsView {
             .items_center()
             .justify_between()
             .gap(px(12.0))
+            .flex_wrap()
             .child(heading)
             .child(menu_btn)
             .into_any_element()

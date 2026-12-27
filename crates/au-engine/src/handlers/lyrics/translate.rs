@@ -34,6 +34,8 @@ impl From<&SettingsSlice> for Options {
 pub(super) struct Translation {
     options: Options,
     original: Option<Arc<LyricsDoc>>,
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    raw: Option<LyricsDoc>,
     pending: Option<BoxFut<'static, Outcome>>,
 }
 
@@ -50,6 +52,8 @@ impl Translation {
         Self {
             options: settings.into(),
             original: None,
+            #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+            raw: None,
             pending: None,
         }
     }
@@ -57,6 +61,38 @@ impl Translation {
     pub(super) fn reset(&mut self) {
         self.pending = None;
         self.original = None;
+        #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+        {
+            self.raw = None;
+        }
+    }
+
+    pub(super) fn annotate(&mut self, shared: &Shared, mut doc: LyricsDoc) -> Arc<LyricsDoc> {
+        #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+        {
+            self.raw = Some(doc.clone());
+        }
+        if let Some(reader) = &shared.readings {
+            reader.annotate(&mut doc);
+        }
+        Arc::new(doc)
+    }
+
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    pub(super) fn refresh_readings(&mut self, cx: &EngineCx, shared: &Shared) {
+        let Some(mut doc) = self.raw.clone() else { return };
+        if let Some(reader) = &shared.readings {
+            reader.annotate(&mut doc);
+        }
+        self.original = Some(Arc::new(doc.clone()));
+        cx.slices.lyrics.update(|slice| {
+            if let Some(current) = &slice.doc {
+                for (new, old) in doc.lines.iter_mut().zip(&current.lines) {
+                    new.translation.clone_from(&old.translation);
+                }
+                slice.doc = Some(Arc::new(doc));
+            }
+        });
     }
 
     pub(super) fn settings(&mut self, cx: &EngineCx, shared: &Arc<Shared>, settings: &SettingsSlice) {
@@ -162,7 +198,12 @@ impl Translation {
         cx.slices.lyrics.update(|slice| {
             slice.translating = false;
             if available {
-                slice.doc = Some(Arc::new(result.doc));
+                // A dictionary switch may have refreshed readings during translation.
+                if let Some(current) = &mut slice.doc {
+                    for (line, translated) in Arc::make_mut(current).lines.iter_mut().zip(result.doc.lines) {
+                        line.translation = translated.translation;
+                    }
+                }
                 if result.requested {
                     slice.layers.translation = true;
                 }

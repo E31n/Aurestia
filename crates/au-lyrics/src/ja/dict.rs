@@ -6,7 +6,7 @@ use std::sync::Arc;
 use au_contracts::error::{CoreError, ErrorCode};
 use lindera::dictionary::Dictionary;
 
-/// The files of a built lindera IPADIC dictionary, in memory.
+/// The files of a built Lindera dictionary, in memory.
 #[derive(Clone, Debug)]
 pub struct DictionaryFiles {
     pub metadata: Vec<u8>,
@@ -25,9 +25,9 @@ pub struct DictionaryFiles {
 pub enum DictSource {
     /// The dictionary compiled into the binary with the `ja-embedded` feature.
     Embedded,
-    /// A directory holding lindera's built IPADIC files.
+    /// A directory holding Lindera's built IPADIC or SudachiDict files.
     Directory(PathBuf),
-    /// The built IPADIC files in memory, for platforms without a filesystem.
+    /// The built dictionary files in memory, for platforms without a filesystem.
     Files(Box<DictionaryFiles>),
 }
 

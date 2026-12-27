@@ -226,6 +226,11 @@ impl Follow {
 
     fn on_message(&mut self, cx: &EngineCx, message: Message) {
         let (seq, play, track, result, offset_ms) = match message {
+            #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+            Message::ReadingsChanged => {
+                self.translation.refresh_readings(cx, &self.shared);
+                return;
+            }
             Message::Translate { play, track } => {
                 if play == self.current_play && self.current_track == Some(track) {
                     self.translation.start(cx, &self.shared, true);
@@ -246,16 +251,17 @@ impl Follow {
         if play != self.playback.play || self.playback.track.as_ref().map(|song| song.id) != Some(track) {
             return;
         }
+        self.translation.reset();
+        let doc = result.chosen.map(|doc| self.translation.annotate(&self.shared, doc));
         cx.slices.lyrics.set(LyricsSlice {
             translating: false,
             track: Some(track),
             state: result.state,
-            doc: result.chosen.map(Arc::new),
+            doc,
             choices: result.choices,
             offset_ms,
             layers: self.layers,
         });
-        self.translation.reset();
         self.translation.start(cx, &self.shared, false);
     }
 

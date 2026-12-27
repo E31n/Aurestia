@@ -5,6 +5,7 @@ mod cache;
 mod choices;
 mod composites;
 mod controls;
+pub mod dictionaries;
 pub(crate) mod fonts;
 mod format;
 mod info;

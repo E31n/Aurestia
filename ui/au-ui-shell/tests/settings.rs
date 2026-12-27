@@ -1126,3 +1126,45 @@ fn quality_dropdown_uses_the_stored_quality_value(cx: &mut TestAppContext) {
         }))
     );
 }
+
+#[gpui_kit::test]
+fn dictionaries_require_use_and_allow_offline_errors_to_be_dismissed(cx: &mut TestAppContext) {
+    use au_contracts::error::ErrorCode;
+    use au_contracts::library::DictionaryAction;
+    let selected = std::rc::Rc::new(std::cell::Cell::new(None));
+    cx.update(|cx| {
+        let status = selected.clone();
+        let request = selected.clone();
+        au_ui_shell::settings::dictionaries::init(
+            false,
+            move || ([true, false], status.get()),
+            move |i, action| {
+                let result = match action {
+                    DictionaryAction::Install => Err(ErrorCode::Offline),
+                    DictionaryAction::Use => {
+                        request.set(Some(i));
+                        Ok(())
+                    }
+                    DictionaryAction::TurnOff => {
+                        request.set(None);
+                        Ok(())
+                    }
+                    _ => panic!("unexpected dictionary action"),
+                };
+                Box::pin(async move { result })
+            },
+            cx,
+        );
+    });
+    let view = open(cx, FakeEngine::new());
+    click(view, "settings-page-lyrics");
+    assert_eq!(selected.get(), None);
+    click(view, "dictionary-0-Use");
+    assert_eq!(selected.get(), Some(0));
+    click(view, "dictionary-0-TurnOff");
+    click(view, "dictionary-1-Install");
+    assert_eq!(selected.get(), None);
+    assert!(element(view, "dictionary-dismiss").is_some());
+    click(view, "dictionary-dismiss");
+    assert!(element(view, "dictionary-dismiss").is_none());
+}

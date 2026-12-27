@@ -233,6 +233,29 @@ impl Lrclib {
                 hits.push(hit);
             }
         }
+        // English search adapted from sympHH (Ichi-Kawaii, GPL-3.0-only). See NOTICE.md.
+        // A normal search caps at 20 copies and can also be filtered by
+        // album. Translation uploads often belong to a different album.
+        let base = parse::normalize(title);
+        if !hits.is_empty() && !base.is_empty() && !base.split_whitespace().any(|word| word == "english") {
+            let labelled = format!("{base} english");
+            let url = self.search_url(artist, &format!("{} English", title.trim()), None)?;
+            if let Ok(response) = http.send(Self::request(url)).await
+                && let Ok(entries) = response.json::<Vec<Entry>>()
+            {
+                for hit in entries.into_iter().map(parse::search_hit) {
+                    let name = parse::normalize(&hit.title);
+                    if (name == labelled || name == format!("{labelled} translation"))
+                        && let Some(payload) = &hit.lyrics
+                        && !hits
+                            .iter()
+                            .any(|old| old.lyrics.as_ref().is_some_and(|l| l.body == payload.body))
+                    {
+                        hits.push(hit);
+                    }
+                }
+            }
+        }
         Ok(hits)
     }
 }

@@ -1185,3 +1185,27 @@ fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
     assert!(!present(view, "lyrics-step-1000"));
     assert!(!present(view, "lyrics-timing"));
 }
+
+#[gpui_kit::test]
+fn narrow_header_wraps_actions_after_the_title(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut playing = playback(PlayStatus::Paused, 1_000);
+    playing.track = Some(track("A lantern crossing the long river at dusk", "Harbor Trio"));
+    engine.set_playback(playing);
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Ready,
+        doc: Some(invented_word_doc()),
+        ..LyricsSlice::default()
+    });
+    let (_, view) = open(cx, engine, true);
+    view.simulate_resize(Size {
+        width: px(280.),
+        height: px(600.),
+    });
+    frame(view);
+    let title = bounds_of(view, "lyrics-heading-block");
+    let action = bounds_of(view, "lyrics-practice");
+    assert!(title.size.width > px(140.), "{title:?}");
+    assert!(action.top() >= title.bottom(), "{action:?} after {title:?}");
+}

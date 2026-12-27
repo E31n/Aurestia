@@ -294,3 +294,94 @@ fn song_text_gets_its_readings() {
     j.annotate(&mut said);
     assert_eq!(said.lines[0].ruby.len(), 1);
 }
+
+#[test]
+fn uncommon_words_keep_offsets_and_inflections() {
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    for (word, expected) in [
+        ("此方", "kochira"),
+        ("此れ", "kore"),
+        ("遙か", "haruka"),
+        ("倖せ", "shiawase"),
+        ("嗤う", "warau"),
+        ("所謂", "iwayuru"),
+        ("或る", "aru"),
+        ("兎に角", "tonikaku"),
+        ("其方", "sochira"),
+        ("其処", "soko"),
+        ("此奴", "koitsu"),
+        ("檸檬", "remon"),
+        ("嗤えば", "waraeba"),
+        ("彷徨わず", "samayowazu"),
+        ("貴女", "anata"),
+        ("彷徨う", "samayō"),
+        ("彷徨って", "samayotte"),
+        ("彷徨わない", "samayowanai"),
+        ("彷徨いた", "urotsuita"),
+        ("彼方", "kanata"),
+    ] {
+        assert_eq!(j.romaji(word), expected, "{word}");
+    }
+    assert_eq!(j.romaji("彼方へ此方へ"), "achira e kochira e");
+    let ruby = j.ruby("此方へ遙か");
+    assert_eq!((ruby[1].from, ruby[1].to, ruby[1].reading.as_str()), (9, 12, "はる"));
+}
+
+#[test]
+fn sudachi_reads_the_right_columns_and_distinguishes_particles() {
+    let input = temp_dir("sudachi-in");
+    let output = temp_dir("sudachi-out");
+    write_source(&input.0);
+    let mut lex = String::new();
+    for (surface, class, kind, reading) in [
+        ("車", "名詞", "普通名詞", "クルマ"),
+        ("で", "助詞", "格助詞", "デ"),
+        ("泣い", "動詞", "一般", "ナイ"),
+        ("けど", "助詞", "接続助詞", "ケド"),
+        ("来", "動詞", "非自立可能", "キ"),
+        ("た", "助動詞", "*", "タ"),
+        ("歩い", "動詞", "一般", "アルイ"),
+        ("て", "助詞", "接続助詞", "テ"),
+        ("いる", "動詞", "非自立可能", "イル"),
+        ("明日", "名詞", "普通名詞", "アス"),
+        ("私", "代名詞", "*", "ワタクシ"),
+        ("は", "助詞", "係助詞", "ハ"),
+        ("何", "代名詞", "*", "ナン"),
+        ("身体", "名詞", "普通名詞", "シンタイ"),
+        ("灯火", "名詞", "普通名詞", "トウカ"),
+        ("欠片", "名詞", "普通名詞", "ケッペン"),
+        ("鏡", "接尾辞", "名詞的", "キョウ"),
+        ("瞬く", "動詞", "一般", "シバタタク"),
+        ("集い", "動詞", "一般", "スダイ"),
+    ] {
+        lex.push_str(&format!(
+            "{surface},0,0,100,{surface},{class},{kind},*,*,*,*,{reading},{surface}\n"
+        ));
+    }
+    fs::write(input.0.join("lex.csv"), lex).unwrap();
+    let metadata = Metadata {
+        name: "sudachidict".into(),
+        ..Metadata::default()
+    };
+    DictionaryBuilder::new(metadata)
+        .build_dictionary(&input.0, &output.0)
+        .unwrap();
+    let j = Japanese::load(DictSource::Directory(output.0.clone())).unwrap();
+    for (text, expected) in [
+        ("車で来た", "kuruma de kita"),
+        ("泣いたけど来た", "naitakedo kita"),
+        ("歩いている", "aruiteiru"),
+        ("私は何", "watashi wa nani"),
+        ("何で", "nan de"),
+        ("明日", "ashita"),
+        ("身体", "karada"),
+        ("灯火", "tomoshibi"),
+        ("欠片", "kakera"),
+        ("鏡", "kagami"),
+        ("瞬く", "matataku"),
+        ("集い", "tsudoi"),
+    ] {
+        assert_eq!(j.romaji(text), expected, "{text}");
+    }
+}

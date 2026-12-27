@@ -82,13 +82,19 @@ async fn install_real_content() {
     let net = Net::new(NetConfig::new(), rt.clone());
     net.set_offline_only(true);
     let packs = Packs::from_source(temp.path().to_owned(), net, rt.clone(), Some(source));
-    let readings = Embedded::new(packs.dictionary.clone());
+    let readings = Embedded::default();
     assert_eq!(readings.for_search("東京"), "dongjing");
     assert!(packs.items().any(|(id, ..)| id == "ja"));
     for (id, _, local, _) in packs.items() {
         assert!(local);
         let path = packs.install(id.clone()).await.unwrap_or_else(|| panic!("failed {id}"));
         assert!(path.join(".complete").is_file());
+        if id == "ja" {
+            assert_eq!(readings.for_search("東京"), "dongjing");
+            readings.select(Some(Arc::new(
+                au_lyrics::ja::Japanese::load(au_lyrics::ja::DictSource::Directory(path)).unwrap(),
+            )));
+        }
     }
     assert_eq!(readings.for_search("東京"), "tokyo dongjing");
 }

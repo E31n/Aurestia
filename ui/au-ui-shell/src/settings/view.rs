@@ -21,14 +21,6 @@ use super::controls::KeyControl;
 use super::format::is_changed;
 use super::privacy::{PrivacyWidget, privacy_widgets, widget_matches};
 
-struct Dictionary;
-
-impl Render for Dictionary {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div().children(au_ui_kit::optional::install_button("ja", cx))
-    }
-}
-
 enum RowControl {
     Key(SettingKey),
     Custom(ViewFactory),
@@ -90,13 +82,13 @@ impl SettingsView {
                     .collect(),
             })
             .collect();
-        if au_ui_kit::optional::available("ja", cx)
+        if super::dictionaries::available(cx)
             && let Some(page) = pages.iter_mut().find(|page| page.id == "lyrics")
         {
             page.rows.push(RowData {
                 label: "settings.dictionary-label",
                 help: "settings.dictionary-help",
-                control: RowControl::Custom(|_, _, _, cx| cx.new(|_| Dictionary).into()),
+                control: RowControl::Custom(|_, _, _, cx| cx.new(|_| super::dictionaries::Control).into()),
             });
         }
         // Palette routes carry a stable page id or row label key, never translated text.

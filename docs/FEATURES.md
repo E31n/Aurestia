@@ -41,7 +41,7 @@ Aurestia looks for lyrics in embedded tags, a neighbouring LRC file, the music s
 
 Select a timed line to seek. Word highlighting requires word timestamps. Plain text stays readable without synchronization. Use the earlier and later controls to correct an offset in tenths of a second. **Back to now** returns from manual scrolling to the current line.
 
-Choose which reading, romanization and translation layers to show. Japanese readings require dictionary data. When an IPADIC pack is offered under **Settings → Lyrics**, install it once. Translation requires a configured service and may send text to that service. Lyrics from a different recording may have different timings.
+Choose which reading, romanization and translation layers to show. In desktop builds with Japanese support, open **Settings → Lyrics** to download IPADIC or SudachiDict for Japanese readings and kanji search. Choose **Use** to activate it. You can switch dictionaries, turn readings off or remove a dictionary at any time. Both work offline once installed. Translation requires a configured service and may send text to that service. Lyrics from a different recording may have different timings.
 
 For a difficult passage, set **From here** and **Up to here** in Practice. Adjust speed with `[` and `]` or pitch with `-` and `=`. Stop repeating to leave the loop. Save a trim range if you always want to skip an introduction or outro. Trimming changes playback, leaving the file intact. Bookmarks save a timestamp and a note so you can return later.
 

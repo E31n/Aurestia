@@ -1,49 +1,45 @@
 //! Desktop readings. Only Japanese needs a dictionary.
 
 #[cfg(feature = "ja")]
+use std::sync::Arc;
+#[cfg(feature = "ja-embedded")]
 use std::sync::OnceLock;
+#[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+use std::sync::RwLock;
 
 use au_contracts::library::Readings;
 use au_contracts::lyrics::LyricsDoc;
 use au_lyrics::detect::{self, Lang};
+#[cfg(feature = "ja-embedded")]
+use au_lyrics::ja::DictSource;
 #[cfg(feature = "ja")]
-use au_lyrics::ja::{DictSource, Japanese};
+use au_lyrics::ja::Japanese;
 use au_lyrics::{ko, zh};
 
 #[derive(Default)]
-pub(super) struct Embedded {
+pub(crate) struct Embedded {
+    #[cfg(feature = "ja-embedded")]
+    dictionary: OnceLock<Option<Arc<Japanese>>>,
     #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
-    path: std::sync::Arc<OnceLock<std::path::PathBuf>>,
-    #[cfg(feature = "ja")]
-    dictionary: OnceLock<Option<Japanese>>,
+    selected: RwLock<Option<Arc<Japanese>>>,
 }
 
 impl Embedded {
-    pub(super) fn new(_path: std::sync::Arc<std::sync::OnceLock<std::path::PathBuf>>) -> Self {
-        Self {
-            #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
-            path: _path,
-            #[cfg(feature = "ja")]
-            dictionary: OnceLock::new(),
-        }
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    pub(crate) fn select(&self, next: Option<Arc<Japanese>>) {
+        *self.selected.write().unwrap_or_else(|e| e.into_inner()) = next;
     }
 
-    #[cfg(feature = "ja")]
-    fn japanese(&self) -> Option<&Japanese> {
-        // Do not cache a miss before the user has installed the dictionary.
-        #[cfg(not(feature = "ja-embedded"))]
-        let path = self.path.get()?;
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    pub(crate) fn japanese(&self) -> Option<Arc<Japanese>> {
+        self.selected.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    #[cfg(feature = "ja-embedded")]
+    fn japanese(&self) -> Option<Arc<Japanese>> {
         self.dictionary
-            .get_or_init(|| {
-                #[cfg(feature = "ja-embedded")]
-                let source = DictSource::Embedded;
-                #[cfg(not(feature = "ja-embedded"))]
-                let source = DictSource::Directory(path.clone());
-                Japanese::load(source)
-                    .inspect_err(|error| tracing::warn!(code = ?error.code, "no Japanese readings"))
-                    .ok()
-            })
-            .as_ref()
+            .get_or_init(|| Japanese::load(DictSource::Embedded).ok().map(Arc::new))
+            .clone()
     }
 }
 
@@ -71,8 +67,10 @@ impl Readings for Embedded {
 
     fn annotate(&self, doc: &mut LyricsDoc) {
         #[cfg(feature = "ja")]
+        let selected = self.japanese();
+        #[cfg(feature = "ja")]
         detect::annotate(doc, |line| {
-            if let Some(japanese) = self.japanese() {
+            if let Some(japanese) = &selected {
                 japanese.annotate_line(line);
             }
         });

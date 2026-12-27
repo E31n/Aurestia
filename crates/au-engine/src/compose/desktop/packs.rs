@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use au_contracts::platform::Service;
 use au_contracts::rt::{BoxFut, Runtime};
@@ -43,10 +43,9 @@ pub struct Packs {
     net: Arc<Net>,
     rt: Arc<dyn Runtime>,
     installing: tokio::sync::Mutex<()>,
-    pub(super) dictionary: Arc<OnceLock<PathBuf>>,
 }
 
-fn read_limited(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
+pub(super) fn read_limited(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(path)?.take(limit + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
@@ -76,21 +75,28 @@ impl Packs {
                 && (key.starts_with("char_")
                     || (key == "ja" && cfg!(all(feature = "ja", not(feature = "ja-embedded")))))
         });
-        let this = Arc::new(Self {
+        Arc::new(Self {
             root,
             installing: Default::default(),
             source: source.unwrap_or_default(),
             net,
             rt,
             catalog,
-            dictionary: Arc::default(),
-        });
-        if let Some(entry) = this.catalog.packs.get("ja")
-            && let Some(path) = this.installed(entry)
-        {
-            let _ = this.dictionary.set(path);
-        }
-        this
+        })
+    }
+
+    /// Prefer an existing distribution's pinned offline ZIP or CDN for IPADIC.
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    pub(super) fn ipadic(&self) -> Option<super::dictionaries::Pack> {
+        let entry = self.catalog.packs.get("ja")?;
+        let local = self.local(entry);
+        let remote = self.remote(entry);
+        (local.is_file() || remote.is_some()).then(|| super::dictionaries::Pack {
+            local,
+            remote,
+            hash: entry.sha256.clone(),
+            bytes: entry.bytes,
+        })
     }
 
     fn installed(&self, entry: &Entry) -> Option<PathBuf> {
@@ -133,11 +139,6 @@ impl Packs {
                 "install content",
                 Box::pin(async move {
                     let path = packs.fetch(&key).await;
-                    if let Some(dir) = &path
-                        && key == "ja"
-                    {
-                        let _ = packs.dictionary.set(dir.clone());
-                    }
                     let _ = send.send(path);
                 }),
             )
@@ -176,7 +177,7 @@ impl Packs {
     }
 }
 
-fn digest(bytes: &[u8]) -> String {
+pub(super) fn digest(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
     let mut hash = String::with_capacity(64);
     for byte in Sha256::digest(bytes) {

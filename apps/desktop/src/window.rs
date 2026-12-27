@@ -36,6 +36,17 @@ fn first_page(empty: bool, has_sources: bool, show_home: bool) -> RouteKind {
 
 pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
     au_ui_kit::init(cx);
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    {
+        let status = app.dictionaries.clone();
+        let actions = status.clone();
+        au_ui_shell::settings::dictionaries::init(
+            status.local_ipadic(),
+            move || status.status(),
+            move |i, action| actions.request(i, action),
+            cx,
+        );
+    }
     let packs = app.packs.clone();
     au_ui_kit::optional::init(app.packs.items(), move |key| packs.install(key), cx);
     let slices = app.engine.slices();

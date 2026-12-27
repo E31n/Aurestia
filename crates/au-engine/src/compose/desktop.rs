@@ -31,10 +31,14 @@ use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
 
 pub use au_net::http::install_crypto_provider;
 
+#[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+mod dictionaries;
 mod packs;
 
 pub struct Desktop {
     pub packs: Arc<packs::Packs>,
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    pub dictionaries: Arc<dictionaries::Dictionaries>,
     pub engine: Arc<dyn EngineApi>,
     core: Arc<Engine>,
     sources: EngineCx,
@@ -96,6 +100,10 @@ async fn compose(
         .ok();
     let net = Net::new(NetConfig::new(), rt.clone());
     let packs = packs::Packs::open(paths.data.join("packs"), net.clone(), rt.clone());
+    let readings = Arc::new(super::readings::Embedded::default());
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    let dictionaries =
+        dictionaries::Dictionaries::open(&paths, net.clone(), rt.clone(), readings.clone(), packs.clone()).await;
     let (news, heard) = mpsc::unbounded_channel();
     let mut factories = providers::servers(&net, &rt, &news);
     factories.insert(SourceKind::Local, Arc::new(Folders { rt: rt.clone(), news }));
@@ -120,7 +128,7 @@ async fn compose(
             factories,
             hooks: Hooks {
                 likes: likes.clone().map(|likes| Arc::new(likes) as _),
-                reading: Some(Arc::new(super::readings::Embedded::new(packs.dictionary.clone()))),
+                reading: Some(readings),
                 plugins: Some(plugins.clone()),
             },
         }
@@ -135,8 +143,12 @@ async fn compose(
         });
     }
     core.ready().await;
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    dictionaries.connect(sources.clone());
     plugins.reload(&sources).await;
     Ok(Desktop {
+        #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+        dictionaries,
         packs,
         engine: core.clone(),
         core,
