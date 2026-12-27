@@ -10,6 +10,7 @@ A music player with a home screen people can rebuild completely. Rust core, GPUI
 
 Where this section and the TRI block below differ, this section wins:
 
+- **Tests** Ask the owner once per task before running tests, including commands that run tests indirectly. Briefly say which tests you plan to run and why, then wait for approval. An explicit request to run those tests counts as approval. Group related changes and run the smallest relevant set once when the work is ready. Skip routine test runs for documentation-only edits. Reuse passing results and rerun only for relevant changes, failures or required merge checks. One approval covers the agreed scope and necessary retries. If approval is missing, report any outstanding merge checks.
 - **Merging:** a card goes into `develop` when its tests and every check pass, run by the coordinator on exactly that commit. The reviewer looks at everything before it goes into `critical`, and `critical` changes only with the owner's yes to a batch. Cards with `gate = "owner"` need that yes before `develop` as well (ADR-64).
 - **Pushing:** only the coordinator pushes: `develop` after a merge, `critical` after an approved batch. Never force.
 - **CI:** GitHub workflows are started by hand only (ADR-24). Never add an automatic trigger.
