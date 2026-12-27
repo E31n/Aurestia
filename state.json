@@ -1696,10 +1696,9 @@
     "CACHE-04": {
       "id": "CACHE-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_obgoT8TLaaZVODsYogRkzzyN",
       "runId": "run_5bb108c0b9bdf12f",
       "resources": [
         "crates/au-contracts/src/engine/intents.rs",
@@ -1710,8 +1709,10 @@
         "ui/au-ui-shell/src/settings/cache.rs"
       ],
       "claimedAt": "2026-12-27T00:18:59Z",
-      "updatedAt": "2026-12-27T00:18:59Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:17:59Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:17:59Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "META-04": {
       "id": "META-04",
@@ -4174,6 +4175,15 @@
       "type": "release",
       "kind": "task",
       "id": "SET-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:17:59Z",
+      "type": "release",
+      "kind": "task",
+      "id": "CACHE-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
