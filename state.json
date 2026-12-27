@@ -2421,31 +2421,24 @@
       "claimedAt": "2026-12-27T04:16:44Z",
       "updatedAt": "2026-12-27T04:16:44Z",
       "featureId": "TABLES-09"
+    },
+    "CONTRACT-09": {
+      "id": "CONTRACT-09",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_MpEd8iVgIk5thy7RtuNHmPsh",
+      "runId": "run_a2e1fd5387327c05",
+      "resources": [
+        "crates/au-contracts/tests/golden/engine.json"
+      ],
+      "claimedAt": "2026-12-27T04:45:02Z",
+      "updatedAt": "2026-12-27T04:45:02Z",
+      "featureId": "TABLES-09"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T11:26:42Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "OUTFIT-RENDER-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_ee065ce93548ec4f",
-      "resources": [
-        "assets/presets/velvet.json",
-        "assets/presets/harvest.json",
-        "assets/presets/afterimage.json",
-        "assets/presets/snowline.json",
-        "assets/presets/orrery.json",
-        "assets/presets/night.json",
-        "assets/presets/radiograph.json",
-        "ui/au-ui-home/src/spine/",
-        "ui/au-ui-shell/src/mini/desktop.rs",
-        "ui/au-ui-shell/i18n/en/mini.ftl",
-        "ui/au-ui-shell/tests/mini.rs"
-      ]
-    },
     {
       "at": "2026-12-26T11:37:23Z",
       "type": "release",
@@ -4822,6 +4815,18 @@
         "ui/au-ui-kit/src/cover/mod.rs",
         "ui/au-ui-kit/src/sung_line/draw.rs",
         "ui/au-ui-kit/src/visualizer/signal.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T04:45:02Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "CONTRACT-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_a2e1fd5387327c05",
+      "resources": [
+        "crates/au-contracts/tests/golden/engine.json"
       ]
     }
   ]
