@@ -307,14 +307,15 @@
     "SHIP-010": {
       "id": "SHIP-010",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_si_Fifn9fCwqQ8hqPpSi-zQy",
       "runId": "run_4ec3060944893b8d",
       "resources": [],
       "claimedAt": "2026-12-27T05:02:17Z",
-      "updatedAt": "2026-12-27T05:02:17Z"
+      "updatedAt": "2026-12-27T06:16:35Z",
+      "releasedAt": "2026-12-27T06:16:35Z",
+      "releaseReason": "Published v0.1.0 with six packages and checksums"
     }
   },
   "tasks": {
@@ -2510,20 +2511,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:49:38Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "INTERACTION-28",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_b25c200b19241504",
-      "resources": [
-        "ui/au-ui-kit/src/grid/state.rs",
-        "ui/au-ui-shell/src/keymap/mod.rs",
-        "ui/au-ui-shell/tests/shell.rs"
-      ]
-    },
     {
       "at": "2026-12-26T12:52:27Z",
       "type": "claim",
@@ -4870,6 +4857,15 @@
       "type": "release",
       "kind": "task",
       "id": "NOTES-010",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Published v0.1.0 with six packages and checksums"
+    },
+    {
+      "at": "2026-12-27T06:16:35Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "SHIP-010",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Published v0.1.0 with six packages and checksums"
