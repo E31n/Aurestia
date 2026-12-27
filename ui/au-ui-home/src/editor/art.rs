@@ -1,5 +1,6 @@
 //! The two pictures behind the tiles: the character is placed by hand, and both can be dropped or pasted.
 mod import;
+mod link;
 pub(super) mod motion;
 
 use std::path::PathBuf;

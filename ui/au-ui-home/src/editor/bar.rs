@@ -31,6 +31,7 @@ pub(super) enum Action {
     Lock,
     Remove,
     Replace,
+    Link(Layer),
     Paste(Layer),
     #[cfg(not(target_family = "wasm"))]
     BackgroundFile,
@@ -67,6 +68,8 @@ impl Action {
             ),
             Remove => ("tile-remove", IconName::TrashBinMinimalistic, t!("editor.remove")),
             Replace => ("editor-replace", IconName::Refresh, t!("editor.replace")),
+            Link(Layer::Character) => ("character-link", IconName::Link, t!("editor.paste-link")),
+            Link(Layer::Background) => ("background-link", IconName::Link, t!("editor.paste-link")),
             Paste(Layer::Character) => ("character-paste", IconName::ClipboardPaste, t!("editor.paste")),
             Paste(Layer::Background) => ("background-paste", IconName::ClipboardPaste, t!("editor.paste")),
             #[cfg(not(target_family = "wasm"))]
@@ -386,7 +389,7 @@ impl Bars {
                 });
                 let items = match layer {
                     Layer::Character => {
-                        let mut items = vec![Replace, Paste(*layer)];
+                        let mut items = vec![Replace, Link(*layer), Paste(*layer)];
                         if hero {
                             items.extend([Smaller, Larger, Mirror, RemoveHero]);
                         }
@@ -395,6 +398,7 @@ impl Bars {
                     Layer::Background => vec![
                         #[cfg(not(target_family = "wasm"))]
                         BackgroundFile,
+                        Link(*layer),
                         Paste(*layer),
                         ResetBackground,
                     ],

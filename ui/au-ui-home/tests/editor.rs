@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{EngineApi as _, HomeIntent, Intent, Query, QueryResult, WidgetIntent, WidgetsSlice};
-use au_contracts::home::{ArtPreview, ArtRef, EditOp, HomeDoc, LayoutKind, Rect, Scene, TileMove};
+use au_contracts::home::{ArtPreview, ArtProblem, ArtRef, EditOp, HomeDoc, LayoutKind, Rect, Scene, TileMove};
 use au_contracts::nav::RouteKind;
 use au_contracts::theme::ThemeMode;
 use au_contracts::widget::WidgetInfo;
@@ -390,19 +390,25 @@ fn drag_from_sheet_and_remove(cx: &mut TestAppContext) {
     let fake = sample(lobby(), false);
     let (_, v) = open(cx, fake.clone());
     key(v, "e a");
-    assert!(
+    let mounted = || {
         fake.intents()
-            .iter()
-            .any(|i| matches!(i, Intent::Widget(WidgetIntent::Mount { instance,.. }) if instance=="hand:library"))
-    );
-    assert!(labels(v).contains("Library live"));
+            .into_iter()
+            .filter_map(|i| match i {
+                Intent::Widget(WidgetIntent::Mount { instance, .. }) if instance.starts_with("hand:") => Some(instance),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(mounted().is_empty());
+    assert!(!labels(v).contains("Library live"));
     fake.set_frame("hand:library", words("New songs"));
-    assert!(labels(v).contains("New songs"));
+    assert!(!labels(v).contains("New songs"));
     key(v, "p i c");
     let card = bounds(v, "card-picture");
     assert!(v.debug_bounds("card-library").is_none());
     pull(v, card.center(), p(720., 400.));
     assert!(v.debug_bounds("editor-sheet").is_none());
+    assert_eq!(mounted(), ["hand:picture"]);
     assert!(edits(&fake).is_empty());
     drop_at(v, p(720., 400.));
     let doc = replay(v, &fake, 0);
@@ -523,6 +529,11 @@ fn grid_and_click_to_add(cx: &mut TestAppContext) {
             assert!(b.size.width >= px(220.) && b.size.height >= px(120.));
             assert!(!tile.intersects(b) && !cards[..i].iter().any(|r| r.intersects(b)));
         }
+        let icon = bounds(v, "card-icon-library");
+        let label = bounds(v, "card-label-library");
+        assert_eq!(cards[0].intersect(&icon), icon);
+        assert_eq!(cards[0].intersect(&label), label);
+        assert!(icon.bottom() < label.origin.y && label.size.height >= px(18.));
         let last = cards.iter().map(|b| b.bottom()).fold(px(0.), Pixels::max);
         assert!(
             (panel.bottom() - last - px(12.)).abs() < px(1.),
@@ -584,7 +595,14 @@ fn background_only_changes_the_scene_picture(cx: &mut TestAppContext) {
     assert!(v.debug_bounds("background-file").is_some());
     assert!(v.debug_bounds("editor-replace").is_none());
     assert!(v.debug_bounds("editor-mirror").is_none());
-    press(v, "background-paste");
+    assert!(v.debug_bounds("background-paste").is_some());
+    press(v, "background-link");
+    assert!(labels(v).contains(&*t!("editor.background-link")));
+    press(v, "art-link-paste");
+    assert!(edits(&fake).is_empty());
+    assert!(!fake.asked().iter().any(|q| matches!(q, Query::ArtPreview { .. })));
+    press(v, "art-link-apply");
+    assert!(!v.update(|window, cx| window.has_active_dialog(cx)));
     assert!(matches!(edits(&fake).as_slice(), [EditOp::SetScene { .. }]));
     assert!(v.debug_bounds("editor-offer").is_none());
     let changed = replay(v, &fake, 0);
@@ -618,7 +636,12 @@ fn compact_character_menu_keeps_an_opaque_picture_off_the_background(cx: &mut Te
     assert!(v.debug_bounds("editor-replace").is_some());
     assert!(v.debug_bounds("background-reset").is_none());
     assert!(v.debug_bounds("character-remove").is_none());
-    press(v, "character-paste");
+    assert!(v.debug_bounds("character-paste").is_some());
+    press(v, "character-link");
+    assert!(labels(v).contains(&*t!("editor.character-link")));
+    key(v, "ctrl-v");
+    assert!(edits(&fake).is_empty());
+    key(v, "enter");
     assert!(matches!(edits(&fake).as_slice(), [EditOp::SetHero { hero: Some(_) }]));
     assert!(v.debug_bounds("editor-offer").is_none());
     let changed = replay(v, &fake, 0);
@@ -628,6 +651,59 @@ fn compact_character_menu_keeps_an_opaque_picture_off_the_background(cx: &mut Te
     press(v, "editor-character-menu");
     press(v, "character-remove");
     assert_eq!(*replay(v, &fake, 1), doc);
+}
+
+#[gpui_kit::test]
+fn art_link_errors_stay_editable_and_cancel_restores_shortcuts(cx: &mut TestAppContext) {
+    let fake = sample(lobby(), false);
+    let (_, v) = open(cx, fake.clone());
+    v.update(|window, _| window.activate_window());
+    key(v, "e");
+    press(v, "editor-background");
+    press(v, "background-link");
+    key(v, "e a f h backspace enter");
+    assert!(labels(v).contains(&*t!("editor.link-invalid")));
+    assert!(v.debug_bounds("editor-sheet").is_none());
+    assert!(v.debug_bounds("editor-one").is_some());
+    assert!(!fake.asked().iter().any(|q| matches!(q, Query::ArtPreview { .. })));
+
+    let link = "https://pictures.example/blocked";
+    let query = Query::ArtPreview { link: link.into() };
+    fake.answer(query.clone(), QueryResult::ArtPreview(Err(ArtProblem::Blocked)));
+    v.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string(link.into())));
+    key(v, "ctrl-a ctrl-v enter");
+    assert!(fake.asked().contains(&query));
+    assert!(labels(v).contains(&*t!("editor.art-blocked")));
+    key(v, "backspace");
+    assert!(!labels(v).contains(&*t!("editor.art-blocked")));
+    key(v, "escape");
+    assert!(!v.update(|window, cx| window.has_active_dialog(cx)));
+    key(v, "a");
+    assert!(v.debug_bounds("editor-sheet").is_some());
+    key(v, "escape");
+
+    press(v, "editor-character-menu");
+    press(v, "character-link");
+    press(v, "art-link-paste");
+    press(v, "art-link-cancel");
+    assert!(!v.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(edits(&fake).is_empty());
+}
+
+#[gpui_kit::test]
+fn direct_clipboard_action_keeps_the_selected_layer(cx: &mut TestAppContext) {
+    let fake = sample(lobby(), false);
+    let (_, v) = open(cx, fake.clone());
+    key(v, "e");
+    copy_picture(v, &fake, "https://pictures.example/opaque.jpg", false);
+    press(v, "editor-character-menu");
+    press(v, "character-paste");
+    assert!(matches!(edits(&fake).as_slice(), [EditOp::SetHero { hero: Some(_) }]));
+    copy_picture(v, &fake, "https://pictures.example/transparent.png", true);
+    press(v, "editor-background");
+    key(v, "ctrl-v");
+    assert!(matches!(edits(&fake).last(), Some(EditOp::SetScene { .. })));
+    assert!(!v.update(|window, cx| window.has_active_dialog(cx)));
 }
 
 #[gpui_kit::test]

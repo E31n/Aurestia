@@ -27,7 +27,7 @@ enum Source {
     #[cfg(not(target_family = "wasm"))]
     Animations(Import),
     RemoveAnimations,
-    Paste,
+    Link,
     Art(ArtRef),
     Lobby(PresetId),
     Empty,
@@ -82,7 +82,7 @@ impl Gallery {
         let mut gallery = Self::default();
         #[cfg(not(target_family = "wasm"))]
         gallery.add(Source::File, t!("editor.from-file").to_string());
-        gallery.add(Source::Paste, t!("editor.paste-link").to_string());
+        gallery.add(Source::Link, t!("editor.paste-link").to_string());
         if let Some(hero) = &home.doc.hero {
             #[cfg(not(target_family = "wasm"))]
             {
@@ -213,7 +213,7 @@ impl Gallery {
                 #[cfg(not(target_family = "wasm"))]
                 Source::Animations(_) => IconName::Play,
                 Source::RemoveAnimations => IconName::Pause,
-                Source::Paste => IconName::ClipboardPaste,
+                Source::Link => IconName::Link,
                 _ => IconName::Gallery,
             };
             preview = preview.text_color(t.ink_muted).child(Icon::new(icon).size(px(26.)));
@@ -378,7 +378,7 @@ impl Stage {
             #[cfg(not(target_family = "wasm"))]
             Source::Animations(import) => self.choose_animations(import, cx),
             Source::RemoveAnimations => self.remove_animations(cx),
-            Source::Paste => self.paste(Some(Layer::Character), cx),
+            Source::Link => self.open_art_link(Layer::Character, window, cx),
             Source::Art(art) => self.place(Picture::Saved(art), Layer::Character, false, cx),
             _ => {}
         }
