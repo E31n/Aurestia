@@ -94,6 +94,7 @@ impl Shell {
         if let Some(registry) = self.registry.take() {
             registry.install(cx);
         }
+        crate::settings::fonts::watch(&self.ui, cx);
         follow(&self.ui.engine.slices().theme, cx, |_: &mut Self, theme, cx| {
             set_theme(&theme, cx);
         });

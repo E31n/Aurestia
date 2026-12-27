@@ -1,9 +1,11 @@
 //! Settings.
 
 mod about;
+mod cache;
 mod choices;
 mod composites;
 mod controls;
+pub(crate) mod fonts;
 mod format;
 mod info;
 mod login;

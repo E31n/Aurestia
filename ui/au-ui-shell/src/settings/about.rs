@@ -3,7 +3,7 @@
 use au_contracts::nav::Route;
 use au_ui_kit::controls::{Sizable as _, button};
 use au_ui_kit::{IconName, Tokens, UiCx, follow, t};
-use gpui_kit::component::Icon;
+use gpui_kit::component::{Icon, link::Link};
 use gpui_kit::{
     AnyView, App, AppContext as _, ClipboardItem, Context, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Styled as _, Window, div, px, text,
@@ -76,6 +76,16 @@ impl Render for VersionView {
                             .child(div().pl_2().child(text!(platform))),
                     ),
             );
+        let creator = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(text!(t!("settings.about.creator")))
+            .child(
+                Link::new("about-creator")
+                    .href("https://github.com/Thunder-Blaze")
+                    .child(text!("Thunder-Blaze")),
+            );
         let actions = div()
             .flex()
             .flex_wrap()
@@ -110,6 +120,7 @@ impl Render for VersionView {
             .text_size(px(14.0))
             .text_color(tokens.ink_muted)
             .child(heading)
+            .child(creator)
             .child(actions)
     }
 }
@@ -130,13 +141,25 @@ impl Render for LicencesView {
                 paragraph = index > 0;
                 continue;
             }
+            let label = text!(id = ("settings-licences-line", index), line);
+            let url = line
+                .split_whitespace()
+                .map(|word| word.trim_matches(['(', ')', '<', '>', '[', ']', ',', '.']))
+                .find(|word| word.starts_with("https://") || word.starts_with("http://"));
+            let content = match url {
+                Some(url) => Link::new(("licence-link", index))
+                    .href(url)
+                    .child(label)
+                    .into_any_element(),
+                None => label.into_any_element(),
+            };
             block = block.child(
                 div()
                     .pt(px(if paragraph { 10. } else { 0. }))
                     .text_size(px(13.))
                     .line_height(px(20.))
                     .text_color(tokens.ink_muted)
-                    .child(text!(id = ("settings-licences-line", index), line)),
+                    .child(content),
             );
             paragraph = false;
         }

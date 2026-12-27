@@ -751,7 +751,7 @@ async fn manual_clear_only_removes_unpinned_playback_copies() {
     let repo = MediaRepo::new(kit.db.clone());
     let pin_path = format!("/cache/playback/{}.flac", pinned.0);
     let copy_path = format!("/cache/playback/{}.flac", disposable.0);
-    let local = "/music/local.flac";
+    let local = "/data/music/local.flac";
     let cover = "/cache/covers/one.jpg";
     for (kind, key, path) in [
         (CACHE_KIND, pinned.0.to_string(), pin_path.as_str()),

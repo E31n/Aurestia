@@ -445,6 +445,9 @@ fn privacy_lists_every_service(cx: &mut TestAppContext) {
     let cx = open(cx, engine);
     click(cx, "settings-page-privacy");
     let shown = tree_nodes(cx);
+    click(cx, "settings-page-scrobbling");
+    let scrobbling = tree_nodes(cx);
+    click(cx, "settings-page-privacy");
     let services = [
         Service::Source(SourceId(1)),
         Service::Lrclib,
@@ -481,21 +484,21 @@ fn privacy_lists_every_service(cx: &mut TestAppContext) {
             }
             Service::ListenBrainz => {
                 assert!(
-                    labelled(&shown, t!("settings.privacy.listenbrainz-label")),
+                    labelled(&scrobbling, t!("settings.privacy.listenbrainz-label")),
                     "{service:?} has a row"
                 );
                 assert!(
-                    labelled(&shown, t!("settings.privacy.listenbrainz-help")),
+                    labelled(&scrobbling, t!("settings.privacy.listenbrainz-help")),
                     "{service:?} says what is sent"
                 );
             }
             Service::LastFm => {
                 assert!(
-                    labelled(&shown, t!("settings.privacy.lastfm-label")),
+                    labelled(&scrobbling, t!("settings.privacy.lastfm-label")),
                     "{service:?} has a row"
                 );
                 assert!(
-                    labelled(&shown, t!("settings.privacy.lastfm-help")),
+                    labelled(&scrobbling, t!("settings.privacy.lastfm-help")),
                     "{service:?} says what is sent"
                 );
             }
@@ -580,8 +583,6 @@ fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
 
     for id in [
         "control-lyrics.online",
-        "control-scrobble.listenbrainz",
-        "control-scrobble.lastfm",
         "control-art.zerochan_user",
         "control-lyrics.translate_service",
         "service-relay",
@@ -593,6 +594,12 @@ fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
     }
     assert!(!disabled(cx, "service-source"), "the user's own sources keep working");
 
+    click(cx, "settings-page-scrobbling");
+    for id in ["control-scrobble.listenbrainz", "control-scrobble.lastfm"] {
+        assert!(element(cx, id).is_some());
+        assert!(disabled(cx, id));
+    }
+    click(cx, "settings-page-privacy");
     let before = engine.intents().len();
     click(cx, "switch-lyrics.online");
     assert_eq!(engine.intents().len(), before, "a blocked service cannot be changed");
@@ -610,8 +617,6 @@ fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
     frame(cx);
     for id in [
         "control-lyrics.online",
-        "control-scrobble.listenbrainz",
-        "control-scrobble.lastfm",
         "control-art.zerochan_user",
         "control-lyrics.translate_service",
         "service-relay",
@@ -620,6 +625,12 @@ fn offline_only_disables_the_rest(cx: &mut TestAppContext) {
     ] {
         assert!(!disabled(cx, id), "{id} works again");
     }
+    click(cx, "settings-page-scrobbling");
+    for id in ["control-scrobble.listenbrainz", "control-scrobble.lastfm"] {
+        assert!(element(cx, id).is_some());
+        assert!(!disabled(cx, id));
+    }
+    click(cx, "settings-page-privacy");
     assert!(!disabled(cx, "service-source"));
     click(cx, "switch-lyrics.online");
     assert_eq!(
@@ -873,6 +884,7 @@ fn about_shows_licences(cx: &mut TestAppContext) {
     let shown = tree_nodes(cx);
     assert!(labelled(&shown, t!("settings.about.version-label")));
     assert!(labelled(&shown, "0.1.0"));
+    assert!(labelled(&shown, "Thunder-Blaze"));
     click(cx, "about-copy");
     let copied = cx
         .update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))

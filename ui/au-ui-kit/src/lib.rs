@@ -41,7 +41,7 @@ pub use self::nav::{History, LONGEST, Nav, home};
 pub use self::picture::{packed_picture, picture, shrink, small_picture};
 pub use self::playhead::Playhead;
 pub use self::registry::{Command, Control, Refused, Registry, SettingRow, SettingsPage, UiCx, ViewFactory};
-pub use self::theme::{BLEND, FONT, Tokens, colour, font_family, set_theme, set_theme_paused};
+pub use self::theme::{BLEND, FONT, Tokens, colour, font_family, set_theme, set_theme_paused, set_ui_font};
 pub use self::zoom::Zoomed;
 
 /// Once, before the first window: controls, fonts and the first colours.

@@ -3,7 +3,7 @@
 use au_contracts::engine::SettingKey;
 use au_ui_kit::{Control, SettingRow, SettingsPage};
 
-use super::{about, info, login, plugins, shortcuts};
+use super::{about, cache, info, login, plugins, shortcuts};
 
 fn row(label: &'static str, help: &'static str, control: Control) -> SettingRow {
     SettingRow { label, help, control }
@@ -165,6 +165,11 @@ fn appearance() -> SettingsPage {
                 "settings.appearance.language-help",
                 Control::Key(SettingKey::AppLanguage),
             ),
+            row(
+                "settings.appearance.font-label",
+                "settings.appearance.font-help",
+                Control::Custom(super::fonts::picker),
+            ),
         ],
     )
 }
@@ -177,9 +182,19 @@ fn scrobbling() -> SettingsPage {
         70,
         vec![
             row(
+                "settings.privacy.listenbrainz-label",
+                "settings.privacy.listenbrainz-help",
+                Control::Key(SettingKey::ScrobbleListenbrainz),
+            ),
+            row(
                 "settings.scrobble.listenbrainz-label",
                 "settings.scrobble.listenbrainz-help",
                 Control::Custom(login::listenbrainz),
+            ),
+            row(
+                "settings.privacy.lastfm-label",
+                "settings.privacy.lastfm-help",
+                Control::Key(SettingKey::ScrobbleLastfm),
             ),
             row(
                 "settings.scrobble.lastfm-label",
@@ -222,6 +237,11 @@ fn downloads() -> SettingsPage {
                 "settings.storage.cache-help",
                 Control::Key(SettingKey::CacheLimitBytes),
             ),
+            row(
+                "settings.storage.clear-label",
+                "settings.storage.clear-help",
+                Control::Custom(cache::clear),
+            ),
         ],
     )
 }
@@ -252,16 +272,6 @@ fn privacy() -> SettingsPage {
                 "settings.privacy.covers-label",
                 "settings.privacy.covers-help",
                 Control::Key(SettingKey::CoversOnline),
-            ),
-            row(
-                "settings.privacy.listenbrainz-label",
-                "settings.privacy.listenbrainz-help",
-                Control::Key(SettingKey::ScrobbleListenbrainz),
-            ),
-            row(
-                "settings.privacy.lastfm-label",
-                "settings.privacy.lastfm-help",
-                Control::Key(SettingKey::ScrobbleLastfm),
             ),
             row(
                 "settings.privacy.art-label",

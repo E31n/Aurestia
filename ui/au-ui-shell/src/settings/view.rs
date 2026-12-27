@@ -157,7 +157,13 @@ impl Render for SettingsView {
         let widgets = self.ui.engine.slices().widgets.borrow().clone();
         let query = self.query.trim().to_lowercase();
         let filtering = self.modified || !query.is_empty();
-        let changed = |row: &RowData| matches!(&row.control, RowControl::Key(key) if settings.values.contains_key(key) && is_changed(key, &settings));
+        let changed = |row: &RowData| match &row.control {
+            RowControl::Key(key) => settings.values.contains_key(key) && is_changed(key, &settings),
+            RowControl::Custom(_) if row.label == "settings.appearance.font-label" => {
+                settings.values.contains_key(&SettingKey::Ui("font.family".into()))
+            }
+            _ => false,
+        };
         let count = self
             .pages
             .iter()
@@ -293,11 +299,11 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         RowControl::Key(ThemeMode | ThemeAccent | ThemeContrast) => "settings.group-theme",
         RowControl::Key(ThemeReduceMotion | AppLanguage) => "settings.group-interface",
         RowControl::Key(PrivacyOfflineOnly) => "settings.group-network",
-        RowControl::Key(LyricsOnline | CoversOnline | ScrobbleListenbrainz | ScrobbleLastfm) => {
-            "settings.group-services"
-        }
+        RowControl::Key(LyricsOnline | CoversOnline) => "settings.group-services",
         RowControl::Key(ArtZerochanUser | LyricsTranslateService) => "settings.group-access",
         _ => match row.label {
+            "settings.appearance.font-label" => "settings.group-interface",
+            "settings.storage.clear-label" => "settings.group-cache",
             "settings.appearance.home-label" => "settings.group-theme",
             "settings.privacy.sources-label" => "settings.group-network",
             "settings.privacy.relay-label" | "settings.privacy.assets-label" => "settings.group-access",
