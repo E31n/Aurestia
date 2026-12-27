@@ -1,0 +1,296 @@
+---
+import { Image } from 'astro:assets';
+import MaskedFrame from './MaskedFrame.astro';
+import snowline from '../assets/screenshots/snowline.webp';
+import afterimage from '../assets/screenshots/afterimage.webp';
+import witching from '../assets/screenshots/witching.webp';
+import remnant from '../assets/screenshots/remnant.webp';
+
+const lobbies = [
+  {
+    id: 'snowline',
+    name: 'Snowline',
+    img: snowline,
+    alt: 'Snowline lobby with a snowy mountain backdrop and three layers of Japanese lyrics',
+    caption: 'Snowline — synced lyrics, romanization, and translation inside a custom tile.',
+  },
+  {
+    id: 'afterimage',
+    name: 'Afterimage',
+    img: afterimage,
+    alt: 'Afterimage monochrome lobby leaving the album cover and blue spectrum in color',
+    caption: 'Afterimage — calm monochrome tiles letting the cover art lead.',
+  },
+  {
+    id: 'witching',
+    slug: 'witching-hour',
+    name: 'Witching Hour',
+    img: witching,
+    alt: 'Witching Hour lobby with a deep blue scene and radial ring visualizer',
+    caption: 'Witching Hour — deep atmosphere paired with a live radial ring.',
+  },
+  {
+    id: 'remnant',
+    name: 'Remnant',
+    img: remnant,
+    alt: 'Remnant dark lobby with spectrum bars and upcoming queue',
+    caption: 'Remnant — high-contrast controls beside spectrum bars and queue.',
+  },
+];
+---
+
+<div class="au-switcher" data-au-switcher="lobby">
+  <MaskedFrame variant="a">
+    <div class="au-switcher-stage">
+      {lobbies.map((l, i) => (
+        <div
+          id={`lobby-panel-${l.id}`}
+          class:list={['au-switcher-panel', { active: i === 0 }]}
+          role="tabpanel"
+          data-panel={l.id}
+        >
+          <Image
+            src={l.img}
+            alt={l.alt}
+            widths={[720, 1280]}
+            sizes="(max-width: 900px) 94vw, 680px"
+            data-zoomable
+            data-caption={l.caption}
+          />
+        </div>
+      ))}
+    </div>
+  </MaskedFrame>
+
+  <div class="au-switcher-bar">
+    <div class="au-switcher-tabs" role="tablist" aria-label="Lobby themes" data-switcher-tablist>
+      <span class="au-switcher-pill" data-switcher-pill aria-hidden="true"></span>
+      {lobbies.map((l, i) => (
+        <button
+          type="button"
+          class="au-switcher-tab"
+          role="tab"
+          aria-selected={i === 0 ? 'true' : 'false'}
+          aria-controls={`lobby-panel-${l.id}`}
+          data-tab={l.id}
+          data-caption={l.caption}
+        >
+          {l.name}
+        </button>
+      ))}
+    </div>
+    <p class="au-switcher-caption" data-switcher-caption>{lobbies[0].caption}</p>
+  </div>
+</div>
+
+<style is:global>
+  .au-switcher-stage {
+    position: relative;
+    display: grid;
+  }
+
+  .au-switcher-panel {
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(1.02);
+    transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    margin: 0 !important;
+  }
+
+  .au-switcher-panel.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+    z-index: 1;
+  }
+
+  .au-switcher-bar {
+    position: relative;
+    z-index: 2;
+    margin-top: 1.35rem;
+    text-align: center;
+  }
+
+  /* Frosted-glass segmented pill selector with gliding active capsule */
+  .au-switcher-tabs {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    padding: 0.28rem;
+    border-radius: 999px;
+    background: rgba(14, 11, 26, 0.72);
+    border: 1px solid rgba(159, 160, 255, 0.18);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.42),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  :root[data-theme='light'] .au-switcher-tabs {
+    background: rgba(242, 242, 255, 0.88);
+    border-color: rgba(82, 83, 196, 0.18);
+    box-shadow:
+      0 8px 22px rgba(42, 38, 96, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  .au-switcher-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 0;
+    width: 0;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(199, 200, 255, 0.26), rgba(159, 160, 255, 0.18));
+    border: 1px solid rgba(197, 198, 255, 0.38);
+    box-shadow:
+      0 2px 14px rgba(159, 160, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    pointer-events: none;
+    transition:
+      transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 240ms ease,
+      opacity 180ms ease;
+    opacity: 0;
+    z-index: 0;
+  }
+
+  :root[data-theme='light'] .au-switcher-pill {
+    background: #5253c4;
+    border-color: #4243b2;
+    box-shadow: 0 4px 14px rgba(82, 83, 196, 0.28);
+  }
+
+  .au-switcher-tab {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    padding: 0.44rem 0.98rem;
+    color: rgba(202, 200, 232, 0.72);
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    margin: 0 !important;
+    white-space: nowrap;
+    transition: color 200ms ease;
+    outline: none;
+  }
+
+  .au-switcher-tab:hover {
+    color: #f3f3ff;
+  }
+
+  .au-switcher-tab:focus-visible {
+    box-shadow: 0 0 0 2px rgba(159, 160, 255, 0.55);
+  }
+
+  .au-switcher-tab[aria-selected='true'] {
+    color: #f6f6ff;
+    font-weight: 600;
+  }
+
+  :root[data-theme='light'] .au-switcher-tab {
+    color: #534f78;
+  }
+
+  :root[data-theme='light'] .au-switcher-tab:hover {
+    color: #262259;
+  }
+
+  :root[data-theme='light'] .au-switcher-tab[aria-selected='true'] {
+    color: #ffffff;
+  }
+
+  .au-switcher-caption {
+    margin: 0.85rem auto 0 !important;
+    font-size: 0.83rem;
+    color: var(--sl-color-gray-3);
+    min-height: 1.4em;
+    max-width: 34rem;
+    transition: opacity 200ms ease;
+  }
+
+  @media (max-width: 34rem) {
+    .au-switcher-tabs {
+      border-radius: 16px;
+    }
+    .au-switcher-pill {
+      border-radius: 12px;
+    }
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-au-switcher]').forEach((root) => {
+    const tablist = root.querySelector<HTMLElement>('[data-switcher-tablist]');
+    const pill = root.querySelector<HTMLElement>('[data-switcher-pill]');
+    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-tab]'));
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-panel]'));
+    const caption = root.querySelector<HTMLElement>('[data-switcher-caption]');
+
+    const movePill = (tab: HTMLButtonElement | undefined, instant = false) => {
+      if (!pill || !tablist || !tab) return;
+      const prev = pill.style.transition;
+      if (instant) pill.style.transition = 'none';
+      const x = tab.offsetLeft;
+      const y = tab.offsetTop;
+      pill.style.width = `${tab.offsetWidth}px`;
+      pill.style.height = `${tab.offsetHeight}px`;
+      pill.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      pill.style.opacity = '1';
+      if (instant) {
+        void pill.offsetWidth;
+        pill.style.transition = prev;
+      }
+    };
+
+    const select = (idx: number, focus = false) => {
+      const tab = tabs[idx];
+      if (!tab) return;
+      const id = tab.dataset.tab;
+      tabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === idx)));
+      panels.forEach((p) => p.classList.toggle('active', p.dataset.panel === id));
+      if (caption && tab.dataset.caption) {
+        caption.style.opacity = '0';
+        window.setTimeout(() => {
+          if (caption && tab.dataset.caption) {
+            caption.textContent = tab.dataset.caption;
+            caption.style.opacity = '1';
+          }
+        }, 120);
+      }
+      movePill(tab);
+      if (focus) tab.focus();
+    };
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => select(idx));
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          select((idx + 1) % tabs.length, true);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          select((idx - 1 + tabs.length) % tabs.length, true);
+        }
+      });
+    });
+
+    const initial = tabs.find((t) => t.getAttribute('aria-selected') === 'true') ?? tabs[0];
+    requestAnimationFrame(() => movePill(initial, true));
+    window.addEventListener('resize', () => {
+      const active = tabs.find((t) => t.getAttribute('aria-selected') === 'true') ?? tabs[0];
+      movePill(active, true);
+    }, { passive: true });
+  });
+</script>

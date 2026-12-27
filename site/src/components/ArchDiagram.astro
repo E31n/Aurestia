@@ -1,0 +1,112 @@
+---
+// Aurestia architecture diagram — #9FA0FF accent, adapts cleanly to dark and light themes
+---
+
+<div class="arch-diagram">
+  <svg viewBox="0 0 820 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Aurestia architecture diagram">
+    <defs>
+      <marker id="au-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" class="au-d-arrow" />
+      </marker>
+    </defs>
+
+    <rect class="au-d-box" x="40" y="20" width="210" height="54" rx="10" />
+    <text class="au-d-tx" x="145" y="44">Desktop</text>
+    <text class="au-d-sub" x="145" y="61">GPUI &middot; Rust native</text>
+
+    <rect class="au-d-box" x="305" y="20" width="210" height="54" rx="10" />
+    <text class="au-d-tx" x="410" y="44">Browser</text>
+    <text class="au-d-sub" x="410" y="61">GPUI &middot; Wasm workers</text>
+
+    <rect class="au-d-box" x="570" y="20" width="210" height="54" rx="10" />
+    <text class="au-d-tx" x="675" y="44">Android</text>
+    <text class="au-d-sub" x="675" y="61">Jetpack Compose &middot; UniFFI</text>
+
+    <path class="au-d-ln" d="M 145 74 L 300 120" marker-end="url(#au-arr)" />
+    <path class="au-d-ln" d="M 410 74 L 410 116" marker-end="url(#au-arr)" />
+    <path class="au-d-ln" d="M 675 74 L 520 120" marker-end="url(#au-arr)" />
+
+    <rect class="au-d-box-accent" x="210" y="120" width="400" height="52" rx="10" />
+    <text class="au-d-tx" x="410" y="144">au-contracts</text>
+    <text class="au-d-sub" x="410" y="160">intents &middot; queries &middot; state slices</text>
+
+    <path class="au-d-ln" d="M 410 172 L 410 198" marker-end="url(#au-arr)" />
+
+    <rect class="au-d-box-accent" x="245" y="202" width="330" height="46" rx="10" />
+    <text class="au-d-tx" x="410" y="224">au-engine</text>
+    <text class="au-d-sub" x="410" y="240">composition &middot; handlers &middot; query runtime</text>
+
+    <path class="au-d-ln" d="M 300 248 L 120 286" marker-end="url(#au-arr)" />
+    <path class="au-d-ln" d="M 355 248 L 285 286" marker-end="url(#au-arr)" />
+    <path class="au-d-ln" d="M 445 248 L 460 286" marker-end="url(#au-arr)" />
+    <path class="au-d-ln" d="M 520 248 L 655 286" marker-end="url(#au-arr)" />
+
+    <rect class="au-d-box" x="24" y="290" width="175" height="52" rx="10" />
+    <text class="au-d-tx" x="111" y="313">Library &amp; Store</text>
+    <text class="au-d-sub" x="111" y="329">queue &middot; playlists &middot; sync</text>
+
+    <rect class="au-d-box" x="214" y="290" width="175" height="52" rx="10" />
+    <text class="au-d-tx" x="301" y="313">Home &amp; Themes</text>
+    <text class="au-d-sub" x="301" y="329">lobbies &middot; widgets &middot; skins</text>
+
+    <rect class="au-d-box" x="404" y="290" width="185" height="52" rx="10" />
+    <text class="au-d-tx" x="496" y="313">Providers &amp; Meta</text>
+    <text class="au-d-sub" x="496" y="329">Local &middot; Subsonic &middot; Jellyfin</text>
+
+    <rect class="au-d-box" x="604" y="290" width="192" height="52" rx="10" />
+    <text class="au-d-tx" x="700" y="313">Audio Backend</text>
+    <text class="au-d-sub" x="700" y="329">Desktop DSP &middot; Media3 &middot; Worklet</text>
+
+    <path class="au-d-lnd" d="M 496 342 L 496 368" marker-end="url(#au-arr)" />
+    <rect class="au-d-box-dash" x="356" y="372" width="280" height="44" rx="10" />
+    <text class="au-d-tx" x="496" y="392">Optional Self-Hosted Relay</text>
+    <text class="au-d-sub" x="496" y="407">browser proxy &middot; /aurestia.json &middot; art fetch</text>
+  </svg>
+</div>
+
+<style>
+  .au-d-box {
+    fill: var(--sl-color-gray-6);
+    stroke: var(--au-border-strong);
+    stroke-width: 1.25;
+  }
+  .au-d-box-accent {
+    fill: var(--au-accent-soft);
+    stroke: var(--sl-color-accent);
+    stroke-width: 1.5;
+  }
+  .au-d-box-dash {
+    fill: var(--sl-color-gray-6);
+    stroke: var(--au-accent-border);
+    stroke-width: 1.3;
+    stroke-dasharray: 5 4;
+  }
+  .au-d-tx {
+    fill: var(--sl-color-white);
+    font-family: var(--sl-font);
+    font-size: 13px;
+    font-weight: 700;
+    text-anchor: middle;
+  }
+  .au-d-sub {
+    fill: var(--sl-color-gray-2);
+    font-family: var(--sl-font);
+    font-size: 11px;
+    text-anchor: middle;
+  }
+  .au-d-ln {
+    stroke: var(--sl-color-accent);
+    stroke-width: 1.5;
+    fill: none;
+  }
+  .au-d-lnd {
+    stroke: var(--sl-color-accent);
+    stroke-width: 1.3;
+    stroke-dasharray: 5 4;
+    fill: none;
+    opacity: 0.78;
+  }
+  .au-d-arrow {
+    fill: var(--sl-color-accent);
+  }
+</style>

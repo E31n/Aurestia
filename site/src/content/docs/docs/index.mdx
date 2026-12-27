@@ -1,0 +1,49 @@
+---
+title: Aurestia Wiki
+description: Documentation for installing, customizing, self-hosting, and building Aurestia.
+---
+
+import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
+
+Welcome to the **Aurestia** documentation wiki. Aurestia is a free, open-source music player (`GPL-3.0-only`) with a completely rebuildable home screen called the **lobby** — powered by a shared Rust core, GPUI on desktop and web (WebAssembly), and Jetpack Compose with Media3 on Android.
+
+<Aside type="note" title="Early preview release (v0.1.0)">
+The desktop build is the reference for this documentation. Platform capabilities vary across desktop, Android, and web. See the [scope of the first release](/docs/features/#scope-of-the-first-release) and [v0.1.0 release notes](/docs/release-v0-1-0/) before installing.
+</Aside>
+
+## Start here
+
+<CardGrid>
+  <Card title="Installation & Downloads" icon="rocket">
+    Download packages for Windows (Setup, Portable, and Relay), Linux, macOS, Android, and Web, verify `SHA256SUMS`, or build from source. [Go to Install &rarr;](/docs/install/)
+  </Card>
+  <Card title="Features Guide" icon="star">
+    Customize your lobby, widgets, themes, characters, music sources, queues, smart playlists, synced lyrics, EQ, and 18 visualizers. [Read Features &rarr;](/docs/features/)
+  </Card>
+  <Card title="Screenshots Gallery" icon="open-book">
+    Explore full desktop captures of Snowline, Afterimage, Witching Hour, Remnant, lyrics, visualizers, equalizer, plugins, and Discord presence. [View Gallery &rarr;](/docs/screenshots/)
+  </Card>
+  <Card title="Architecture" icon="puzzle">
+    Understand how `au-contracts`, `au-engine`, providers, DSP, GPUI, Wasm workers, Android UniFFI/Media3, and the optional relay fit together. [Read Architecture &rarr;](/docs/architecture/)
+  </Card>
+  <Card title="Web, Relay & Self-Hosting" icon="seti:docker">
+    Run Aurestia in a browser with Docker Compose, configure Navidrome or HTTPS reverse proxies, and review the relay security model. [Read Self-Hosting &rarr;](/docs/deploy/)
+  </Card>
+  <Card title="Arch Linux & AUR" icon="linux">
+    Review the `aurestia-bin` recipe workflow, local `makepkg` verification, and AUR submission steps. [Read AUR Guide &rarr;](/docs/aur/)
+  </Card>
+</CardGrid>
+
+## Project policies & notices
+
+- [Privacy Policy](/privacy/) — no telemetry, no analytics, no Aurestia account, and full documentation of every optional lookup and **Offline only** mode.
+- [Terms & Conditions](/terms/) — `GPL-3.0-only` terms, AS-IS disclaimer, user responsibilities, and third-party service terms.
+- [License & Notices](/license/) — `GPL-3.0-only` summary, Arknights artwork notice, Solar icons (CC BY 4.0), bundled font licenses (SIL OFL 1.1), and QuickJS/rquickjs notices.
+- [Releasing & Contributing](/docs/releasing/) — manual release workflow, packaging commands, and contributor verification.
+
+## Quick links
+
+- Repository: [github.com/E31n/Aurestia](https://github.com/E31n/Aurestia)
+- Releases: [github.com/E31n/Aurestia/releases](https://github.com/E31n/Aurestia/releases)
+- Report an issue: [github.com/E31n/Aurestia/issues](https://github.com/E31n/Aurestia/issues) (strip personal paths, server addresses, tokens, and private artwork from logs and screenshots)
+- Support development: [ko-fi.com/thunderblaze](https://ko-fi.com/thunderblaze)

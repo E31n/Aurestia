@@ -1,0 +1,95 @@
+---
+// Lightweight click-to-zoom lightbox for screenshots marked with data-zoomable
+---
+
+<div id="au-lightbox" class="au-lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+  <button type="button" class="au-lb-close" aria-label="Close preview">&times;</button>
+  <div class="au-lb-inner">
+    <img id="au-lb-img" alt="" />
+    <div id="au-lb-cap" class="au-lb-cap"></div>
+  </div>
+</div>
+
+<style is:global>
+  .au-lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgba(5, 7, 11, 0.92);
+    backdrop-filter: blur(8px);
+    cursor: zoom-out;
+  }
+
+  .au-lightbox.open {
+    display: flex;
+  }
+
+  .au-lb-inner {
+    max-width: min(94vw, 1500px);
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: default;
+  }
+
+  .au-lb-inner img {
+    max-width: 100%;
+    max-height: 82vh;
+    width: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+  }
+
+  .au-lb-cap {
+    color: #dbe2ee;
+    font-size: 0.9rem;
+    text-align: center;
+    max-width: 48rem;
+  }
+
+  .au-lb-close {
+    position: fixed;
+    top: 1rem;
+    right: 1.2rem;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(16, 20, 29, 0.85);
+    color: #f3f5f8;
+    font-size: 1.4rem;
+    cursor: pointer;
+    line-height: 1;
+  }
+</style>
+
+<script>
+  const lb = document.getElementById('au-lightbox');
+  const lbImg = document.getElementById('au-lb-img') as HTMLImageElement | null;
+  const lbCap = document.getElementById('au-lb-cap');
+  if (lb && lbImg && lbCap) {
+    document.querySelectorAll<HTMLImageElement>('img[data-zoomable]').forEach((img) => {
+      img.addEventListener('click', () => {
+        lbImg.src = img.currentSrc || img.src;
+        lbImg.alt = img.alt || '';
+        lbCap.textContent = img.dataset.caption || img.alt || '';
+        lb.classList.add('open');
+      });
+    });
+    lb.addEventListener('click', (e) => {
+      if (e.target === lb || (e.target as HTMLElement).classList.contains('au-lb-close')) {
+        lb.classList.remove('open');
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lb.classList.remove('open');
+    });
+  }
+</script>

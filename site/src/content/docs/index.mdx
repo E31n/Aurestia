@@ -1,0 +1,218 @@
+---
+title: Aurestia
+description: A music player with a completely rebuildable home screen.
+template: splash
+editUrl: false
+head:
+  - tag: title
+    content: Aurestia — A music player with a rebuildable home screen
+hero:
+  title: Aurestia
+  tagline: A music player with a home screen you can rebuild completely — local files, OpenSubsonic, Navidrome, and Jellyfin in one calm window.
+---
+
+import { Icon } from 'astro-icon/components';
+
+import ShowCase from '../../components/ShowCase.astro';
+import ShowCaseItem from '../../components/ShowCaseItem.astro';
+import MaskedFrame from '../../components/MaskedFrame.astro';
+import LobbyShowcase from '../../components/LobbyShowcase.astro';
+import VisualizerShowcase from '../../components/VisualizerShowcase.astro';
+import Lightbox from '../../components/Lightbox.astro';
+
+import lyricsImg from '../../assets/screenshots/lyrics.webp';
+import queueImg from '../../assets/screenshots/queue.webp';
+import eqImg from '../../assets/screenshots/equalizer.webp';
+import pluginsImg from '../../assets/screenshots/plugins.webp';
+
+<ShowCase>
+
+<ShowCaseItem type="left">
+  <span slot="title">
+    <Icon name="solar:widget-4-bold" class="inline-icon" /> Aurestia is <span class="accent-text">yours.</span>
+  </span>
+  <div slot="description">
+    <p>
+      Start with any of 13 lobby themes. Drag tiles into place, resize them around your artwork, or build your own widgets from live playback bindings.
+    </p>
+    <p>
+      Local files stay on your machine, and optional L2D character packs stay separate from the core install.
+    </p>
+    <a href="/docs/features/#build-a-lobby" class="au-quiet-link">Explore lobby themes &rarr;</a>
+  </div>
+  <div slot="content">
+    <LobbyShowcase />
+  </div>
+</ShowCaseItem>
+
+<ShowCaseItem type="right">
+  <span slot="title">
+    <Icon name="solar:text-bold" class="inline-icon" /> It <span class="accent-text">listens</span> with you.
+  </span>
+  <div slot="description">
+    <p>
+      Click any timed line to seek. Turn on readings, romanization, and translation together — or nudge timing in tenths of a second right from the sheet.
+    </p>
+    <p>
+      In <em>Practice</em>, loop a difficult passage with independent speed and pitch controls and leave timestamped bookmarks for tomorrow.
+    </p>
+    <a href="/docs/features/#lyrics-bookmarks-and-practice" class="au-quiet-link">Lyrics &amp; practice guide &rarr;</a>
+  </div>
+  <div slot="content">
+    <MaskedFrame
+      src={lyricsImg}
+      variant="b"
+      alt="Now Playing with original Japanese lyrics, romanization, and English translation beside the album cover"
+      caption="Now Playing with original lyrics, romanization, and English translation."
+    />
+  </div>
+</ShowCaseItem>
+
+<ShowCaseItem type="left">
+  <span slot="title">
+    <Icon name="solar:soundwave-bold" class="inline-icon" /> Music made <span class="accent-text">visible.</span>
+  </span>
+  <div slot="description">
+    <p>
+      Switch live across 18 visualizers — radial rings around your cover, mirrored level bars, scrolling spectrograms, and monospace ASCII displays.
+    </p>
+    <p>
+      Use <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> to cycle styles, <kbd>F</kbd> for fullscreen, <kbd>L</kbd> for lyrics, and <kbd>O</kbd> for options.
+    </p>
+    <a href="/docs/screenshots/#visualizers" class="au-quiet-link">Browse all captures &rarr;</a>
+  </div>
+  <div slot="content">
+    <VisualizerShowcase />
+  </div>
+</ShowCaseItem>
+
+<ShowCaseItem type="right">
+  <span slot="title">
+    <Icon name="solar:playlist-bold" class="inline-icon" /> Keeps your <span class="accent-text">place.</span>
+  </span>
+  <div slot="description">
+    <p>
+      Slip a song ahead with <em>Play next</em> without disturbing the album behind it, or open a second queue when your mood shifts and switch back later.
+    </p>
+    <p>
+      Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to jump anywhere across local folders, OpenSubsonic, Navidrome, and Jellyfin.
+    </p>
+    <a href="/docs/features/#queues-playback-and-discovery" class="au-quiet-link">Queues &amp; library &rarr;</a>
+  </div>
+  <div slot="content">
+    <MaskedFrame
+      src={queueImg}
+      variant="a"
+      alt="Now Playing showing a seekable waveform, playback history, a queued request, and the next album track"
+      caption="Seekable waveform, played history, Play next request, and remaining album queue."
+    />
+  </div>
+</ShowCaseItem>
+
+<ShowCaseItem type="left">
+  <span slot="title">
+    <Icon name="solar:tuning-2-bold" class="inline-icon" /> Tuned to your <span class="accent-text">headphones.</span>
+  </span>
+  <div slot="description">
+    <p>
+      Shape playback with a ten-band equalizer, per-output profiles, album or track ReplayGain, crossfade, silence skipping, and an eight-layer ambient mixer.
+    </p>
+    <p>
+      Pair it with rolling smart playlists that update themselves as your library grows.
+    </p>
+    <a href="/docs/features/#sound-and-visuals" class="au-quiet-link">Sound &amp; EQ details &rarr;</a>
+  </div>
+  <div slot="content">
+    <MaskedFrame
+      src={eqImg}
+      variant="b"
+      alt="Ten-band equalizer with Loudness preset, crossfade, speed, and pitch controls"
+      caption="Ten-band equalizer with per-output settings and comparison mode."
+    />
+  </div>
+</ShowCaseItem>
+
+<ShowCaseItem type="right">
+  <span slot="title">
+    <Icon name="solar:shield-check-bold" class="inline-icon" /> Quiet by <span class="accent-text">default.</span>
+  </span>
+  <div slot="description">
+    <p>
+      No Aurestia account, no telemetry, no analytics, and no ads. Every outside lookup — LRCLIB, cover services, Last.fm, ListenBrainz, Discord — is separate and optional.
+    </p>
+    <p>
+      Turn on <em>Offline only</em> to block every external service while keeping your own music servers reachable. Optional plugins run sandboxed and list the exact domains they touch.
+    </p>
+    <a href="/privacy/" class="au-quiet-link">Read the privacy policy &rarr;</a>
+  </div>
+  <div slot="content">
+    <MaskedFrame
+      src={pluginsImg}
+      variant="c"
+      alt="Plugins settings listing optional disabled plugins beside their permitted domains"
+      caption="Sandboxed optional plugins shown disabled alongside their allowed sites."
+    />
+  </div>
+</ShowCaseItem>
+
+<ShowCaseItem type="centered">
+  <span slot="title">
+    Ready to listen with <span class="accent-text">Aurestia?</span>
+  </span>
+  <div slot="description">
+    <p>
+      Download <strong>v0.1.0</strong> (GPL-3.0-only) and verify checksums against <code>SHA256SUMS</code>.
+      Windows builds are unsigned and macOS bundles are ad hoc signed.
+    </p>
+    <div class="au-dl-grid">
+      <a class="au-dl-card" href="/docs/install/#windows">
+        <span class="au-dl-icon" aria-hidden="true">
+          <svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M3 5.5L10.5 4.4V11.6H3V5.5ZM11.5 4.3L21 3V11.6H11.5V4.3ZM3 12.6H10.5V19.6L3 18.5V12.6ZM11.5 12.6H21V21L11.5 19.7V12.6Z" />
+          </svg>
+        </span>
+        <strong>Windows</strong>
+        <span>Setup, Portable &amp; Relay</span>
+      </a>
+      <a class="au-dl-card" href="/docs/install/#linux">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:server-square-bold" size="46" />
+        </span>
+        <strong>Linux</strong>
+        <span>x86-64 archive &amp; AUR</span>
+      </a>
+      <a class="au-dl-card" href="/docs/install/#macos">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:laptop-bold" size="46" />
+        </span>
+        <strong>macOS</strong>
+        <span>Apple silicon &amp; Intel</span>
+      </a>
+      <a class="au-dl-card" href="/docs/install/#android">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:smartphone-bold" size="46" />
+        </span>
+        <strong>Android</strong>
+        <span>Signed APK · 8.0+</span>
+      </a>
+      <a class="au-dl-card" href="/docs/deploy/">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:globus-bold" size="46" />
+        </span>
+        <strong>Web &amp; Relay</strong>
+        <span>Browser WASM &amp; proxy</span>
+      </a>
+      <a class="au-dl-card" href="/docs/install/#building-from-source">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:code-square-bold" size="46" />
+        </span>
+        <strong>Source</strong>
+        <span>Rust · GPUI · Compose</span>
+      </a>
+    </div>
+  </div>
+</ShowCaseItem>
+
+</ShowCase>
+
+<Lightbox />

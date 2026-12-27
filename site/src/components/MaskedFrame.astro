@@ -1,0 +1,99 @@
+---
+import { Image } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  src?: ImageMetadata;
+  alt?: string;
+  caption?: string;
+  variant?: 'a' | 'b' | 'c';
+  widths?: number[];
+  sizes?: string;
+}
+
+const {
+  src,
+  alt = '',
+  caption,
+  widths = [720, 1280],
+  sizes = '(max-width: 900px) 94vw, 680px',
+} = Astro.props;
+---
+
+<!-- Kando's exact painted ink-wash splash + luminance image mask (CC-BY-4.0, tinted to #9FA0FF) -->
+<div class="au-splash-wrap">
+  <div class="au-mask-frame">
+    {src ? (
+      <Image
+        src={src}
+        alt={alt}
+        widths={widths}
+        sizes={sizes}
+        data-zoomable
+        data-caption={caption || alt}
+        class="au-masked-img"
+      />
+    ) : (
+      <div class="au-masked-slot">
+        <slot />
+      </div>
+    )}
+  </div>
+</div>
+
+<style>
+  .au-splash-wrap {
+    position: relative;
+    background-image: url('../assets/kando/splash-dark.png');
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    margin: -5% -15%;
+    padding: 5% 15%;
+    transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  :root[data-theme='light'] .au-splash-wrap {
+    background-image: url('../assets/kando/splash-light.png');
+  }
+
+  .au-mask-frame {
+    position: relative;
+    width: 100%;
+    line-height: 0;
+  }
+
+  .au-mask-frame :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    -webkit-mask-image: url('../assets/kando/image-mask.jpg');
+    mask-image: url('../assets/kando/image-mask.jpg');
+    -webkit-mask-mode: luminance;
+    mask-mode: luminance;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    transition: transform 560ms cubic-bezier(0.22, 1, 0.36, 1), filter 360ms ease;
+  }
+
+  .au-splash-wrap:hover .au-mask-frame :global(img) {
+    transform: scale(1.018);
+  }
+
+  .au-masked-slot {
+    width: 100%;
+    line-height: 0;
+  }
+
+  @media (max-width: 53.99rem) {
+    .au-splash-wrap {
+      margin: -4% -6%;
+      padding: 4% 6%;
+    }
+  }
+</style>

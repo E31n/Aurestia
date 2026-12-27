@@ -1,0 +1,143 @@
+---
+title: Installation & Downloads
+description: Download, verify, install, and build Aurestia on Windows, Linux, macOS, Android, and Web.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Choose a file listed under **Assets** on the [GitHub Releases](https://github.com/E31n/Aurestia/releases) page for your operating system. Source code archives contain the project source, not a runnable application.
+
+<Aside type="caution" title="Early build notice">
+The first release (v0.1.0) is an early build. Keep a backup of any existing profile before testing it. Windows 0.1.0 executables have no Authenticode signature, and macOS builds are ad hoc signed without Apple Developer ID notarization.
+</Aside>
+
+## Verify your download
+
+Compare the SHA-256 hash of your downloaded archive against the matching line of `SHA256SUMS` from the same release. A checksum detects an incomplete or altered download.
+
+<Tabs>
+  <TabItem label="Windows (PowerShell)">
+```powershell
+Get-FileHash .\aurestia-0.1.0-windows-x86_64-setup.exe -Algorithm SHA256
+# Or for the portable archive
+Get-FileHash .\aurestia-0.1.0-windows-x86_64-portable.zip -Algorithm SHA256
+```
+  </TabItem>
+  <TabItem label="Linux">
+```sh
+sha256sum aurestia-0.1.0-linux-x86_64.tar.gz
+```
+  </TabItem>
+  <TabItem label="macOS">
+```sh
+shasum -a 256 aurestia-0.1.0-macos-arm64.tar.gz
+```
+  </TabItem>
+</Tabs>
+
+## Windows
+
+Windows provides separate **Setup**, **Portable**, and **Relay** downloads:
+
+- **Setup installer (`aurestia-0.1.0-windows-x86_64-setup.exe`):** Per-user installation (no administrator privileges required) with a Start Menu shortcut and clean uninstall that keeps your profile data intact.
+- **Portable ZIP (`aurestia-0.1.0-windows-x86_64-portable.zip`):** Extract into a writable folder and run `aurestia-desktop.exe`. The bundled `portable.txt` marker file enables portable mode automatically, keeping application data beside the executable — keep that folder when upgrading.
+- **Relay ZIP (`aurestia-0.1.0-windows-x86_64-relay.zip`):** Optional standalone `aurestia-relay.exe` package for [self-hosting the browser player](/docs/deploy/).
+
+<Aside type="note" title="Publisher signature">
+Early Windows v0.1.0 builds have no Authenticode signature, so Windows may display an unknown-publisher warning. Check the source repository and `SHA256SUMS` checksum before deciding whether to run it.
+</Aside>
+
+Aurestia runs one desktop player per user account. Launching it again brings the player to the front and passes any music files to the running instance. To switch profiles, quit Aurestia first (including the tray icon if running), then launch with your chosen flags:
+
+```powershell
+.\aurestia-desktop.exe --portable
+.\aurestia-desktop.exe --data-dir "D:\MusicProfile"
+.\aurestia-desktop.exe "D:\Music\Album\01.flac"
+```
+
+## Linux
+
+Extract the x86-64 tarball and run `./aurestia/aurestia-desktop`. The archive targets a modern glibc desktop. Install ALSA, XKB and XCB runtime libraries, and a Vulkan driver appropriate to your GPU.
+
+To diagnose missing shared libraries:
+
+```sh
+ldd ./aurestia/aurestia-desktop
+```
+
+For Arch Linux, see the [AUR packaging notes](/docs/aur/). Until an AUR listing is live, use the Linux archive or build the package locally from the generated recipe.
+
+## macOS
+
+Choose `macos-arm64` on Apple silicon or `macos-x86_64` on Intel. Extract the archive and move `Aurestia.app` into **Applications**.
+
+These builds do not carry an Apple Developer ID or notarization, so macOS may block the first launch. Keep the adjacent notices and relay binary if you use them.
+
+## Android
+
+Use an **HTTPS** server address for streaming. Install only the signed `-android.apk` from the release assets.
+
+- **Minimum version:** Android 8.0 or newer
+- **ABIs:** `arm64-v8a` and `x86_64`
+- Open the APK on the device and follow Android's installer prompts.
+- An existing debug installation uses a different key — back up its data before uninstalling it. Future updates require the same release signing key.
+
+**Release signing certificate SHA-256 fingerprint:**
+
+<div class="fingerprint-box">
+  <code>33:DF:94:54:BB:2B:23:5D:3A:89:ED:FE:F1:8D:1D:06:E5:9B:1A:E5:C2:32:E9:BC:10:E2:32:BE:AF:2A:0F:3C</code>
+</div>
+
+## Web and relay
+
+Extract the web ZIP and the matching desktop or relay archive for the host operating system into the same parent folder. From the resulting `aurestia` directory, run:
+
+<Tabs>
+  <TabItem label="Linux / macOS">
+```sh
+./aurestia-relay --web-dir ./web
+```
+  </TabItem>
+  <TabItem label="Windows">
+```powershell
+.\aurestia-relay.exe --web-dir .\web
+```
+  </TabItem>
+</Tabs>
+
+Then open `http://127.0.0.1:7700` in a browser. The relay serves runtime configuration (`/aurestia.json`) as well as the static files — opening `index.html` directly as a local file will not start the app.
+
+<Aside type="danger" title="No built-in login or TLS">
+The relay has no built-in login. Keep it bound to loopback unless you have configured access controls and HTTPS in front of it. Read [Web, Relay & Self-Hosting](/docs/deploy/) before exposing it to other devices.
+</Aside>
+
+## Building from source
+
+Use the Rust version pinned in `rust-toolchain.toml` (`1.100.1`).
+
+- **Windows:** Visual Studio C++ workload and Windows SDK (LLVM / `libclang` is picked up automatically by `tools/enter.ps1`, including from the Android NDK).
+- **macOS:** Xcode command line tools.
+- **Ubuntu:** Install the desktop dependencies first:
+
+```sh
+sudo apt-get install build-essential pkg-config clang llvm libclang-dev libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 libwayland-dev libfontconfig1-dev
+```
+
+Then prepare your shell and run the desktop client:
+
+<Tabs>
+  <TabItem label="Windows (PowerShell)">
+```powershell
+& ./tools/enter.ps1 -Tools
+cargo run --locked -p aurestia-desktop --features full
+```
+  </TabItem>
+  <TabItem label="Linux / macOS">
+```sh
+. tools/enter.sh --tools
+cargo run --locked -p aurestia-desktop --features full
+```
+  </TabItem>
+</Tabs>
+
+For web builds, Android builds, and platform packaging archives, see [Releasing & Contributing](/docs/releasing/) and [Web, Relay & Self-Hosting](/docs/deploy/).

@@ -1,0 +1,360 @@
+---
+import logoImg from '../assets/brand/aurestia.svg';
+import HeroIllustration from './HeroIllustration.astro';
+import Petals from './Petals.astro';
+
+interface Props {
+  title?: string;
+  tagline?: string;
+}
+
+const {
+  tagline = 'A music player with a home screen you can rebuild completely — local files, OpenSubsonic, Navidrome, and Jellyfin in one calm window.',
+} = Astro.props;
+---
+
+<Petals />
+
+<section class="au-hero" aria-label="Aurestia">
+  <div class="au-hero-inner">
+    <div class="au-hero-copy">
+      <h1 class="au-wordmark">
+        <span>Aurestia</span>
+        <img src={logoImg.src} alt="" class="au-wordmark-mark" width="52" height="52" />
+      </h1>
+      <p class="au-hero-tagline">{tagline}</p>
+      <div class="au-hero-actions">
+        <a href="/docs/" class="au-hero-btn-primary">
+          <span>Read the Docs</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12" />
+            <polyline points="12 5 19 12 12 19" />
+          </svg>
+        </a>
+        <a href="/docs/install/" class="au-hero-btn-quiet">
+          <span>Download v0.1.0</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+            <polyline points="15 3 21 3 21 9" />
+            <line x1="10" y1="14" x2="21" y2="3" />
+          </svg>
+        </a>
+      </div>
+    </div>
+
+    <div class="au-hero-visual">
+      <HeroIllustration />
+    </div>
+  </div>
+
+  <a href="#showcase" class="au-scroll-cue" aria-label="Scroll to overview">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  </a>
+</section>
+
+<style is:global>
+  /* Kando's exact top + bottom parallax bokeh backdrop, pre-tinted to #9FA0FF */
+  [data-has-hero] body {
+    background-image: url('../assets/kando/bg-dark.webp'), url('../assets/kando/bg-dark-bottom.webp');
+    background-size: auto 100vh;
+    background-position:
+      left 0px top calc(0.45 * var(--parallax-offset-top, 0px)),
+      left 0px bottom calc(0.45 * var(--parallax-offset-bottom, 0px));
+    background-repeat: no-repeat;
+    background-color: #000000;
+    position: relative;
+    overflow-x: clip;
+  }
+
+  @media (min-aspect-ratio: 4/3) {
+    [data-has-hero] body {
+      background-size: 100vw auto;
+    }
+  }
+
+  :root[data-theme='light'][data-has-hero] body {
+    background-image: url('../assets/kando/bg-light.webp'), url('../assets/kando/bg-light-bottom.webp');
+    background-color: #ffffff;
+  }
+
+  [data-has-hero] header.header {
+    border-bottom: 1px solid transparent;
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    transition: background-color 240ms ease, border-color 240ms ease;
+  }
+
+  [data-has-hero].au-scrolled header.header {
+    background-color: rgba(5, 4, 10, 0.72);
+    border-bottom-color: rgba(159, 160, 255, 0.12);
+  }
+
+  :root[data-theme='light'][data-has-hero] header.header {
+    background-color: rgba(248, 248, 255, 0.35);
+    border-bottom-color: transparent;
+  }
+
+  :root[data-theme='light'][data-has-hero].au-scrolled header.header {
+    background-color: rgba(248, 248, 255, 0.85);
+    border-bottom-color: rgba(82, 83, 196, 0.12);
+  }
+
+  [data-has-hero] .main-frame {
+    padding-top: 0;
+  }
+
+  /* Keep Starlight's centered container max-width INTACT across the entire page */
+  [data-has-hero] .content-panel {
+    border-top: none !important;
+    padding-block: 0;
+  }
+
+  [data-has-hero] .content-panel > .sl-container {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+  }
+
+  .au-hero {
+    position: relative;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 5.5rem;
+    padding-bottom: 5.5rem;
+    z-index: 1;
+  }
+
+  .au-hero-inner {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr;
+    align-items: center;
+    gap: clamp(2.5rem, 5vw, 4.5rem);
+  }
+
+  @media (min-width: 54rem) {
+    .au-hero-inner {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    }
+  }
+
+  .au-hero-copy {
+    animation: auHeroEnter 740ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .au-wordmark {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 0.16em;
+    margin: 0 0 1.25rem;
+    font-size: clamp(3.3rem, 7.2vw, 5.8rem);
+    font-weight: 300;
+    letter-spacing: -0.045em;
+    line-height: 0.96;
+    color: #f6f6ff;
+  }
+
+  :root[data-theme='light'] .au-wordmark {
+    color: #16132b;
+  }
+
+  .au-wordmark-mark {
+    width: 0.54em;
+    height: 0.54em;
+    margin-top: 0.03em;
+    opacity: 0.95;
+    filter: drop-shadow(0 0 18px rgba(159, 160, 255, 0.55));
+    animation: auStarFloat 7s ease-in-out infinite;
+    border: none !important;
+    box-shadow: none !important;
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+  }
+
+  :root[data-theme='light'] .au-wordmark-mark {
+    filter: brightness(0.18) saturate(1.2) drop-shadow(0 0 10px rgba(82, 83, 196, 0.25));
+  }
+
+  .au-hero-tagline {
+    margin: 0 0 2.1rem;
+    max-width: 28rem;
+    font-size: clamp(1.02rem, 1.35vw, 1.14rem);
+    line-height: 1.65;
+    color: rgba(226, 224, 245, 0.86);
+  }
+
+  :root[data-theme='light'] .au-hero-tagline {
+    color: #3c385b;
+  }
+
+  .au-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.15rem 1.65rem;
+  }
+
+  .au-hero-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.8rem 1.55rem;
+    border-radius: 999px;
+    background: #c7c8ff;
+    color: #0e0b1c !important;
+    font-size: 0.94rem;
+    font-weight: 600;
+    text-decoration: none !important;
+    box-shadow: 0 10px 30px rgba(159, 160, 255, 0.26);
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      background 180ms ease,
+      box-shadow 220ms ease;
+  }
+
+  .au-hero-btn-primary:hover {
+    background: #e2e2ff;
+    transform: translateY(-2px);
+    box-shadow: 0 14px 36px rgba(159, 160, 255, 0.38);
+  }
+
+  .au-hero-btn-primary svg {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .au-hero-btn-primary:hover svg {
+    transform: translateX(3px);
+  }
+
+  :root[data-theme='light'] .au-hero-btn-primary {
+    background: #5253c4;
+    color: #ffffff !important;
+    box-shadow: 0 10px 26px rgba(82, 83, 196, 0.26);
+  }
+
+  :root[data-theme='light'] .au-hero-btn-primary:hover {
+    background: #4243b2;
+  }
+
+  .au-hero-btn-quiet {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: rgba(235, 234, 255, 0.9) !important;
+    font-size: 0.94rem;
+    font-weight: 500;
+    text-decoration: none !important;
+    border-bottom: 1px solid transparent;
+    padding-bottom: 2px;
+    transition: color 180ms ease, border-color 180ms ease;
+  }
+
+  .au-hero-btn-quiet:hover {
+    color: #c7c8ff !important;
+    border-bottom-color: rgba(159, 160, 255, 0.5);
+  }
+
+  :root[data-theme='light'] .au-hero-btn-quiet {
+    color: #2f2b4d !important;
+  }
+
+  :root[data-theme='light'] .au-hero-btn-quiet:hover {
+    color: #5253c4 !important;
+  }
+
+  .au-hero-visual {
+    animation: auHeroVisualEnter 920ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+
+  .au-scroll-cue {
+    position: absolute;
+    left: 50%;
+    bottom: 2rem;
+    transform: translateX(-50%);
+    width: 2.3rem;
+    height: 2.3rem;
+    border-radius: 999px;
+    border: 1px solid rgba(197, 198, 255, 0.38);
+    background: rgba(10, 8, 20, 0.36);
+    color: rgba(235, 234, 255, 0.9);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    animation: auCueBob 2.6s ease-in-out infinite;
+    transition: border-color 180ms ease, background 180ms ease;
+  }
+
+  .au-scroll-cue:hover {
+    border-color: #c7c8ff;
+    background: rgba(159, 160, 255, 0.16);
+  }
+
+  :root[data-theme='light'] .au-scroll-cue {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(82, 83, 196, 0.36);
+    color: #3f3b68;
+  }
+
+  @keyframes auHeroEnter {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes auHeroVisualEnter {
+    from { opacity: 0; transform: scale(0.94); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes auStarFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-4px) rotate(4deg); }
+  }
+
+  @keyframes auCueBob {
+    0%, 100% { transform: translate(-50%, 0); opacity: 0.72; }
+    50% { transform: translate(-50%, 6px); opacity: 1; }
+  }
+
+  @media (max-width: 53.99rem) {
+    .au-hero {
+      padding-top: 6rem;
+      padding-bottom: 3.5rem;
+      text-align: center;
+    }
+
+    .au-hero-copy {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .au-hero-actions {
+      justify-content: center;
+    }
+
+    .au-scroll-cue {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const updateParallax = () => {
+    const offsetTop = window.scrollY;
+    const offsetBottom = Math.max(
+      0,
+      document.body.scrollHeight - window.innerHeight - window.scrollY
+    );
+    document.documentElement.classList.toggle('au-scrolled', offsetTop > 48);
+    document.documentElement.style.setProperty('--parallax-offset-top', `${offsetTop}px`);
+    document.documentElement.style.setProperty('--parallax-offset-bottom', `${offsetBottom}px`);
+  };
+  updateParallax();
+  window.addEventListener('scroll', updateParallax, { passive: true });
+</script>

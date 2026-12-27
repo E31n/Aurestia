@@ -1,0 +1,50 @@
+---
+title: Arch Linux & AUR Packaging
+description: Prepare, test, and publish the aurestia-bin Arch Linux package from release artifacts.
+---
+
+The release workflow prepares **`aurestia-bin`** for `x86_64`, packaging the upstream Linux executable, relay binary, desktop entry, icon, and notices. Templates live in `packaging/aur/` in the repository; the generated `PKGBUILD` fills in the real version and checksums.
+
+## Prepare the generated recipe
+
+1. Run the Linux release workflow job and download its `aur.tar.gz` artifact.
+2. Extract it with `tar -xzf aur.tar.gz`. It contains only the generated `PKGBUILD`, `aurestia.desktop`, and `.SRCINFO`.
+3. To regenerate locally from a release archive in `out/`:
+
+```sh
+python tools/release.py aur --out out
+```
+
+After any recipe change on Arch Linux, regenerate `.SRCINFO` with:
+
+```sh
+makepkg --printsrcinfo > .SRCINFO
+```
+
+## Test before submitting
+
+Wait until the GitHub release can be downloaded without a token, confirm the package name is free in both the official Arch repositories and the AUR, and review the `PKGBUILD`. On an up-to-date Arch installation (or Arch on WSL) as an ordinary user:
+
+```sh
+makepkg --verifysource
+makepkg -s
+namcap PKGBUILD ./*.pkg.tar.zst
+makepkg --printsrcinfo > .SRCINFO
+```
+
+Test on an Arch desktop with working audio and graphics to confirm runtime dependencies and startup with an empty profile — CI packaging checks cannot verify hardware audio/GPU devices.
+
+## Publish from Windows
+
+Add your SSH public key to your AUR account and configure `User aur` for `Host aur.archlinux.org` (verifying the server fingerprint). From the parent of the generated `aurestia-bin/` directory:
+
+```powershell
+git clone ssh://aur@aur.archlinux.org/aurestia-bin.git aur-publish
+Copy-Item -LiteralPath aurestia-bin/PKGBUILD,aurestia-bin/.SRCINFO,aurestia-bin/aurestia.desktop -Destination aur-publish
+git -C aur-publish -c core.autocrlf=false add PKGBUILD .SRCINFO aurestia.desktop
+git -C aur-publish diff --cached
+git -C aur-publish commit -m "Initial release of aurestia-bin"
+git -C aur-publish push origin HEAD:master
+```
+
+Never commit the executable, release archive, local keys, or tokens to the AUR. For updates, reuse the checkout and replace the three generated files.

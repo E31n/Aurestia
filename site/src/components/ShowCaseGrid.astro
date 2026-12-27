@@ -1,0 +1,47 @@
+---
+interface Props {
+  columns?: 2 | 3 | 4;
+}
+
+const { columns = 3 } = Astro.props;
+---
+
+<div class={`au-sc-grid au-cols-${columns}`}>
+  <slot />
+</div>
+
+<style>
+  .au-sc-grid {
+    display: grid;
+    gap: 1.1rem;
+    margin-top: 1.5rem;
+    text-align: left;
+  }
+
+  .au-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .au-cols-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .au-cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  @media (max-width: 60rem) {
+    .au-cols-3,
+    .au-cols-4 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 38rem) {
+    .au-cols-2,
+    .au-cols-3,
+    .au-cols-4 {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

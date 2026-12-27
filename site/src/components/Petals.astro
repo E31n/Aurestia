@@ -1,0 +1,103 @@
+---
+// Falling periwinkle petals adapted from kando-menu/kando-menu.github.io (CC0-1.0),
+// recolored to shades and tints of #9FA0FF.
+
+interface Petal {
+  id: number;
+  left: number;
+  delay: number;
+  duration: number;
+  size: number;
+  opacity: number;
+}
+
+const petals: Petal[] = Array.from({ length: 18 }, (_, i) => ({
+  id: i,
+  left: (i * 5.7 + (i % 3) * 4.2) % 98,
+  delay: (i * 1.9) % 18,
+  duration: 22 + (i % 5) * 4.5,
+  size: 8 + (i % 4) * 3,
+  opacity: 0.25 + (i % 4) * 0.1,
+}));
+---
+
+<div class="au-petals" aria-hidden="true">
+  {petals.map((petal) => (
+    <div
+      class="au-petal-fall"
+      style={`left: ${petal.left}%; animation-delay: -${petal.delay}s; animation-duration: ${petal.duration}s;`}
+    >
+      <svg
+        width={petal.size}
+        height={petal.size}
+        viewBox="0 0 24 24"
+        fill="none"
+        class="au-petal-sway"
+        style={`opacity: ${petal.opacity}; animation-delay: -${(petal.delay * 0.5).toFixed(2)}s;`}
+      >
+        <path
+          d="M12 2C12 2 8 6 8 10C8 14 12 18 12 18C12 18 16 14 16 10C16 6 12 2 12 2Z"
+          fill="#9fa0ff"
+        />
+        <path
+          d="M12 6C12 6 9 8 9 11C9 14 12 16 12 16C12 16 15 14 15 11C15 8 12 6 12 6Z"
+          fill="#d7d8ff"
+          fill-opacity="0.65"
+        />
+      </svg>
+    </div>
+  ))}
+</div>
+
+<style>
+  .au-petals {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .au-petal-fall {
+    position: absolute;
+    top: 0;
+    animation: auPetalFall linear infinite;
+    will-change: transform;
+  }
+
+  .au-petal-sway {
+    animation: auPetalSway 3.4s ease-in-out infinite alternate;
+  }
+
+  @keyframes auPetalFall {
+    0% {
+      transform: translateY(-8vh) translateX(0) rotate(0deg);
+      opacity: 0;
+    }
+    8% {
+      opacity: 1;
+    }
+    88% {
+      opacity: 0.9;
+    }
+    100% {
+      transform: translateY(108vh) translateX(90px) rotate(680deg);
+      opacity: 0;
+    }
+  }
+
+  @keyframes auPetalSway {
+    0% {
+      transform: translateX(-14px) rotate(-8deg);
+    }
+    100% {
+      transform: translateX(18px) rotate(8deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .au-petals {
+      display: none;
+    }
+  }
+</style>

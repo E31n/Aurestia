@@ -1,0 +1,151 @@
+---
+title: Screenshots Gallery
+description: Real Windows desktop captures of Aurestia lobbies, lyrics, queue, visualizers, smart playlists, equalizer, plugins, and Discord presence.
+---
+
+import { Image } from 'astro:assets';
+import Lightbox from '../../../components/Lightbox.astro';
+
+import snowline from '../../../assets/screenshots/snowline.webp';
+import afterimage from '../../../assets/screenshots/afterimage.webp';
+import witching from '../../../assets/screenshots/witching.webp';
+import remnant from '../../../assets/screenshots/remnant.webp';
+import lyrics from '../../../assets/screenshots/lyrics.webp';
+import queue from '../../../assets/screenshots/queue.webp';
+import burst from '../../../assets/screenshots/burst.webp';
+import mirror from '../../../assets/screenshots/mirror.webp';
+import ascii from '../../../assets/screenshots/ascii.webp';
+import spectrogram from '../../../assets/screenshots/spectrogram.webp';
+import smartPlaylist from '../../../assets/screenshots/smart-playlist.webp';
+import equalizer from '../../../assets/screenshots/equalizer.webp';
+import plugins from '../../../assets/screenshots/plugins.webp';
+import discord from '../../../assets/screenshots/discord.png';
+
+Click any screenshot to inspect it at full resolution. These captures show the Windows desktop app. The first four are still frames from animated lobbies captured at **2304 × 1440**.
+
+## Lobbies
+
+### Snowline
+
+SilverAsh the Reignfrost wears 雪覆伦城. The custom lyric tile follows *あなたは大切な人* by Superrichmimi, keeping the Japanese line, romanization, and English translation together below the player.
+
+<Image src={snowline} alt="Snowline with SilverAsh, a snowy mountain backdrop, and three layers of lyrics" widths={[900, 1600]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Snowline — SilverAsh with three lyric layers in a custom tile." />
+
+<details>
+<summary>How to set up the lyric tile</summary>
+
+Enable romanization and translation in the lyrics settings. The song needs timed lyrics with the corresponding text layers (this capture uses a TTML excerpt with Japanese, Latin reading, and English translation).
+
+In the landscape layout, the custom lyric tile replaces Mixes and Radio at width `62`, height `15.6`, dark blue background `#07102EF7`, white text at `1.43×` scale, and `2.6` units of padding:
+
+```json
+{
+  "schema": 1,
+  "id": "user.verse",
+  "name": "Lyrics",
+  "version": "1.0.0",
+  "author": "Aurestia",
+  "license": "MIT",
+  "size": { "min": [18, 8], "default": [45, 16], "max": [80, 35] },
+  "uses": ["lyrics"],
+  "view": { "kind": "lyric", "lines": 1, "translation": true, "color": "ink" }
+}
+```
+
+</details>
+
+### Afterimage
+
+Virtuosa's *Diversity Oneness* frames the cello in a ring of light. Monochrome tiles leave the cover art and the blue spectrum of SUPERARE's *Idol* in color.
+
+<Image src={afterimage} alt="Afterimage with Virtuosa, recent covers, and upcoming songs" widths={[900, 1600]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Afterimage — monochrome tiles with cover art and blue spectrum accent." />
+
+### Witching Hour
+
+Skadi the Corrupting Heart's Elite 2 animation sits above the recent albums. The crimson ring responds to *Need You* by SUPERARE.
+
+<Image src={witching} alt="Witching Hour with Skadi, deep blue light, and crimson playback controls" widths={[900, 1600]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Witching Hour — deep blue glow and crimson ring visualizer." />
+
+### Remnant
+
+Kal'tsit's *Remnant* pairs a dark backdrop with lime controls. The player shows *Butterflies* by Zane Little alongside the next two tracks.
+
+<Image src={remnant} alt="Remnant with Kal’tsit, a lime spectrum, and the queue" widths={[900, 1600]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Remnant — dark backdrop, lime controls, spectrum, and queue." />
+
+## Lyrics
+
+The highlighted line follows playback. Click any timed line to jump there. This example uses a locally prepared TTML excerpt of *あなたは大切な人* with romanization and English translation.
+
+<Image src={lyrics} alt="Japanese text with a Latin reading and English translation beside Superrichmimi’s cover" widths={[800, 1400]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Now Playing with three synchronized lyric layers." />
+
+## Queue
+
+Here, *Models* by Naishe is playing. *Butterflies* was requested with **Play next**. When it finishes, the original queue resumes with *Bubble Gum*. Use **New queue** to start a separate session.
+
+<Image src={queue} alt="Models by Naishe with played tracks above, a request, and the rest of the original queue below" widths={[800, 1400]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Seekable waveform, playback history, Play next request, and original queue." />
+
+## Visualizers
+
+See all **18 styles** and keyboard shortcuts in the [Features Guide](/docs/features/#sound-and-visuals).
+
+<div class="gallery-grid">
+  <figure>
+    <Image src={burst} alt="Pink radial spectrum around the cover of Idol in Burst mode" widths={[600, 1100]} sizes="(max-width: 720px) 95vw, 400px" data-zoomable data-caption="Burst — radial frequency bars around the cover." />
+    <figcaption><strong>Burst</strong> wraps the spectrum around the cover with adjustable rotation and spacing.</figcaption>
+  </figure>
+  <figure>
+    <Image src={mirror} alt="Blue and lavender spectrum in Mirror mode" widths={[600, 1100]} sizes="(max-width: 720px) 95vw, 400px" data-zoomable data-caption="Mirror — reflected frequency bars along a center line." />
+    <figcaption><strong>Mirror</strong> reflects frequency bars along a central line.</figcaption>
+  </figure>
+  <figure>
+    <Image src={ascii} alt="ASCII spectrum made of plus signs and dashes" widths={[600, 1100]} sizes="(max-width: 720px) 95vw, 400px" data-zoomable data-caption="ASCII bars — text-mode spectrum display." />
+    <figcaption><strong>ASCII</strong> renders the spectrum using plus signs and dashes.</figcaption>
+  </figure>
+  <figure>
+    <Image src={spectrogram} alt="Spectrogram with bands of blue and violet" widths={[600, 1100]} sizes="(max-width: 720px) 95vw, 400px" data-zoomable data-caption="Spectrogram — scrolling frequency history." />
+    <figcaption><strong>Spectrogram</strong> scrolls frequency history in blue and violet bands.</figcaption>
+  </figure>
+</div>
+
+## Smart playlists
+
+**Fresh this month** uses a rolling 30-day window. Change the rule, sort order, or limit to preview the matching tracks before saving.
+
+<Image src={smartPlaylist} alt="Fresh this month rule matching eight songs in the last 30 days" widths={[800, 1400]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Smart playlists — live match preview." />
+
+## Equalizer
+
+The **Loudness** preset boosts low and high frequencies. Hold the comparison control to hear the original signal, and save adjustments per output device.
+
+<Image src={equalizer} alt="Loudness preset with gain compensation and per-output controls" widths={[800, 1400]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Ten-band equalizer with per-output curves." />
+
+## Plugins
+
+This profile shows three optional plugins installed and switched **off**, alongside the permitted domains each plugin can contact. These are separate from built-in local, OpenSubsonic, and Jellyfin sources.
+
+<Image src={plugins} alt="Desktop Plugins page with three installed, disabled plugins and their allowed sites" widths={[800, 1400]} sizes="(max-width: 900px) 95vw, 820px" data-zoomable data-caption="Sandboxed plugin permissions and individual enable switches." />
+
+## Discord Rich Presence
+
+A separate Discord capture showing *Bury the Light* by Casey Edwards, demonstrating the **Listening to Aurestia** activity and progress bar. Neither the recording nor standalone album cover is included in Aurestia.
+
+<Image src={discord} alt="Listening to Aurestia in Discord with album cover and progress for Bury the Light" widths={[732]} sizes="(max-width: 760px) 95vw, 732px" data-zoomable data-caption="Optional desktop Discord Rich Presence." />
+
+## Recreating these setups
+
+Choose a preset and point the desktop character library to your own local Spine 3.8 packs. These captures use optional packs from [Arkpedia](https://github.com/arkpedia/arkpedia-l2d-assets) and backgrounds linked by the presets. Arknights artwork belongs to Hypergryph, Yostar, and their respective rights holders — see [License & Notices](/license/).
+
+The preview library uses eight recordings marked CC0 on Free Music Archive with locally transcribed and timed lyrics:
+
+| Song | Artist |
+| --- | --- |
+| [あなたは大切な人](https://freemusicarchive.org/music/superrichmimi/single/-18/) | Superrichmimi |
+| [Idol](https://freemusicarchive.org/music/superare/superficial/idol/) | SUPERARE |
+| [Butterflies](https://freemusicarchive.org/music/zane-little/-2/butterflies-1/) | Zane Little |
+| [Models](https://freemusicarchive.org/music/naishe/somewhere-on-earth/models/) | Naishe |
+| [넌 꼭 잘될 거야](https://freemusicarchive.org/music/superrichmimi/single/-21/) | Superrichmimi |
+| [Need You](https://freemusicarchive.org/music/superare/sacred/need-you-1/) | SUPERARE |
+| [Bubble Gum](https://freemusicarchive.org/music/sapio/sapio/bubble-gum/) | Sapio |
+| [YOU MOVED ON, I CAN'T](https://freemusicarchive.org/music/dj-endre/single/you-moved-on-i-cant/) | DJ Endre |
+
+<Lightbox />

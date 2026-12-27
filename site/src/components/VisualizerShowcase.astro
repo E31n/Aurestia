@@ -1,0 +1,83 @@
+---
+import { Image } from 'astro:assets';
+import MaskedFrame from './MaskedFrame.astro';
+import burst from '../assets/screenshots/burst.webp';
+import mirror from '../assets/screenshots/mirror.webp';
+import spectrogram from '../assets/screenshots/spectrogram.webp';
+import ascii from '../assets/screenshots/ascii.webp';
+
+const modes = [
+  {
+    id: 'burst',
+    name: 'Burst',
+    img: burst,
+    alt: 'Burst radial frequency visualizer around album cover',
+    caption: 'Burst — frequency bars radiating outward from the cover art.',
+  },
+  {
+    id: 'mirror',
+    name: 'Mirror',
+    img: mirror,
+    alt: 'Mirror frequency bars visualizer in cool violet and blue tones',
+    caption: 'Mirror — symmetric level bars reacting across the spectrum.',
+  },
+  {
+    id: 'spectrogram',
+    name: 'Spectrogram',
+    img: spectrogram,
+    alt: 'Scrolling frequency history spectrogram visualizer',
+    caption: 'Spectrogram — live scrolling frequency history.',
+  },
+  {
+    id: 'ascii',
+    name: 'ASCII',
+    img: ascii,
+    alt: 'Monospace text-based audio visualizer',
+    caption: 'ASCII bars — text-mode readout styled after terminal players.',
+  },
+];
+---
+
+<div class="au-switcher" data-au-switcher="viz">
+  <MaskedFrame variant="c">
+    <div class="au-switcher-stage">
+      {modes.map((m, i) => (
+        <div
+          id={`viz-panel-${m.id}`}
+          class:list={['au-switcher-panel', { active: i === 0 }]}
+          role="tabpanel"
+          data-panel={m.id}
+        >
+          <Image
+            src={m.img}
+            alt={m.alt}
+            widths={[720, 1280]}
+            sizes="(max-width: 900px) 94vw, 680px"
+            data-zoomable
+            data-caption={m.caption}
+          />
+        </div>
+      ))}
+    </div>
+  </MaskedFrame>
+
+  <div class="au-switcher-bar">
+    <div class="au-switcher-tabs" role="tablist" aria-label="Visualizer styles" data-switcher-tablist>
+      <span class="au-switcher-pill" data-switcher-pill aria-hidden="true"></span>
+      {modes.map((m, i) => (
+        <button
+          type="button"
+          class="au-switcher-tab"
+          role="tab"
+          aria-selected={i === 0 ? 'true' : 'false'}
+          aria-controls={`viz-panel-${m.id}`}
+          data-tab={m.id}
+          data-caption={m.caption}
+        >
+          {m.name}
+        </button>
+      ))}
+    </div>
+    <p class="au-switcher-caption" data-switcher-caption>{modes[0].caption}</p>
+  </div>
+</div>

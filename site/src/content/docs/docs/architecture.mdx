@@ -1,0 +1,45 @@
+---
+title: Architecture
+description: How Aurestia's shared Rust engine connects GPUI desktop, WebAssembly browser workers, Android Compose/Media3, and the optional relay.
+---
+
+import ArchDiagram from '../../../components/ArchDiagram.astro';
+
+Aurestia keeps library identity, playback decisions, and persistence in **Rust**. Each client owns its rendering, input, and platform lifecycle. Views send **intents** to make changes, submit **queries** for one-shot data, and subscribe to focused **state slices** so a playback progress tick never forces a full library snapshot.
+
+## System overview
+
+<ArchDiagram />
+
+## Follow a song
+
+1. A user opens a file or selects a row. The client supplies a playback target and starting position (see `crates/au-engine/src/compose/desktop.rs` for how opened files become library tracks).
+2. Queue handlers (`crates/au-engine/src/handlers/queue`) update playback order. The library separates user-facing songs from playable copies so each source resolves its own ID.
+3. A provider (`crates/au-engine/src/compose/providers.rs`) resolves the copy to local bytes or an authenticated stream. The network layer enforces connection policy, and credentials belong strictly to each source.
+4. Playback handlers (`crates/au-engine/src/handlers/playback`) coordinate the backend and handle position/completion events. Next track, repeat behavior, and session state live in the engine.
+5. Subscribers update the player, queue, lyrics, lobby, and platform media controls. Cover lookup, downloads, and scrobbling operate as separate policy-gated actions.
+
+## Where to make a change
+
+| Concern | Repository paths |
+| --- | --- |
+| Shared API and identifiers | `crates/au-contracts/src`, `plan/contracts/README.md` |
+| Lifecycle, intents, and queries | `crates/au-engine/src/compose`, `crates/au-engine/src/handlers`, `crates/au-engine/src/query` |
+| Identity, search, and persistence | `crates/au-library`, `crates/au-store`, `crates/au-queue` |
+| Sources and transport | `crates/au-provider-local`, `crates/au-provider-subsonic`, `crates/au-provider-jellyfin`, `crates/au-provider-http`, `crates/au-net` |
+| Audio and analysis | `crates/au-audio`, `crates/au-dsp`, `crates/au-analysis` |
+| Words and artwork | `crates/au-meta`, `crates/au-lyrics`, `crates/au-engine/src/handlers/covers` |
+| Layout, style, and widgets | `crates/au-home`, `crates/au-theme`, `crates/au-widgets`, `assets/presets` |
+| Desktop and web UI | `ui/`, `apps/desktop/src`, `apps/web/src` |
+| Android | `android/app`, `android/core-bridge`, `crates/au-ffi`, `android/playback` |
+| Self-hosting | `apps/relay`, `deploy` |
+
+## Platform boundaries
+
+- **Desktop:** Links the engine directly, persists the library in a user profile, and renders GPUI views. The Spine renderer holds the active character runtime and schedules work while the lobby is visible. On Windows, copying prepared GPU pixels back to a GPUI image is a known performance cost.
+- **Android:** Uses UniFFI bindings generated from the Rust library built by Gradle. Compose consumes the bridge while **Media3** owns playback. App-private imported music and credentials remain outside the distributable.
+- **Web:** Loads a WebAssembly module for the page, library worker (SQLite), and audio worker (streaming stereo PCM to an `AudioWorklet` over its own port — no shared memory or cross-origin isolation headers required). Browser storage and network rules differ from native sockets.
+
+## Optional assets and trust
+
+The desktop pack installer reads the `catalog.json` supplied beside the executable as its trust anchor. It verifies each requested ZIP's declared size and SHA-256 checksum, accepts only known filenames, caps expanded data, and stages the extracted directory before renaming it into the profile (`crates/au-engine/src/compose/desktop/packs.rs` and `tools/optional_packs.py`).

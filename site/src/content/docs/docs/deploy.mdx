@@ -1,0 +1,100 @@
+---
+title: Web, Relay & Self-Hosting
+description: Deploy Aurestia in a browser with Docker Compose or aurestia-relay, configure music servers and HTTPS proxies, and review relay security limits.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="danger" title="The relay has no built-in login or TLS">
+Anyone who can reach the relay port can open the web app, request artwork, and send requests (including writes) to **every** named music server configured on it. Keep it bound to loopback, inside a private network, or behind an HTTPS reverse proxy with access controls — and keep authentication enabled on every music server.
+</Aside>
+
+## Start locally with Docker Compose
+
+From a repository checkout (uses prebuilt `apps/web/dist/` if present, otherwise builds Trunk from `apps/web/index.html`):
+
+```sh
+cd deploy
+docker compose up --build --wait
+curl -fsS http://127.0.0.1:7700/health
+```
+
+Open `http://localhost:7700/`. The container runs non-root with a read-only filesystem and no music folder, publishing only on localhost. Stop it with `docker compose down`.
+
+## Connect a Navidrome or music server
+
+Create `deploy/.env` beside `docker-compose.yml` (never place passwords, tokens, or private links in this file):
+
+**Direct browser connection** (when the server is reachable with CORS and exposes `Content-Range` and `Accept-Ranges`):
+
+```dotenv
+AURESTIA_SERVER=https://navidrome.example.org
+```
+
+**Proxied through the relay** (when both services share a Docker network and the browser cannot reach the server directly):
+
+```dotenv
+AURESTIA_SERVER=music=http://navidrome:4533
+```
+
+Run `docker compose up --wait` again. Named entries enable `/proxy/server/<name>` routes. Inside the relay container, `localhost` refers back to the relay itself. Use HTTP only inside trusted private networks.
+
+## Expose over HTTPS on another device
+
+Browsers require a secure context (HTTPS) for private file storage (`FileSystemSyncAccessHandle`) and PWA installation (only `localhost` is exempt).
+
+1. Point your domain at the host running Compose, keeping port `7700` bound to localhost.
+2. Put **Caddy** (`deploy/Caddyfile`) or **nginx** (`deploy/nginx.conf`) in front, replacing the example domain and allowed address range (for example, your VPN subnet).
+3. Serve Aurestia at the **origin root** and keep response headers intact. Preserve Wasm/JS MIME types, compression negotiation, and range headers; revalidate `sw.js`, HTML, and unhashed filenames.
+4. Keep request URLs out of logs on every hop — both sample configs disable request/error logging for this site.
+5. Verify a device outside your allowed network cannot open it.
+
+## Relay CLI options & environment variables
+
+Run standalone with `aurestia-relay --listen 127.0.0.1:7700 --web-dir apps/web/dist`. Use `0.0.0.0:7700` only when you intentionally listen on all IPv4 interfaces. Restart after changing web files or settings.
+
+| CLI option | Environment variable | Effect |
+| --- | --- | --- |
+| `--listen` | `AURESTIA_LISTEN` | Defaults to `127.0.0.1:7700`. Inside Docker the container binds all interfaces. |
+| `--web-dir` | `AURESTIA_WEB_DIR` | Trusted web files containing `index.html`. Container uses `/srv/web`. |
+| `--local-files` | `AURESTIA_LOCAL_FILES=on` | Off by default. Lets visitors pick folders on **their own device** — the relay never reads them. |
+| `--server` | `AURESTIA_SERVER` | Direct address or `name=address`. The first entry pre-fills the starting server; named entries enable proxy routes. |
+| `--art-host` | `AURESTIA_ART_HOST` | Adds an exact public DNS hostname permitted for art fetches. |
+| `--zerochan-user` | `AURESTIA_ZEROCHAN_USER` | Optional username sent to Zerochan on HTTPS requests for all visitors. |
+
+Repeat flags or separate environment values with commas or newlines. CLI options override the matching environment variable list.
+
+## Host settings & browser runtime notes
+
+The relay serves `/aurestia.json`. Only a literal `localFiles: true` enables browser folder access. Neither `localFiles` nor the suggested `server` is cached by the service worker. Configured accounts and downloaded tracks live in private browser storage (which browsers may evict if persistence is declined). Offline startup requires a completed initial service worker install.
+
+- Append `?webgl` before the URL hash to force the fallback renderer.
+- For a static preview without the relay, serve `apps/web/dist` with `python -m http.server 7700 --bind 127.0.0.1 --directory apps/web/dist` (missing `/aurestia.json` disables folder access).
+- Press <kbd>Tab</kbd> to reveal the HTML player and search controls.
+- Script plugins await a browser runtime in `au-script`; HTTP plugins work through their server address.
+
+## Relay security model
+
+From `apps/relay/README.md`:
+
+- **Access:** No login or TLS. Browser request metadata blocks cross-site requests when present, but cannot authenticate a caller.
+- **Web files:** Serve only a trusted, read-only directory with no secrets or symlinks outside it. CSP allows the app, its inline startup hashes, WebAssembly, workers, blob URL for the AudioWorklet, HTTPS images, and configured music origins.
+- **Art proxy limits:** `GET` and `HEAD` only on standard ports for `www.zerochan.net`, `static.zerochan.net`, `s1.zerochan.net`, `s3.zerochan.net`, and extra exact hosts. `cdn.jsdelivr.net` is restricted to `/gh/arkpedia/`. `arknights.wiki.gg` is omitted. No credentials or browser headers go upstream. User agent is `Aurestia/<version>` (plus optional Zerochan username on HTTPS requests to its main site).
+- **Network limits:** Rejects private and special IP addresses (including IPv4-in-IPv6) on every hop and pins each checked DNS result. No system proxy, no HTTPS downgrade, max 5 same-host redirects, 1 request/host/second, 60 requests/peer IP/rolling minute, 4 concurrent image fetches, 15 s timeout, 32 MiB cap. Validates signatures and dimensions up to `8192 × 8192` for PNG (including APNG), JPEG, GIF, and WebP — no SVG, HTML, or metadata pages. Forwarded IP headers are ignored.
+- **Music proxy:** Only configured names can reach a backend (including private servers). `GET`, `HEAD`, `POST`, `PUT`, and `DELETE` preserve base paths/queries and stream bodies. Only authorization, media tokens, content, range, and validation headers pass through — no cookies, redirect following, or relay cache. Treat the entire configured service (including admin routes) as reachable.
+- **Privacy:** Credentials and queries are handled in memory with no session or file storage. Proxy logs record only host and status. Reverse proxies and music servers can see full URLs, headers, and bodies — disable or redact request logs there too.
+
+## Building & testing the web client
+
+Requires Rust `1.100`, `wasm32-unknown-unknown`, Trunk `0.22.3`, `wasm-bindgen` CLI `0.2.130`, Binaryen `134` (`wasm-opt`), and Node.js 22+:
+
+```sh
+. tools/enter.sh
+cd apps/web
+export CARGO_PROFILE_RELEASE_OPT_LEVEL=s CARGO_PROFILE_RELEASE_LTO=thin
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_STRIP=debuginfo
+trunk build --release && node size_budget.mjs
+cargo run -p aurestia-relay -- --listen 127.0.0.1:7700 --web-dir dist
+```
+
+`size_budget.mjs` checks that initial assets compressed with Brotli quality 11 stay under **12,000,000 bytes**. To include Japanese readings, set `AURESTIA_IPADIC` to a built Lindera 7.4.3 IPADIC directory and build with `--features japanese`. Browser end-to-end tests run via Playwright (`npx playwright test`) against the `aurestia-web --example fixture` server.

@@ -1,0 +1,22 @@
+{
+  "name": "aurestia-site",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "check": "astro check",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/starlight": "^0.43.3",
+    "@iconify-json/solar": "^1.2.18",
+    "astro": "^7.5.2",
+    "astro-icon": "^1.1.5",
+    "typescript": "^6.0.3"
+  }
+}

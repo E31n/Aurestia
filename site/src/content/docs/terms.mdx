@@ -1,0 +1,44 @@
+---
+title: Terms & Conditions
+description: License terms, warranty disclaimer, user responsibilities, third-party services, and attribution notices for Aurestia.
+editUrl: false
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Not formal legal advice">
+These terms summarize the legal conditions governing Aurestia and this website based on the repository's `GPL-3.0-only` license and `NOTICE.md`. They are not formal legal advice.
+</Aside>
+
+## Software license
+
+Aurestia is free and open-source software licensed under the **GNU General Public License, version 3 only (`GPL-3.0-only`)**. Your rights to use, copy, modify, and redistribute the program are governed directly by the full text of the [GPL-3.0-only license](https://github.com/E31n/Aurestia/blob/develop/LICENSE). See [License & Notices](/license/) for third-party component credits.
+
+## No warranty ("AS IS")
+
+Consistent with Sections 15 and 16 of the GNU General Public License v3:
+
+> Aurestia is provided **"AS IS"**, without warranty of any kind, either expressed or implied, including without limitation implied warranties of merchantability and fitness for a particular purpose. In no event unless required by applicable law will any copyright holder or contributor be liable for damages arising out of the use or inability to use the program.
+
+## Your responsibilities
+
+When using Aurestia, you are responsible for:
+
+- **Music &amp; media content:** Ensuring you have the right to access, store, stream, or play the audio files, lyrics, artwork, and character animations you load into Aurestia. Aurestia does not bundle copyrighted music, lyrics, or third-party character models.
+- **Music servers &amp; self-hosted relays:** Securing any Navidrome, OpenSubsonic, Jellyfin, HTTP server, or `aurestia-relay` instance you run. Because the relay has no built-in login or TLS, you are responsible for access control, HTTPS termination, and log redaction if you expose it beyond localhost.
+- **Optional plugins:** Reviewing the source, trust level, and permitted hostnames of any plugin you install — especially non-sandboxed external program plugins, which run with your user account's permissions.
+- **Backups &amp; early builds:** Backing up your profile and verifying downloads with `SHA256SUMS` before installing early preview releases.
+
+## Third-party services
+
+If you choose to connect optional third-party services — including LRCLIB, Apple's music catalogue (fallback title lookup), Cover Art Archive, iTunes, Deezer, MyMemory, LibreTranslate, ListenBrainz, Last.fm, Discord, Zerochan, or user-configured music servers and plugin sites — your use of those services is subject to their own terms of service and privacy policies. Aurestia is not affiliated with or endorsed by those services.
+
+## Trademarks &amp; artwork
+
+- **Arknights** characters, illustrations, animation models, and game assets belong to Hypergryph, Yostar, and their respective rights holders. Aurestia is an independent, unofficial music player; its GPL license grants no rights to reuse or redistribute those assets. Rights holders can request a correction or removal via [GitHub issues](https://github.com/E31n/Aurestia/issues).
+- **Solar Icon Set** by [480 Design](https://www.figma.com/community/file/1166831539721848736) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Inter** and skin display fonts listed in `assets/skins/SOURCES.md` are licensed under the **SIL Open Font License 1.1**.
+
+## Changes
+
+Because Aurestia is open source, updates to the program, documentation, and these notices are tracked publicly in the [GitHub repository](https://github.com/E31n/Aurestia).

@@ -116,6 +116,6 @@ cargo run --locked -p aurestia-desktop --features full
 
 ## Credits and license
 
-Aurestia is [GPL-3.0-only](LICENSE). Read the [third-party notices](NOTICE.md), [type and material credits](assets/skins/SOURCES.md) and [Solar icon credits](ui/au-ui-kit/icons/LICENSE.md). Linked artwork and user-imported character animations belong to their respective rights holders.
+Aurestia is [GPL-3.0-only](LICENSE). Read the [third-party notices](NOTICE.md), [thank-you & credits](THANKS.md), [type and material credits](assets/skins/SOURCES.md) and [Solar icon credits](ui/au-ui-kit/icons/LICENSE.md). Linked artwork and user-imported character animations belong to their respective rights holders.
 
 If you enjoy Aurestia, [support development on Ko-fi](https://ko-fi.com/thunderblaze).

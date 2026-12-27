@@ -1,0 +1,108 @@
+---
+interface Props {
+  type: 'left' | 'right' | 'centered' | 'fullwidth';
+}
+
+const { type } = Astro.props;
+---
+
+<section
+  class:list={[
+    'au-showcase-item',
+    { reverse: type === 'right' },
+    { centered: type === 'centered' },
+    { fullwidth: type === 'fullwidth' },
+  ]}
+>
+  <div class="au-sc-desc">
+    <h2 class="au-sc-title">
+      <slot name="title" />
+    </h2>
+    <div class="au-sc-body">
+      <slot name="description" />
+    </div>
+  </div>
+  {type !== 'centered' && type !== 'fullwidth' && (
+    <div class="au-sc-media">
+      <slot name="content" />
+    </div>
+  )}
+</section>
+
+<style>
+  .au-showcase-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2.25rem;
+  }
+
+  .au-sc-desc,
+  .au-sc-media {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .au-sc-title {
+    margin: 0 0 0.9rem;
+    font-size: clamp(1.75rem, 3vw, 2.35rem);
+    font-weight: 500;
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    color: var(--sl-color-white);
+  }
+
+  .au-sc-body {
+    font-size: clamp(0.98rem, 1.2vw, 1.06rem);
+    color: var(--sl-color-gray-2);
+    line-height: 1.72;
+  }
+
+  .au-sc-body :global(p) {
+    margin: 0 0 0.95rem;
+  }
+
+  .au-sc-body :global(a:not(.au-dl-card)) {
+    color: var(--sl-color-gray-1);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(159, 160, 255, 0.28);
+    padding-bottom: 1px;
+    transition: color 180ms ease, border-color 180ms ease;
+  }
+
+  .au-sc-body :global(a:not(.au-dl-card):hover) {
+    color: var(--au-p-200);
+    border-bottom-color: var(--au-p-300);
+  }
+
+  :root[data-theme='light'] .au-sc-body :global(a:not(.au-dl-card):hover) {
+    color: var(--sl-color-accent);
+  }
+
+  .centered {
+    text-align: center;
+  }
+
+  .centered .au-sc-desc {
+    max-width: 52rem;
+  }
+
+  @media (min-width: 54rem) {
+    .au-showcase-item:not(.centered):not(.fullwidth) {
+      flex-direction: row;
+      gap: 4.5rem;
+    }
+
+    .au-showcase-item.reverse:not(.centered):not(.fullwidth) {
+      flex-direction: row-reverse;
+    }
+
+    .au-showcase-item:not(.centered):not(.fullwidth) .au-sc-desc {
+      flex: 0.92 1 0;
+    }
+
+    .au-showcase-item:not(.centered):not(.fullwidth) .au-sc-media {
+      flex: 1.15 1 0;
+    }
+  }
+</style>

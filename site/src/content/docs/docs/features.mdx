@@ -1,0 +1,91 @@
+---
+title: Features Guide
+description: Complete guide to Aurestia's lobby, widgets, themes, characters, library, queues, lyrics, EQ, 18 visualizers, and privacy controls.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This guide follows the desktop interface in **v0.1.0**. Android has its own Jetpack Compose screens and Media3 playback. Browser storage, filesystem access, and audio controls depend on the browser. A feature in the shared Rust engine does not guarantee the same controls on all three clients.
+
+## Build a lobby
+
+Open **Lobby** and select the sliders in the control strip. The edit toolbar lets you add a tile, choose a theme, change the background, undo an edit, and finish. Editing a built-in layout creates a personal copy; return to the original theme if you want to start over.
+
+- **Layout:** Drag tiles into position and resize them. Arrange the clock, playback controls, queue, recent albums, favourites, playlists, and shortcuts around the space you want to leave open.
+- **Widgets:** Start from a tile in the picker or open the widget builder. Combine text, pictures, controls, rows, columns, plots, and playback information. Bind each block to a value or action and preview the result.
+- **13 built-in themes:** Start with **Signal** for a palette that follows the current album cover. The other presets are **Snowline**, **Velvet**, **Harvest**, **Shelf**, **Night watch**, **Samizdat**, **Radiograph**, **Afterimage**, **Witching Hour**, **Orrery**, **Remnant**, and **Under the Flaming Dome**. Presets include layout and typography, and every theme can override the bundled offline waterfall background.
+- **Characters:** Select the portrait to adjust size, position, orientation, or remove it. Accepts a local file or link. Desktop supports compatible **Spine 3.8** skeleton, atlas, and texture packs (here labelled **L2D**; Cubism model files are a different format). Backdrops and particles depend on the supplied layers.
+- **Optional packs:** If a matching catalog ships alongside the executable, the theme card offers an install button with the compressed size. Browsing never downloads animation libraries. Installed packs stay in the profile for offline reuse. Standard source and release archives exclude third-party character models.
+- **Comfort:** Use **Appearance** to change contrast, colour mode (system, light, dark, black), accent (`From the album`, `Neutral`, or custom hex such as `#9FA0FF`), or font. Open **Settings → Animations** to tune 16 individual animation categories or toggle them all off while preserving individual preferences.
+
+## Bring in music
+
+Open a file directly, add a music folder, or enter the address and credentials of a **Navidrome**, **OpenSubsonic**, or **Jellyfin** server under **Sources**. Test the connection before saving it. Use **Both** during setup if your library spans a local collection and a server.
+
+A source owns its files and remote IDs. Temporarily disable it to leave it out of the library without removing it. Server permissions determine whether Aurestia can write favourites and playlists. Adding music never transfers ownership or gives another server access to it.
+
+- **Songs** provides sortable columns for title, artist, album, duration, date added, plays, rating, and likes.
+- **Folders & album artists:** Browse by directory or group compilations together under album artist.
+- **Version picker:** When several recordings are grouped together, the version sheet lets you inspect each source before choosing which copy to play.
+- **Command palette:** Press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search or jump to a page. Use context menus for queue and playlist actions, checking which source owns a playlist before editing it.
+
+## Queues, playback, and discovery
+
+Open the queue beside **Now Playing**. Played tracks, the current song, explicit requests, and the remainder of an album or playlist appear in separate groups.
+
+- Use **Play next** for a request that should interrupt the album order.
+- Use **New queue** to start a second listening session without clearing the first; switch back to resume it. Clearing a queue offers undo.
+- **Smart shuffle** lets you space out artists and albums, reduce the weight of recent plays, and skip short or low-rated tracks.
+- **Technical readout** shows available codec, bitrate, sample rate, bit depth, output rate, buffering, and transcoding information (missing metadata stays unknown).
+- **Mixes & Statistics** summarize recent plays, additions, recommendations, and listening history. Enable background **library analysis** for tempo, key, and similarity features (note: an initial analysis consumes CPU on large libraries).
+- **Smart playlists** store live rules (for example: match a genre, require 4+ stars, sort by least played, limit to 30 tracks) with a live match preview before saving. Tempo and key rules omit tracks whose values are unknown.
+
+## Lyrics, bookmarks, and practice
+
+Aurestia checks lyrics in order:
+
+1. Embedded tags in the audio file
+2. A neighbouring LRC sidecar (for `Butterflies.mp3`, name it `Butterflies.lrc`)
+3. Your configured music server
+4. **LRCLIB** (when enabled — falls back to Apple's music catalogue for original titles if none are found)
+
+You can also search for another version or paste your own text. Click a timed line to seek. Word highlighting requires word timestamps; plain text stays readable without sync. Adjust timing offset in tenths of a second (`0.1 s`) or `1 s` steps, and use **Back to now** after manual scrolling.
+
+Show **readings**, **romanization**, and **translation** layers independently. Japanese readings require the optional IPADIC dictionary pack under **Settings → Lyrics** (works offline once installed). Translation uses a configured service (**MyMemory** or **LibreTranslate**) and sends lyric text to that service when used.
+
+For **Practice**, set **From here** and **Up to here** to loop a section. Adjust speed with <kbd>[</kbd> and <kbd>]</kbd> or pitch with <kbd>-</kbd> and <kbd>=</kbd>. Save a **trim range** to skip an intro or outro without modifying the audio file, and save **bookmarks** with timestamps and notes.
+
+## Sound and visuals
+
+Choose an audio output and tune the **ten-band equalizer**. Start flat, pick a preset, or search/import your own AutoEq parametric text (no third-party headphone manifest is bundled). Compare the adjusted curve against the original, lower EQ gain if a clipping warning appears, and save per-output curves.
+
+- **ReplayGain:** Track gain evens out mixed playlists; album gain preserves volume differences within an album (uses loudness tags when present).
+- **Playback DSP:** Balance, crossfade, fade on pause, speed, pitch, and silence skipping are independent controls. Leave crossfade off for gapless albums with continuous transitions.
+- **Ambient mixer:** Independent levels for **rain**, **brown noise**, **vinyl crackle**, **café**, **fire**, **wind**, **train**, and **waves**, plus **Turn all off**.
+
+Press <kbd>S</kbd> to preview all **18 visualizers**, <kbd>&larr;</kbd>/<kbd>&rarr;</kbd> to cycle styles, <kbd>F</kbd> for fullscreen (<kbd>Esc</kbd> to exit), <kbd>I</kbd> for song info, <kbd>L</kbd> for lyrics, and <kbd>O</kbd> for options. Each style remembers its own settings and can also be placed in a lobby tile.
+
+| Category | Styles (18 total) |
+| --- | --- |
+| Motion around the cover (adjustable rotation &amp; artwork space) | Ring, Burst, Spokes, Halo |
+| Levels across the frequency range | Bars, Mirror, LED, Floating dots, Dots |
+| Curves and overlapping traces | Wave, Strings, Line, Fill, Ridges |
+| Frequency history or text display | Spectrogram, ASCII bars, ASCII line, Text wave |
+
+## Downloads, privacy, and integrations
+
+Use **Downloads** for tracks you want offline. The **playback cache** is temporary and size-limited — use explicit downloads for trips. Check download folder, download quality, metered-network permission, and policies for keeping favourites and playlist songs. Wi-Fi and metered streaming quality are configured independently from download quality.
+
+<Aside type="tip" title="Offline only mode">
+Enable **Offline only** in **Settings → Network and privacy** to block every outside lookup and integration while keeping your configured music sources available. Disable remote sources as well if you want to work solely with local files.
+</Aside>
+
+- **Online lyrics &amp; covers** can disclose song metadata to lookup services — toggle each individually.
+- **Scrobbling** reports listening activity to **ListenBrainz** and/or **Last.fm** only when you connect them.
+- **Discord Rich Presence** (desktop, opt-in) uses the running Discord client to display title, artist, album, progress, and a public cover link when available. Local artwork is never uploaded to Discord.
+- **Plugins** extend sources in a sandbox (desktop only). Review each plugin's origin and permitted domains before enabling it. YouTube Music is not a bundled provider.
+- **Browser relay** serves the web app and proxies configured sources — review [Web, Relay & Self-Hosting](/docs/deploy/) before exposing it beyond localhost.
+
+## Scope of the first release
+
+The desktop build is the reference for this guide. The command-line controller, casting, remote handoff, and synchronized listening rooms are **not** advertised as working end-to-end in v0.1.0. Native media integration, device output selection, offline storage, and background playback vary by client. See [Release Notes v0.1.0](/docs/release-v0-1-0/).

@@ -1,0 +1,961 @@
+---
+// Celestial Record Astrolabe — upgraded with stronger multi-layer magnetic 3D parallax,
+// tapered orbiting comet glints, harmonic sine-wave ring, constellation threads,
+// and interactive groove tracking (moving over the record glides the stylus & ripples!).
+
+import logoImg from '../assets/brand/aurestia.svg';
+
+const cx = 250;
+const cy = 250;
+
+// 72 razor-fine degree/pulsar calibration ticks around the outer azimuth ring
+const ticks = Array.from({ length: 72 }, (_, i) => {
+  const a = (i / 72) * Math.PI * 2;
+  const major = i % 6 === 0;
+  const mid = i % 3 === 0;
+  const r1 = major ? 176 : mid ? 180 : 183;
+  const r2 = 188;
+  return {
+    x1: (cx + Math.cos(a) * r1).toFixed(2),
+    y1: (cy + Math.sin(a) * r1).toFixed(2),
+    x2: (cx + Math.cos(a) * r2).toFixed(2),
+    y2: (cy + Math.sin(a) * r2).toFixed(2),
+    major,
+    mid,
+  };
+});
+
+// Concentric etched acoustic groove radii
+const grooves = [150, 144, 138, 132, 126, 120, 114, 108, 102, 96, 90, 84, 78, 72, 66];
+
+// Etched harmonic sinusoidal orbit ring around r=167
+const harmonicPath = (() => {
+  const pts: string[] = [];
+  const count = 180;
+  for (let i = 0; i <= count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const r = 166.5 + Math.sin(a * 12) * 2.1 + Math.cos(a * 5) * 1.1;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    pts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`);
+  }
+  return pts.join(' ') + ' Z';
+})();
+
+// Outer live etched acoustic spectrum ring
+const spectrum = Array.from({ length: 56 }, (_, i) => {
+  const a = (i / 56) * Math.PI * 2 - Math.PI / 2;
+  const r1 = 156;
+  const amp = 2.4 + Math.abs(Math.sin(i * 0.68) * Math.cos(i * 0.25)) * 12.5;
+  return {
+    x1: (cx + Math.cos(a) * r1).toFixed(2),
+    y1: (cy + Math.sin(a) * r1).toFixed(2),
+    x2: (cx + Math.cos(a) * (r1 + amp)).toFixed(2),
+    y2: (cy + Math.sin(a) * (r1 + amp)).toFixed(2),
+    delay: `${((i * 0.07) % 2.1).toFixed(2)}s`,
+    dur: `${(1.2 + (i % 5) * 0.19).toFixed(2)}s`,
+  };
+});
+
+// Outer constellation starfield + delicate connecting threads
+const stars = [
+  { x: 58, y: 92, r: 1.5, d: '0.2s' },
+  { x: 118, y: 54, r: 1.1, d: '1.3s' },
+  { x: 162, y: 38, r: 1.3, d: '2.0s' },
+  { x: 344, y: 44, r: 1.2, d: '1.5s' },
+  { x: 432, y: 82, r: 1.9, d: '0.9s' },
+  { x: 460, y: 174, r: 1.2, d: '2.2s' },
+  { x: 454, y: 316, r: 1.4, d: '0.7s' },
+  { x: 392, y: 426, r: 1.6, d: '0.4s' },
+  { x: 114, y: 430, r: 1.2, d: '2.4s' },
+  { x: 48, y: 374, r: 1.7, d: '1.8s' },
+  { x: 34, y: 266, r: 1.1, d: '0.5s' },
+];
+const starLinks: [number, number][] = [
+  [0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [8, 9], [9, 10],
+];
+---
+
+<div class="au-astrolabe" data-au-astrolabe>
+  <div class="au-astro-tilt" data-au-tilt>
+    <!-- Soft deep-space periwinkle halo (deep parallax layer) -->
+    <div class="au-astro-halo" data-depth="0.35" aria-hidden="true"></div>
+
+    <svg
+      viewBox="0 0 500 500"
+      class="au-astro-svg"
+      role="img"
+      aria-label="Interactive celestial etched record astrolabe illustration for Aurestia"
+    >
+      <defs>
+        <!-- Pressed astral record surface -->
+        <radialGradient id="au-disc-surface" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#2e2a63" stop-opacity="0.96" />
+          <stop offset="28%" stop-color="#14112c" stop-opacity="0.95" />
+          <stop offset="56%" stop-color="#090714" stop-opacity="0.95" />
+          <stop offset="86%" stop-color="#1a1639" stop-opacity="0.96" />
+          <stop offset="100%" stop-color="#484699" stop-opacity="0.9" />
+        </radialGradient>
+
+        <!-- Iridescent periwinkle groove reflection -->
+        <linearGradient id="au-sheen-sweep" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#e8e9ff" stop-opacity="0.0" />
+          <stop offset="38%" stop-color="#c9caff" stop-opacity="0.03" />
+          <stop offset="48%" stop-color="#ffffff" stop-opacity="0.32" />
+          <stop offset="52%" stop-color="#9fa0ff" stop-opacity="0.18" />
+          <stop offset="62%" stop-color="#9fa0ff" stop-opacity="0.02" />
+          <stop offset="100%" stop-color="#9fa0ff" stop-opacity="0.0" />
+        </linearGradient>
+
+        <!-- Center metallic lavender medallion -->
+        <radialGradient id="au-label-grad" cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stop-color="#e9eaff" />
+          <stop offset="50%" stop-color="#9fa0ff" />
+          <stop offset="100%" stop-color="#4b49b0" />
+        </radialGradient>
+
+        <!-- Needle beam glow -->
+        <linearGradient id="au-needle-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#9fa0ff" stop-opacity="0.45" />
+          <stop offset="68%" stop-color="#e4e5ff" stop-opacity="0.94" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="1" />
+        </linearGradient>
+
+        <!-- Tapered comet glint on orbital ring -->
+        <linearGradient id="au-comet-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#9fa0ff" stop-opacity="0" />
+          <stop offset="70%" stop-color="#c7c8ff" stop-opacity="0.6" />
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="1" />
+        </linearGradient>
+
+        <!-- Glow filters -->
+        <filter id="au-star-glow" x="-90%" y="-90%" width="280%" height="280%">
+          <feGaussianBlur stdDeviation="5.5" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <filter id="au-ring-glow" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="3.5" result="b" />
+          <feMerge>
+            <feMergeNode in="b" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+
+      <!-- Layer 1: Faint cosmic crosshair axes + constellation threads -->
+      <g class="au-layer" data-depth="0.4">
+        <g class="au-axes" aria-hidden="true">
+          <line x1="250" y1="12" x2="250" y2="488" />
+          <line x1="12" y1="250" x2="488" y2="250" />
+          <line x1="86" y1="86" x2="414" y2="414" stroke-dasharray="2 9" opacity="0.45" />
+          <line x1="414" y1="86" x2="86" y2="414" stroke-dasharray="2 9" opacity="0.45" />
+        </g>
+
+        <g class="au-constellation" aria-hidden="true">
+          {starLinks.map(([a, b]) => (
+            <line
+              x1={stars[a].x}
+              y1={stars[a].y}
+              x2={stars[b].x}
+              y2={stars[b].y}
+              class="au-const-line"
+            />
+          ))}
+          {stars.map((s) => (
+            <circle
+              class="au-star-dot"
+              cx={s.x}
+              cy={s.y}
+              r={s.r}
+              style={`animation-delay: ${s.d};`}
+            />
+          ))}
+        </g>
+      </g>
+
+      <!-- Layer 2: Tilted astronomical gyroscope rings + gliding comet tails -->
+      <g class="au-layer" data-depth="0.72">
+        <g class="au-gyro au-gyro-1">
+          <ellipse
+            cx={cx}
+            cy={cy}
+            rx="228"
+            ry="86"
+            transform="rotate(-24 250 250)"
+            fill="none"
+            class="au-orbit-stroke"
+          />
+          <ellipse
+            cx={cx}
+            cy={cy}
+            rx="228"
+            ry="86"
+            transform="rotate(-24 250 250)"
+            fill="none"
+            stroke="url(#au-comet-grad)"
+            class="au-orbit-comet"
+          />
+          <circle cx="456" cy="158" r="3.8" class="au-sat-dot" filter="url(#au-star-glow)" />
+        </g>
+
+        <g class="au-gyro au-gyro-2">
+          <ellipse
+            cx={cx}
+            cy={cy}
+            rx="214"
+            ry="68"
+            transform="rotate(38 250 250)"
+            fill="none"
+            class="au-orbit-stroke-soft"
+          />
+          <ellipse
+            cx={cx}
+            cy={cy}
+            rx="214"
+            ry="68"
+            transform="rotate(38 250 250)"
+            fill="none"
+            class="au-orbit-comet-soft"
+          />
+          <circle cx="86" cy="124" r="3" class="au-sat-dot-soft" filter="url(#au-star-glow)" />
+          <circle cx="414" cy="376" r="2.3" class="au-sat-dot-soft" />
+        </g>
+
+        <!-- Azimuth calibration dial + harmonic sine-wave ring -->
+        <g class="au-azimuth">
+          <circle cx={cx} cy={cy} r="192" fill="none" class="au-azi-rim" />
+          <circle cx={cx} cy={cy} r="175" fill="none" class="au-azi-inner" />
+          {ticks.map((t) => (
+            <line
+              x1={t.x1}
+              y1={t.y1}
+              x2={t.x2}
+              y2={t.y2}
+              class={t.major ? 'au-tick-major' : t.mid ? 'au-tick-mid' : 'au-tick-minor'}
+            />
+          ))}
+        </g>
+
+        <path d={harmonicPath} fill="none" class="au-harmonic-ring" />
+      </g>
+
+      <!-- Layer 3: Outer acoustic spectrum + spinning etched astral record -->
+      <g class="au-layer" data-depth="1.0">
+        <g class="au-spec-ring">
+          {spectrum.map((b) => (
+            <line
+              class="au-spec-bar"
+              x1={b.x1}
+              y1={b.y1}
+              x2={b.x2}
+              y2={b.y2}
+              style={`animation-delay: ${b.delay}; animation-duration: ${b.dur};`}
+            />
+          ))}
+        </g>
+
+        <g class="au-record" data-au-record>
+          <circle cx={cx} cy={cy} r="154" fill="url(#au-disc-surface)" class="au-disc-rim" />
+
+          <!-- Subtle celestial latitude/longitude wire arcs engraved beneath the grooves -->
+          <g class="au-sphere-wire" opacity="0.22">
+            <ellipse cx={cx} cy={cy} rx="116" ry="44" fill="none" />
+            <ellipse cx={cx} cy={cy} rx="116" ry="44" transform="rotate(60 250 250)" fill="none" />
+            <ellipse cx={cx} cy={cy} rx="116" ry="44" transform="rotate(-60 250 250)" fill="none" />
+          </g>
+
+          <!-- Etched concentric grooves -->
+          {grooves.map((r, i) => (
+            <circle
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill="none"
+              class={i % 4 === 0 ? 'au-groove-bright' : 'au-groove'}
+            />
+          ))}
+
+          <!-- Pulsed binary/harmonic engraved arcs -->
+          <path
+            d="M 250 112 A 138 138 0 0 1 364 172"
+            fill="none"
+            class="au-etched-arc"
+            stroke-dasharray="14 6 3 6 22 9"
+          />
+          <path
+            d="M 250 388 A 138 138 0 0 1 136 328"
+            fill="none"
+            class="au-etched-arc"
+            stroke-dasharray="8 5 18 7 4 5"
+          />
+          <path
+            d="M 142 214 A 114 114 0 0 1 214 142"
+            fill="none"
+            class="au-etched-arc-soft"
+            stroke-dasharray="28 8 4 8"
+          />
+
+          <!-- Specular iridescent light sweep -->
+          <circle cx={cx} cy={cy} r="153" fill="url(#au-sheen-sweep)" />
+          <path
+            d="M 118 164 A 154 154 0 0 1 250 96"
+            fill="none"
+            stroke="#ececff"
+            stroke-width="1.35"
+            opacity="0.58"
+            stroke-linecap="round"
+          />
+
+          <!-- Center metallic lavender medallion -->
+          <circle cx={cx} cy={cy} r="49" fill="url(#au-label-grad)" filter="url(#au-ring-glow)" />
+          <circle cx={cx} cy={cy} r="42" fill="none" stroke="rgba(16, 13, 36, 0.34)" stroke-width="1" />
+          <circle cx={cx} cy={cy} r="36" fill="none" stroke="rgba(255, 255, 255, 0.5)" stroke-width="0.75" stroke-dasharray="3 4" />
+
+          <!-- Aurestia star emblem & spindle -->
+          <image
+            href={logoImg.src}
+            x="224"
+            y="224"
+            width="52"
+            height="52"
+            class="au-spindle-logo"
+          />
+          <circle cx={cx} cy={cy} r="4.2" fill="#0d0a1e" stroke="#f0f0ff" stroke-width="1.2" />
+        </g>
+      </g>
+
+      <!-- Layer 4: Foreground telemetry tonearm & acoustic contact ripples -->
+      <g class="au-layer" data-depth="1.5">
+        <g class="au-tonearm" data-au-arm>
+          <circle cx="424" cy="82" r="15" class="au-pivot-outer" />
+          <circle cx="424" cy="82" r="7.5" class="au-pivot-inner" />
+          <circle cx="424" cy="82" r="2.8" fill="#f6f6ff" />
+
+          <path
+            d="M 424 82 L 392 178 L 352 214"
+            fill="none"
+            stroke="url(#au-needle-grad)"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            filter="url(#au-ring-glow)"
+          />
+          <circle cx="352" cy="214" r="3.8" fill="#ffffff" filter="url(#au-star-glow)" />
+
+          <!-- Three expanding acoustic ripple rings -->
+          <circle cx="352" cy="214" r="6" class="au-ripple au-ripple-1" />
+          <circle cx="352" cy="214" r="6" class="au-ripple au-ripple-2" />
+          <circle cx="352" cy="214" r="6" class="au-ripple au-ripple-3" />
+        </g>
+      </g>
+    </svg>
+
+    <!-- Layer 5: Minimal floating monospace telemetry labels -->
+    <div class="au-tag au-tag-tl" data-depth="1.7" aria-hidden="true">
+      <span class="au-tag-dot"></span>
+      <span>SIDE A &middot; SIGNAL</span>
+    </div>
+
+    <div class="au-tag au-tag-br" data-depth="1.7">
+      <span class="au-tag-time" data-au-timecode>01:12 / 03:24</span>
+      <button
+        type="button"
+        class="au-tag-play"
+        data-au-toggle
+        aria-label="Pause or resume celestial record animation"
+        aria-pressed="false"
+      >
+        <svg class="ic-pause" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+        </svg>
+        <svg class="ic-play" width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 4v16l13-8z" />
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+  .au-astrolabe {
+    position: relative;
+    width: 100%;
+    max-width: 510px;
+    aspect-ratio: 1;
+    margin: 0 auto;
+    perspective: 900px;
+    user-select: none;
+  }
+
+  .au-astro-tilt {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .au-layer {
+    will-change: transform;
+    transform-origin: 250px 250px;
+  }
+
+  .au-astro-halo {
+    position: absolute;
+    inset: 10%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 50% 50%,
+      rgba(159, 160, 255, 0.36) 0%,
+      rgba(110, 111, 214, 0.16) 44%,
+      transparent 72%
+    );
+    filter: blur(28px);
+    animation: auHaloBreath 6.2s ease-in-out infinite;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .au-astro-svg {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  /* Crosshair axes & constellation threads */
+  .au-axes line {
+    stroke: rgba(159, 160, 255, 0.12);
+    stroke-width: 0.9;
+  }
+
+  .au-const-line {
+    stroke: rgba(197, 198, 255, 0.14);
+    stroke-width: 0.7;
+  }
+
+  .au-star-dot {
+    fill: #e2e3ff;
+    opacity: 0.52;
+    animation: auTwinkle 3.4s ease-in-out infinite alternate;
+  }
+
+  /* Tilted gyroscopic orbital rings */
+  .au-gyro {
+    transform-origin: 250px 250px;
+  }
+
+  .au-gyro-1 {
+    animation: auGyroSwayA 13s ease-in-out infinite alternate;
+  }
+
+  .au-gyro-2 {
+    animation: auGyroSwayB 17s ease-in-out infinite alternate;
+  }
+
+  .au-orbit-stroke {
+    stroke: rgba(197, 198, 255, 0.34);
+    stroke-width: 1;
+  }
+
+  .au-orbit-comet {
+    stroke-width: 2.2;
+    stroke-dasharray: 86 920;
+    stroke-linecap: round;
+    animation: auCometGlide 7.5s linear infinite;
+  }
+
+  .au-orbit-stroke-soft {
+    stroke: rgba(159, 160, 255, 0.2);
+    stroke-width: 0.9;
+    stroke-dasharray: 4 7;
+  }
+
+  .au-orbit-comet-soft {
+    stroke: rgba(215, 216, 255, 0.5);
+    stroke-width: 1.7;
+    stroke-dasharray: 52 860;
+    stroke-linecap: round;
+    animation: auCometGlide 11s linear reverse infinite;
+  }
+
+  .au-sat-dot {
+    fill: #f6f6ff;
+  }
+
+  .au-sat-dot-soft {
+    fill: #b8b9ff;
+    opacity: 0.85;
+  }
+
+  /* Azimuth dial & harmonic sine ring */
+  .au-azimuth {
+    transform-origin: 250px 250px;
+    animation: auAzimuthSpin 110s linear infinite;
+  }
+
+  .au-azi-rim {
+    stroke: rgba(197, 198, 255, 0.24);
+    stroke-width: 0.9;
+  }
+
+  .au-azi-inner {
+    stroke: rgba(159, 160, 255, 0.14);
+    stroke-width: 0.8;
+  }
+
+  .au-tick-major {
+    stroke: rgba(226, 227, 255, 0.65);
+    stroke-width: 1.25;
+  }
+
+  .au-tick-mid {
+    stroke: rgba(159, 160, 255, 0.36);
+    stroke-width: 0.9;
+  }
+
+  .au-tick-minor {
+    stroke: rgba(159, 160, 255, 0.18);
+    stroke-width: 0.7;
+  }
+
+  .au-harmonic-ring {
+    stroke: rgba(197, 198, 255, 0.26);
+    stroke-width: 0.95;
+    transform-origin: 250px 250px;
+    animation: auHarmonicSpin 48s linear infinite;
+  }
+
+  /* Radial acoustic spectrum */
+  .au-spec-bar {
+    stroke: #b9baff;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: 0.42;
+    transform-origin: 250px 250px;
+    animation: auSpecPulse 1.5s ease-in-out infinite alternate;
+  }
+
+  /* Spinning record */
+  .au-record {
+    transform-origin: 250px 250px;
+    animation: auRecordSpin 20s linear infinite;
+  }
+
+  .au-disc-rim {
+    stroke: rgba(210, 211, 255, 0.42);
+    stroke-width: 1.35;
+  }
+
+  .au-sphere-wire ellipse {
+    stroke: #c5c6ff;
+    stroke-width: 0.65;
+    stroke-dasharray: 3 5;
+  }
+
+  .au-groove {
+    stroke: rgba(197, 198, 255, 0.085);
+    stroke-width: 0.7;
+  }
+
+  .au-groove-bright {
+    stroke: rgba(197, 198, 255, 0.2);
+    stroke-width: 0.85;
+  }
+
+  .au-etched-arc {
+    stroke: rgba(226, 227, 255, 0.6);
+    stroke-width: 1.2;
+    stroke-linecap: round;
+  }
+
+  .au-etched-arc-soft {
+    stroke: rgba(159, 160, 255, 0.38);
+    stroke-width: 1;
+    stroke-linecap: round;
+  }
+
+  .au-spindle-logo {
+    filter: brightness(0.14) opacity(0.88);
+  }
+
+  /* Tonearm & contact ripples */
+  .au-pivot-outer {
+    fill: rgba(16, 13, 36, 0.88);
+    stroke: rgba(197, 198, 255, 0.56);
+    stroke-width: 1.2;
+  }
+
+  .au-pivot-inner {
+    fill: rgba(159, 160, 255, 0.26);
+    stroke: rgba(226, 227, 255, 0.68);
+    stroke-width: 0.9;
+  }
+
+  .au-tonearm {
+    transform-origin: 424px 82px;
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .au-astrolabe.paused .au-tonearm {
+    transform: rotate(-16deg) !important;
+    transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .au-ripple {
+    fill: none;
+    stroke: #e2e3ff;
+    stroke-width: 1.25;
+    transform-origin: 352px 214px;
+    animation: auRipple 2.7s ease-out infinite;
+  }
+
+  .au-ripple-2 {
+    animation-delay: 0.9s;
+  }
+
+  .au-ripple-3 {
+    animation-delay: 1.8s;
+  }
+
+  /* Minimal floating telemetry tags */
+  .au-tag {
+    position: absolute;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: rgba(220, 221, 255, 0.78);
+    pointer-events: auto;
+    will-change: transform;
+  }
+
+  .au-tag-tl {
+    top: 7%;
+    left: 2%;
+  }
+
+  .au-tag-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #b9baff;
+    box-shadow: 0 0 10px rgba(159, 160, 255, 0.95);
+    animation: auDotBlink 2.2s ease-in-out infinite;
+  }
+
+  .au-tag-br {
+    bottom: 6%;
+    right: 2%;
+    gap: 0.6rem;
+  }
+
+  .au-tag-time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .au-tag-play {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid rgba(197, 198, 255, 0.42);
+    background: rgba(16, 13, 36, 0.66);
+    color: #f0f0ff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    margin: 0 !important;
+    transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+  }
+
+  .au-tag-play:hover {
+    border-color: #e4e5ff;
+    background: rgba(159, 160, 255, 0.28);
+    transform: scale(1.1);
+  }
+
+  .au-tag-play .ic-play {
+    display: none;
+  }
+
+  .au-astrolabe.paused .au-tag-play .ic-pause {
+    display: none;
+  }
+
+  .au-astrolabe.paused .au-tag-play .ic-play {
+    display: block;
+    margin-left: 1px;
+  }
+
+  .au-astrolabe.paused .au-record,
+  .au-astrolabe.paused .au-azimuth,
+  .au-astrolabe.paused .au-harmonic-ring,
+  .au-astrolabe.paused .au-gyro,
+  .au-astrolabe.paused .au-spec-bar,
+  .au-astrolabe.paused .au-orbit-comet,
+  .au-astrolabe.paused .au-orbit-comet-soft,
+  .au-astrolabe.paused .au-ripple,
+  .au-astrolabe.paused .au-tag-dot {
+    animation-play-state: paused;
+  }
+
+  /* Light mode styling */
+  :root[data-theme='light'] .au-axes line {
+    stroke: rgba(82, 83, 196, 0.16);
+  }
+
+  :root[data-theme='light'] .au-const-line {
+    stroke: rgba(82, 83, 196, 0.2);
+  }
+
+  :root[data-theme='light'] .au-star-dot,
+  :root[data-theme='light'] .au-sat-dot,
+  :root[data-theme='light'] .au-sat-dot-soft {
+    fill: #5253c4;
+  }
+
+  :root[data-theme='light'] .au-orbit-stroke {
+    stroke: rgba(82, 83, 196, 0.42);
+  }
+
+  :root[data-theme='light'] .au-orbit-stroke-soft {
+    stroke: rgba(82, 83, 196, 0.26);
+  }
+
+  :root[data-theme='light'] .au-orbit-comet-soft {
+    stroke: rgba(82, 83, 196, 0.56);
+  }
+
+  :root[data-theme='light'] .au-azi-rim {
+    stroke: rgba(82, 83, 196, 0.34);
+  }
+
+  :root[data-theme='light'] .au-azi-inner {
+    stroke: rgba(82, 83, 196, 0.18);
+  }
+
+  :root[data-theme='light'] .au-harmonic-ring {
+    stroke: rgba(82, 83, 196, 0.34);
+  }
+
+  :root[data-theme='light'] .au-tick-major {
+    stroke: rgba(58, 59, 158, 0.72);
+  }
+
+  :root[data-theme='light'] .au-tick-mid {
+    stroke: rgba(82, 83, 196, 0.42);
+  }
+
+  :root[data-theme='light'] .au-tick-minor {
+    stroke: rgba(82, 83, 196, 0.22);
+  }
+
+  :root[data-theme='light'] .au-spec-bar {
+    stroke: #5b5cd1;
+    opacity: 0.58;
+  }
+
+  :root[data-theme='light'] .au-pivot-outer {
+    fill: rgba(255, 255, 255, 0.92);
+    stroke: rgba(82, 83, 196, 0.56);
+  }
+
+  :root[data-theme='light'] .au-ripple {
+    stroke: #5c5dd8;
+  }
+
+  :root[data-theme='light'] .au-tag {
+    color: #3f3b68;
+  }
+
+  :root[data-theme='light'] .au-tag-dot {
+    background: #5253c4;
+    box-shadow: none;
+  }
+
+  :root[data-theme='light'] .au-tag-play {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(82, 83, 196, 0.4);
+    color: #3a3875;
+  }
+
+  @keyframes auRecordSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes auAzimuthSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(-360deg); }
+  }
+
+  @keyframes auHarmonicSpin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @keyframes auGyroSwayA {
+    0% { transform: rotate(-3.5deg); }
+    100% { transform: rotate(4.5deg); }
+  }
+
+  @keyframes auGyroSwayB {
+    0% { transform: rotate(4.5deg); }
+    100% { transform: rotate(-4deg); }
+  }
+
+  @keyframes auCometGlide {
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: -1006; }
+  }
+
+  @keyframes auSpecPulse {
+    0% { opacity: 0.24; transform: scale(0.97); }
+    100% { opacity: 0.9; transform: scale(1.035); }
+  }
+
+  @keyframes auRipple {
+    0% { transform: scale(0.6); opacity: 0.88; }
+    100% { transform: scale(5.4); opacity: 0; }
+  }
+
+  @keyframes auTwinkle {
+    0% { opacity: 0.2; }
+    100% { opacity: 0.95; }
+  }
+
+  @keyframes auHaloBreath {
+    0%, 100% { transform: scale(0.95); opacity: 0.78; }
+    50% { transform: scale(1.06); opacity: 1; }
+  }
+
+  @keyframes auDotBlink {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .au-record,
+    .au-azimuth,
+    .au-harmonic-ring,
+    .au-gyro,
+    .au-spec-bar,
+    .au-orbit-comet,
+    .au-orbit-comet-soft,
+    .au-ripple,
+    .au-star-dot,
+    .au-astro-halo,
+    .au-tag-dot {
+      animation: none !important;
+    }
+  }
+</style>
+
+<script>
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll<HTMLElement>('[data-au-astrolabe]').forEach((root) => {
+    const tilt = root.querySelector<HTMLElement>('[data-au-tilt]');
+    const arm = root.querySelector<SVGGElement>('[data-au-arm]');
+    const depthLayers = Array.from(root.querySelectorAll<HTMLElement | SVGElement>('[data-depth]'));
+    const toggle = root.querySelector<HTMLButtonElement>('[data-au-toggle]');
+    const timeEl = root.querySelector<HTMLElement>('[data-au-timecode]');
+    const heroScope = root.closest<HTMLElement>('.au-hero') ?? root;
+
+    let paused = false;
+    let sec = 72;
+    const total = 204;
+    const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+    toggle?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      paused = !paused;
+      root.classList.toggle('paused', paused);
+      toggle.setAttribute('aria-pressed', String(paused));
+    });
+
+    if (!reduced) {
+      window.setInterval(() => {
+        if (paused || !timeEl) return;
+        sec = (sec + 1) % (total + 1);
+        timeEl.textContent = `${fmt(sec)} / ${fmt(total)}`;
+      }, 1000);
+
+      // Spring-damped magnetic 3D parallax tracked across the whole hero section
+      let tx = 0;
+      let ty = 0;
+      let cx = 0;
+      let cy = 0;
+      let hoveringDisc = false;
+      let armAngle = 0;
+
+      heroScope.addEventListener('pointermove', (e) => {
+        const r = root.getBoundingClientRect();
+        const rawX = (e.clientX - (r.left + r.width / 2)) / (r.width * 0.9);
+        const rawY = (e.clientY - (r.top + r.height / 2)) / (r.height * 0.9);
+        tx = Math.max(-1.15, Math.min(1.15, rawX));
+        ty = Math.max(-1.15, Math.min(1.15, rawY));
+
+        if (!paused && hoveringDisc && arm) {
+          // Subtle interactive tonearm glide across grooves when hovering the disc
+          const dist = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
+          const norm = Math.max(0, Math.min(1, (dist - r.width * 0.12) / (r.width * 0.24)));
+          armAngle = -4 + (1 - norm) * 14;
+          arm.style.transform = `rotate(${armAngle.toFixed(2)}deg)`;
+        }
+      });
+
+      root.addEventListener('pointerenter', () => {
+        hoveringDisc = true;
+      });
+      root.addEventListener('pointerleave', () => {
+        hoveringDisc = false;
+        if (arm && !paused) arm.style.transform = '';
+      });
+      heroScope.addEventListener('pointerleave', () => {
+        tx = 0;
+        ty = 0;
+      });
+
+      let raf = 0;
+      const animate = () => {
+        cx += (tx - cx) * 0.1;
+        cy += (ty - cy) * 0.1;
+
+        if (tilt) {
+          const rotY = cx * 19;
+          const rotX = -cy * 16;
+          const pullX = cx * 22;
+          const pullY = cy * 18;
+          tilt.style.transform = `translate3d(${pullX.toFixed(2)}px, ${pullY.toFixed(2)}px, 0) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+        }
+
+        for (const layer of depthLayers) {
+          const d = Number(layer.getAttribute('data-depth') ?? '1');
+          const ox = cx * 14 * d;
+          const oy = cy * 12 * d;
+          layer.style.transform = `translate3d(${ox.toFixed(2)}px, ${oy.toFixed(2)}px, 0)`;
+        }
+
+        raf = window.requestAnimationFrame(animate);
+      };
+      raf = window.requestAnimationFrame(animate);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          window.cancelAnimationFrame(raf);
+        } else {
+          raf = window.requestAnimationFrame(animate);
+        }
+      });
+    }
+  });
+</script>

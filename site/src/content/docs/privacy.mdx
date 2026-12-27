@@ -1,0 +1,61 @@
+---
+title: Privacy Policy
+description: Accurate privacy overview for Aurestia and this documentation website — no telemetry, no analytics, no accounts, and full control over optional network services.
+editUrl: false
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Not formal legal advice">
+This page documents Aurestia's actual network behavior and privacy controls based on the repository source and settings (`ui/au-ui-shell/i18n/en/settings.ftl`, `docs/FEATURES.md`, and `apps/relay/README.md`). It is provided for transparency and is not formal legal advice.
+</Aside>
+
+## The short version
+
+- **No telemetry or analytics.** Aurestia does not collect usage telemetry, crash analytics, or advertising identifiers.
+- **No Aurestia accounts or cloud servers.** You do not create an Aurestia account, and Aurestia's authors do not operate a backend storing your library, listening history, or credentials.
+- **No ads.** Aurestia contains no advertising SDKs or trackers.
+- **Local data stays on your device.** Your library database, playlists, bookmarks, settings, downloaded tracks, playback cache, and local artwork stay inside your device profile (or private browser storage on the web client).
+
+## Master control: Offline only
+
+In **Settings → Network and privacy**, enabling **Offline only** blocks **every** outside lookup and integration listed below while leaving your own configured music sources available. If you want Aurestia to stay strictly local with zero network traffic, disable remote music sources too.
+
+## Optional, user-controlled network features
+
+Every external connection in Aurestia is optional or tied to something you explicitly configure. The exact behaviors documented in `settings.ftl` and `docs/FEATURES.md` are:
+
+| Setting / Feature | What is sent | Destination |
+| --- | --- | --- |
+| **Your own sources** | Library queries, streams, and credentials for the servers you configure. | Only the Navidrome, OpenSubsonic, Jellyfin, or HTTP server addresses you add. |
+| **Online lyrics (LRCLIB)** | Song title and artist (and, if no lyrics are found, a lookup for the original title). | LRCLIB; Apple's music catalogue as fallback for the original title. |
+| **Online covers** | Artist, album, song title, and year when a cover is missing. | Cover Art Archive, iTunes, and Deezer. |
+| **Lyrics translation** | Lyric text when you translate a song (or enable *Always translate*). | Your chosen service: **MyMemory** or a **LibreTranslate** server address you configure. |
+| **ListenBrainz scrobbling** | Songs you play and when you played them (opt-in with your token). | ListenBrainz. |
+| **Last.fm scrobbling** | Songs you play and when you played them (opt-in via browser sign-in). | Last.fm. |
+| **Discord status (desktop)** | Song title, artist, album, progress bar, and a public cover link when available. **Local artwork is never uploaded to Discord.** | Your locally running Discord desktop client. |
+| **Zerochan username (optional)** | If you open Zerochan links in the lobby and enter a username, Aurestia identifies those requests with it. Leave blank for anonymous requests. | Zerochan (`zerochan.net` / its static hosts). |
+| **Widgets with network access** | Only the requests defined by widgets you choose to use. | Specific hostnames shown in **Settings → Network and privacy**. |
+| **Dictionaries and fonts** | Project assets downloaded on first demand (no personal data is sent). | Project/configured pack host or local catalog file. |
+| **Optional plugins (desktop)** | Songs you search and play through an enabled plugin. Sandboxed plugins can reach **only** the domains displayed next to them in **Settings → Plugins** — never your files or other programs. (Non-sandboxed external program plugins run with your user permissions; install only ones you trust.) | Only the domains listed on each plugin card. |
+
+## Self-hosted relay privacy
+
+If you run the optional **Aurestia relay** (`aurestia-relay`) for the browser client:
+
+- Credentials and queries are handled **in memory only**. The relay stores no sessions or files and does not cache proxied music responses.
+- Relay proxy logs record only host and status. However, **reverse proxies and music servers can see full URLs, headers, and bodies** — disable request logging or redact secrets there when self-hosting.
+- No cookies or browser headers are forwarded upstream to art hosts.
+- See [Web, Relay & Self-Hosting](/docs/deploy/) for the full security model.
+
+## This documentation website
+
+This static website (built with Astro and Starlight):
+
+- Uses **no cookies**, **no analytics**, **no tracking scripts**, and **no external CDN font requests**.
+- Uses your browser's `localStorage` **solely** to remember your light/dark theme preference (`starlight-theme`) if you toggle it.
+- Links out to external sites such as GitHub and Ko-fi only when you click them; those sites are governed by their own privacy policies.
+
+## Questions or issues
+
+If you notice a privacy bug or unexpected network request, please open an issue on [GitHub](https://github.com/E31n/Aurestia/issues). Remove personal paths, server addresses, tokens, and private artwork from logs and screenshots before posting.

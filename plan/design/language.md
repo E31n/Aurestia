@@ -4,7 +4,7 @@ Two moods share one set of tokens: the **lobby** is a stage, the **app** is a to
 
 | | Lobby | App (library, page of the current song, settings, search) |
 |---|---|---|
-| Feels like | A game's home screen: bold, dense, alive | T3 Code: quiet, dense, quick |
+| Feels like | A game's home screen: bold, dense, alive | Quiet, dense, quick |
 | Type | Condensed display from the skin | One neutral UI face |
 | Colour | Skin plus album accent | Neutral surfaces with one accent, or Material You from the cover (ADR-63); frosted sheets over the blurred cover |
 | Motion | Something always moves a little | Under 180 ms, or none |
@@ -24,7 +24,6 @@ The owner's measure is the Arknights home screen: "see how full of life it is. I
 ## References
 
 - **Arknights home screen:** the model for *how much* people can change: scene, character, whole themes. We also like its composition: a character, one big tile, one coloured row, small status chips. We do not copy its tilted look (ADR-21). Its logos, names, icons, fonts and artwork are not ours and never enter this repository.
-- **T3 Code (MIT):** semantic tokens, compact geometry, palette-first navigation, themes from a small palette with the rest derived, custom themes that can always be undone, indicators that do not repaint every frame.
 - **sympHH (GPL-3.0):** focus layout, furigana above and translation below, a ring visualiser around the cover, bar smoothing with a longer bass window.
 
 ## Icons

@@ -1,0 +1,71 @@
+---
+title: Releasing & Contributing
+description: Manual GitHub Actions release pipeline, build products, local packaging, signing, and publishing workflow.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+<Aside type="note" title="Manual releases only">
+GitHub Actions release builds are started by hand only — pushing a tag does not launch a workflow. The workflow uses read-only access and stores build products as Actions artifacts for 14 days. Signing and publication run on the maintainer's computer; no Android private key belongs in Actions.
+</Aside>
+
+## Prepare a version
+
+1. Update the workspace version, lockfile, Android version name, and increasing version code. Add release notes under `docs/releases/vX.Y.Z.md`. Keep `tools/release.py` and the Android version in agreement.
+2. Run `python -m unittest tools.tests.test_release` and repository checks for the release commit. Review and promote the approved commit to `critical`. Use a clean checkout at that exact commit.
+3. Create a lightweight tag and dispatch from `critical`:
+
+```powershell
+git tag v0.1.0
+git push origin refs/tags/v0.1.0
+gh workflow run release.yml --ref critical -f tag=v0.1.0 -f target=all
+gh run list --workflow release.yml --limit 1
+```
+
+## Build products
+
+| Job | Output |
+| --- | --- |
+| `windows-x86_64-setup` | Per-user installer with a Start menu shortcut |
+| `windows-x86_64-portable` | Desktop ZIP with a `portable.txt` marker for a local profile |
+| `windows-x86_64-relay` | Standalone relay ZIP for the web client |
+| `linux-x86_64` | Desktop and relay tarball, plus Arch recipe in `aur.tar.gz` |
+| `macos-arm64` &amp; `macos-x86_64` | Ad hoc signed app bundle and relay for each architecture |
+| `web` | Trunk output with offline cache and compressed assets |
+| `android` | Unsigned APK containing `arm64-v8a` and `x86_64` libraries |
+
+## Local packaging commands
+
+For Windows Setup, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later and put `ISCC.exe` on `PATH`. Both ZIP targets work without it. Use the pinned Rust toolchain to build and package all three downloads.
+
+```powershell
+& ./tools/enter.ps1
+cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --features aurestia-desktop/full
+python tools/release.py pack windows-x86_64-setup --out ../release
+python tools/release.py pack windows-x86_64-portable --out ../release
+python tools/release.py pack windows-x86_64-relay --out ../release
+```
+
+On Unix, source `tools/enter.sh` and select the matching platform name. For web builds, use Trunk `0.22.3` and Node as described in [Web, Relay & Self-Hosting](/docs/deploy/) and run `node size_budget.mjs` before `tools/release.py pack web`. For Android, use JDK 21 and the SDK/NDK/cargo-ndk versions in `android/gradle/libs.versions.toml`, run `./gradlew :app:assembleRelease` from `android/`, then run `tools/release.py pack android --out ../release`.
+
+## Collect, sign, and publish
+
+Use a new output directory outside the checkout and download artifacts only from a reviewed, successful run:
+
+```powershell
+gh run download 123456 --dir ../artifacts
+New-Item -ItemType Directory -Path ../release
+Get-ChildItem ../artifacts -Recurse -File -Filter 'aurestia-0.1.0-*' | Copy-Item -Destination ../release
+& ./tools/enter.ps1
+& ./packaging/sign-android.ps1 -Directory ../release
+python tools/release.py publish windows-x86_64-setup windows-x86_64-portable windows-x86_64-relay linux-x86_64 macos-arm64 macos-x86_64 web android --out ../release --commit (git rev-parse HEAD)
+```
+
+Never replace a release tag to retry a build. The Windows Android signing helper reads a PKCS#12 file and a DPAPI-protected password from `%LOCALAPPDATA%\AurestiaPublishing` — back up the key and a recoverable password separately in secure storage, because losing either can prevent app updates. Check the resulting fingerprint against [Installation & Downloads](/docs/install/#android).
+
+## Contributing tips
+
+- Report bugs at [github.com/E31n/Aurestia/issues](https://github.com/E31n/Aurestia/issues) with your platform, version, and reproduction steps.
+- Always remove personal paths, server addresses, tokens, and private artwork from logs and screenshots.
+- Keep commits small and conventional. Every commit in the main repository must update `CHANGELOG.md` under `## [Unreleased]`.
+- Never commit secrets, server addresses, copyrighted art or lyrics, or AGPL code.
