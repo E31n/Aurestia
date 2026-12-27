@@ -173,6 +173,7 @@ impl MediaProvider for Server {
 }
 
 struct Fixture {
+    db: Db,
     sync: PlaylistSync,
     server: Arc<Server>,
     repo: PlaylistRepo,
@@ -249,7 +250,8 @@ impl Fixture {
             server,
             repo,
             rt,
-            outbox: OutboxRepo::new(db),
+            outbox: OutboxRepo::new(db.clone()),
+            db,
             id,
             tracks,
         };
@@ -309,6 +311,30 @@ async fn deleted_remotely_edited_here() {
             }
         }
     }
+}
+
+#[tokio::test]
+async fn mixed_servers_do_not_push_partial_edits_or_pull_over_local_songs() {
+    let f = Fixture::new().await;
+    let other = source(&f.db, SourceKind::Jellyfin).await;
+    let mut song = library(91, 1).pop().unwrap();
+    song.title = "Second server".into();
+    let library = LibraryRepo::new(f.db.clone());
+    library
+        .upsert(other, vec![key_track(other, &song, None)])
+        .await
+        .unwrap();
+    let foreign = library.item_tracks(other, vec![song.item]).await.unwrap()[0];
+    f.append("X").await;
+    f.append("L").await;
+    f.repo.insert_at(f.id, 1, foreign, START).await.unwrap();
+    let entries = f.repo.all_items(f.id).await.unwrap();
+    f.sync.push(f.id).await.unwrap();
+    f.sync.pull(f.server.source()).await.unwrap();
+    assert_eq!(f.state().await, SyncState::LocalOnly);
+    assert_eq!(f.repo.all_items(f.id).await.unwrap(), entries);
+    assert_eq!(f.remote().items, keys("ABC"));
+    assert!(f.server.writes.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

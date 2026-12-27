@@ -158,6 +158,9 @@ impl PlaylistSync {
                 let Some(source) = local.info.source else {
                     return Ok(SyncReport::default());
                 };
+                if self.mixed_servers(&local).await? {
+                    return Ok(SyncReport::default());
+                }
                 if local.state == SyncState::Conflict {
                     let mut report = SyncReport::default();
                     report.conflicts.insert(id);

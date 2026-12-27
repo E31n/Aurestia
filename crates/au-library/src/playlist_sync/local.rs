@@ -189,6 +189,18 @@ impl PlaylistSync {
         Ok(())
     }
 
+    pub(super) async fn mixed_servers(&self, local: &Local) -> Result<bool, CoreError> {
+        if !self.repo.needs_other_server(local.id, local.source()?).await? {
+            return Ok(false);
+        }
+        if local.state != SyncState::LocalOnly {
+            self.repo
+                .set_sync(local.id, SyncState::LocalOnly, self.rt.unix_ms())
+                .await?;
+        }
+        Ok(true)
+    }
+
     /// Inside the edit lock, compare the actual items again before any destructive
     /// write. Timestamps alone cannot distinguish two edits in the same tick.
     pub(super) async fn apply(
@@ -200,6 +212,10 @@ impl PlaylistSync {
         report: &mut SyncReport,
     ) -> Result<Option<PlaylistWrite>, CoreError> {
         let id = local.id;
+        // Also covers pulls and queued writes from before the cross-server edit.
+        if self.mixed_servers(local).await? {
+            return Ok(None);
+        }
         if let Some(remote) = row {
             index.check_keys(&remote.items)?;
         }

@@ -57,6 +57,30 @@ impl PlaylistRepo {
             .await
     }
 
+    /// A remote playlist can project its own recordings plus local-only
+    /// additions. Never upload a subset when another server is required.
+    pub async fn needs_other_server(&self, id: PlaylistId, source: SourceId) -> Result<bool, CoreError> {
+        self.db
+            .read(move |conn| {
+                conn.query_row(
+                    "SELECT EXISTS (
+                    SELECT 1 FROM playlist_items i
+                    WHERE i.playlist_id = ?1 AND EXISTS (
+                        SELECT 1 FROM track_versions v JOIN sources s ON s.id = v.source_id
+                        WHERE v.track_id = i.track_id AND s.kind <> 'local' AND s.id <> ?2
+                    ) AND NOT EXISTS (
+                        SELECT 1 FROM track_versions v JOIN sources s ON s.id = v.source_id
+                        WHERE v.track_id = i.track_id AND v.missing_since IS NULL
+                          AND s.enabled AND (s.id = ?2 OR s.kind = 'local')
+                    )
+                )",
+                    params![id.0, source.0],
+                    |row| row.get(0),
+                )
+            })
+            .await
+    }
+
     /// Every playlist, by name.
     pub fn list(&self) -> BoxFut<'static, Result<Vec<Playlist>, CoreError>> {
         let db = self.db.clone();
