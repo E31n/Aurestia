@@ -1,4 +1,4 @@
-//! Still previews reuse the stage solver, tile materials and signs without mounting live widgets.
+//! Still previews keep the stage layout and materials, with built-in icons in place of tile artwork.
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -11,13 +11,13 @@ use au_ui_kit::cover::cover;
 use au_ui_kit::{IconName, Tokens, UiCx, colour, small_picture, t};
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
-    AnyElement, App, AvailableSpace, Bounds, Context, IntoElement, ObjectFit, ParentElement as _, Pixels, Styled as _,
-    StyledImage as _, Window, black, canvas, div, px, text,
+    AnyElement, App, AvailableSpace, Bounds, Context, InteractiveElement as _, IntoElement, ObjectFit,
+    ParentElement as _, Pixels, Styled as _, StyledImage as _, Window, black, canvas, div, px, text,
 };
 
 use super::Lobbies;
 use crate::area::at;
-use crate::{StageArea, Tempo, decor, editor, material, stage};
+use crate::{StageArea, editor, material, stage};
 
 pub(super) struct Mini {
     pub(super) home: Arc<HomeSlice>,
@@ -128,7 +128,7 @@ impl Mini {
         let folder = self.home.doc.skin.id.strip_prefix("aurestia.");
         let side = bounds.size.width.min(bounds.size.height).as_f32();
         let widget = tile.widget.as_str();
-        let mut cell = at(bounds, area.bounds).opacity(look.opacity).child(material::surface(
+        let cell = at(bounds, area.bounds).opacity(look.opacity).child(material::surface(
             &look,
             bounds,
             area.solved.unit,
@@ -143,37 +143,17 @@ impl Mini {
             .flex()
             .items_center()
             .justify_center();
-        let replacement = crate::tile::emblem(tile) == Some(crate::tile::PICTURE);
-        if replacement && let Some(ArtState::Ready { path, .. }) = self.home.pictures.get(&tile.id) {
-            content = content.child(
-                small_picture(path.clone())
-                    .size(px(side * 0.78))
-                    .object_fit(ObjectFit::Contain),
-            );
-        } else if widget == "now-playing" {
-            content = content.justify_start().child(cover(cover_id, px(side.max(6.))));
+        if widget == "now-playing" {
+            content = content
+                .debug_selector(|| "lobby-cover".into())
+                .justify_start()
+                .child(cover(cover_id, px(side.max(6.))));
         } else if side >= 12. {
-            let sign = crate::tile::layers(tile, &self.skin, None, &look);
-            if !sign.is_empty() {
-                let span = side * 0.78;
-                let tempo = Tempo::new(false, true, false, 0., 120.);
-                let layers = decor::layers(&sign, span, span, tempo, colour(look.accent), window, cx);
-                content = content.child(div().relative().size(px(span)).child(layers));
-            } else if let Some(name) = widget_icon(widget) {
-                content = content.child(
-                    Icon::new(name)
-                        .with_size(gpui_kit::component::Size::Size(px((side * 0.48).clamp(9., 24.))))
-                        .text_color(colour(look.ink)),
-                );
-            }
-        }
-        if !replacement && let Some(ArtState::Ready { path, .. }) = self.home.pictures.get(&tile.id) {
-            cell = cell.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .overflow_hidden()
-                    .child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)),
+            let name = widget_icon(widget);
+            content = content.debug_selector(|| format!("lobby-icon-{}", name.name())).child(
+                Icon::new(name)
+                    .with_size(gpui_kit::component::Size::Size(px((side * 0.48).clamp(9., 24.))))
+                    .text_color(colour(look.ink)),
             );
         }
         cell.child(content).into_any_element()
@@ -193,22 +173,30 @@ fn draw_hero(path: &str, bounds: Option<Bounds<Pixels>>, parent: Bounds<Pixels>)
     )
 }
 
-fn widget_icon(widget: &str) -> Option<IconName> {
+fn widget_icon(widget: &str) -> IconName {
     match widget {
-        "library" | "albums" | "artists" | "tracks" => Some(IconName::Library),
-        "queues" | "queue" | "playlists" | "playlist" => Some(IconName::Playlist),
-        "mixes" => Some(IconName::StarsMinimalistic),
-        "radio" => Some(IconName::Radio),
-        "stats" | "ring" => Some(IconName::Chart2),
-        "bookmarks" => Some(IconName::Bookmark),
-        "downloads" => Some(IconName::Download),
-        "sources" => Some(IconName::Folder),
-        "news" | "recent" | "clock" => Some(IconName::ClockCircle),
-        "picture" => Some(IconName::Gallery),
-        "settings" => Some(IconName::Settings),
-        "lyrics" => Some(IconName::DocumentText),
-        "sound" => Some(IconName::Soundwave),
-        "search" => Some(IconName::Search),
-        _ => None,
+        "library" | "albums" | "artists" | "tracks" => IconName::Library,
+        "queues" | "queue" | "playlists" | "playlist" => IconName::Playlist,
+        "mixes" => IconName::StarsMinimalistic,
+        "radio" => IconName::Radio,
+        "stats" | "ring" => IconName::Chart2,
+        "bookmarks" => IconName::Bookmark,
+        "downloads" => IconName::Download,
+        "sources" => IconName::Folder,
+        "news" | "recent" | "clock" => IconName::ClockCircle,
+        "picture" => IconName::Gallery,
+        "settings" => IconName::Settings,
+        "lyrics" => IconName::DocumentText,
+        "sound" | "visualizer" => IconName::Soundwave,
+        "search" => IconName::Search,
+        "favourites" => IconName::Heart,
+        "ambient" => IconName::CloudRain,
+        "greeting" => IconName::HomeSmile,
+        "hud-actions" => IconName::MenuDots,
+        "hud-status" => IconName::VolumeLoud,
+        "shortcut" => IconName::ArrowRight,
+        "sleep" => IconName::MoonSleep,
+        "top" => IconName::Repeat,
+        _ => IconName::Widget,
     }
 }
