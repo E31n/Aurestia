@@ -2343,10 +2343,9 @@
     "CARD-09": {
       "id": "CARD-09",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_bp-ryhhfWmJuyw4XK1E_Jdzj",
       "runId": "run_39292c4a735a14dd",
       "resources": [
         "ui/au-ui-kit/src/grid/state.rs",
@@ -2359,8 +2358,10 @@
         "ui/au-ui-library/tests/albums.rs"
       ],
       "claimedAt": "2026-12-27T04:13:40Z",
-      "updatedAt": "2026-12-27T04:13:40Z",
-      "featureId": "TABLES-09"
+      "updatedAt": "2026-12-27T05:00:41Z",
+      "featureId": "TABLES-09",
+      "releasedAt": "2026-12-27T05:00:41Z",
+      "releaseReason": "Completed tables, catalogue, selection and motion"
     },
     "ROWS-09": {
       "id": "ROWS-09",
@@ -2441,16 +2442,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T11:42:53Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "LOBBY-FX-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_9cc0d58045b53871",
-      "resources": []
-    },
     {
       "at": "2026-12-26T11:43:01Z",
       "type": "claim",
@@ -4827,6 +4818,15 @@
       "type": "release",
       "kind": "task",
       "id": "ARTISTS-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed tables, catalogue, selection and motion"
+    },
+    {
+      "at": "2026-12-27T05:00:41Z",
+      "type": "release",
+      "kind": "task",
+      "id": "CARD-09",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed tables, catalogue, selection and motion"
