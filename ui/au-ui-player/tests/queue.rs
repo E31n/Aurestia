@@ -966,6 +966,24 @@ fn a_stale_page_cannot_complete_a_group_or_enable_playback(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn remove_only_an_empty_extra_queue(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let main = summary(1, "Main", "playlist", 0, None, 0);
+    let other = summary(2, "Other", "playlist", 0, None, 0);
+    engine.set_queue(queue_slice(1, 1, 0, None, None, vec![], vec![main.clone(), other]));
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, ("queue-tab", 2usize));
+    click_id(cx, "queue-remove-empty");
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Queue(QueueIntent::Delete { queue: QueueId(2) })]
+    );
+    engine.set_queue(queue_slice(1, 2, 0, None, None, vec![], vec![main]));
+    frame(cx);
+    assert!(!present(cx, "queue-remove-empty"));
+}
+
+#[gpui_kit::test]
 fn grouped_tabs_do_not_modify_a_preview_or_query_an_empty_queue(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_queue(queue_slice(

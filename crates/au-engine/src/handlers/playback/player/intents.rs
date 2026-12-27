@@ -53,7 +53,10 @@ impl Player {
         }
         let Some(play) = &mut self.play else {
             if self.line.is_empty() {
-                self.say(NoticeLevel::Info, "queue.empty");
+                if !self.parking && !matches!(self.ahead.next, Next::Asking { .. }) {
+                    self.wish = Wish::Play;
+                    self.ask_for_more();
+                }
             } else {
                 self.wish = Wish::Play; // for the songs that are still on their way
             }

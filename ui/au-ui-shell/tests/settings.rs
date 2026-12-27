@@ -300,7 +300,7 @@ fn search_finds_by_label_and_help_text(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn keyboard_can_find_and_toggle_modified_settings(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
-    engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(true))], Vec::new()));
+    engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(false))], Vec::new()));
     let cx = open(cx, engine);
     let label = t!("settings.modified-count", count = "1");
     assert!(
@@ -338,7 +338,7 @@ fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext
     let engine = FakeEngine::new();
     engine.set_settings(settings(
         &[
-            (SettingKey::PlaybackAutoplay, json!(true)),
+            (SettingKey::PlaybackAutoplay, json!(false)),
             (SettingKey::ThemeContrast, json!(71)),
         ],
         Vec::new(),
@@ -425,7 +425,7 @@ fn reset_single_setting(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_settings(settings(
         &[
-            (SettingKey::PlaybackAutoplay, json!(true)),
+            (SettingKey::PlaybackAutoplay, json!(false)),
             (
                 SettingKey::PlaybackQualityWifi,
                 serde_json::to_value(Quality::Kbps320).expect("a quality"),
@@ -434,7 +434,7 @@ fn reset_single_setting(cx: &mut TestAppContext) {
         Vec::new(),
     ));
     let cx = open(cx, engine.clone());
-    assert_eq!(checked(cx, "switch-playback.autoplay"), Some(true));
+    assert_eq!(checked(cx, "switch-playback.autoplay"), Some(false));
     let reset = element(cx, "reset-playback.autoplay").expect("the undo of the changed setting");
     let undo_label = t!(
         "settings.reset",
@@ -444,7 +444,7 @@ fn reset_single_setting(cx: &mut TestAppContext) {
     let shown = tree_nodes(cx);
     assert!(labelled(
         &shown,
-        t!("settings.default-value", value = t!("settings.off").to_string())
+        t!("settings.default-value", value = t!("settings.on").to_string())
     ));
     assert!(labelled(
         &shown,
@@ -473,11 +473,11 @@ fn reset_single_setting(cx: &mut TestAppContext) {
     frame(cx);
     assert!(element(cx, "reset-playback.autoplay").is_none());
     assert!(element(cx, "reset-playback.quality.wifi").is_some());
-    assert_eq!(checked(cx, "switch-playback.autoplay"), Some(false));
+    assert_eq!(checked(cx, "switch-playback.autoplay"), Some(true));
     let shown = tree_nodes(cx);
     assert!(!labelled(
         &shown,
-        t!("settings.default-value", value = t!("settings.off").to_string())
+        t!("settings.default-value", value = t!("settings.on").to_string())
     ));
     assert!(labelled(
         &shown,
@@ -1086,7 +1086,7 @@ fn settings_looks_right() {
         ThemeMode::Dark,
         |window, cx| {
             let engine = FakeEngine::new();
-            engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(true))], Vec::new()));
+            engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(false))], Vec::new()));
             picture(window, cx, engine)
         },
     );
@@ -1094,7 +1094,7 @@ fn settings_looks_right() {
         let shot_name = format!("settings/settings-{name}");
         shot(&shot_name, DESKTOP, mode, move |window, cx| {
             let engine = FakeEngine::new();
-            engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(true))], Vec::new()));
+            engine.set_settings(settings(&[(SettingKey::PlaybackAutoplay, json!(false))], Vec::new()));
             picture(window, cx, engine)
         });
     }

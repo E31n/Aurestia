@@ -48,6 +48,11 @@ pub enum Step {
 
 impl Player {
     pub(super) fn queue(&mut self, intent: QueueIntent) {
+        // A deliberate queue edit takes precedence over an empty-queue Play request.
+        if self.play.is_none() && matches!(self.ahead.next, super::Next::Asking { .. }) {
+            self.drop_ahead();
+            self.wish = Wish::Stop;
+        }
         match intent {
             QueueIntent::Play { what, start, shuffle } => {
                 let radio = match &what {

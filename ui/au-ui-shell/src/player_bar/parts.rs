@@ -374,7 +374,11 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
             };
             engine.dispatch(Intent::Playback(intent));
         });
-    let btn = transport_icon("play-motion", btn, size, view.has_track);
+    let slices = view.ui.engine.slices();
+    let can_start = view.has_track
+        || slices.queue.borrow().count > 0
+        || (slices.settings.borrow().autoplay() && slices.library.borrow().tracks > 0);
+    let btn = transport_icon("play-motion", btn, size, can_start);
     let inner: AnyElement = if view.loading {
         let color = view.tokens.accent_ink.opacity(0.85);
         div()

@@ -91,6 +91,24 @@ impl StateRepo {
             .await
     }
 
+    /// Draw one playable library track outside the current queue. Keep the
+    /// exclusion list in a single SQL parameter even for very long queues.
+    pub async fn random_unplayed(&self, heard: &[TrackId]) -> Result<Vec<TrackId>, CoreError> {
+        let excluded = serde_json::to_string(heard)
+            .map_err(|_| CoreError::new(ErrorCode::Internal, "could not encode queue history"))?;
+        let sql = format!(
+            "SELECT t.id FROM tracks t WHERE t.hidden = 0 AND {PLAYABLE}
+             AND t.id NOT IN (SELECT value FROM json_each(?1)) ORDER BY random() LIMIT 1"
+        );
+        self.db
+            .read(move |conn| {
+                conn.prepare(&sql)?
+                    .query_map([excluded], |row| Ok(TrackId(row.get(0)?)))?
+                    .collect()
+            })
+            .await
+    }
+
     /// Only needed when an enabled provider offers similarity. Ask it about its own item.
     pub async fn radio_sources(&self, seed: TrackId) -> Result<Vec<(SourceId, String)>, CoreError> {
         self.db

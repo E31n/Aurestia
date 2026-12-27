@@ -938,15 +938,15 @@ async fn settings_reject_bad_values() {
     let db = memory_db().await;
     let repo = SettingsRepo::new(db.clone());
     let autoplay = SettingKey::PlaybackAutoplay;
-    assert_eq!(repo.get(autoplay.clone()).await.unwrap(), json!(false));
-    repo.set(autoplay.clone(), json!(true)).await.unwrap();
     assert_eq!(repo.get(autoplay.clone()).await.unwrap(), json!(true));
+    repo.set(autoplay.clone(), json!(false)).await.unwrap();
+    assert_eq!(repo.get(autoplay.clone()).await.unwrap(), json!(false));
 
     let err = repo.set(autoplay.clone(), json!("yes")).await.unwrap_err();
     assert_eq!(err.code, ErrorCode::InvalidInput);
     assert_eq!(
         repo.get(autoplay.clone()).await.unwrap(),
-        json!(true),
+        json!(false),
         "the old value stays"
     );
     let raw: String = db
@@ -959,7 +959,7 @@ async fn settings_reject_bad_values() {
         })
         .await
         .unwrap();
-    assert_eq!(raw, "true");
+    assert_eq!(raw, "false");
 
     db.write("test.corrupt", |tx| {
         tx.execute(
@@ -979,7 +979,7 @@ async fn settings_reject_bad_values() {
     .await
     .unwrap();
 
-    assert_eq!(repo.get(autoplay.clone()).await.unwrap(), json!(false));
+    assert_eq!(repo.get(autoplay.clone()).await.unwrap(), json!(true));
     let cache = SettingKey::CacheLimitBytes;
     assert_eq!(repo.get(cache.clone()).await.unwrap(), cache.default_value());
     let raw: String = db
@@ -1005,7 +1005,7 @@ async fn settings_reject_bad_values() {
         .unwrap();
     assert_eq!(unknown, "123");
 
-    let default_autoplay = json!(false);
+    let default_autoplay = json!(true);
     let default_cache = cache.default_value();
     let all = repo.all().await.unwrap();
     assert_eq!(all.get(&autoplay), Some(&default_autoplay));

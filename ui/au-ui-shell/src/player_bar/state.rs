@@ -60,6 +60,12 @@ impl PlayerBar {
             }),
         );
         follow(&ui.engine.slices().playback, cx, |_: &mut Self, _, cx| cx.notify());
+        au_ui_kit::follow_when(
+            &ui.engine.slices().library,
+            cx,
+            |a, b| (a.tracks == 0) != (b.tracks == 0),
+            |_: &mut Self, _, _| {},
+        );
         follow(&ui.engine.slices().queue, cx, |_: &mut Self, _, cx| cx.notify());
         follow(&ui.engine.slices().settings, cx, |bar: &mut Self, settings, cx| {
             let next = BarLayout::from_settings(&settings);

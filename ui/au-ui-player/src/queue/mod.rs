@@ -103,8 +103,14 @@ impl QueueView {
         au_ui_kit::follow_when(
             &ui.engine.slices().library,
             cx,
-            |before, after| before.revision != after.revision,
+            |before, after| before.revision != after.revision || before.tracks != after.tracks,
             |view: &mut Self, _, _| view.refresh_groups(),
+        );
+        au_ui_kit::follow_when(
+            &ui.engine.slices().settings,
+            cx,
+            |a, b| a.autoplay() != b.autoplay(),
+            |_: &mut Self, _, _| {},
         );
         let queue_slice = ui.engine.slices().queue.clone();
         follow(&queue_slice, cx, |view: &mut Self, slice: Arc<QueueSlice>, cx| {

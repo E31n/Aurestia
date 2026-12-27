@@ -1,7 +1,7 @@
 //! What comes after the current song. It is prepared while this one plays, so that nobody hears a gap.
 
 use au_contracts::audio::PlayToken;
-use au_contracts::engine::{Notice, QueueEntry, RepeatMode};
+use au_contracts::engine::{Notice, NoticeLevel, QueueEntry, RepeatMode};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::model::AudioFormat;
@@ -149,7 +149,7 @@ impl Player {
             Next::Ready(ready) => {
                 is_wanted(ready.entry) && (ready.token.is_some() || !ready.found.has_expired(self.around.unix_ms))
             }
-            Next::Asking { .. } => under_way && self.runs_out(),
+            Next::Asking { .. } => self.waiting_for_first_song() || (under_way && self.runs_out()),
         };
         if !still_good {
             self.drop_ahead();
@@ -376,7 +376,15 @@ impl Player {
         }
     }
 
-    fn ask_for_more(&mut self) {
+    fn waiting_for_first_song(&self) -> bool {
+        self.play.is_none()
+            && self.wish == Wish::Play
+            && self.entries.count() == 0
+            && self.line.is_empty()
+            && !self.parking
+    }
+
+    pub(super) fn ask_for_more(&mut self) {
         self.drop_ahead();
         let heard = self.entries.tracks();
         let job = self.ask(Question::More(heard));
@@ -405,6 +413,18 @@ impl Player {
             return;
         }
         self.ahead.next = Next::Unknown;
+        if self.waiting_for_first_song() {
+            if list.is_empty() {
+                self.wish = Wish::Stop;
+                self.say(NoticeLevel::Info, "queue.empty");
+            } else {
+                self.failures = 0;
+                self.entries.append(list);
+                self.entries.start_over();
+                self.take_up(0);
+            }
+            return;
+        }
         let active = matches!(self.stage(), Some(Stage::Loaded(_) | Stage::RunningOut));
         if active && !list.is_empty() && self.runs_out() {
             self.entries.append(list);

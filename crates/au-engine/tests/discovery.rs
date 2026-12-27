@@ -181,8 +181,23 @@ fn early_skip_steers_the_next_batch() {
 }
 
 #[test]
+fn play_on_empty_queue_draws_without_repeats_by_default() {
+    let player = Player::new();
+    player.send(Intent::Playback(PlaybackIntent::Play));
+    let mut heard = BTreeSet::new();
+    for _ in 0..player.ids.len() {
+        let song = player.engine.slices().queue.borrow().current.clone().unwrap();
+        assert_eq!(song.origin, ItemOrigin::Autoplay);
+        assert!(heard.insert(song.track));
+        player.finish();
+    }
+    assert_eq!(player.engine.slices().playback.borrow().status, PlayStatus::Idle);
+}
+
+#[test]
 fn autoplay_continues() {
     let player = Player::new();
+    player.autoplay(false);
     let queue = &player.engine.slices().queue;
     let target = PlayTarget::Tracks(vec![player.ids[4], player.ids[0]]);
     player.play(target.clone());
@@ -198,7 +213,7 @@ fn autoplay_continues() {
     player.finish();
     let item = queue.borrow().current.clone().unwrap();
     assert_eq!(item.origin, ItemOrigin::Autoplay);
-    assert_eq!(item.track, player.ids[1], "another song by the last artist");
+    assert!(![player.ids[4], player.ids[0]].contains(&item.track));
     assert_eq!(player.engine.slices().playback.borrow().status, PlayStatus::Playing);
     player.autoplay(false);
     assert!(queue.borrow().next.is_empty());

@@ -1,8 +1,8 @@
 //! The head of the queue panel: its name, the queues to look at, and the undo offer.
 
-use au_contracts::engine::{Intent, QueueIntent};
+use au_contracts::engine::{Intent, QueueIntent, SettingKey, SettingsIntent};
 use au_contracts::ids::QueueId;
-use au_ui_kit::controls::{ButtonVariants, Selectable, Sizable, button};
+use au_ui_kit::controls::{ButtonVariants, Selectable, Sizable, button, switch};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, h_flex, v_flex};
@@ -141,6 +141,20 @@ impl QueueView {
                 .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.switch_to_viewed()));
             row = row.child(div().id("queue-switch").test_support().flex().child(switch));
         }
+        if self.can_remove_empty_queue(self.viewed) {
+            let queue = self.viewed;
+            row = row.child(
+                button("queue-remove-empty", t!("queue.remove-empty"))
+                    .small()
+                    .ghost()
+                    .icon(IconName::TrashBinTrash)
+                    .on_click(cx.listener(move |view, _: &ClickEvent, _, _| {
+                        if view.viewed == queue && view.can_remove_empty_queue(queue) {
+                            view.ui.engine.dispatch(Intent::Queue(QueueIntent::Delete { queue }));
+                        }
+                    })),
+            );
+        }
         let new_queue = button("queue-new-button", t!("queue.new-queue"))
             .small()
             .icon(IconName::Add)
@@ -155,6 +169,44 @@ impl QueueView {
                     .justify_between()
                     .child(self.render_tabs(tokens, cx))
                     .child(row),
+            )
+            .child(self.autoplay_control(tokens, cx))
+            .into_any_element()
+    }
+
+    fn can_remove_empty_queue(&self, id: QueueId) -> bool {
+        let slice = self.ui.engine.slices().queue.borrow();
+        slice.queues.len() > 1
+            && slice.queues.iter().any(|q| q.id == id && q.count == 0)
+            && (id != slice.active || slice.count == 0)
+            && self.clear.as_ref().is_none_or(|pending| pending.queue != id)
+    }
+
+    fn autoplay_control(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let slices = self.ui.engine.slices();
+        let enabled = slices.settings.borrow().autoplay();
+        let count = slices.library.borrow().tracks;
+        h_flex()
+            .w_full()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .child(
+                switch("queue-autoplay", t!("queue.autoplay"), enabled).on_change(cx.listener(
+                    |view, on: &bool, _, _| {
+                        view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                            key: SettingKey::PlaybackAutoplay,
+                            value: (*on).into(),
+                        }));
+                    },
+                )),
+            )
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(t!("queue.songs", count = count))),
             )
             .into_any_element()
     }

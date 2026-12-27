@@ -96,7 +96,7 @@ pub(crate) async fn matching(cx: &EngineCx, rules: &SmartRules, sort: TrackSort)
 
 /// The player asks only at the end of the play order and owns the final check against repeat, sleep and edits.
 pub(crate) async fn more(cx: &EngineCx, heard: &[TrackId]) -> Vec<TrackId> {
-    let Some(&seed) = heard.last() else {
+    let Ok(db) = cx.db() else {
         return Vec::new();
     };
     // Slices can still be waiting for titles. The player checks the live queue before asking and before appending.
@@ -104,7 +104,13 @@ pub(crate) async fn more(cx: &EngineCx, heard: &[TrackId]) -> Vec<TrackId> {
     if !enabled() {
         return Vec::new();
     }
-    let songs = refill(cx, seed, heard, None).await;
+    let songs = au_store::state::StateRepo::new(db.clone())
+        .random_unplayed(heard)
+        .await
+        .unwrap_or_else(|error| {
+            tracing::debug!(code = ?error.code, "cannot draw a library song");
+            Vec::new()
+        });
     if enabled() { songs } else { Vec::new() }
 }
 

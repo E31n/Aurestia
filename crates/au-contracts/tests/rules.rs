@@ -160,7 +160,7 @@ fn settings_are_read_as_their_types() {
     let empty = SettingsSlice::default();
     assert_eq!(
         (empty.quality_metered(), empty.autoplay(), empty.theme_accent()),
-        (Quality::Kbps192, false, Accent::Auto)
+        (Quality::Kbps192, true, Accent::Auto)
     );
     assert_eq!(
         empty.shuffle_rules(),

@@ -91,7 +91,7 @@ settings! {
     /// Saved as a whole.
     dsp: DspSettings = DspSettings::default(), PlaybackDsp "playback.dsp", sound;
     /// Similar songs when the queue ends.
-    autoplay: bool = false, PlaybackAutoplay "playback.autoplay", any;
+    autoplay: bool = true, PlaybackAutoplay "playback.autoplay", any;
     /// Blends songs like a DJ.
     automix: bool = false, PlaybackAutomix "playback.automix", any;
     playback_seek_step_s: u8 = 5, PlaybackSeekStep "playback.seek_step", |seconds| match *seconds {
