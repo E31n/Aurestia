@@ -2431,30 +2431,21 @@
     "CONTRACT-09": {
       "id": "CONTRACT-09",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_MpEd8iVgIk5thy7RtuNHmPsh",
       "runId": "run_a2e1fd5387327c05",
       "resources": [
         "crates/au-contracts/tests/golden/engine.json"
       ],
       "claimedAt": "2026-12-27T04:45:02Z",
-      "updatedAt": "2026-12-27T04:45:02Z",
-      "featureId": "TABLES-09"
+      "updatedAt": "2026-12-27T05:01:14Z",
+      "featureId": "TABLES-09",
+      "releasedAt": "2026-12-27T05:01:14Z",
+      "releaseReason": "Completed tables, catalogue, selection and motion"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:11:01Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "MOTION-FIX-27",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_625393103e01827f",
-      "resources": []
-    },
     {
       "at": "2026-12-26T12:11:07Z",
       "type": "claim",
@@ -4826,6 +4817,15 @@
       "type": "release",
       "kind": "task",
       "id": "EFFECTS-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed tables, catalogue, selection and motion"
+    },
+    {
+      "at": "2026-12-27T05:01:14Z",
+      "type": "release",
+      "kind": "task",
+      "id": "CONTRACT-09",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed tables, catalogue, selection and motion"
