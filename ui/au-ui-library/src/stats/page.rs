@@ -2,16 +2,16 @@
 
 use au_contracts::engine::{Query, QueryResult, StatsRange, StatsReport};
 use au_contracts::nav::Route;
-use au_ui_kit::controls::{IconName, Sizable as _, button, chip, empty_state, skeleton};
+use au_ui_kit::controls::{IconName, Sizable as _, button, empty_state, skeleton};
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Task,
-    TestSupportExt as _, Window, div, px, text,
+    Animation, AnimationExt as _, AnyElement, AnyView, App, AppContext as _, ClickEvent, Context,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Task, TestSupportExt as _, Window, div, px, text,
 };
 
-use crate::mixes::{DiscoverTab, discover_tabs};
+use crate::mixes::{DiscoverTab, discover_tabs, tab_button, tab_strip};
 use crate::stats::heatmap::heatmap;
 use crate::stats::lists::{RankCard, RankedKind, TOP_ROWS, stat_cards};
 use crate::stats::share::share_picture;
@@ -100,18 +100,12 @@ impl StatsView {
     }
 
     fn range_selector(&self, cx: &mut Context<Self>) -> AnyElement {
-        let mut row = h_flex()
-            .id("stats-ranges")
-            .flex_wrap()
-            .test_support()
-            .role(Role::Group)
-            .aria_label(t!("discover.stats-range-label"))
-            .items_center()
-            .gap_1();
+        let tokens = *Tokens::get(cx);
+        let mut row = tab_strip("stats-ranges", t!("discover.stats-range-label"), &tokens);
         for range in RANGES {
             let on = range == self.range;
             row = row.child(
-                chip(range_button_id(range), range_label(range), on)
+                tab_button(range_button_id(range), range_label(range), on, &tokens)
                     .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.set_range(range, cx))),
             );
         }
@@ -143,7 +137,7 @@ impl StatsView {
             .size_full()
             .w_full()
             .overflow_y_scroll()
-            .gap_5()
+            .gap_4()
             .p(px(2.0))
             .child(stat_cards(report, tokens, cx));
         if self.share_open {
@@ -160,9 +154,21 @@ impl StatsView {
                 close.into_any_element(),
             ));
         }
-        content
+        let content = content
             .child(self.top_cards(report, tokens, window, cx))
-            .child(heatmap(report, tokens))
+            .child(heatmap(report, tokens));
+        if cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion {
+            return content.into_any_element();
+        }
+        // A single short transition per range, independent of the number of rows or chart cells.
+        div()
+            .size_full()
+            .child(content)
+            .with_animation(
+                range_button_id(self.range),
+                Animation::new(std::time::Duration::from_millis(160)),
+                |panel, t| panel.opacity(1. - 0.6 * (1. - t).powi(3)),
+            )
             .into_any_element()
     }
 
@@ -194,7 +200,7 @@ impl StatsView {
         h_flex()
             .w_full()
             .flex_wrap()
-            .items_start()
+            .items_stretch()
             .gap_4()
             .child(songs.render(window, cx))
             .child(artists.render(window, cx))
@@ -212,7 +218,7 @@ impl Render for StatsView {
             self.album_focus.ensure(report.top_albums.len().min(TOP_ROWS), cx);
         }
         let share_button = button("stats-share-button", t!("discover.share-button"))
-            .small()
+            .h(px(36.))
             .icon(IconName::Share)
             .on_click(cx.listener(|view, _: &ClickEvent, _, cx| {
                 view.share_open = !view.share_open;
@@ -223,7 +229,7 @@ impl Render for StatsView {
         crate::page::page(window, &tokens)
             .child(crate::page::header(
                 t!("discover.stats-title"),
-                text!(t!("discover.stats-subtitle")),
+                text!(id = "stats-local-note", t!("discover.stats-local-note")),
                 Some(discover_tabs(DiscoverTab::Stats, &self.ui, &tokens)),
                 &tokens,
             ))
@@ -234,20 +240,13 @@ impl Render for StatsView {
                     .items_center()
                     .justify_between()
                     .gap_3()
-                    .child(
-                        div()
-                            .text_size(px(13.0))
-                            .text_color(tokens.ink_muted)
-                            .child(text!(id = "stats-local-note", t!("discover.stats-local-note"))),
-                    )
                     .flex_wrap()
-                    .child(
-                        h_flex().max_w_full().flex_wrap().gap_2().child(selector).children(
-                            self.report
-                                .as_ref()
-                                .filter(|report| !report_is_empty(report))
-                                .map(|_| share_button),
-                        ),
+                    .child(selector)
+                    .children(
+                        self.report
+                            .as_ref()
+                            .filter(|report| !report_is_empty(report))
+                            .map(|_| share_button),
                     ),
             )
             .child(div().flex_1().min_h_0().w_full().child(body))

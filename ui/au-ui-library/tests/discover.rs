@@ -262,6 +262,78 @@ fn mix_cards_say_why(cx: &mut TestAppContext) {
     assert!(contains_text(&shown, t!("discover.mix-most-played").as_ref()));
 }
 
+#[test]
+fn statistics_layout() {
+    for (name, size) in [
+        ("library/statistics", DESKTOP),
+        (
+            "library/statistics-narrow",
+            gpui_kit::size(gpui_kit::px(390.), gpui_kit::px(820.)),
+        ),
+    ] {
+        au_ui_kit::testing::shot(name, size, ThemeMode::Dark, |window, cx| {
+            let engine = FakeEngine::new();
+            engine.set_library(library(1, 8));
+            let mut stats = report(127, 22_500_000, 5, 18, "Morning");
+            stats.top_tracks = vec![
+                ranked(1, "Lanterns", 16, 3_000_000),
+                ranked(2, "The Quiet Hours", 12, 2_200_000),
+                ranked(3, "After Midnight", 8, 1_600_000),
+            ];
+            stats.top_artists = vec![
+                ranked(1, "The Midnight Ensemble", 24, 4_000_000),
+                ranked(2, "Harbor Trio", 19, 3_600_000),
+            ];
+            stats.top_albums = vec![
+                ranked(1, "Nocturne in Amber", 20, 3_600_000),
+                ranked(2, "Quiet Signals", 14, 2_800_000),
+            ];
+            stats.by_day = [1_800_000, 3_600_000, 7_500_000, 4_300_000, 5_300_000]
+                .into_iter()
+                .enumerate()
+                .map(|(i, listened_ms)| DayTotal {
+                    day: 20261221 + i as i32,
+                    listened_ms,
+                })
+                .collect();
+            stats.by_hour[8] = 1_800_000;
+            stats.by_hour[10] = 900_000;
+            stats.by_hour[14] = 3_600_000;
+            stats.by_hour[17] = 2_500_000;
+            stats.by_hour[18] = 7_500_000;
+            stats.by_hour[19] = 6_200_000;
+            answer_stats(&engine, StatsRange::Week, stats);
+            let route = at(RouteKind::Stats);
+            let ui = UiCx {
+                engine,
+                nav: Nav::new(route.clone(), cx),
+            };
+            ui.share(cx);
+            let mut registry = Registry::default();
+            au_ui_library::register(&mut registry);
+            registry.install(cx);
+            Registry::open(route, &ui, window, cx)
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn hourly_history_without_dates_does_not_show_an_empty_state(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_library(library(1, 8));
+    let mut stats = report(2, 240_000, 0, 1, "Morning");
+    stats.by_hour[9] = 240_000;
+    answer_stats(&engine, StatsRange::Week, stats);
+    let (_, cx) = open(cx, engine, at(RouteKind::Stats));
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(contains_text(
+        &shown,
+        t!("discover.heatmap-hour-summary", peak_hour = "09:00".to_owned()).as_ref()
+    ));
+    assert!(!contains_text(&shown, t!("discover.heatmap-empty").as_ref()));
+}
+
 #[gpui_kit::test]
 fn stats_ranges(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();

@@ -3,10 +3,10 @@
 use au_contracts::engine::{Intent, PlayTarget, QueueIntent, Ranked, Start, StatsReport};
 use au_contracts::ids::TrackId;
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::card;
+use au_ui_kit::controls::{IconName, Sizable as _, card};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Tokens, UiCx, t};
-use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::component::{Icon, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, ClickEvent, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
@@ -98,7 +98,7 @@ impl RankCard<'_> {
                     .track_focus(&focus)
                     .tab_index(0)
                     .w_full()
-                    .h(px(44.0))
+                    .h(px(52.0))
                     .px(px(6.0))
                     .gap_2()
                     .items_center()
@@ -120,7 +120,15 @@ impl RankCard<'_> {
                             cx.stop_propagation();
                         }
                     })
-                    .child(cover(item.cover, px(32.0)).round(px(if kind == RankedKind::Artist { 16. } else { 5. })))
+                    .child(
+                        div()
+                            .w(px(14.))
+                            .flex_shrink_0()
+                            .text_size(px(12.))
+                            .text_color(if index == 0 { tokens.accent } else { tokens.ink_muted })
+                            .child((index + 1).to_string()),
+                    )
+                    .child(cover(item.cover, px(36.0)).round(px(if kind == RankedKind::Artist { 18. } else { 6. })))
                     .child(
                         v_flex()
                             .flex_1()
@@ -197,24 +205,36 @@ pub(crate) fn stat_cards(report: &StatsReport, tokens: &Tokens, cx: &App) -> Any
         ),
         (t!("discover.stat-discovered"), report.discovered.to_string()),
     ];
-    let mut row = h_flex().w_full().flex_wrap().items_stretch().gap_3();
+    let icons = [
+        IconName::ClockCircle,
+        IconName::Play,
+        IconName::Chart2,
+        IconName::StarsMinimalistic,
+    ];
+    let mut row = h_flex().w_full().flex_shrink_0().flex_wrap().items_stretch().gap_4();
     for (index, (label, value)) in entries.iter().enumerate() {
         row = row.child(
             card(cx)
                 .flex()
                 .flex_col()
                 .flex_1()
-                .min_w(px(160.0))
-                .gap_1()
+                .min_w(px(144.0))
+                .gap_2()
                 .child(
-                    div()
-                        .text_size(px(12.0))
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Icon::new(icons[index])
+                                .with_size(gpui_kit::component::Size::Size(px(16.)))
+                                .text_color(tokens.accent),
+                        )
+                        .text_size(px(13.0))
                         .text_color(tokens.ink_muted)
                         .child(text!(id = ("stat-label", index), label.clone())),
                 )
                 .child(
                     div()
-                        .text_size(px(22.0))
+                        .text_size(px(25.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(text!(id = ("stat-value", index), value.clone())),
                 ),

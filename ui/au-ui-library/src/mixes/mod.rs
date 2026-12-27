@@ -7,7 +7,7 @@ use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, button};
 use au_ui_kit::{Registry, Tokens, UiCx, t};
 use gpui_kit::component::h_flex;
 use gpui_kit::{
-    AnyElement, Hsla, InteractiveElement as _, IntoElement, ParentElement as _, Role, SharedString,
+    AnyElement, Hsla, InteractiveElement as _, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, px,
 };
 
@@ -67,40 +67,51 @@ impl DiscoverTab {
 
 /// A calm row of navigation tabs shared by Mixes, Recent and Statistics. Routes remain separate.
 pub(crate) fn discover_tabs(active: DiscoverTab, ui: &UiCx, tokens: &Tokens) -> AnyElement {
-    let mut row = h_flex()
-        .id("discover-tabs")
-        .test_support()
-        .role(Role::Group)
-        .aria_label(t!("discover.tabs-label"))
-        .max_w_full()
-        .flex_wrap()
-        .items_center()
-        .gap_1()
-        .p(px(2.0))
-        .rounded(px(10.0))
-        .bg(tokens.surface);
+    let mut row = tab_strip("discover-tabs", t!("discover.tabs-label"), tokens);
     for tab in DiscoverTab::all() {
         let selected = tab == active;
         let nav = ui.nav.clone();
         let route = tab.route();
         let label = tab.label();
-        let mut item = button(tab.button_id(), label.clone())
-            .h(px(36.))
-            .ghost()
-            .selected(selected)
-            .aria_selected(selected)
-            .accessibility_label(label)
-            .on_click(move |_, _, cx| {
-                nav.go(route.clone(), cx);
-            });
-        if selected {
-            item = item.bg(tokens.accent_soft).text_color(tokens.accent_soft_ink);
-        } else {
-            item = item.text_color(tokens.ink_muted);
-        }
+        let item =
+            tab_button(tab.button_id(), label, selected, tokens).on_click(move |_, _, cx| nav.go(route.clone(), cx));
         row = row.child(div().id(tab.id()).test_support().flex().child(item));
     }
     row.into_any_element()
+}
+
+pub(crate) fn tab_strip(id: &'static str, label: SharedString, tokens: &Tokens) -> impl ParentElement + IntoElement {
+    h_flex()
+        .id(id)
+        .test_support()
+        .role(Role::Group)
+        .aria_label(label)
+        .max_w_full()
+        .flex_wrap()
+        .items_center()
+        .gap_1()
+        .p(px(3.))
+        .rounded(px(11.))
+        .bg(tokens.surface)
+}
+
+pub(crate) fn tab_button(
+    id: &'static str,
+    label: SharedString,
+    selected: bool,
+    tokens: &Tokens,
+) -> gpui_kit::component::button::Button {
+    let item = button(id, label.clone())
+        .h(px(34.))
+        .ghost()
+        .selected(selected)
+        .aria_selected(selected)
+        .accessibility_label(label);
+    if selected {
+        item.bg(tokens.accent_soft).text_color(tokens.accent_soft_ink)
+    } else {
+        item.text_color(tokens.ink_muted)
+    }
 }
 
 pub(crate) fn with_alpha(colour: Hsla, alpha: f32) -> Hsla {

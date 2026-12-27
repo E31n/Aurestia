@@ -48,7 +48,7 @@ recent-unknown-item = Saved item
 # Statistics.
 stats-title = Statistics
 stats-subtitle = Your listening over time
-stats-local-note = Your year in music stays on your own machine.
+stats-local-note = Listening history on this device
 stats-range-label = Time range
 range-week = Week
 range-month = Month
@@ -80,7 +80,7 @@ heatmap-title = Listening by day and hour
 heatmap-by-day = By day
 heatmap-by-hour = By hour
 heatmap-empty = Listening activity by day and hour will appear here after you play a few songs.
-heatmap-summary-empty = No listening activity recorded in this range.
+heatmap-hour-summary = Busiest hour · { $peak_hour }
 heatmap-summary = Activity spans { $days } active days. Busiest day: { $peak_day }. Busiest hour: { $peak_hour }.
 heatmap-day-cell = { $day }: { $time }
 heatmap-hour-cell = { $hour }:00: { $time }

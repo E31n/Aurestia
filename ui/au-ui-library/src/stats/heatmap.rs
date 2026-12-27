@@ -18,7 +18,7 @@ use crate::stats::time::{
 
 const MAX_WEEKS: usize = 12;
 const DAY_CELL: f32 = 16.0;
-const HOUR_BAR_HEIGHT: f32 = 96.0;
+const HOUR_BAR_HEIGHT: f32 = 112.0;
 
 pub(crate) fn heatmap(report: &StatsReport, tokens: &Tokens) -> AnyElement {
     let mut totals: BTreeMap<i32, u64> = BTreeMap::new();
@@ -65,21 +65,21 @@ pub(crate) fn heatmap(report: &StatsReport, tokens: &Tokens) -> AnyElement {
             .into_any_element();
     }
 
+    let peak_hour_text = if hour_total > 0 {
+        let hour = hours
+            .iter()
+            .enumerate()
+            .max_by_key(|(_, ms)| **ms)
+            .map(|(hour, _)| hour)
+            .unwrap_or(0);
+        format!("{hour:02}:00")
+    } else {
+        "—".to_owned()
+    };
     let summary = if active.is_empty() {
-        t!("discover.heatmap-summary-empty")
+        t!("discover.heatmap-hour-summary", peak_hour = peak_hour_text)
     } else {
         let (peak_day, _) = active.iter().copied().max_by_key(|(_, ms)| *ms).unwrap_or((0, 0));
-        let peak_hour_text = if hour_total > 0 {
-            let hour = hours
-                .iter()
-                .enumerate()
-                .max_by_key(|(_, ms)| **ms)
-                .map(|(hour, _)| hour)
-                .unwrap_or(0);
-            format!("{hour:02}:00")
-        } else {
-            "—".to_owned()
-        };
         t!(
             "discover.heatmap-summary",
             days = active.len(),
@@ -95,33 +95,26 @@ pub(crate) fn heatmap(report: &StatsReport, tokens: &Tokens) -> AnyElement {
             .child(text!(id = "heatmap-summary", summary)),
     );
 
-    let day_body: AnyElement = if active.is_empty() {
-        empty_note("heatmap-day-empty", tokens)
-    } else {
-        day_chart(&totals, &active, tokens)
-    };
-    panel = panel.child(
-        v_flex()
-            .w_full()
-            .gap_2()
-            .child(sub_heading("heatmap-by-day", t!("discover.heatmap-by-day")))
-            .child(day_body),
-    );
-
-    let hour_body: AnyElement = if hour_total == 0 {
-        empty_note("heatmap-hour-empty", tokens)
-    } else {
-        hour_chart(&hours, tokens)
-    };
-    panel = panel
-        .child(
+    let mut charts = h_flex().w_full().flex_wrap().items_start().gap_5();
+    if !active.is_empty() {
+        charts = charts.child(
             v_flex()
-                .w_full()
+                .gap_2()
+                .child(sub_heading("heatmap-by-day", t!("discover.heatmap-by-day")))
+                .child(day_chart(&totals, &active, tokens)),
+        );
+    }
+    if hour_total > 0 {
+        charts = charts.child(
+            v_flex()
+                .flex_1()
+                .min_w(px(276.))
                 .gap_2()
                 .child(sub_heading("heatmap-by-hour", t!("discover.heatmap-by-hour")))
-                .child(hour_body),
-        )
-        .child(legend(tokens));
+                .child(hour_chart(&hours, tokens)),
+        );
+    }
+    panel = panel.child(charts).child(legend(tokens));
     panel.into_any_element()
 }
 
@@ -130,15 +123,6 @@ fn sub_heading(id: &'static str, label: SharedString) -> AnyElement {
         .text_size(px(13.0))
         .font_weight(FontWeight::MEDIUM)
         .child(text!(id = id, label))
-        .into_any_element()
-}
-
-fn empty_note(id: &'static str, tokens: &Tokens) -> AnyElement {
-    div()
-        .w_full()
-        .text_size(px(12.0))
-        .text_color(tokens.ink_muted)
-        .child(text!(id = id, t!("discover.heatmap-empty")))
         .into_any_element()
 }
 
@@ -211,7 +195,7 @@ fn day_chart(totals: &BTreeMap<i32, u64>, active: &[(i32, u64)], tokens: &Tokens
 
 fn hour_chart(hours: &[u64], tokens: &Tokens) -> AnyElement {
     let max = hours.iter().copied().max().unwrap_or(0);
-    let mut row = h_flex().w_full().items_end().gap_1();
+    let mut row = h_flex().w_full().items_end().gap(px(3.));
     for (hour, &ms) in hours.iter().enumerate() {
         let level = heat_level(ms, max).max(1);
         let height = if ms == 0 || max == 0 {
@@ -246,7 +230,7 @@ fn hour_chart(hours: &[u64], tokens: &Tokens) -> AnyElement {
                         .flex()
                         .items_end()
                         .justify_center()
-                        .child(div().w(px(10.0)).h(px(height)).rounded(px(3.0)).bg(colour)),
+                        .child(div().w_full().max_w(px(26.)).h(px(height)).rounded(px(3.0)).bg(colour)),
                 )
                 .child(
                     div()
