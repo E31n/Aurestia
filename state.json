@@ -2895,18 +2895,27 @@
       "updatedAt": "2026-12-27T23:35:50Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "SCENE-97A-2": {
+      "id": "SCENE-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_h-YSEtvrzR0DFS8gl7RwuI_x",
+      "runId": "run_e57062720f6ccae3",
+      "resources": [
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/i18n/en/visualizer.ftl",
+        "ui/au-ui-kit/src/visualizer/"
+      ],
+      "claimedAt": "2026-12-27T23:35:56Z",
+      "updatedAt": "2026-12-27T23:35:56Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:26:13Z",
-      "type": "release",
-      "kind": "task",
-      "id": "PHONE-HTTPS-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Release batch merged and tagged"
-    },
     {
       "at": "2026-12-26T20:26:20Z",
       "type": "release",
@@ -5292,6 +5301,20 @@
         "ui/au-ui-player/src/lyrics/",
         "ui/au-ui-shell/src/settings/dictionaries.rs",
         "ui/au-ui-kit/src/sung_line/"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:35:56Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SCENE-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e57062720f6ccae3",
+      "resources": [
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/i18n/en/visualizer.ftl",
+        "ui/au-ui-kit/src/visualizer/"
       ]
     }
   ]
