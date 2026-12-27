@@ -430,6 +430,8 @@ impl Render for AlbumList {
                             let duration = (album.duration_ms > 0).then(|| format_duration_ms(album.duration_ms));
                             let cover_id = album.cover;
                             let selected = list.selection.contains(index);
+                            let (hover, watch_hover) =
+                                au_ui_kit::controls::hover_response(("list-hover", index).into(), window, cx);
                             let highlight = list.selection.highlight(index, window, cx);
                             let menu = list.selection.menu(
                                 &list.ui,
@@ -501,7 +503,10 @@ impl Render for AlbumList {
                                 .rounded(px(8.0))
                                 .cursor_pointer()
                                 .when(highlight > 0., |this| this.bg(tokens.accent.opacity(highlight)))
-                                .when(!selected, |this| this.hover(|style| style.bg(tokens.surface)))
+                                .on_hover(watch_hover)
+                                .when(!selected && highlight == 0., |this| {
+                                    this.bg(tokens.surface.opacity(hover))
+                                })
                                 .when(!selected && list.selection.cursor() == Some(index), |this| {
                                     this.bg(tokens.hover)
                                 })

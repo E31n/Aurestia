@@ -187,9 +187,7 @@ impl SongTable {
     fn refresh(&mut self, cx: &mut Context<Self>) {
         self.headings.clear();
         self.visible.clear();
-        self.ids.clear();
-        self.selection = Default::default();
-        self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
+        let previous = std::mem::take(&mut self.ids);
         let multiple = self.tracks.iter().filter(|disc| !disc.is_empty()).count() > 1;
         for (d, disc) in self.tracks.iter().enumerate() {
             let mut order: Vec<_> = (0..disc.len())
@@ -226,6 +224,11 @@ impl SongTable {
             }
             self.ids.extend(order.iter().map(|&i| disc[i].id));
             self.visible.push((d, order));
+        }
+        // Play-count and metadata updates need not disturb the selection or scroll position.
+        if previous != self.ids {
+            self.selection = Default::default();
+            self.scroll.scroll_to_item(0, gpui_kit::ScrollStrategy::Top);
         }
         cx.notify();
     }
@@ -353,6 +356,8 @@ impl SongTable {
             let click = focus.clone();
             let check = focus.clone();
             let selected = self.selection.contains(index);
+            let highlight = self.selection.highlight(index, window, cx) * (0.28 / 0.36);
+            let (hover, watch_hover) = au_ui_kit::controls::hover_response(("detail-hover", index).into(), window, cx);
             let menu = track_menu(
                 if selected && self.selection.multiple() {
                     self.selected_ids()
@@ -394,8 +399,12 @@ impl SongTable {
                 .px(px(8.))
                 .rounded(px(7.))
                 .cursor_pointer()
-                .when(selected, |row| row.bg(tokens.accent.opacity(0.28)))
-                .when(!selected, |row| row.hover(|style| style.bg(tokens.hover)))
+                .on_hover(watch_hover)
+                .bg(if selected || highlight > 0. {
+                    tokens.accent.opacity(highlight)
+                } else {
+                    tokens.hover.opacity(hover)
+                })
                 .child(
                     Checkbox::new(("detail-check", index))
                         .checked(selected)

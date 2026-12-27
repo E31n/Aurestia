@@ -173,6 +173,7 @@ impl PlaylistsView {
         let click_route = route.clone();
         let key_route = route;
         let selected = self.selection.contains(index);
+        let (hover, watch_hover) = au_ui_kit::controls::hover_response(("playlist-hover", index).into(), window, cx);
         let highlight = self.selection.highlight(index, window, cx);
         let mut row = div()
             .id(element_id)
@@ -191,7 +192,8 @@ impl PlaylistsView {
             .rounded(px(12.))
             .aria_selected(selected)
             .when(highlight > 0., |row| row.bg(tokens.accent.opacity(highlight)))
-            .when(!selected, |row| row.hover(|style| style.bg(tokens.hover)))
+            .on_hover(watch_hover)
+            .when(!selected && highlight == 0., |row| row.bg(tokens.hover.opacity(hover)))
             .on_click(move |_: &ClickEvent, window, cx| {
                 window.focus(&click_focus, cx);
                 nav.go(click_route.clone(), cx);

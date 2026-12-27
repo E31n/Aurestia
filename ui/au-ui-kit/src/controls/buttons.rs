@@ -48,7 +48,7 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Butto
     Button::new(id).label(label)
 }
 
-fn hover_response(
+pub fn hover_response(
     id: ElementId,
     window: &mut Window,
     cx: &mut App,
@@ -69,13 +69,13 @@ fn hover_response(
 }
 
 /// Fade a row's hover background without changing its layout, focus or click target.
-pub fn hover_background(row: Stateful<Div>, color: Hsla) -> impl IntoElement {
+pub fn hover_background(row: gpui_kit::base::ObservedElement<Stateful<Div>>, color: Hsla) -> impl IntoElement {
     HoverBackground { row, color }
 }
 
 #[derive(IntoElement)]
 struct HoverBackground {
-    row: Stateful<Div>,
+    row: gpui_kit::base::ObservedElement<Stateful<Div>>,
     color: Hsla,
 }
 
@@ -116,7 +116,13 @@ impl RenderOnce for NavigationButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (hover, update) = hover_response(self.id.clone(), window, cx);
         let selected = Category::Navigation
-            .spring((self.id, "highlight"), self.selected, Preset::Snappy, window, cx)
+            .spring(
+                (self.id.clone(), "highlight"),
+                self.selected,
+                Preset::Snappy,
+                window,
+                cx,
+            )
             .0
             .clamp(0.0, 1.0);
         let bg = mix(self.tokens.hover.opacity(hover), self.tokens.accent_soft, selected);
@@ -129,7 +135,12 @@ impl RenderOnce for NavigationButton {
             })
             .hover(bg)
             .active(self.tokens.accent_soft);
-        self.button.custom(style).bg(bg).on_hover(update)
+        // Buttons with tooltips already own the single native hover listener.
+        div()
+            .id(ElementId::NamedChild(self.id.into(), "motion-hitbox".into()))
+            .flex()
+            .on_hover(update)
+            .child(self.button.custom(style).bg(bg))
     }
 }
 

@@ -157,7 +157,7 @@ impl StatsView {
         let content = content
             .child(self.top_cards(report, tokens, window, cx))
             .child(heatmap(report, tokens));
-        if cx.reduce_motion() || self.ui.engine.slices().theme.borrow().reduce_motion {
+        if !au_ui_kit::motion::Category::Stats.enabled(cx) || self.ui.engine.slices().theme.borrow().reduce_motion {
             return content.into_any_element();
         }
         // A single short transition per range, independent of the number of rows or chart cells.
