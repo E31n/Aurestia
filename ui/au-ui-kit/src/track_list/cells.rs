@@ -232,8 +232,12 @@ pub(super) fn render_tr(
         .id(("track-row", row_ix))
         .relative()
         .w_full()
-        .on_click(cx.listener(move |table, event: &gpui_kit::ClickEvent, _, _| {
+        .on_click(cx.listener(move |table, event: &gpui_kit::ClickEvent, window, cx| {
             if event.click_count() == 1 {
+                let mods = event.modifiers();
+                if table.delegate().source.play_on_click() && !mods.shift && !mods.secondary(cx) {
+                    table.delegate().play(row_ix, window, cx);
+                }
                 // DataTable's own click listener runs next and can collapse the selection.
                 let delegate = table.delegate_mut();
                 let selection = &delegate.selection;

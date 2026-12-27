@@ -1,21 +1,17 @@
 //! Small parts shared by the library screens: headers, the empty library, song rows.
 
-use std::rc::Rc;
-
 use au_contracts::engine::SourceState;
-use au_contracts::ids::{SourceId, TrackId};
+use au_contracts::ids::SourceId;
 use au_contracts::model::ArtistRef;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, skeleton};
-use au_ui_kit::controls::{ContextMenuExt as _, DropdownMenu as _, icon_button};
-use au_ui_kit::track_list::{Menu, track_menu};
+
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::button::{Button, ButtonCustomVariant};
-use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px,
-    text,
+    AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, ParentElement, SharedString, Styled,
+    TestSupportExt as _, div, px, text,
 };
 
 /// Whether there is nothing to show and nothing on its way.
@@ -127,148 +123,6 @@ pub(crate) enum Load<T> {
 }
 
 pub(crate) const SONG_ROW_HEIGHT: f32 = 52.;
-
-/// A song of an album or an artist's top songs.
-#[derive(IntoElement)]
-pub(crate) struct SongRow {
-    id: ElementId,
-    focus: FocusHandle,
-    number: SharedString,
-    title: SharedString,
-    artists: Option<SharedString>,
-    duration: SharedString,
-    play: Rc<dyn Fn()>,
-    menu: Option<Menu>,
-}
-
-pub(crate) fn song_row(
-    id: ElementId,
-    focus: &FocusHandle,
-    number: impl Into<SharedString>,
-    title: impl Into<SharedString>,
-    artists: Option<SharedString>,
-    duration: impl Into<SharedString>,
-    play: impl Fn() + 'static,
-) -> SongRow {
-    SongRow {
-        id,
-        focus: focus.clone(),
-        number: number.into(),
-        title: title.into(),
-        artists,
-        duration: duration.into(),
-        play: Rc::new(play),
-        menu: None,
-    }
-}
-
-impl SongRow {
-    pub(crate) fn actions(mut self, ui: &UiCx, track: TrackId) -> Self {
-        self.menu = Some(track_menu(vec![track], ui));
-        self
-    }
-}
-
-impl RenderOnce for SongRow {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let tokens = *Tokens::get(cx);
-        let label: SharedString = {
-            let title = &self.title;
-            let duration = &self.duration;
-            match self.artists.as_ref() {
-                Some(artists) => format!("{title} — {artists}, {duration}").into(),
-                None => format!("{title} — {duration}").into(),
-            }
-        };
-        let mut lines = v_flex().flex_1().min_w_0();
-        lines = lines.child(div().truncate().text_size(px(14.0)).child(text!(self.title)));
-        if let Some(artists) = self.artists {
-            lines = lines.child(
-                div()
-                    .truncate()
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(artists)),
-            );
-        }
-        let focus = self.focus;
-        let click_focus = focus.clone();
-        let check_focus = focus.clone();
-        let play = self.play;
-        let click_play = Rc::clone(&play);
-        let key_play = play;
-        let more_id = (self.id.clone(), "more");
-        let mut row = div()
-            .id(self.id)
-            .test_support()
-            .relative()
-            .role(Role::Button)
-            .aria_label(label)
-            .track_focus(&focus)
-            .tab_index(0)
-            .flex()
-            .items_center()
-            .gap_3()
-            .w_full()
-            .h(px(SONG_ROW_HEIGHT))
-            .px(px(12.0))
-            .rounded(px(6.0))
-            .hover(|style| style.bg(tokens.surface))
-            .child(
-                div()
-                    .flex()
-                    .flex_shrink_0()
-                    .justify_end()
-                    .w(px(28.0))
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_subtle)
-                    .child(text!(self.number)),
-            )
-            .child(lines)
-            .child(
-                div()
-                    .flex()
-                    .flex_shrink_0()
-                    .justify_end()
-                    .w(px(48.0))
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(self.duration)),
-            )
-            .on_click(move |event, window, cx| {
-                window.focus(&click_focus, cx);
-                if crate::page::activates_row(event) {
-                    click_play();
-                }
-            })
-            .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if event.is_held {
-                    return;
-                }
-                let key = event.keystroke.key.as_str();
-                let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
-                if key == "enter" || space {
-                    key_play();
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }
-            });
-        if check_focus.is_focused(window) && window.last_input_was_keyboard() {
-            row = row.focus_ring_style(window, cx);
-        }
-        if let Some(menu) = self.menu {
-            let popup = menu.clone();
-            row.child(
-                icon_button(more_id, IconName::MenuDots, t!("kit.more"))
-                    .dropdown_menu(move |m, w, cx| popup.clone().apply(m, w, cx)),
-            )
-            .context_menu(move |m, w, cx| menu.clone().apply(m, w, cx))
-            .into_any_element()
-        } else {
-            row.into_any_element()
-        }
-    }
-}
 
 pub(crate) fn artists_line(artists: &[ArtistRef]) -> String {
     artists

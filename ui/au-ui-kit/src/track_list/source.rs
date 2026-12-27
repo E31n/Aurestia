@@ -9,6 +9,10 @@ pub trait PageSource: 'static {
     fn query(&self, sort: TrackSort, offset: u32, limit: u32) -> Query;
     /// The whole list as one target, when the source can name it. Without one, actions use the loaded rows.
     fn target(&self, sort: TrackSort) -> Option<PlayTarget>;
+    /// Detail pages play a plain click. Library lists reserve it for selection.
+    fn play_on_click(&self) -> bool {
+        false
+    }
     /// One album: its songs keep their own numbers.
     fn is_album(&self) -> bool {
         false
@@ -58,6 +62,10 @@ impl PageSource for TrackSource {
             filter: self.filter.clone(),
             sort,
         })
+    }
+
+    fn play_on_click(&self) -> bool {
+        matches!(self.filter, TrackFilter::Artist(_) | TrackFilter::ArtistSearch { .. })
     }
 
     fn is_album(&self) -> bool {

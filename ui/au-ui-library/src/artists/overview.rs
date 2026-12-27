@@ -13,25 +13,30 @@ use gpui_kit::{
     Window, div, px, text,
 };
 
-use crate::tracks::ui::{FocusPool, format_duration_ms, song_row};
+use crate::tracks::ui::FocusPool;
 
 const PREVIEW: usize = 4;
 
 #[derive(Default)]
 pub(super) struct Overview {
-    top: FocusPool,
     albums: FocusPool,
     appearances: FocusPool,
 }
 
 impl Overview {
     pub(super) fn ensure(&mut self, detail: &ArtistDetail, cx: &App) {
-        self.top.ensure(detail.top.len(), cx);
         self.albums.ensure(detail.albums.len().min(PREVIEW), cx);
         self.appearances.ensure(detail.appears_on.len().min(PREVIEW), cx);
     }
 
-    pub(super) fn render(&self, ui: &UiCx, detail: &ArtistDetail, tokens: &Tokens, narrow: bool) -> AnyElement {
+    pub(super) fn render(
+        &self,
+        ui: &UiCx,
+        detail: &ArtistDetail,
+        tokens: &Tokens,
+        narrow: bool,
+        songs: AnyElement,
+    ) -> AnyElement {
         let mut columns = div().flex().w_full().items_start().gap_4();
         let stacked = narrow || detail.top.is_empty() || (detail.albums.is_empty() && detail.appears_on.is_empty());
         if stacked {
@@ -51,28 +56,8 @@ impl Overview {
                         .child(text!(t!("library.no-top-songs"))),
                 );
             }
-            for (index, track) in detail.top.iter().enumerate() {
-                let engine = ui.engine.clone();
-                let track_id = track.id;
-                let artist_id = detail.artist.id;
-                top = top.child(
-                    song_row(
-                        ElementId::NamedInteger(format!("artist-track-{}", track.id.0).into(), index as u64),
-                        self.top.get(index),
-                        (index + 1).to_string(),
-                        track.title.clone(),
-                        track.album.as_ref().map(|album| album.title.clone().into()),
-                        format_duration_ms(u64::from(track.duration_ms)),
-                        move || {
-                            engine.dispatch(Intent::Queue(QueueIntent::Play {
-                                what: PlayTarget::Artist(artist_id),
-                                start: Start::Song { id: track_id },
-                                shuffle: None,
-                            }));
-                        },
-                    )
-                    .actions(ui, track.id),
-                );
+            if !detail.top.is_empty() {
+                top = top.child(songs);
             }
             columns = columns.child(top);
         }

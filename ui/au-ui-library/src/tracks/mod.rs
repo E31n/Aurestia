@@ -1,5 +1,6 @@
 //! Songs.
 
+pub(crate) mod detail;
 mod filter;
 pub(crate) mod ui;
 

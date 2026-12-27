@@ -16,7 +16,11 @@ use gpui_kit::{
 };
 
 use super::overview::Overview;
+use crate::tracks::detail::SongTable;
 use crate::tracks::ui::{Load, detail_loading};
+use au_ui_kit::controls::{field, field_state};
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::{Entity, Subscription};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Section {
@@ -35,9 +39,9 @@ impl Section {
     }
 }
 
-pub(super) fn open(route: Route, ui: UiCx, _window: &mut Window, cx: &mut App) -> AnyView {
+pub(super) fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     let id = route.id.map(ArtistId);
-    cx.new(|cx| ArtistView::new(ui, id, cx)).into()
+    cx.new(|cx| ArtistView::new(ui, id, window, cx)).into()
 }
 
 struct ArtistView {
@@ -48,14 +52,29 @@ struct ArtistView {
     width: f32,
     section: Section,
     overview: Overview,
+    top: Entity<SongTable>,
+    filter: Entity<InputState>,
+    search: String,
+    _events: Subscription,
     _task: Option<Task<()>>,
 }
 
 impl ArtistView {
-    fn new(ui: UiCx, id: Option<ArtistId>, cx: &mut Context<Self>) -> Self {
+    fn new(ui: UiCx, id: Option<ArtistId>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let revision = ui.engine.slices().library.borrow().revision;
         let state = if id.is_some() { Load::Loading } else { Load::Missing };
+        let filter = field_state(t!("library.filter-songs"), window, cx);
+        let events = cx.subscribe(&filter, |view: &mut Self, input, event, cx| {
+            if matches!(event, InputEvent::Change) {
+                view.search = input.read(cx).value().trim().to_lowercase();
+                cx.notify();
+            }
+        });
         let mut view = Self {
+            filter,
+            search: String::new(),
+            _events: events,
+            top: SongTable::new(ui.clone(), window, cx),
             ui,
             id,
             state,
@@ -90,6 +109,11 @@ impl ArtistView {
             };
             let _ = view.update(cx, move |view, cx| {
                 if view.id == Some(id) {
+                    if let Load::Ready(detail) = &loaded {
+                        view.top.update(cx, |top, cx| {
+                            top.set(PlayTarget::Artist(id), vec![detail.top.clone()], cx)
+                        });
+                    }
                     view.state = loaded;
                     cx.notify();
                 }
@@ -162,17 +186,35 @@ impl ArtistView {
         // A docked sidebar can leave much less room than the window width suggests.
         let compact = narrow || (self.width > 0. && self.width < 680.);
         let panel = match self.section {
-            Section::Overview => self.overview.render(&self.ui, detail, tokens, compact),
-            Section::Songs => crate::tracks::song_list(
-                &self.ui,
-                format!("artist-songs-{}", artist.id.0),
-                TrackFilter::Artist(artist.id),
-                "artist-songs",
-                compact,
-            )
-            .selection_column()
-            .hidden_by_default([Column::Rating, Column::Plays, Column::Added])
-            .into_any_element(),
+            Section::Overview => {
+                self.overview
+                    .render(&self.ui, detail, tokens, compact, self.top.clone().into_any_element())
+            }
+            Section::Songs => {
+                let filter = if self.search.is_empty() {
+                    TrackFilter::Artist(artist.id)
+                } else {
+                    TrackFilter::ArtistSearch {
+                        artist: artist.id,
+                        text: self.search.clone(),
+                    }
+                };
+                let list = crate::tracks::song_list(
+                    &self.ui,
+                    format!("artist-songs-{}-{}", artist.id.0, self.search),
+                    filter,
+                    "artist-songs",
+                    compact,
+                )
+                .selection_column()
+                .hidden_by_default([Column::Rating, Column::Plays, Column::Added]);
+                v_flex()
+                    .size_full()
+                    .gap_2()
+                    .child(field(&self.filter, t!("library.filter-songs")).id("artist-song-filter"))
+                    .child(div().flex_1().min_h_0().w_full().child(list))
+                    .into_any_element()
+            }
             Section::Albums => {
                 // The artist filter includes both primary releases and guest credits.
                 let source = AlbumSource::new(AlbumFilter::Artist(artist.id))

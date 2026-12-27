@@ -448,6 +448,60 @@ fn answer_tracks_page_with(engine: &FakeEngine, tracks: &[Track]) {
 }
 
 #[gpui_kit::test]
+fn album_table_selects_filters_and_plays_in_display_order(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut detail = sample_album_detail();
+    detail.discs.truncate(1);
+    for (track, no) in detail.discs[0].iter_mut().zip([4, 7, 11]) {
+        track.track_no = Some(no);
+    }
+    engine.answer(Query::Album { id: AlbumId(1) }, QueryResult::Album(detail));
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Album, Some(1)));
+    frame(cx);
+    let shown = tree_nodes(cx);
+    for number in ["1", "2", "3"] {
+        assert!(contains_text(&shown, number));
+    }
+    assert!(!contains_text(&shown, "11"));
+    cx.update(|w, c| w.click(("album-track-2", 1usize), c));
+    frame(cx);
+    assert_eq!(
+        cx.update(|w, _| w.find(("album-track-2", 1usize)).selected()),
+        Some(true)
+    );
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Album(AlbumId(1)),
+            start: Start::Song { id: TrackId(2) },
+            shuffle: None
+        }))
+    );
+    let before = engine.intents();
+    cx.update(|w, c| w.click(("detail-check", 0usize), c));
+    frame(cx);
+    assert_eq!(engine.intents(), before);
+    key(cx, "enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(2), TrackId(1)]),
+            start: Start::First,
+            shuffle: None
+        }))
+    );
+    cx.update(|w, c| w.click("detail-sort-title", c));
+    frame(cx);
+    assert!(cx.update(|w, _| w.try_find(("album-track-2", 0usize)).is_some()));
+    cx.update(|w, c| w.click("detail-filter", c));
+    cx.simulate_input("slow");
+    frame(cx);
+    assert!(cx.update(|w, _| w.try_find(("album-track-3", 0usize)).is_some()));
+    assert!(!contains_text(&tree_nodes(cx), "First Light"));
+}
+
+#[gpui_kit::test]
 fn album_groups_by_disc(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_library(LibrarySlice {

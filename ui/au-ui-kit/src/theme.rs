@@ -379,11 +379,11 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             // The chosen part has the colour of the page, so the bar needs one that is clearly different.
             "tab_bar.segmented.background": over(0.12),
             "table.background": hex(tokens.background),
-            "table.head.background": hex(tokens.surface),
+            "table.head.background": hex(tokens.background),
             "table.head.foreground": hex(tokens.ink_muted),
             "table.even.background": hex(mix(tokens.background, tokens.surface, 0.45)),
             "table.hover.background": over(0.06),
-            "table.row.border": hex(tokens.border),
+            "table.row.border": hex(tokens.border.opacity(0.)),
             "tab.foreground": hex(tokens.ink_muted),
             "tab.active.foreground": hex(tokens.ink),
             "title_bar.background": hex(tokens.background),
@@ -408,8 +408,8 @@ fn dress(tokens: &Tokens, cx: &mut App) {
         }
         theme.apply_config(&config);
         // The schema caps table.active.background at 20%. Resolve the selected
-        // row against the table surface so stripes don't dilute its colour.
-        let selected = mix(tokens.background, tokens.accent, 0.36);
+        // row against the table surface to preserve the requested tint.
+        let selected = mix(tokens.background, tokens.accent, 0.28);
         theme.colors.table_active = selected;
         theme.tokens.table_active = selected.into();
     });
