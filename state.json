@@ -1706,6 +1706,25 @@
       "claimedAt": "2026-12-27T00:18:59Z",
       "updatedAt": "2026-12-27T00:18:59Z",
       "featureId": "LIBRARY-04"
+    },
+    "META-04": {
+      "id": "META-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_JqcE1nUy4m-0ZK3OIYxvDOnL",
+      "runId": "run_6fd74c660d9acc90",
+      "resources": [
+        "crates/au-contracts/src/engine/queries.rs",
+        "crates/au-engine/src/query/",
+        "crates/au-store/src/library/",
+        "crates/au-store/src/playlists/",
+        "crates/au-engine/tests/playlists.rs"
+      ],
+      "claimedAt": "2026-12-27T00:19:07Z",
+      "updatedAt": "2026-12-27T00:19:07Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3714,6 +3733,22 @@
         "crates/au-offline/src/",
         "crates/au-offline/tests/",
         "ui/au-ui-shell/src/settings/cache.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:19:07Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "META-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_6fd74c660d9acc90",
+      "resources": [
+        "crates/au-contracts/src/engine/queries.rs",
+        "crates/au-engine/src/query/",
+        "crates/au-store/src/library/",
+        "crates/au-store/src/playlists/",
+        "crates/au-engine/tests/playlists.rs"
       ]
     }
   ]
