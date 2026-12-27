@@ -67,7 +67,10 @@ impl CoverSelection {
         if mods.shift {
             let anchor = self.anchor.or(self.cursor).unwrap_or(index);
             if !additive {
-                *self = Self::default();
+                // Keep the order of surviving picks when a range grows or shrinks.
+                let range = anchor.min(index)..=anchor.max(index);
+                self.picked.retain(|row| range.contains(row));
+                Rc::make_mut(&mut self.ordered).retain(|row| range.contains(row));
             }
             self.anchor = Some(anchor);
             for delta in 0..=anchor.abs_diff(index) {
@@ -105,24 +108,24 @@ impl CoverSelection {
         true
     }
 
-    fn batch(&self, ui: &UiCx, source: Rc<dyn GridSource>) -> Batch {
+    fn batch(&self, revision: u64, source: Rc<dyn GridSource>) -> Batch {
         Batch {
             source,
             rows: self.ordered.clone(),
-            revision: ui.engine.slices().library.borrow().revision,
+            revision,
         }
     }
 
-    pub fn menu(&self, ui: &UiCx, source: Rc<dyn GridSource>, index: usize, route: Route) -> Menu {
-        let batch = (self.multiple() && self.contains(index)).then(|| self.batch(ui, source));
+    pub fn menu(&self, ui: &UiCx, revision: u64, source: Rc<dyn GridSource>, index: usize, route: Route) -> Menu {
+        let batch = (self.multiple() && self.contains(index)).then(|| self.batch(revision, source));
         Menu::covers(ui.clone(), CoverChoice { route, batch })
     }
 
-    pub fn play(&self, ui: &UiCx, source: Rc<dyn GridSource>, window: &mut Window, cx: &mut App) {
+    pub fn play(&self, ui: &UiCx, revision: u64, source: Rc<dyn GridSource>, window: &mut Window, cx: &mut App) {
         if !self.multiple() {
             return;
         }
-        self.batch(ui, source)
+        self.batch(revision, source)
             .with_target(ui.clone(), window, cx, |what, ui, _, _| {
                 ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
                     what,

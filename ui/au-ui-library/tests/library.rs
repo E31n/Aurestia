@@ -947,6 +947,31 @@ fn artist_grid_selects_thumbnails_and_opens_captions(cx: &mut TestAppContext) {
             shuffle: None,
         }))
     );
+    // Shift adds the remaining artist without changing the earlier pick order.
+    cx.update(|w, c| {
+        w.click_with_modifiers(
+            ("grid-tile", 2usize),
+            Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+            c,
+        )
+    });
+    frame(cx);
+    key(cx, "enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(3), TrackId(1), TrackId(2)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    key(cx, "escape");
+    cx.update(|w, c| w.click(("grid-tile", 0usize), c));
+    frame(cx);
     // Right-click outside the selection targets the new artist alone.
     cx.update(|w, c| w.right_click(("grid-tile", 1usize), c));
     frame(cx);

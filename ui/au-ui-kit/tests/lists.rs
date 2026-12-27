@@ -1127,3 +1127,45 @@ fn albums_in_dark() {
         },
     );
 }
+
+#[gpui_kit::test]
+fn a_failed_grid_refresh_cannot_select_the_previous_page(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let query = Query::Albums {
+        filter: AlbumFilter::All,
+        sort: AlbumSort::default(),
+        offset: 0,
+        limit: 200,
+    };
+    engine.answer(
+        query.clone(),
+        QueryResult::Albums(AlbumPage {
+            items: vec![album(0), album(1)],
+            total: 2,
+            offset: 0,
+        }),
+    );
+    let api: Arc<dyn EngineApi> = engine.clone();
+    let (_, cx) = open(cx, move |_, cx| {
+        let ui = UiCx {
+            engine: api,
+            nav: Nav::new(home(), cx),
+        };
+        ui.share(cx);
+        cx.new(|_| GridView { ui })
+    });
+    frame(cx);
+    cx.update(|w, c| w.click(("grid-tile", 0usize), c));
+    frame(cx);
+    assert_eq!(tile_selected(cx, 0), Some(true));
+    engine.refuse(
+        query,
+        au_contracts::error::CoreError::new(au_contracts::error::ErrorCode::NotFound, "stale"),
+    );
+    engine.set_library(au_contracts::engine::LibrarySlice {
+        revision: 1,
+        ..Default::default()
+    });
+    frame(cx);
+    assert_eq!(tile_selected(cx, 0), None);
+}

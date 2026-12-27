@@ -379,6 +379,7 @@ impl AlbumList {
             if self.selection.multiple() {
                 self.selection.play(
                     &self.ui,
+                    self.revision,
                     Rc::new(AlbumSource::new(self.filter.clone()).sort(self.sort)),
                     window,
                     cx,
@@ -427,6 +428,7 @@ impl Render for AlbumList {
                             let selected = list.selection.contains(index);
                             let menu = list.selection.menu(
                                 &list.ui,
+                                list.revision,
                                 source.clone(),
                                 index,
                                 Route {

@@ -80,6 +80,13 @@ impl<T> Pager<T> {
         self.pages.get(&page).and_then(|page| page.items.get(offset))
     }
 
+    /// Position-based actions must not target a stale page during a refresh.
+    pub fn current_item(&self, row: usize) -> Option<&T> {
+        let number = (row / PAGE_SIZE as usize) as u32;
+        let page = self.pages.get(&number).filter(|page| page.revision == self.revision)?;
+        page.items.get(row % PAGE_SIZE as usize)
+    }
+
     /// Every loaded row in list order.
     pub fn loaded_rows(&self) -> Vec<(usize, &T)> {
         let max = self.total.map(|total| total as usize);

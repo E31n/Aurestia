@@ -280,8 +280,9 @@ impl GridState {
 
     fn activate(&self, window: &mut Window, cx: &mut Context<Self>) {
         if self.selection.multiple() {
-            self.selection.play(&self.ui, self.source.clone(), window, cx);
-        } else if let Some(item) = self.selection.cursor().and_then(|i| self.pager.item(i)) {
+            self.selection
+                .play(&self.ui, self.pager.revision(), self.source.clone(), window, cx);
+        } else if let Some(item) = self.selection.cursor().and_then(|i| self.pager.current_item(i)) {
             self.ui.nav.go(item.route.clone(), cx);
         }
     }
@@ -426,7 +427,7 @@ impl Render for GridState {
                             if !known {
                                 row =
                                     row.child(div().w(px(tile)).h(px(tile)).rounded(px(8.0)).bg(tokens.surface_raised));
-                            } else if let Some(item) = grid.pager.item(index) {
+                            } else if let Some(item) = grid.pager.current_item(index) {
                                 let GridItem {
                                     cover, title, second, ..
                                 } = item;
@@ -434,9 +435,13 @@ impl Render for GridState {
                                 let cursor = grid.selection.cursor() == Some(index);
                                 let side = (tile - 16.).max(1.);
                                 let label = format!("{title} — {second}");
-                                let menu =
-                                    grid.selection
-                                        .menu(&grid.ui, grid.source.clone(), index, item.route.clone());
+                                let menu = grid.selection.menu(
+                                    &grid.ui,
+                                    grid.pager.revision(),
+                                    grid.source.clone(),
+                                    index,
+                                    item.route.clone(),
+                                );
                                 let route = item.route.clone();
                                 let art = div()
                                     .relative()
