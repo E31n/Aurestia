@@ -1568,6 +1568,31 @@
       "featureId": "UI-REFINE-03",
       "releasedAt": "2026-12-26T23:36:11Z",
       "releaseReason": "UI refinement integrated and verified"
+    },
+    "SONGS-04": {
+      "id": "SONGS-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_N9g7FTKpNA9ai3tshHg1XNSG",
+      "runId": "run_9fcc23d54d9b0799",
+      "resources": [
+        "ui/au-ui-library/src/tracks/",
+        "ui/au-ui-library/tests/tracks.rs",
+        "ui/au-ui-kit/src/track_list/mod.rs",
+        "ui/au-ui-kit/src/track_list/columns.rs",
+        "ui/au-ui-kit/src/track_list/pages.rs",
+        "ui/au-ui-kit/src/track_list/cells.rs",
+        "ui/au-ui-kit/src/track_list/delegate.rs",
+        "ui/au-ui-kit/src/track_list/drag.rs",
+        "ui/au-ui-kit/src/track_list/source.rs",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-library/i18n/en/tracks.ftl"
+      ],
+      "claimedAt": "2026-12-27T00:17:44Z",
+      "updatedAt": "2026-12-27T00:17:44Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3460,6 +3485,28 @@
       "environment": "ThunderBlaze",
       "runId": "run_3f174118c1e740be",
       "resources": []
+    },
+    {
+      "at": "2026-12-27T00:17:44Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SONGS-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_9fcc23d54d9b0799",
+      "resources": [
+        "ui/au-ui-library/src/tracks/",
+        "ui/au-ui-library/tests/tracks.rs",
+        "ui/au-ui-kit/src/track_list/mod.rs",
+        "ui/au-ui-kit/src/track_list/columns.rs",
+        "ui/au-ui-kit/src/track_list/pages.rs",
+        "ui/au-ui-kit/src/track_list/cells.rs",
+        "ui/au-ui-kit/src/track_list/delegate.rs",
+        "ui/au-ui-kit/src/track_list/drag.rs",
+        "ui/au-ui-kit/src/track_list/source.rs",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-library/i18n/en/tracks.ftl"
+      ]
     }
   ]
 }
