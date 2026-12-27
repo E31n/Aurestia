@@ -316,6 +316,18 @@
       "updatedAt": "2026-12-27T06:16:35Z",
       "releasedAt": "2026-12-27T06:16:35Z",
       "releaseReason": "Published v0.1.0 with six packages and checksums"
+    },
+    "PIPE-011": {
+      "id": "PIPE-011",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_SuFtZST8Cda5hIJXEwGl-GiC",
+      "runId": "run_9cfbdebb3d8c38a5",
+      "resources": [],
+      "claimedAt": "2026-12-27T06:25:52Z",
+      "updatedAt": "2026-12-27T06:25:52Z"
     }
   },
   "tasks": {
@@ -2511,24 +2523,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:52:27Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "BULK-28",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_d3a737a7439cb0c8",
-      "resources": [
-        "ui/au-ui-kit/src/track_list/",
-        "ui/au-ui-kit/i18n/en/kit.ftl",
-        "ui/au-ui-kit/tests/lists.rs",
-        "ui/au-ui-library/src/playlists/list_rows.rs",
-        "ui/au-ui-library/src/playlists/row_actions.rs",
-        "ui/au-ui-library/src/playlists/rows.rs",
-        "ui/au-ui-library/src/playlists/detail.rs"
-      ]
-    },
     {
       "at": "2026-12-26T12:55:15Z",
       "type": "claim",
@@ -4869,6 +4863,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Published v0.1.0 with six packages and checksums"
+    },
+    {
+      "at": "2026-12-27T06:25:52Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "PIPE-011",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_9cfbdebb3d8c38a5",
+      "resources": []
     }
   ]
 }
