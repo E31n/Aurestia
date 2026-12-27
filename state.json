@@ -2624,10 +2624,9 @@
     "UPDATE-10": {
       "id": "UPDATE-10",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ZrTl38ONBhNEk03EmIrnSOhG",
       "runId": "run_85b085e732e1cb46",
       "resources": [
         "apps/desktop/Cargo.toml",
@@ -2642,8 +2641,10 @@
         "tools/update_manifest.py"
       ],
       "claimedAt": "2026-12-27T09:00:39Z",
-      "updatedAt": "2026-12-27T09:00:39Z",
-      "featureId": "PLAYER-10"
+      "updatedAt": "2026-12-27T09:32:02Z",
+      "featureId": "PLAYER-10",
+      "releasedAt": "2026-12-27T09:32:02Z",
+      "releaseReason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
     },
     "QA-10": {
       "id": "QA-10",
@@ -2662,19 +2663,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T18:31:33Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "VERIFY-29",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_82574001e13753d1",
-      "resources": [
-        "tools/README.md",
-        "tools/tests/test_theme_bundle.py"
-      ]
-    },
     {
       "at": "2026-12-26T18:50:15Z",
       "type": "release",
@@ -5035,6 +5023,15 @@
       "type": "release",
       "kind": "task",
       "id": "PAGE-10",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
+    },
+    {
+      "at": "2026-12-27T09:32:02Z",
+      "type": "release",
+      "kind": "task",
+      "id": "UPDATE-10",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
