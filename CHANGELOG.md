@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Changed
+
+- The visualizer keeps song details at the top left in windowed and fullscreen views. Choose a blurred cover or plain background and enjoy smoother waveforms and curves.
+
 ### Fixed
 
 - Album and artist titles now adjust selection when holding Ctrl/Command or Shift or while multiple items are selected, and plain-clicking a selected item during multi-selection narrows the selection to that item instead of navigating.

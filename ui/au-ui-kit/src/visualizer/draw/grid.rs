@@ -10,7 +10,7 @@ impl Plot<'_> {
         let n = self.count.clamp(4, 96).min(((self.w / 9.0) as usize).max(4));
         let mut raw = [0.0_f32; 96];
         for (i, slot) in raw.iter_mut().take(n).enumerate() {
-            *slot = self.column(self.frame.bars(), i, n);
+            *slot = self.smooth_column(self.frame.curve(), i, n);
         }
         let mut smooth = [0.0_f32; 96];
         smooth_open(&raw, n, &mut smooth);
@@ -188,7 +188,7 @@ impl Plot<'_> {
         let dy = self.h * 0.75 / rows as f32;
         let mut values = [0.0; 128];
         for (i, level) in values[..count].iter_mut().enumerate() {
-            *level = self.column(self.frame.bars(), i, count);
+            *level = self.smooth_column(self.frame.curve(), i, count);
         }
         let mut levels = [0.0; 128];
         smooth_open(&values, count, &mut levels);

@@ -48,6 +48,7 @@ segments = Split into blocks
 hole = Ring size
 art-gap = Art gap
 rotate = Rotate
+blurred-background = Blurred cover background
 fade = Fade the colour
 centred = Bass in the middle
 flip = Upside down

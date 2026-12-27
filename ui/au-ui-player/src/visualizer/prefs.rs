@@ -86,6 +86,7 @@ pub(super) struct Prefs {
     pub(super) style: String,
     pub(super) info: bool,
     pub(super) lyrics: bool,
+    pub(super) blurred_background: bool,
     sensitivity: Sensitivity,
     density: Density,
     /// By the name of the style.
@@ -127,6 +128,7 @@ impl Default for Prefs {
             style: Kind::default().name().to_owned(),
             info: true,
             lyrics: true,
+            blurred_background: true,
             sensitivity: Sensitivity::default(),
             density: Density::default(),
             setups: BTreeMap::new(),

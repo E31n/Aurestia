@@ -14,6 +14,42 @@ const BASS_BINS: usize = 16;
 const PULSES: usize = 3;
 const WAVE_DELAY: usize = 6;
 const WAVE_STEP: f32 = 0.035;
+const CURVE_ATTACK_IN_TAU: f32 = 0.028;
+const CURVE_ATTACK_OUT_TAU: f32 = 0.032;
+const CURVE_RELEASE_IN_TAU: f32 = 0.09;
+const CURVE_RELEASE_OUT_TAU: f32 = 0.11;
+const CURVE_ATTACK_IN_REDUCED_TAU: f32 = 0.45;
+const CURVE_ATTACK_OUT_REDUCED_TAU: f32 = 0.55;
+const CURVE_RELEASE_IN_REDUCED_TAU: f32 = 0.65;
+const CURVE_RELEASE_OUT_REDUCED_TAU: f32 = 0.75;
+const CURVE_STOP_IN_TAU: f32 = 0.08;
+const CURVE_STOP_OUT_TAU: f32 = 0.10;
+const CURVE_STOP_IN_REDUCED_TAU: f32 = 0.20;
+const CURVE_STOP_OUT_REDUCED_TAU: f32 = 0.22;
+const WAVE_ATTACK_IN_TAU: f32 = 0.020;
+const WAVE_ATTACK_OUT_TAU: f32 = 0.020;
+const WAVE_RELEASE_IN_TAU: f32 = 0.065;
+const WAVE_RELEASE_OUT_TAU: f32 = 0.075;
+const WAVE_MID_ATTACK_TAU: f32 = 0.060;
+const WAVE_MID_RELEASE_TAU: f32 = 0.12;
+const WAVE_ECHO_ATTACK_TAU: f32 = 0.085;
+const WAVE_ECHO_RELEASE_TAU: f32 = 0.16;
+const WAVE_ATTACK_IN_REDUCED_TAU: f32 = 0.45;
+const WAVE_ATTACK_OUT_REDUCED_TAU: f32 = 0.55;
+const WAVE_RELEASE_IN_REDUCED_TAU: f32 = 0.65;
+const WAVE_RELEASE_OUT_REDUCED_TAU: f32 = 0.75;
+const WAVE_MID_ATTACK_REDUCED_TAU: f32 = 0.70;
+const WAVE_MID_RELEASE_REDUCED_TAU: f32 = 0.90;
+const WAVE_ECHO_ATTACK_REDUCED_TAU: f32 = 0.70;
+const WAVE_ECHO_RELEASE_REDUCED_TAU: f32 = 0.90;
+const WAVE_STOP_IN_TAU: f32 = 0.07;
+const WAVE_STOP_OUT_TAU: f32 = 0.09;
+const WAVE_STOP_MID_TAU: f32 = 0.11;
+const WAVE_STOP_ECHO_TAU: f32 = 0.12;
+const WAVE_STOP_IN_REDUCED_TAU: f32 = 0.18;
+const WAVE_STOP_OUT_REDUCED_TAU: f32 = 0.20;
+const WAVE_STOP_MID_REDUCED_TAU: f32 = 0.22;
+const WAVE_STOP_ECHO_REDUCED_TAU: f32 = 0.24;
 const SPIN_RADIANS_PER_SECOND: f32 = 0.22;
 const BAR_V0: f32 = 0.35;
 const BAR_GRAVITY: f32 = 4.2;
@@ -31,8 +67,11 @@ pub(super) const ROWS: usize = 20;
 pub struct DisplayFrame {
     bars: [f32; BINS],
     bar_vel: [f32; BINS],
+    curve_in: [f32; BINS],
+    curve: [f32; BINS],
     peaks: [f32; BINS],
     peak_vel: [f32; BINS],
+    wave_target: [f32; BINS],
     wave: [f32; BINS],
     wave_mid: [f32; BINS],
     wave_delay: [[f32; BINS]; WAVE_DELAY],
@@ -56,8 +95,11 @@ impl Default for DisplayFrame {
         Self {
             bars: [0.0; BINS],
             bar_vel: [0.0; BINS],
+            curve_in: [0.0; BINS],
+            curve: [0.0; BINS],
             peaks: [0.0; BINS],
             peak_vel: [0.0; BINS],
+            wave_target: [0.0; BINS],
             wave: [0.0; BINS],
             wave_mid: [0.0; BINS],
             wave_delay: [[0.0; BINS]; WAVE_DELAY],
@@ -81,6 +123,11 @@ impl Default for DisplayFrame {
 impl DisplayFrame {
     pub fn bars(&self) -> &[f32] {
         &self.bars
+    }
+
+    /// Time-smoothed two-pole contour envelope for flowing line, fill, ring and halo styles.
+    pub fn curve(&self) -> &[f32] {
+        &self.curve
     }
 
     pub fn peaks(&self) -> &[f32] {
@@ -137,7 +184,6 @@ impl DisplayFrame {
     ) -> bool {
         let dt = seconds.clamp(0.0, 1.0);
         let attack = 1.0 - (-dt / if reduced { 0.65 } else { 0.025 }).exp();
-        let mid_attack = 1.0 - (-dt / if reduced { 0.8 } else { 0.085 }).exp();
         let release = dt / if reduced { 1.0 } else { 0.46 };
         let mut moving = false;
 
@@ -161,6 +207,34 @@ impl DisplayFrame {
                 *bar = next;
             }
 
+            if sound.is_none() {
+                let (in_tau, out_tau) = if reduced {
+                    (CURVE_STOP_IN_REDUCED_TAU, CURVE_STOP_OUT_REDUCED_TAU)
+                } else {
+                    (CURVE_STOP_IN_TAU, CURVE_STOP_OUT_TAU)
+                };
+                self.curve_in[i] = smooth_toward(self.curve_in[i], 0.0, dt, in_tau, in_tau);
+                self.curve[i] = smooth_toward(self.curve[i], self.curve_in[i], dt, out_tau, out_tau);
+            } else {
+                let (in_atk, in_rel, out_atk, out_rel) = if reduced {
+                    (
+                        CURVE_ATTACK_IN_REDUCED_TAU,
+                        CURVE_RELEASE_IN_REDUCED_TAU,
+                        CURVE_ATTACK_OUT_REDUCED_TAU,
+                        CURVE_RELEASE_OUT_REDUCED_TAU,
+                    )
+                } else {
+                    (
+                        CURVE_ATTACK_IN_TAU,
+                        CURVE_RELEASE_IN_TAU,
+                        CURVE_ATTACK_OUT_TAU,
+                        CURVE_RELEASE_OUT_TAU,
+                    )
+                };
+                self.curve_in[i] = smooth_toward(self.curve_in[i], target, dt, in_atk, in_rel);
+                self.curve[i] = smooth_toward(self.curve[i], self.curve_in[i], dt, out_atk, out_rel);
+            }
+
             if reduced || *bar >= self.peaks[i] {
                 self.peaks[i] = *bar;
                 self.peak_vel[i] = 0.0;
@@ -180,19 +254,52 @@ impl DisplayFrame {
                 (Some(f), None) => (sample(&f.wave, i, 0.5) * 2.0 - 1.0).clamp(-1.0, 1.0),
                 (None, _) => 0.0,
             };
-            let wave = &mut self.wave[i];
-            let mid = &mut self.wave_mid[i];
             if sound.is_none() {
-                *wave = decay_signed(*wave, release);
-                *mid = decay_signed(*mid, release * 0.85);
+                let (in_tau, out_tau, mid_tau) = if reduced {
+                    (
+                        WAVE_STOP_IN_REDUCED_TAU,
+                        WAVE_STOP_OUT_REDUCED_TAU,
+                        WAVE_STOP_MID_REDUCED_TAU,
+                    )
+                } else {
+                    (WAVE_STOP_IN_TAU, WAVE_STOP_OUT_TAU, WAVE_STOP_MID_TAU)
+                };
+                self.wave_target[i] = smooth_signed_toward(self.wave_target[i], 0.0, dt, in_tau, in_tau);
+                self.wave[i] = smooth_signed_toward(self.wave[i], self.wave_target[i], dt, out_tau, out_tau);
+                self.wave_mid[i] = smooth_signed_toward(self.wave_mid[i], self.wave[i], dt, mid_tau, mid_tau);
             } else {
-                *wave += (target_wave - *wave) * attack;
-                *mid += (target_wave - *mid) * mid_attack;
+                let (in_atk, in_rel, out_atk, out_rel, mid_atk, mid_rel) = if reduced {
+                    (
+                        WAVE_ATTACK_IN_REDUCED_TAU,
+                        WAVE_RELEASE_IN_REDUCED_TAU,
+                        WAVE_ATTACK_OUT_REDUCED_TAU,
+                        WAVE_RELEASE_OUT_REDUCED_TAU,
+                        WAVE_MID_ATTACK_REDUCED_TAU,
+                        WAVE_MID_RELEASE_REDUCED_TAU,
+                    )
+                } else {
+                    (
+                        WAVE_ATTACK_IN_TAU,
+                        WAVE_RELEASE_IN_TAU,
+                        WAVE_ATTACK_OUT_TAU,
+                        WAVE_RELEASE_OUT_TAU,
+                        WAVE_MID_ATTACK_TAU,
+                        WAVE_MID_RELEASE_TAU,
+                    )
+                };
+                self.wave_target[i] = smooth_signed_toward(self.wave_target[i], target_wave, dt, in_atk, in_rel);
+                self.wave[i] = smooth_signed_toward(self.wave[i], self.wave_target[i], dt, out_atk, out_rel);
+                self.wave_mid[i] = smooth_signed_toward(self.wave_mid[i], self.wave[i], dt, mid_atk, mid_rel);
             }
-            moving |= self.peaks[i] > 0.0 || wave.abs() > 0.0 || mid.abs() > 0.0;
+            moving |= self.peaks[i] > 0.0
+                || self.curve[i] > 0.0
+                || self.curve_in[i] > 0.0
+                || self.wave_target[i].abs() > 0.0
+                || self.wave[i].abs() > 0.0
+                || self.wave_mid[i].abs() > 0.0;
         }
 
-        // Delayed echo buffer for the third wave layer.
+        // Delayed echo buffer for the third wave layer, interpolated between slots.
         if sound.is_some() {
             self.wave_elapsed += dt;
             if self.wave_elapsed >= WAVE_STEP {
@@ -200,17 +307,30 @@ impl DisplayFrame {
                 self.wave_delay[self.wave_head] = self.wave_mid;
                 self.wave_head = (self.wave_head + 1) % WAVE_DELAY;
             }
-            let delayed = &self.wave_delay[self.wave_head];
-            let echo_rate = 1.0 - (-dt / if reduced { 0.9 } else { 0.12 }).exp();
+            let next_head = (self.wave_head + 1) % WAVE_DELAY;
+            let frac = (self.wave_elapsed / WAVE_STEP).clamp(0.0, 1.0);
+            let (echo_atk, echo_rel) = if reduced {
+                (WAVE_ECHO_ATTACK_REDUCED_TAU, WAVE_ECHO_RELEASE_REDUCED_TAU)
+            } else {
+                (WAVE_ECHO_ATTACK_TAU, WAVE_ECHO_RELEASE_TAU)
+            };
             for i in 0..BINS {
-                self.wave_echo[i] += (delayed[i] - self.wave_echo[i]) * echo_rate;
+                let a = self.wave_delay[self.wave_head][i];
+                let b = self.wave_delay[next_head][i];
+                let delayed = a + (b - a) * frac;
+                self.wave_echo[i] = smooth_signed_toward(self.wave_echo[i], delayed, dt, echo_atk, echo_rel);
                 moving |= self.wave_echo[i].abs() > 0.0;
             }
         } else {
             self.wave_elapsed = 0.0;
+            let echo_tau = if reduced {
+                WAVE_STOP_ECHO_REDUCED_TAU
+            } else {
+                WAVE_STOP_ECHO_TAU
+            };
             let mut any_echo = false;
             for echo in &mut self.wave_echo {
-                *echo = decay_signed(*echo, release * 0.9);
+                *echo = smooth_signed_toward(*echo, 0.0, dt, echo_tau, echo_tau);
                 any_echo |= *echo != 0.0;
             }
             if !any_echo {
@@ -325,12 +445,10 @@ fn clamp01(value: f32) -> f32 {
     if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
 }
 
-fn decay_signed(value: f32, step: f32) -> f32 {
-    let next = value.signum() * (value.abs() - step).max(0.0);
-    if next.abs() < REST_EPS { 0.0 } else { next }
-}
-
 fn smooth_toward(current: f32, target: f32, dt: f32, attack_tau: f32, release_tau: f32) -> f32 {
+    if dt <= 0.0 {
+        return current;
+    }
     if target > current {
         let a = 1.0 - (-dt / attack_tau).exp();
         current + (target - current) * a
@@ -338,6 +456,24 @@ fn smooth_toward(current: f32, target: f32, dt: f32, attack_tau: f32, release_ta
         let r = 1.0 - (-dt / release_tau).exp();
         let next = current + (target - current) * r;
         if target == 0.0 && next < REST_EPS { 0.0 } else { next }
+    }
+}
+
+fn smooth_signed_toward(current: f32, target: f32, dt: f32, attack_tau: f32, release_tau: f32) -> f32 {
+    if dt <= 0.0 {
+        return current;
+    }
+    let tau = if target.abs() > current.abs() {
+        attack_tau
+    } else {
+        release_tau
+    };
+    let k = 1.0 - (-dt / tau).exp();
+    let next = current + (target - current) * k;
+    if target == 0.0 && next.abs() < REST_EPS {
+        0.0
+    } else {
+        next
     }
 }
 
@@ -350,6 +486,20 @@ pub(super) fn band(values: &[f32], index: usize, count: usize) -> f32 {
     let start = index * values.len() / count;
     let end = ((index + 1) * values.len() / count).max(start + 1);
     values[start..end].iter().copied().fold(0.0, f32::max)
+}
+
+/// Blend average and peak energy when merging bins so flowing curves stay smooth without losing hits.
+pub(super) fn smooth_band(values: &[f32], index: usize, count: usize) -> f32 {
+    let start = index * values.len() / count;
+    let end = ((index + 1) * values.len() / count).max(start + 1);
+    let slice = &values[start..end];
+    let mut max = 0.0_f32;
+    let mut sum = 0.0_f32;
+    for &v in slice {
+        max = max.max(v);
+        sum += v;
+    }
+    0.5 * (max + sum / slice.len() as f32)
 }
 
 struct Shared {

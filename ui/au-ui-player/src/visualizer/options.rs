@@ -260,6 +260,18 @@ impl Visualizer {
                 ),
             );
         }
+        rows = rows.child(
+            h_flex().w_full().h(px(34.0)).child(
+                switch(
+                    "visualizer-blurred-background",
+                    t!("visualizer.blurred-background"),
+                    self.prefs.blurred_background,
+                )
+                .on_change(cx.listener(|view, on: &bool, window, cx| {
+                    view.set_blurred_background(*on, window, cx);
+                })),
+            ),
+        );
         Some(
             div()
                 .id("visualizer-options-panel")
