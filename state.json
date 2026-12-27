@@ -1991,22 +1991,24 @@
       "claimedAt": "2026-12-27T01:41:55Z",
       "updatedAt": "2026-12-27T01:41:55Z",
       "featureId": "DEFAULT-05"
+    },
+    "STAGE-05": {
+      "id": "STAGE-05",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_bMkUwx3RIP_ibzBHoKLd-0xL",
+      "runId": "run_d361b8fe7e52b553",
+      "resources": [
+        "ui/au-ui-home/tests/stage.rs"
+      ],
+      "claimedAt": "2026-12-27T01:44:15Z",
+      "updatedAt": "2026-12-27T01:44:15Z",
+      "featureId": "DEFAULT-05"
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T09:24:15Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "DSN-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_034014a448a65b39",
-      "resources": [
-        "plan/design/mockup/lobby/",
-        "plan/design/lobby.md"
-      ]
-    },
     {
       "at": "2026-12-24T09:39:36Z",
       "type": "release",
@@ -4373,6 +4375,18 @@
       "runId": "run_c21d2e3ee99ddc22",
       "resources": [
         "ui/au-ui-home/tests/pictures/mod.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T01:44:15Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "STAGE-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d361b8fe7e52b553",
+      "resources": [
+        "ui/au-ui-home/tests/stage.rs"
       ]
     }
   ]
