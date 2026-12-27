@@ -195,6 +195,7 @@
 {"kind":"cancel","version":6},
 {"kind":"remove","what":{"kind":"tracks","value":[7]}},
 {"bytes":8000,"kind":"setCacheLimit"},
+{"kind":"clearPlaybackCache"},
 {"kind":"pauseAll"},
 {"kind":"resumeAll"}
 ],
@@ -386,6 +387,7 @@
 {"id":5,"kind":"album"},
 {"id":6,"kind":"artist"},
 {"kind":"playlists"},
+{"kind":"playlistSources"},
 {"id":7,"kind":"playlistItems","limit":900,"offset":800},
 {"kind":"folder","limit":300,"offset":200,"path":"path","source":1},
 {"kind":"search","limit":400,"text":"text"},
@@ -415,6 +417,7 @@
 {"kind":"artists","value":{"items":[{"albumCount":800,"cover":null,"id":7,"name":"name","trackCount":900}],"offset":200,"total":100}},
 {"kind":"album","value":{"album":{"addedAt":1766500000009,"artist":{"id":4,"name":"name"},"compilation":true,"cover":6,"durationMs":8000,"id":3,"title":"title","trackCount":700,"year":50},"discs":[[]]}},
 {"kind":"artist","value":{"albums":[{"addedAt":1766500000008,"artist":null,"compilation":true,"cover":null,"durationMs":7000,"id":5,"title":"title","trackCount":600,"year":null}],"appearsOn":[{"addedAt":1766500000003,"artist":null,"compilation":true,"cover":null,"durationMs":2000,"id":9,"title":"title","trackCount":100,"year":null}],"artist":{"albumCount":200,"cover":4,"id":1,"name":"name","trackCount":300},"top":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":500,"genres":[],"id":4,"key":null,"state":{"addedAt":1766500000008,"lastPlayedAt":null,"liked":true,"playCount":600,"rating":null,"skipCount":700},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":900},"versions":[],"year":null}]}},
+{"kind":"playlistSources","value":[[7,[1,2]]]},
 {"kind":"playlists","value":[{"cover":null,"durationMs":3000,"id":1,"kind":"manual","name":"name","rules":null,"source":null,"sync":"localOnly","trackCount":200,"updatedAt":1766500000004}]},
 {"kind":"folder","value":{"folders":[{"name":"name","path":"path","tracks":500}],"parent":"parent","path":"path","tracks":{"items":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":700,"genres":[],"id":6,"key":null,"state":{"addedAt":1766500000001,"lastPlayedAt":null,"liked":true,"playCount":800,"rating":null,"skipCount":900},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":200},"versions":[],"year":null}],"offset":400,"total":300}}},
 {"kind":"search","value":{"albums":[{"addedAt":1766500000005,"artist":null,"compilation":true,"cover":null,"durationMs":4000,"id":2,"title":"title","trackCount":300,"year":null}],"artists":[{"albumCount":700,"cover":null,"id":6,"name":"name","trackCount":800}],"lyrics":[{"line":"line","startMs":null,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":500,"genres":[],"id":4,"key":null,"state":{"addedAt":1766500000008,"lastPlayedAt":null,"liked":true,"playCount":600,"rating":null,"skipCount":700},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":900},"versions":[],"year":null}}],"playlists":[{"cover":null,"durationMs":2000,"id":9,"kind":"manual","name":"name","rules":null,"source":null,"sync":"localOnly","trackCount":100,"updatedAt":1766500000003}],"tracks":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":600,"genres":[],"id":5,"key":null,"state":{"addedAt":1766500000009,"lastPlayedAt":null,"liked":true,"playCount":700,"rating":null,"skipCount":800},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":100},"versions":[],"year":null}]}},

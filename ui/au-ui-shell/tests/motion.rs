@@ -85,6 +85,7 @@ fn open(cx: &mut TestAppContext) -> (Nav, Arc<FakeEngine>, &mut VisualTestContex
     for kind in [
         RouteKind::Tracks,
         RouteKind::Albums,
+        RouteKind::Album,
         RouteKind::Player,
         RouteKind::Search,
     ] {
@@ -120,6 +121,10 @@ fn visits_move_in_opposite_directions_and_stop(cx: &mut TestAppContext) {
     let rest = origin(cx, "motion-page");
     cx.update(|_, cx| nav.go(route(RouteKind::Albums), cx));
     frame(cx, 0);
+    assert_eq!(origin(cx, "motion-page"), rest, "Albums is a peer of Songs");
+    frame(cx, 1000);
+    cx.update(|_, cx| nav.go(route(RouteKind::Album), cx));
+    frame(cx, 0);
     let start = origin(cx, "motion-page");
     assert!(start.x > rest.x);
     assert!(frame(cx, 90) > 0);
@@ -127,7 +132,7 @@ fn visits_move_in_opposite_directions_and_stop(cx: &mut TestAppContext) {
     assert!(rest.x < mid.x && mid.x < start.x);
     frame(cx, 1000);
     assert_eq!(origin(cx, "motion-page"), rest);
-    cx.update(|_, cx| nav.go(route(RouteKind::Albums), cx));
+    cx.update(|_, cx| nav.go(route(RouteKind::Album), cx));
     assert_eq!(frame(cx, 0), 0, "a settled page needs no frames");
     assert_eq!(origin(cx, "motion-page"), rest);
     cx.update(|_, cx| nav.back(cx));
