@@ -2494,35 +2494,21 @@
     "BRIDGE-010": {
       "id": "BRIDGE-010",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_HTOg978gsXH9q9DMzBfDNEeN",
       "runId": "run_ea090ddb4f079ee0",
       "resources": [
         "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Contracts.kt"
       ],
       "claimedAt": "2026-12-27T05:05:11Z",
-      "updatedAt": "2026-12-27T05:05:11Z",
-      "featureId": "SHIP-010"
+      "updatedAt": "2026-12-27T06:16:20Z",
+      "featureId": "SHIP-010",
+      "releasedAt": "2026-12-27T06:16:20Z",
+      "releaseReason": "Published v0.1.0 with six packages and checksums"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T12:34:59Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SETTINGS-28",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_951c6ef75c4cf853",
-      "resources": [
-        "ui/au-ui-shell/src/settings/",
-        "ui/au-ui-shell/i18n/en/settings.ftl",
-        "ui/au-ui-shell/tests/settings.rs",
-        "ui/au-ui-shell/tests/shots/settings/"
-      ]
-    },
     {
       "at": "2026-12-26T12:41:36Z",
       "type": "claim",
@@ -4893,6 +4879,15 @@
       "type": "release",
       "kind": "task",
       "id": "GUIDE-010",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Published v0.1.0 with six packages and checksums"
+    },
+    {
+      "at": "2026-12-27T06:16:20Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BRIDGE-010",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Published v0.1.0 with six packages and checksums"
