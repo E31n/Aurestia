@@ -1,5 +1,8 @@
 name: Web container
 
+# Started by hand only (ADR-24). Because triggers are manual-only, GitHub
+# `paths-ignore` filters do not apply; checkout skips unrelated directories
+# (site/, android/, docs/, packaging/, spikes/, and non-contract plan files).
 on:
   workflow_dispatch:
 
@@ -13,6 +16,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/site/
+            !/android/
+            !/docs/
+            !/packaging/
+            !/spikes/
+            !/plan/design/
+            !/plan/tasks/
+            !/plan/spikes/
+          sparse-checkout-cone-mode: false
       - name: Build and start the read-only container
         working-directory: deploy
         run: docker compose up --build --wait --wait-timeout 90
