@@ -1783,6 +1783,24 @@
       "claimedAt": "2026-12-27T00:20:01Z",
       "updatedAt": "2026-12-27T00:20:01Z",
       "featureId": "LIBRARY-04"
+    },
+    "EXTRA-04": {
+      "id": "EXTRA-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_AvPwS1x7We4n7zSQ_turuVk1",
+      "runId": "run_a2bff68de317a525",
+      "resources": [
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/src/window/rail.rs",
+        "crates/au-library/src/offline/",
+        "crates/au-library/tests/offline.rs"
+      ],
+      "claimedAt": "2026-12-27T00:20:55Z",
+      "updatedAt": "2026-12-27T00:20:55Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3856,6 +3874,21 @@
       "resources": [
         "assets/widgets/hud-status/widget.json",
         "crates/au-widgets/tests/builtin_live.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:20:55Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "EXTRA-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_a2bff68de317a525",
+      "resources": [
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/src/window/rail.rs",
+        "crates/au-library/src/offline/",
+        "crates/au-library/tests/offline.rs"
       ]
     }
   ]
