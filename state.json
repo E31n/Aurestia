@@ -1762,10 +1762,9 @@
     "SHOTS-04": {
       "id": "SHOTS-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_WQqs39butwX4wyXP0BI94krA",
       "runId": "run_fc8414ac1f302ef9",
       "resources": [
         "ui/au-ui-home/tests/shots/",
@@ -1774,8 +1773,10 @@
         "ui/au-ui-shell/tests/shots/"
       ],
       "claimedAt": "2026-12-27T00:19:23Z",
-      "updatedAt": "2026-12-27T00:19:23Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:18:13Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:18:13Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "HUD-04": {
       "id": "HUD-04",
@@ -4194,6 +4195,15 @@
       "type": "release",
       "kind": "task",
       "id": "META-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:18:13Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SHOTS-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
