@@ -364,6 +364,46 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-27T22:54:07Z",
       "releaseReason": "local edits integrated"
+    },
+    "UI-97A-2": {
+      "id": "UI-97A-2",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_l_i6M7Wr-BmLMXvFJSmBGEDl",
+      "runId": "run_bc47124983c4d2e7",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/",
+        "crates/au-audio/src/",
+        "crates/au-provider-subsonic/src/",
+        "crates/au-provider-jellyfin/src/",
+        "crates/au-engine/src/handlers/queue/entries.rs",
+        "crates/au-store/src/library/tracks.rs",
+        "crates/au-engine/src/handlers/lyrics/",
+        "crates/au-engine/src/compose/desktop/dictionaries.rs",
+        "crates/au-lyrics/src/ja/",
+        "ui/au-ui-player/src/lyrics/",
+        "ui/au-ui-shell/src/settings/dictionaries.rs",
+        "ui/au-ui-kit/src/sung_line/",
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/i18n/en/visualizer.ftl",
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-shell/src/settings/view/navigation.rs",
+        "ui/au-ui-kit/src/controls/overlays.rs",
+        "ui/au-ui-kit/src/track_list/menu.rs",
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-kit/src/controls/seek_bar.rs",
+        "ui/au-ui-shell/src/mini/bar.rs",
+        "ui/au-ui-player/src/now_playing/",
+        "ui/au-ui-player/src/queue/",
+        "ui/au-ui-player/i18n/en/queue.ftl"
+      ],
+      "claimedAt": "2026-12-27T23:35:37Z",
+      "updatedAt": "2026-12-27T23:35:37Z",
+      "registryRevision": 9
     }
   },
   "tasks": {
@@ -2817,15 +2857,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T20:25:51Z",
-      "type": "release",
-      "kind": "task",
-      "id": "FFI-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Release batch merged and tagged"
-    },
-    {
       "at": "2026-12-26T20:25:58Z",
       "type": "release",
       "kind": "task",
@@ -5167,6 +5198,43 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T23:35:37Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "UI-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_bc47124983c4d2e7",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/",
+        "crates/au-audio/src/",
+        "crates/au-provider-subsonic/src/",
+        "crates/au-provider-jellyfin/src/",
+        "crates/au-engine/src/handlers/queue/entries.rs",
+        "crates/au-store/src/library/tracks.rs",
+        "crates/au-engine/src/handlers/lyrics/",
+        "crates/au-engine/src/compose/desktop/dictionaries.rs",
+        "crates/au-lyrics/src/ja/",
+        "ui/au-ui-player/src/lyrics/",
+        "ui/au-ui-shell/src/settings/dictionaries.rs",
+        "ui/au-ui-kit/src/sung_line/",
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/i18n/en/visualizer.ftl",
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-shell/src/settings/view/navigation.rs",
+        "ui/au-ui-kit/src/controls/overlays.rs",
+        "ui/au-ui-kit/src/track_list/menu.rs",
+        "ui/au-ui-kit/src/theme.rs",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-kit/src/controls/seek_bar.rs",
+        "ui/au-ui-shell/src/mini/bar.rs",
+        "ui/au-ui-player/src/now_playing/",
+        "ui/au-ui-player/src/queue/",
+        "ui/au-ui-player/i18n/en/queue.ftl"
+      ]
     }
   ]
 }
