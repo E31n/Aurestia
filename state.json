@@ -1997,17 +1997,18 @@
     "STAGE-05": {
       "id": "STAGE-05",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_bMkUwx3RIP_ibzBHoKLd-0xL",
       "runId": "run_d361b8fe7e52b553",
       "resources": [
         "ui/au-ui-home/tests/stage.rs"
       ],
       "claimedAt": "2026-12-27T01:44:15Z",
-      "updatedAt": "2026-12-27T01:44:15Z",
-      "featureId": "DEFAULT-05"
+      "updatedAt": "2026-12-27T01:58:20Z",
+      "featureId": "DEFAULT-05",
+      "releasedAt": "2026-12-27T01:58:20Z",
+      "releaseReason": "Completed bundled lobby default and release fixes"
     },
     "FAILOVER-05": {
       "id": "FAILOVER-05",
@@ -2027,18 +2028,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-24T10:08:22Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FND-06",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_872553615229068b",
-      "resources": [
-        "android/"
-      ]
-    },
     {
       "at": "2026-12-24T10:24:05Z",
       "type": "claim",
@@ -4399,6 +4388,15 @@
       "type": "release",
       "kind": "task",
       "id": "LAYOUT-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed bundled lobby default and release fixes"
+    },
+    {
+      "at": "2026-12-27T01:58:20Z",
+      "type": "release",
+      "kind": "task",
+      "id": "STAGE-05",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed bundled lobby default and release fixes"
