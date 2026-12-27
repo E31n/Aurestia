@@ -299,25 +299,56 @@ fn open_create_from_origin(origin: Origin, ui: UiCx, window: &mut Window, cx: &m
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Destination {
+    Local,
+    Multiple,
+    Server(SourceId),
+}
+
 struct CreatePlaylistDialog {
     ui: UiCx,
-    what: PlayTarget,
+    what: Option<PlayTarget>,
+    import_summary: Option<SharedString>,
     input: Entity<InputState>,
-    sources: Vec<(Option<SourceId>, SharedString)>,
-    selected: Option<SourceId>,
+    selected: Destination,
     _events: Subscription,
 }
 
 impl CreatePlaylistDialog {
+    fn writable(status: &au_contracts::engine::SourceStatus) -> bool {
+        status.config.enabled
+            && status.config.kind != SourceKind::Local
+            && status.capabilities.contains(Capabilities::PLAYLISTS_WRITE)
+    }
+
     fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.input.read(cx).value().trim().to_owned();
         if name.is_empty() {
             return;
         }
+        let source = match self.selected {
+            Destination::Server(id) => {
+                if !self
+                    .ui
+                    .engine
+                    .slices()
+                    .sources
+                    .borrow()
+                    .sources
+                    .iter()
+                    .any(|s| s.config.id == id && Self::writable(s))
+                {
+                    return;
+                }
+                Some(id)
+            }
+            Destination::Local | Destination::Multiple => None,
+        };
         self.ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Create {
             name,
-            what: Some(self.what.clone()),
-            source: self.selected,
+            what: self.what.clone(),
+            source,
         }));
         window.close_dialog(cx);
     }
@@ -326,24 +357,46 @@ impl CreatePlaylistDialog {
 impl Render for CreatePlaylistDialog {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let can_create = !self.input.read(cx).value().trim().is_empty();
+        let sources = self.ui.engine.slices().sources.borrow();
+        let servers = sources.sources.iter().filter(|s| Self::writable(s));
+        let mut choices = vec![
+            (Destination::Local, t!("kit.menu.source-local"), IconName::Monitor),
+            (Destination::Multiple, t!("kit.menu.source-multiple"), IconName::Layers),
+        ];
+        choices.extend(servers.map(|s| {
+            (
+                Destination::Server(s.config.id),
+                SharedString::from(s.config.name.clone()),
+                IconName::Server,
+            )
+        }));
+        let can_create = !self.input.read(cx).value().trim().is_empty() && choices.iter().any(|c| c.0 == self.selected);
         let mut source_row = div().flex().flex_wrap().gap_2();
-        for (index, (source, label)) in self.sources.iter().enumerate() {
-            let value = *source;
-            let active = self.selected == value;
-            let mut chip = button(("create-playlist-source", index), label.clone()).on_click(cx.listener(
-                move |dialog, _, _, cx| {
+        let has_server = choices.len() > 2;
+        for (index, (value, label, icon)) in choices.into_iter().enumerate() {
+            let id = match value {
+                Destination::Local => gpui_kit::ElementId::from(("create-playlist-source", 0usize)),
+                Destination::Multiple => "create-playlist-multiple".into(),
+                Destination::Server(_) => ("create-playlist-source", index - 1).into(),
+            };
+            let mut chip = button(id, label)
+                .icon(icon)
+                .on_click(cx.listener(move |dialog, _, _, cx| {
                     dialog.selected = value;
                     cx.notify();
-                },
-            ));
-            if active {
+                }));
+            if self.selected == value {
                 chip = chip.primary();
             } else {
                 chip = chip.outline();
             }
             source_row = source_row.child(chip);
         }
+        let help = match self.selected {
+            Destination::Local => t!("kit.menu.source-local-help"),
+            Destination::Multiple => t!("kit.menu.source-multiple-help"),
+            Destination::Server(_) => t!("kit.menu.source-server-help"),
+        };
         div()
             .id("create-playlist-dialog")
             .test_support()
@@ -360,6 +413,11 @@ impl Render for CreatePlaylistDialog {
                     .child(text!(t!("kit.menu.new-playlist"))),
             )
             .child(field(&self.input, t!("kit.menu.playlist-name")).id("create-playlist-name"))
+            .children(
+                self.import_summary
+                    .clone()
+                    .map(|summary| div().text_size(px(13.)).child(text!(summary))),
+            )
             .child(
                 div()
                     .flex()
@@ -369,9 +427,14 @@ impl Render for CreatePlaylistDialog {
                         div()
                             .text_size(px(12.5))
                             .text_color(tokens.ink_muted)
-                            .child(text!(t!("kit.menu.playlist-source"))),
+                            .child(text!(if has_server {
+                                t!("kit.menu.playlist-source")
+                            } else {
+                                t!("kit.menu.no-writable-server")
+                            })),
                     )
-                    .child(source_row),
+                    .child(source_row)
+                    .child(div().text_size(px(13.)).text_color(tokens.ink_muted).child(text!(help))),
             )
             .child(
                 div()
@@ -396,19 +459,23 @@ impl Render for CreatePlaylistDialog {
 
 /// Opens a dialog to create a playlist containing `what` on Local or any writable server source.
 pub fn open_create_playlist_dialog(what: PlayTarget, ui: UiCx, window: &mut Window, cx: &mut App) {
-    let mut sources = vec![(None, t!("kit.menu.source-local"))];
-    {
-        let list = ui.engine.slices().sources.borrow();
-        for status in &list.sources {
-            if status.config.enabled
-                && status.config.kind != SourceKind::Local
-                && status.capabilities.contains(Capabilities::PLAYLISTS_WRITE)
-            {
-                sources.push((Some(status.config.id), SharedString::from(status.config.name.clone())));
-            }
-        }
-    }
+    open_playlist_creator(None, Some(what), ui, window, cx);
+}
+
+/// One destination picker for empty playlists, selected songs and file imports.
+/// Imports supply a suggested name and a summary of the matched songs.
+pub fn open_playlist_creator(
+    import: Option<(String, SharedString)>,
+    what: Option<PlayTarget>,
+    ui: UiCx,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let input = field_state(t!("kit.menu.playlist-name"), window, cx);
+    let import_summary = import.map(|(name, summary)| {
+        input.update(cx, |state, cx| state.set_value(name, window, cx));
+        summary
+    });
     let focus = input.focus_handle(cx);
     let view = cx.new(|cx: &mut Context<CreatePlaylistDialog>| {
         let events = cx.subscribe_in(
@@ -420,12 +487,13 @@ pub fn open_create_playlist_dialog(what: PlayTarget, ui: UiCx, window: &mut Wind
                 _ => {}
             },
         );
+        crate::follow(&ui.engine.slices().sources, cx, |_, _, _| {});
         CreatePlaylistDialog {
             ui,
             what,
             input,
-            sources,
-            selected: None,
+            import_summary,
+            selected: Destination::Local,
             _events: events,
         }
     });

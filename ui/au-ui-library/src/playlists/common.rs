@@ -1,8 +1,9 @@
 //! Parts shared by the playlist pages: sync badges, covers and the conflict banner.
 
-use au_contracts::engine::{Intent, PlaylistIntent};
+use super::sources::Sync;
+use au_contracts::engine::{Intent, Notice, NoticeLevel, PlaylistIntent};
 use au_contracts::ids::{CoverId, PlaylistId};
-use au_contracts::model::{Playlist, SyncState};
+use au_contracts::model::Playlist;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button};
 use au_ui_kit::cover::cover;
@@ -10,10 +11,20 @@ use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::{Icon, Sizable as _, WindowExt as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Role,
-    SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
+    StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px, text,
 };
 
 use crate::tracks::ui::format_duration_ms;
+
+pub(super) fn say(ui: &UiCx, level: NoticeLevel, key: &str, window: &mut Window, cx: &mut App) {
+    let notice = Notice {
+        level,
+        key: key.to_owned(),
+        args: Default::default(),
+        action: None,
+    };
+    au_ui_kit::controls::toast(&notice, ui, window, cx);
+}
 
 /// Deleting cannot be undone, so it asks first.
 pub(super) fn ask_delete(ui: &UiCx, id: PlaylistId, name: &str, window: &mut Window, cx: &mut App) {
@@ -42,25 +53,15 @@ pub(super) fn ask_delete(ui: &UiCx, id: PlaylistId, name: &str, window: &mut Win
     });
 }
 
-pub(super) fn sync_label(sync: SyncState) -> SharedString {
-    match sync {
-        SyncState::LocalOnly => t!("playlists.sync-local"),
-        SyncState::Synced => t!("playlists.sync-synced"),
-        SyncState::Pending => t!("playlists.sync-waiting"),
-        SyncState::Conflict => t!("playlists.sync-conflict"),
-        _ => t!("playlists.sync-local"),
-    }
-}
-
-pub(super) fn sync_badge(sync: SyncState, tokens: &Tokens, prefix: &'static str, key: u64) -> AnyElement {
+pub(super) fn sync_badge(sync: Sync, tokens: &Tokens, prefix: &'static str, key: u64) -> AnyElement {
     let (icon, colour) = match sync {
-        SyncState::LocalOnly => (IconName::Monitor, tokens.ink_muted),
-        SyncState::Synced => (IconName::CheckCircle, tokens.positive),
-        SyncState::Pending => (IconName::CloudSync, tokens.warning),
-        SyncState::Conflict => (IconName::DangerTriangle, tokens.danger),
-        _ => (IconName::InfoCircle, tokens.ink_muted),
+        Sync::Unsynced => (IconName::Monitor, tokens.ink_muted),
+        Sync::Synced | Sync::ServerOnly => (IconName::CheckCircle, tokens.positive),
+        Sync::Pending => (IconName::CloudSync, tokens.warning),
+        Sync::Conflict => (IconName::DangerTriangle, tokens.danger),
+        Sync::Unknown => (IconName::InfoCircle, tokens.ink_muted),
     };
-    let label = sync_label(sync);
+    let label = sync.label();
     let text_id = ElementId::NamedInteger(format!("{prefix}-text").into(), key);
     h_flex()
         .id((prefix, key))
@@ -76,6 +77,23 @@ pub(super) fn sync_badge(sync: SyncState, tokens: &Tokens, prefix: &'static str,
                 .text_size(px(12.0))
                 .text_color(colour)
                 .child(text!(id = text_id, label)),
+        )
+        .into_any_element()
+}
+
+pub(super) fn source_label(summary: &super::sources::Summary, tokens: &Tokens) -> AnyElement {
+    h_flex()
+        .items_center()
+        .min_w_0()
+        .gap_1()
+        .text_color(tokens.ink_muted)
+        .child(Icon::new(summary.icon).with_size(px(14.)))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(12.))
+                .child(text!(summary.label.clone())),
         )
         .into_any_element()
 }

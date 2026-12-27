@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use au_contracts::engine::{Intent, PlaylistIntent, Query, QueryResult, Spot};
-use au_contracts::ids::{CoverId, PlaylistId};
+use au_contracts::ids::{CoverId, PlaylistId, SourceId};
 use au_contracts::model::{Playlist, SyncState};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, field_state};
@@ -33,6 +33,7 @@ pub(super) struct PlaylistView {
     pub(super) ui: UiCx,
     pub(super) id: PlaylistId,
     pub(super) playlist: Load<Playlist>,
+    pub(super) sources: Option<Vec<SourceId>>,
     pub(super) revision: u64,
     pub(super) generation: u64,
     pub(super) total: Option<u32>,
@@ -65,6 +66,7 @@ impl PlaylistView {
             ui,
             id,
             playlist: Load::Loading,
+            sources: None,
             revision,
             generation: 0,
             total: None,
@@ -91,6 +93,7 @@ impl PlaylistView {
                 view.refresh(cx);
             }
         });
+        follow(&view.ui.engine.slices().sources, cx, |_, _, _| {});
         view.refresh(cx);
         view
     }
@@ -110,8 +113,10 @@ impl PlaylistView {
         let id = self.id;
         let engine = self.ui.engine.clone();
         self.total = None;
+        self.sources = None;
         let task = cx.spawn(async move |view, cx| {
             let answer = engine.query(Query::Playlists).await;
+            let sources = super::sources::load(engine.as_ref()).await.remove(&id);
             let _ = view.update(cx, move |view, cx| {
                 if view.generation != generation {
                     return;
@@ -127,6 +132,7 @@ impl PlaylistView {
                 match found {
                     Some(playlist) => {
                         let total = playlist.track_count;
+                        view.sources = sources;
                         view.playlist = Load::Ready(playlist);
                         view.total = Some(total);
                         if total > 0 {

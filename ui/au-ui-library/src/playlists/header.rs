@@ -12,7 +12,7 @@ use gpui_kit::{
 
 use crate::tracks::ui::format_duration_ms;
 
-use super::common::{ask_delete, cover_and_info, playlist_cover, sync_badge};
+use super::common::{ask_delete, cover_and_info, playlist_cover, source_label, sync_badge};
 use super::detail::PlaylistView;
 use super::logic::PlaylistSort;
 
@@ -25,6 +25,7 @@ impl PlaylistView {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let id = playlist.id;
+        let summary = super::sources::summary(&self.ui, playlist, self.sources.as_deref());
         let songs = t!("kit.songs", count = playlist.track_count).to_string();
         let length = format_duration_ms(playlist.duration_ms);
         let meta = format!("{songs} · {length}");
@@ -173,6 +174,15 @@ impl PlaylistView {
             .items_center()
             .child(play)
             .child(shuffle);
+        if summary.share {
+            let ui = self.ui.clone();
+            let count = playlist.track_count;
+            actions = actions.child(
+                button("playlist-share", t!("playlists.share"))
+                    .icon(IconName::Share)
+                    .on_click(move |_, window, cx| super::share::copy(&ui, id, count, window, cx)),
+            );
+        }
         if playlist.rules.is_some() {
             let ui = self.ui.clone();
             let playlist = playlist.clone();
@@ -193,6 +203,7 @@ impl PlaylistView {
             .child(
                 h_flex()
                     .items_center()
+                    .flex_wrap()
                     .gap_3()
                     .child(
                         div()
@@ -200,7 +211,8 @@ impl PlaylistView {
                             .text_color(tokens.ink_muted)
                             .child(text!(SharedString::from(meta))),
                     )
-                    .child(sync_badge(playlist.sync, tokens, "playlist-sync", id.0 as u64)),
+                    .child(source_label(&summary, tokens))
+                    .child(sync_badge(summary.sync, tokens, "playlist-sync", id.0 as u64)),
             )
             .child(actions.child(sort).child(more));
         if self.renaming {

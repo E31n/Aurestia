@@ -172,29 +172,16 @@ pub(super) use native::{import, save};
 mod native {
     use std::path::PathBuf;
 
-    use au_contracts::engine::{Intent, Notice, NoticeLevel, PlayTarget, PlaylistIntent};
+    use au_contracts::engine::{NoticeLevel, PlayTarget};
     use au_contracts::ids::PlaylistId;
-    use au_ui_kit::controls::toast;
     use au_ui_kit::{UiCx, t};
     use gpui_kit::{App, PathPromptOptions, Window};
 
     use super::{export, find, parse};
+    use crate::playlists::common::say;
 
     /// More than any playlist needs.
     const LARGEST: u64 = 8 << 20;
-
-    fn say(ui: &UiCx, level: NoticeLevel, key: &str, args: &[(&str, String)], window: &mut Window, cx: &mut App) {
-        let notice = Notice {
-            level,
-            key: key.to_owned(),
-            args: args
-                .iter()
-                .map(|(name, value)| ((*name).to_owned(), value.clone()))
-                .collect(),
-            action: None,
-        };
-        toast(&notice, ui, window, cx);
-    }
 
     /// Asks for a file and makes a playlist of what the library has from it.
     pub(in crate::playlists) fn import(ui: &UiCx, window: &mut Window, cx: &mut App) {
@@ -218,21 +205,20 @@ mod native {
                 let (tracks, missing) = find(ui.engine.as_ref(), &entries).await;
                 let _ = cx.update(|window, cx| {
                     if tracks.is_empty() {
-                        return say(&ui, NoticeLevel::Warning, "playlists.import-nothing", &[], window, cx);
+                        return say(&ui, NoticeLevel::Warning, "playlists.import-nothing", window, cx);
                     }
-                    let count = tracks.len().to_string();
-                    ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Create {
-                        name: name.clone(),
-                        what: Some(PlayTarget::Tracks(tracks)),
-                        source: None,
-                    }));
-                    let args = [("name", name), ("found", count), ("missing", missing.to_string())];
-                    let key = if missing == 0 {
-                        "playlists.import-done"
+                    let summary = if missing == 0 {
+                        t!("kit.songs", count = tracks.len())
                     } else {
-                        "playlists.import-partly"
+                        t!("playlists.import-partly", found = tracks.len(), missing = missing)
                     };
-                    say(&ui, NoticeLevel::Success, key, &args, window, cx);
+                    au_ui_kit::track_list::open_playlist_creator(
+                        Some((name, summary)),
+                        Some(PlayTarget::Tracks(tracks)),
+                        ui,
+                        window,
+                        cx,
+                    );
                 });
             })
             .detach();
@@ -284,7 +270,7 @@ mod native {
                     } else {
                         (NoticeLevel::Error, "playlists.export-failed")
                     };
-                    say(&ui, level, key, &[], window, cx);
+                    say(&ui, level, key, window, cx);
                 });
             })
             .detach();

@@ -11,6 +11,8 @@ mod logic;
 pub mod m3u;
 mod row_actions;
 mod rows;
+mod share;
+mod sources;
 
 use au_contracts::ids::PlaylistId;
 use au_contracts::nav::{Route, RouteKind};
