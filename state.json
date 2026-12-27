@@ -1846,17 +1846,18 @@
     "HUD-TEST-04": {
       "id": "HUD-TEST-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_-ceFZT64UbYV8UV4ULRXF-mR",
       "runId": "run_08b8fca5044e8f16",
       "resources": [
         "crates/au-widgets/tests/golden/hud-status/"
       ],
       "claimedAt": "2026-12-27T00:24:06Z",
-      "updatedAt": "2026-12-27T00:24:06Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:18:27Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:18:27Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "FILTER-04": {
       "id": "FILTER-04",
@@ -4214,6 +4215,15 @@
       "type": "release",
       "kind": "task",
       "id": "HUD-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:18:27Z",
+      "type": "release",
+      "kind": "task",
+      "id": "HUD-TEST-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
