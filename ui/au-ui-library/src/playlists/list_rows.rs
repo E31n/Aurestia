@@ -108,7 +108,7 @@ impl PlaylistsView {
             .w_full()
             .child(
                 h_flex()
-                    .h(px(28.))
+                    .h(px(32.))
                     .w_full()
                     .gap_1()
                     .children(self.check(0, &name, cx))
@@ -379,6 +379,7 @@ impl PlaylistsView {
             .w_full()
             .child(
                 h_flex()
+                    .h(px(32.))
                     .w_full()
                     .gap_1()
                     .children(self.check(index, &playlist.name, cx))

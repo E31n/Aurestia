@@ -902,7 +902,7 @@ fn liked_songs_entry_opens(cx: &mut TestAppContext) {
 
 #[test]
 fn playlists_page_in_dark() {
-    shot("playlists/playlists-dark", DESKTOP, ThemeMode::Dark, |window, cx| {
+    let build = |window: &mut Window, cx: &mut App| {
         let tracks = sample_tracks();
         let engine = FakeEngine::new();
         engine.set_library(library(1));
@@ -914,7 +914,19 @@ fn playlists_page_in_dark() {
         answer_playlists(&engine, &playlists);
         answer_liked_count(&engine, 2);
         screenshot(window, cx, engine, at(RouteKind::Playlists, None))
-    });
+    };
+    shot("playlists/playlists-dark", DESKTOP, ThemeMode::Dark, build);
+    au_ui_kit::testing::shot_after(
+        "playlists/playlists-selected",
+        DESKTOP,
+        ThemeMode::Dark,
+        build,
+        |window, cx| {
+            window.click(("playlist-art", 1usize), cx);
+            window.draw(cx).clear(cx);
+            window.click(("playlist-check", 3usize), cx);
+        },
+    );
 }
 
 #[test]
