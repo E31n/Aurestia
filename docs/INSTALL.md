@@ -22,7 +22,7 @@ shasum -a 256 aurestia-0.1.0-macos-arm64.tar.gz
 
 Extract the ZIP into a writable folder. Open `aurestia-desktop.exe`. No administrator privileges are needed. The executable has no Authenticode signature, so Windows may display a warning about an unknown publisher. Check the source and checksum before deciding whether to run it.
 
-By default the app uses your user profile. From the extracted folder you can select a different profile or pass music files directly.
+Aurestia runs one desktop player per user account. Launching it again brings the player to the front and passes any music files to the running player. To switch profiles, quit Aurestia first, including the tray icon if it is still running. Then start it with the profile you want.
 
 ```powershell
 .\aurestia-desktop.exe --portable

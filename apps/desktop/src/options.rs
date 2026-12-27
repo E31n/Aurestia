@@ -1,10 +1,10 @@
-//! The first launch and arguments forwarded from later launches use the same parser.
+//! Parse startup options locally. Only file requests go to a running player.
 
 use std::ffi::OsString;
-use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::path::PathBuf;
 
 use au_contracts::error::{CoreError, ErrorCode};
+use au_platform::instance::{InstanceGuard, single_instance_with_args};
 use au_platform::paths::Paths;
 use tracing::Level;
 
@@ -16,13 +16,26 @@ pub struct Options {
 }
 
 impl Options {
-    /// Two copies may run beside each other when each has a folder of its own.
-    pub fn instance(paths: &Paths) -> String {
-        // Use the resolved profile, including marker-based portable mode. The
-        // path must have the same spelling before and after first-run setup.
-        let mut hasher = DefaultHasher::new();
-        paths.data.hash(&mut hasher);
-        format!("aurestia-{:x}", hasher.finish())
+    /// A profile is chosen only by the account's first player. Later launches only open files.
+    pub fn start(
+        &self,
+        name: &str,
+        on_open: impl Fn(Vec<PathBuf>) + Send + 'static,
+    ) -> Result<Option<(InstanceGuard, Paths)>, CoreError> {
+        // Resolve against the launching process's directory, even if a file is missing.
+        let files = self
+            .files
+            .iter()
+            .map(|file| std::path::absolute(file).map(PathBuf::into_os_string))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| invalid())?;
+        let Some(guard) = single_instance_with_args(name, &files, move |args| {
+            on_open(args.into_iter().map(PathBuf::from).collect());
+        })?
+        else {
+            return Ok(None);
+        };
+        Ok(Some((guard, self.paths()?)))
     }
 
     pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Self, CoreError> {
@@ -54,7 +67,7 @@ impl Options {
         Ok(options)
     }
 
-    pub fn paths(&self) -> Result<Paths, CoreError> {
+    fn paths(&self) -> Result<Paths, CoreError> {
         if let Some(path) = &self.directory {
             let root = std::path::absolute(path).map_err(|_| invalid())?;
             return Ok(Paths::portable(&root));
@@ -79,23 +92,42 @@ mod tests {
     use super::*;
 
     #[test]
-    fn portable_files_are_not_forwarded_into_the_system_profile() {
-        let portable = Options::parse(["--portable".into()]).unwrap();
-        let exe = std::env::current_exe().unwrap();
-        let explicit = Options::parse(["--data-dir".into(), exe.parent().unwrap().as_os_str().to_owned()]).unwrap();
-        let instance = |o: Options| Options::instance(&o.paths().unwrap());
-        assert_eq!(instance(portable), instance(explicit));
+    fn installed_and_portable_launches_share_a_player() {
+        use std::sync::mpsc;
+        use std::time::Duration;
 
+        // Never contact an actual running desktop from this test.
+        let name = format!("aurestia-desktop-test-{}", std::process::id());
+        let (send, receive) = mpsc::channel();
+        let first = Options::parse([])
+            .unwrap()
+            .start(&name, move |files| send.send(files).unwrap())
+            .unwrap()
+            .unwrap();
         let dir = tempfile::tempdir().unwrap();
-        let program = dir.path().join("aurestia.exe");
-        let launch = || Options::instance(&Paths::for_program(&program).unwrap());
-        let installed = launch();
-        std::fs::write(dir.path().join(au_platform::paths::PORTABLE_MARKER), []).unwrap();
-        let first = launch();
-        assert_ne!(installed, first);
-        std::fs::create_dir(dir.path().join("data")).unwrap();
-        assert_eq!(first, launch());
-        assert_eq!(first, Options::instance(&Paths::portable(dir.path())));
+        let other = dir.path().join("Other profile");
+        let launch = |args: Vec<OsString>| {
+            let options = Options::parse(args).unwrap();
+            let result = options.start(&name, |_| {}).unwrap();
+            assert!(result.is_none());
+            receive.recv_timeout(Duration::from_secs(2)).unwrap()
+        };
+        assert!(launch(vec!["--portable".into()]).is_empty());
+        let files = launch(vec![
+            "--data-dir".into(),
+            other.clone().into_os_string(),
+            "--log".into(),
+            "debug".into(),
+            "one song.wav".into(),
+            "--".into(),
+            "-two.wav".into(),
+        ]);
+        assert_eq!(
+            files,
+            ["one song.wav", "-two.wav"].map(|path| std::path::absolute(path).unwrap())
+        );
+        assert!(!other.exists());
+        drop(first);
     }
 
     #[test]

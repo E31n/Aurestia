@@ -6,7 +6,6 @@ mod logs;
 mod options;
 mod window;
 
-use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -14,7 +13,6 @@ use std::time::{Duration, Instant};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::rt::Runtime;
 use au_engine::compose::desktop::{Desktop, desktop, install_crypto_provider};
-use au_platform::instance::single_instance;
 use au_platform::media_controls::ShellEvent;
 use au_platform::runtime::TokioRuntime;
 use au_platform::tray;
@@ -34,18 +32,17 @@ enum Request {
 
 fn main() -> Result<(), CoreError> {
     let started = Instant::now();
-    install_crypto_provider();
     let mut options = Options::parse(std::env::args_os().skip(1))?;
     let (send, receive) = mpsc::unbounded_channel();
     let forward = send.clone();
-    let paths = options.paths()?;
-    let Ok(_instance) = single_instance(&Options::instance(&paths), move |args| {
-        if let Ok(args) = Options::parse(args.into_iter().map(OsString::from)) {
-            let _ = forward.send(Request::Open(args.files));
-        }
-    }) else {
+    let Some((_instance, paths)) = options.start("aurestia-desktop", move |files| {
+        // An empty file list still raises the window, including from the tray.
+        let _ = forward.send(Request::Open(files));
+    })?
+    else {
         return Ok(());
     };
+    install_crypto_provider();
     if !options.files.is_empty() {
         let _ = send.send(Request::Open(std::mem::take(&mut options.files)));
     }

@@ -1,26 +1,32 @@
 //! A named pipe only the current user can open.
 
-use std::ffi::c_void;
+use std::ffi::OsString;
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{self, Write};
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GetLastError, HANDLE};
-use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX};
-use windows::Win32::System::Pipes::{
-    CallNamedPipeW, ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_MESSAGE,
-    PIPE_WAIT,
+use windows::Win32::Foundation::{
+    ERROR_ACCESS_DENIED, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, HANDLE, HLOCAL, LocalFree,
 };
-use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
-use windows::core::PCWSTR;
+use windows::Win32::Security::Authorization::{ConvertSidToStringSidW, GetSecurityInfo, SE_FILE_OBJECT};
+use windows::Win32::Security::{OWNER_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID};
+use windows::Win32::Storage::FileSystem::{FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_ACCESS_DUPLEX, SECURITY_ANONYMOUS};
+use windows::Win32::System::Pipes::{
+    ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, GetNamedPipeServerProcessId, PIPE_REJECT_REMOTE_CLIENTS,
+    PIPE_TYPE_BYTE, PIPE_WAIT,
+};
+use windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
+use windows::core::{PCWSTR, PWSTR};
 
-use super::{ACK, AlreadyRunning, current_args, encode_args, read_frame, safe_name};
+use super::{ACK, forward, read_frame, safe_name};
+use crate::paths::win_acl::{SecurityDescriptor, current_user_sid};
 
 const PIPE_BUFFER_BYTES: u32 = 64 * 1024;
-const FORWARD_TIMEOUT_MS: u32 = 10_000;
 
 /// Keeps the lock until it is dropped. Dropping it, or the process ending, releases the lock.
 pub struct InstanceGuard {
@@ -32,10 +38,8 @@ pub struct InstanceGuard {
 impl Drop for InstanceGuard {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
-        // Connect once to wake the listener blocked in ConnectNamedPipe; the thread sees `stop` and exits.
-        if let Ok(client) = OpenOptions::new().read(true).write(true).open(&self.pipe) {
-            drop(client);
-        }
+        // Wake the listener blocked in ConnectNamedPipe.
+        let _ = connect(&self.pipe);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
@@ -44,59 +48,122 @@ impl Drop for InstanceGuard {
 
 pub(super) fn start(
     name: &str,
-    on_second: impl Fn(Vec<String>) + Send + 'static,
-) -> Result<InstanceGuard, AlreadyRunning> {
-    let pipe = pipe_path(name);
+    args: &[OsString],
+    on_second: impl Fn(Vec<OsString>) + Send + 'static,
+) -> io::Result<Option<InstanceGuard>> {
+    let sid = current_user_sid().map_err(|_| io::ErrorKind::PermissionDenied)?;
+    let pipe = format!(r"\\.\pipe\{}-{sid}", safe_name(name));
     let wide: Vec<u16> = pipe.encode_utf16().chain(std::iter::once(0)).collect();
-    let descriptor = crate::paths::win_acl::SecurityDescriptor::user_only("GA").map_err(|_| AlreadyRunning)?;
+    let descriptor = SecurityDescriptor::user_only("GA").map_err(|_| io::ErrorKind::PermissionDenied)?;
     let attributes = descriptor.attributes();
-    // SAFETY: `wide` is a null-terminated UTF-16 string, `attributes` holds a live security descriptor and is
-    // copied by the system before this call returns, and the returned handle is checked below.
-    let handle = unsafe {
-        CreateNamedPipeW(
-            PCWSTR::from_raw(wide.as_ptr()),
-            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
-            // `CallNamedPipe` only talks to pipes of messages.
-            PIPE_TYPE_MESSAGE | PIPE_READMODE_BYTE | PIPE_WAIT,
-            1,
-            PIPE_BUFFER_BYTES,
-            PIPE_BUFFER_BYTES,
-            0,
-            Some(&attributes as *const _),
-        )
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let file = loop {
+        // SAFETY: wide is nul-terminated and the security descriptor lives through the call.
+        let handle = unsafe {
+            CreateNamedPipeW(
+                PCWSTR::from_raw(wide.as_ptr()),
+                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                PIPE_TYPE_BYTE | PIPE_REJECT_REMOTE_CLIENTS | PIPE_WAIT,
+                1,
+                PIPE_BUFFER_BYTES,
+                PIPE_BUFFER_BYTES,
+                0,
+                Some(&attributes),
+            )
+        };
+        if !handle.is_invalid() {
+            // SAFETY: this is a new, valid pipe handle. The file takes sole ownership.
+            break File::from(unsafe { OwnedHandle::from_raw_handle(handle.0) });
+        }
+        let error = io::Error::last_os_error();
+        if !is_busy(&error) && error.raw_os_error() != Some(ERROR_ACCESS_DENIED.0 as i32) {
+            return Err(error);
+        }
+        match connect(&pipe) {
+            Ok(mut client) => {
+                allow_foreground(&client, &sid)?;
+                forward(&mut client, args)?;
+                return Ok(None);
+            }
+            // Another launch is in flight, or the server exited between creation and open.
+            // Retry only before sending anything so a lost ACK never duplicates a play request.
+            Err(e) if (is_busy(&e) || e.kind() == io::ErrorKind::NotFound) && Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(10));
+            }
+            Err(error) => return Err(error),
+        }
     };
-    if handle.is_invalid() {
-        // The pipe exists (another copy holds it) or could not be made; hand over our arguments if we can.
-        forward(&pipe);
-        return Err(AlreadyRunning);
-    }
-    drop(descriptor);
-    // SAFETY: `handle` is a fresh, valid handle returned by `CreateNamedPipeW`; `OwnedHandle` takes ownership
-    // and closes it when dropped.
-    let owned = unsafe { OwnedHandle::from_raw_handle(handle.0) };
-    let file = File::from(owned);
     let stop = Arc::new(AtomicBool::new(false));
     let serve_stop = stop.clone();
-    let thread = match thread::Builder::new()
+    let thread = thread::Builder::new()
         .name("aurestia-instance".into())
-        .spawn(move || serve(file, serve_stop, on_second))
-    {
-        Ok(thread) => thread,
-        Err(_) => return Err(AlreadyRunning),
-    };
-    Ok(InstanceGuard {
+        .spawn(move || serve(file, serve_stop, on_second))?;
+    Ok(Some(InstanceGuard {
         stop,
         thread: Some(thread),
         pipe,
-    })
+    }))
 }
 
-fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<String>)) {
+fn is_busy(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(ERROR_PIPE_BUSY.0 as i32)
+}
+
+fn connect(pipe: &str) -> io::Result<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .security_qos_flags(SECURITY_ANONYMOUS.0)
+        .open(pipe)
+}
+
+fn allow_foreground(client: &File, sid: &str) -> io::Result<()> {
+    // Another account could have created a pipe with our name. Check its owner before
+    // sending any filenames or giving its process permission to bring a window forward.
+    let handle = HANDLE(client.as_raw_handle());
+    let mut owner = PSID::default();
+    let mut descriptor = PSECURITY_DESCRIPTOR::default();
+    // SAFETY: handle remains open and both out pointers are live.
+    unsafe {
+        GetSecurityInfo(
+            handle,
+            SE_FILE_OBJECT,
+            OWNER_SECURITY_INFORMATION,
+            Some(&mut owner),
+            None,
+            None,
+            None,
+            Some(&mut descriptor),
+        )
+        .ok()?;
+    }
+    let mut text = PWSTR::null();
+    // SAFETY: owner points into the live descriptor. Both allocations are freed with LocalFree.
+    let same_user = unsafe {
+        let converted = ConvertSidToStringSidW(owner, &mut text);
+        LocalFree(Some(HLOCAL(descriptor.0)));
+        converted?;
+        let matches = text.as_wide().iter().copied().eq(sid.encode_utf16());
+        LocalFree(Some(HLOCAL(text.as_ptr().cast())));
+        matches
+    };
+    if !same_user {
+        return Err(io::ErrorKind::PermissionDenied.into());
+    }
+    let mut pid = 0;
+    // SAFETY: handle is the connected client and pid is writable. Focus permission is best effort.
+    unsafe {
+        GetNamedPipeServerProcessId(handle, &mut pid)?;
+        let _ = AllowSetForegroundWindow(pid);
+    }
+    Ok(())
+}
+
+fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<OsString>)) {
     let handle = HANDLE(file.as_raw_handle());
     while !stop.load(Ordering::SeqCst) {
-        // SAFETY: `handle` is a live pipe server handle owned by `file`; without an overlapped structure the call waits.
+        // SAFETY: handle is a live synchronous pipe server owned by file.
         let waited = unsafe { ConnectNamedPipe(handle, None) };
-        // Somebody can have connected before this call. Then it says so with an error.
         let connected = waited.map_or_else(|error| error.code() == ERROR_PIPE_CONNECTED.to_hresult(), |()| true);
         if stop.load(Ordering::SeqCst) {
             break;
@@ -106,49 +173,10 @@ fn serve(file: File, stop: Arc<AtomicBool>, on_second: impl Fn(Vec<String>)) {
             on_second(args);
             let mut writer = &file;
             let _ = writer.write_all(&[ACK]);
-            // Waits until the other copy has read it. Disconnecting throws away what is still in the pipe.
+            // Wait for the client to read the ACK before disconnecting.
             let _ = file.sync_all();
         }
-        // Also after an error: whoever came and left at once has to be let go before the next one can connect.
         // SAFETY: disconnects the currently connected client from this live pipe server handle.
         let _ = unsafe { DisconnectNamedPipe(handle) };
     }
-}
-
-fn forward(pipe: &str) -> bool {
-    // The user has just started this copy, so it may let the running one bring its window to the front.
-    // SAFETY: takes a constant and has no preconditions.
-    let _ = unsafe { AllowSetForegroundWindow(ASFW_ANY) };
-    let wide: Vec<u16> = pipe.encode_utf16().chain(std::iter::once(0)).collect();
-    let frame = encode_args(&current_args());
-    let length = u32::try_from(frame.len()).unwrap_or(0);
-    for _ in 0..20 {
-        let mut reply = [0u8; 1];
-        let mut read = 0u32;
-        // SAFETY: the pipe name is null-terminated and all buffers stay live through the call.
-        let ok = unsafe {
-            CallNamedPipeW(
-                PCWSTR::from_raw(wide.as_ptr()),
-                Some(frame.as_ptr().cast::<c_void>()),
-                length,
-                Some(reply.as_mut_ptr().cast::<c_void>()),
-                1,
-                &mut read,
-                FORWARD_TIMEOUT_MS,
-            )
-        };
-        if ok.as_bool() {
-            return true;
-        }
-        // SAFETY: `GetLastError` reads the calling thread's last error with no preconditions.
-        if unsafe { GetLastError() } != ERROR_PIPE_BUSY {
-            return false;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    false
-}
-
-fn pipe_path(name: &str) -> String {
-    format!("\\\\.\\pipe\\{}", safe_name(name))
 }

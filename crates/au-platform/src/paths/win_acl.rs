@@ -100,7 +100,7 @@ impl Drop for TokenGuard {
     }
 }
 
-fn current_user_sid() -> Result<String, CoreError> {
+pub(crate) fn current_user_sid() -> Result<String, CoreError> {
     let mut token = HANDLE::default();
     // SAFETY: the current process pseudohandle is always valid and `token` is a valid out pointer.
     unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) }.map_err(|_| acl_error())?;
