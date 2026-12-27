@@ -333,14 +333,15 @@
     "PLAYER-10": {
       "id": "PLAYER-10",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Zs6JK1ADHpXDU1Z6fIwWkX_3",
       "runId": "run_daa94b782d3e77e9",
       "resources": [],
       "claimedAt": "2026-12-27T08:59:25Z",
-      "updatedAt": "2026-12-27T08:59:25Z"
+      "updatedAt": "2026-12-27T09:32:17Z",
+      "releasedAt": "2026-12-27T09:32:17Z",
+      "releaseReason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
     }
   },
   "tasks": {
@@ -2664,15 +2665,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T18:50:23Z",
-      "type": "release",
-      "kind": "task",
-      "id": "PRESENT-29",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 8322d72"
-    },
     {
       "at": "2026-12-26T18:50:30Z",
       "type": "release",
@@ -5033,6 +5025,15 @@
       "type": "release",
       "kind": "task",
       "id": "QA-10",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
+    },
+    {
+      "at": "2026-12-27T09:32:17Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "PLAYER-10",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
