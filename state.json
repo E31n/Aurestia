@@ -2600,10 +2600,9 @@
     "PAGE-10": {
       "id": "PAGE-10",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_5YU0rMxLe3r2T_RBn3ilVlhU",
       "runId": "run_885f81ef9869f0d6",
       "resources": [
         "ui/au-ui-kit/src/track_list/",
@@ -2617,8 +2616,10 @@
         "ui/au-ui-library/tests/pagination.rs"
       ],
       "claimedAt": "2026-12-27T08:59:51Z",
-      "updatedAt": "2026-12-27T08:59:51Z",
-      "featureId": "PLAYER-10"
+      "updatedAt": "2026-12-27T09:31:54Z",
+      "featureId": "PLAYER-10",
+      "releasedAt": "2026-12-27T09:31:54Z",
+      "releaseReason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
     },
     "UPDATE-10": {
       "id": "UPDATE-10",
@@ -2661,20 +2662,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T18:24:18Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PRESENT-29",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_3e8098adc3edd8e5",
-      "resources": [
-        "crates/au-store/src/settings/presets.rs",
-        "ui/au-ui-shell/src/settings/view.rs",
-        "ui/au-ui-shell/i18n/en/settings.ftl"
-      ]
-    },
     {
       "at": "2026-12-26T18:31:33Z",
       "type": "claim",
@@ -5039,6 +5026,15 @@
       "type": "release",
       "kind": "task",
       "id": "VIZ-10",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
+    },
+    {
+      "at": "2026-12-27T09:31:54Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PAGE-10",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed library paging, selection, signed desktop updates and visualizer improvements"
