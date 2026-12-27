@@ -2701,19 +2701,28 @@
       "updatedAt": "2026-12-27T22:15:06Z",
       "featureId": "PLAYER-97A28B",
       "registryRevision": 9
+    },
+    "PLAYLIST-97A28B": {
+      "id": "PLAYLIST-97A28B",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_2M8YyUpOXCQ-H-tiej5sRGVg",
+      "runId": "run_22d4e2b5cf52ad38",
+      "resources": [
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-library/src/playlists/",
+        "crates/au-engine/src/handlers/playlists/",
+        "crates/au-store/src/playlists/"
+      ],
+      "claimedAt": "2026-12-27T22:15:13Z",
+      "updatedAt": "2026-12-27T22:15:13Z",
+      "featureId": "PLAYER-97A28B",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:02:29Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "PACKS-30",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_81531099fb270c8b",
-      "resources": []
-    },
     {
       "at": "2026-12-26T19:02:38Z",
       "type": "claim",
@@ -5089,6 +5098,21 @@
         "ui/au-ui-kit/src/controls/overlays.rs",
         "ui/au-ui-kit/src/track_list/menu.rs",
         "ui/au-ui-shell/src/player_bar/render.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T22:15:13Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PLAYLIST-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_22d4e2b5cf52ad38",
+      "resources": [
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-library/src/playlists/",
+        "crates/au-engine/src/handlers/playlists/",
+        "crates/au-store/src/playlists/"
       ]
     }
   ]
