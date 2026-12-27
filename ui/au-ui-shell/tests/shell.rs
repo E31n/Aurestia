@@ -609,7 +609,7 @@ fn songs_albums_and_artists_are_consecutive_keyboard_stops(cx: &mut TestAppConte
         cx.simulate_keystrokes("tab");
         frame(cx);
         assert!(focused(cx, index), "Tab reaches {kind:?}");
-        cx.simulate_keystrokes("enter");
+        cx.update(|window, cx| window.press("enter", cx));
         frame(cx);
         assert_eq!(current(&session, cx), route(kind));
     }
