@@ -19,6 +19,7 @@
       "view": {
         "kind": "row",
         "align": "center",
+        "pad": 0.6,
         "gap": 0.45,
         "children": [
           {"kind": "toggle", "if": "!sound.muted", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4},
@@ -77,6 +78,7 @@
       "view": {
         "kind": "row",
         "align": "center",
+        "pad": 0.6,
         "gap": 0.45,
         "children": [
           {"kind": "toggle", "if": "!sound.muted", "of": "muted", "icon": "volume-loud", "color": "accent", "label": "Mute or unmute", "w": 4},
@@ -135,7 +137,7 @@
         "kind": "row",
         "align": "center",
         "gap": 0.12,
-        "pad": 0.2,
+        "pad": 0.4,
         "children": [
           {"kind": "icon", "name": "volume-loud", "size": 1.7, "if": "!sound.muted", "label": "Volume"},
           {"kind": "icon", "name": "volume-cross", "size": 1.7, "if": "sound.muted", "label": "Muted"},
