@@ -4,17 +4,18 @@ use std::rc::Rc;
 
 use super::GridSource;
 use crate::track_list::{Menu, pages::PAGE_SIZE};
-use crate::{UiCx, t};
+use crate::{Tokens, UiCx, t};
 use au_contracts::engine::{
     Intent, PlayTarget, Query, QueryResult, QueueIntent, Start, TrackFilter, TrackSort, TrackSortKey,
 };
 use au_contracts::ids::{AlbumId, ArtistId};
 use au_contracts::nav::{Route, RouteKind};
 use gpui_kit::component::{
-    WindowExt,
+    Sizable, WindowExt,
+    checkbox::Checkbox,
     notification::{Notification, NotificationType},
 };
-use gpui_kit::{App, KeyDownEvent, Modifiers, Window};
+use gpui_kit::{App, Context, FocusHandle, KeyDownEvent, Modifiers, Styled, Window, px};
 
 #[derive(Default)]
 pub struct CoverSelection {
@@ -48,6 +49,41 @@ impl CoverSelection {
 
     pub fn indices(&self) -> &[usize] {
         &self.ordered
+    }
+
+    /// Place the check over the art only while selecting. Keep the center of small covers clickable.
+    pub fn checkbox<V: 'static>(
+        &self,
+        (id, index): (&'static str, usize),
+        name: &str,
+        side: f32,
+        focus: &FocusHandle,
+        selection: fn(&mut V) -> &mut Self,
+        cx: &Context<V>,
+    ) -> Option<Checkbox> {
+        if self.picked.is_empty() {
+            return None;
+        }
+        let focus = focus.clone();
+        let compact = side < 64.;
+        let inset = px(if compact { 2. } else { 7. });
+        let check = Checkbox::new((id, index))
+            .absolute()
+            .bottom(inset)
+            .left(inset)
+            .rounded(px(5.))
+            .bg(Tokens::get(cx).surface)
+            .p(px(1.))
+            .tab_stop(false)
+            .accessibility_label(t!("kit.select-cover", name = name.to_owned()))
+            .checked(self.contains(index))
+            .on_click(cx.listener(move |view, _, window, cx| {
+                cx.stop_propagation();
+                window.focus(&focus, cx);
+                selection(view).click_check(index, window.modifiers(), cx);
+                cx.notify();
+            }));
+        Some(if compact { check.small() } else { check })
     }
 
     /// A plain second click opens a picked cover. Modified clicks always adjust the selection.

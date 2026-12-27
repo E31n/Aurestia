@@ -26,6 +26,7 @@ const PAGE_SIZE: u32 = 200;
 const MAX_PAGES: usize = 5;
 const SETTLE: Duration = Duration::from_millis(60);
 const ROW_HEIGHT: f32 = 60.0;
+const COVER_SIDE: f32 = 44.;
 
 type OnTotal = Rc<dyn Fn(u64, u32, &mut App)>;
 
@@ -445,11 +446,19 @@ impl Render for AlbumList {
                                 .id(("album-list-cover", index))
                                 .test_support()
                                 .relative()
-                                .size(px(44.))
+                                .size(px(COVER_SIDE))
                                 .flex_shrink_0()
                                 .rounded(px(6.))
                                 .overflow_hidden()
-                                .child(cover(cover_id, px(44.)))
+                                .child(cover(cover_id, px(COVER_SIDE)))
+                                .children(list.selection.checkbox(
+                                    ("album-list-check", index),
+                                    &title,
+                                    COVER_SIDE,
+                                    &list.focus_handle,
+                                    |list| &mut list.selection,
+                                    cx,
+                                ))
                                 .on_click(cx.listener(move |list, event: &ClickEvent, window, cx| {
                                     window.focus(&list.focus_handle, cx);
                                     cx.stop_propagation();

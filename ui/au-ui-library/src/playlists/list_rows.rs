@@ -7,7 +7,6 @@ use au_ui_kit::controls::{DropdownMenu as _, IconName, icon_button, menu_item};
 use au_ui_kit::cover::cover;
 use au_ui_kit::track_list::DragTracks;
 use au_ui_kit::{Tokens, t};
-use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
@@ -23,19 +22,34 @@ use super::list::PlaylistsView;
 
 struct PlaylistTile<'a> {
     index: usize,
+    name: &'a str,
     label: String,
     playlist: Option<&'a Playlist>,
     caption: AnyElement,
 }
 
 impl PlaylistsView {
-    fn artwork(&self, index: usize, image: impl IntoElement, cx: &Context<Self>) -> AnyElement {
+    fn artwork(&self, tile: &PlaylistTile<'_>, side: f32, tokens: &Tokens, cx: &Context<Self>) -> AnyElement {
+        let index = tile.index;
         let focus = self.focus.get(index).clone();
         div()
             .id(("playlist-art", index))
             .test_support()
+            .relative()
+            .size(px(side))
             .flex_shrink_0()
-            .child(image)
+            .child(match tile.playlist {
+                Some(p) => cover(p.cover, px(side)).into_any_element(),
+                None => heart_tile(px(side), tokens),
+            })
+            .children(self.selection.checkbox(
+                ("playlist-check", index),
+                tile.name,
+                side,
+                &focus,
+                |view| &mut view.selection,
+                cx,
+            ))
             .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
                 window.focus(&focus, cx);
                 // Let the card's normal navigation handle a second plain click.
@@ -45,22 +59,6 @@ impl PlaylistsView {
                 }
             }))
             .into_any_element()
-    }
-
-    fn check(&self, index: usize, name: &str, cx: &Context<Self>) -> Option<Checkbox> {
-        (!self.selection.indices().is_empty()).then(|| {
-            let focus = self.focus.get(index).clone();
-            Checkbox::new(("playlist-check", index))
-                .tab_stop(false)
-                .accessibility_label(t!("kit.select-cover", name = name.to_owned()))
-                .checked(self.selection.contains(index))
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    cx.stop_propagation();
-                    window.focus(&focus, cx);
-                    view.selection.click_check(index, window.modifiers(), cx);
-                    cx.notify();
-                }))
-        })
     }
 
     pub(super) fn render_rows(
@@ -107,19 +105,14 @@ impl PlaylistsView {
             .gap_1()
             .w_full()
             .child(
-                h_flex()
-                    .h(px(32.))
-                    .w_full()
-                    .gap_1()
-                    .children(self.check(0, &name, cx))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(13.))
-                            .child(text!(id = "liked-songs-name", name)),
-                    ),
+                h_flex().h(px(32.)).w_full().child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.))
+                        .child(text!(id = "liked-songs-name", name.clone())),
+                ),
             )
             .child(
                 div()
@@ -131,6 +124,7 @@ impl PlaylistsView {
         self.tile(
             PlaylistTile {
                 index: 0,
+                name: &name,
                 label,
                 playlist: None,
                 caption: caption.into_any_element(),
@@ -150,11 +144,13 @@ impl PlaylistsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let art = self.artwork(&tile, (size - 16.).max(1.), tokens, cx);
         let PlaylistTile {
             index,
             label,
             playlist,
             caption,
+            ..
         } = tile;
         let element_id: ElementId = if index == 0 {
             "liked-songs-row".into()
@@ -178,7 +174,6 @@ impl PlaylistsView {
         let key_route = route;
         let selected = self.selection.contains(index);
         let highlight = self.selection.highlight(index, window, cx);
-        let side = (size - 16.).max(1.);
         let mut row = div()
             .id(element_id)
             .test_support()
@@ -237,14 +232,7 @@ impl PlaylistsView {
                     });
                 }
             }))
-            .child(self.artwork(
-                index,
-                match playlist {
-                    Some(p) => cover(p.cover, px(side)).into_any_element(),
-                    None => heart_tile(px(side), tokens).into_any_element(),
-                },
-                cx,
-            ))
+            .child(art)
             .child(caption);
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
             row = row.focus_ring_style(window, cx);
@@ -383,7 +371,6 @@ impl PlaylistsView {
                     .h(px(32.))
                     .w_full()
                     .gap_1()
-                    .children(self.check(index, &playlist.name, cx))
                     .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(text!(
                         id = ElementId::NamedInteger("playlist-row-name".into(), id.0 as u64),
                         SharedString::from(playlist.name.clone())
@@ -396,6 +383,7 @@ impl PlaylistsView {
         self.tile(
             PlaylistTile {
                 index,
+                name: &playlist.name,
                 label,
                 playlist: Some(playlist),
                 caption: caption.into_any_element(),
