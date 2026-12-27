@@ -2413,10 +2413,9 @@
     "EFFECTS-09": {
       "id": "EFFECTS-09",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_0WDHtcOSeU9B6r62r3TfVP6B",
       "runId": "run_2b77d68f47068f67",
       "resources": [
         "ui/au-ui-kit/src/cover/mod.rs",
@@ -2424,8 +2423,10 @@
         "ui/au-ui-kit/src/visualizer/signal.rs"
       ],
       "claimedAt": "2026-12-27T04:16:44Z",
-      "updatedAt": "2026-12-27T04:16:44Z",
-      "featureId": "TABLES-09"
+      "updatedAt": "2026-12-27T05:01:05Z",
+      "featureId": "TABLES-09",
+      "releasedAt": "2026-12-27T05:01:05Z",
+      "releaseReason": "Completed tables, catalogue, selection and motion"
     },
     "CONTRACT-09": {
       "id": "CONTRACT-09",
@@ -2444,15 +2445,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T11:58:36Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "LOBBY-FX-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop"
-    },
     {
       "at": "2026-12-26T12:11:01Z",
       "type": "claim",
@@ -4825,6 +4817,15 @@
       "type": "release",
       "kind": "task",
       "id": "SEARCH-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed tables, catalogue, selection and motion"
+    },
+    {
+      "at": "2026-12-27T05:01:05Z",
+      "type": "release",
+      "kind": "task",
+      "id": "EFFECTS-09",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed tables, catalogue, selection and motion"
