@@ -79,6 +79,9 @@ impl Render for LyricsView {
                 t!("now_playing.empty-help"),
             )
             .into_any_element(),
+            LyricsState::None if slice.track.is_some() && self.manual_search => {
+                self.render_not_found("lyrics.not-found-help", &tokens)
+            }
             LyricsState::None if slice.track.is_some() => self.render_not_found("lyrics.not-asked-help", &tokens),
             LyricsState::None | LyricsState::Loading => self.render_loading(&tokens, standalone, layout_width),
             LyricsState::NotFound => self.render_not_found("lyrics.not-found-help", &tokens),
@@ -277,6 +280,11 @@ impl LyricsView {
     fn render_loading(&self, tokens: &Tokens, standalone: bool, width: f32) -> AnyElement {
         let pad_x = horizontal_pad(standalone, width);
         let widths = [280.0_f32, 220.0, 310.0, 190.0, 260.0];
+        let label = if self.manual_search {
+            t!("lyrics.searching")
+        } else {
+            t!("lyrics.loading")
+        };
         let mut col = div()
             .id("lyrics-loading")
             .test_support()
@@ -295,7 +303,7 @@ impl LyricsView {
                     .gap(px(8.0))
                     .text_size(px(14.0))
                     .text_color(tokens.ink_muted)
-                    .child(text!(id = "lyrics-loading-label", t!("lyrics.loading"))),
+                    .child(text!(id = "lyrics-loading-label", label)),
             );
         for (idx, w) in widths.into_iter().enumerate() {
             let capped = w.min((width - pad_x * 2.0).max(120.0));
@@ -305,6 +313,11 @@ impl LyricsView {
     }
 
     fn render_not_found(&self, help: &'static str, tokens: &Tokens) -> AnyElement {
+        let title = if self.manual_search {
+            t!("lyrics.search-not-found")
+        } else {
+            t!("lyrics.not-found-title")
+        };
         let weak_search = self.weak.clone();
         let search = button("lyrics-search", t!("lyrics.search-action"))
             .primary()
@@ -339,7 +352,7 @@ impl LyricsView {
             .items_center()
             .justify_center()
             .p(px(24.0))
-            .child(empty_state(IconName::ChatSquareQuote, t!("lyrics.not-found-title"), t!(help)).action(actions))
+            .child(empty_state(IconName::ChatSquareQuote, title, t!(help)).action(actions))
             .into_any_element()
     }
 

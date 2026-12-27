@@ -4,13 +4,15 @@ title = Lyrics
 loading = Looking for lyrics…
 instrumental-title = Instrumental
 not-found-title = No lyrics found
+searching = Searching for lyrics…
+search-not-found = No lyrics found on search
 not-found-help = Search for this song or paste your own text.
 not-asked-help = They could not be looked up online. Search again or paste your own text.
 
 back-to-now = Back to now
 menu = Lyrics options
 layer-reading = Reading
-layer-romanized = Romanised
+layer-romanized = Romanization
 layer-translation = Translation
 translating = Translating
 translate = Translate into { $language }

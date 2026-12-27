@@ -81,54 +81,51 @@ fn build_menu(
 ) -> PopupMenu {
     // Keep checkmarks in the leading gutter, away from the scroll thumb.
 
-    if let Some(doc) = doc {
-        let available = AvailableLayers::of(doc);
-        if available.any() {
-            if available.reading {
-                let weak_toggle = weak.clone();
-                let mut next = layers;
-                next.reading = !next.reading;
-                menu = menu.item(
-                    menu_choice(t!("lyrics.layer-reading"))
-                        .checked(layers.reading)
-                        .on_click(move |_, _, cx| {
-                            let _ = weak_toggle.update(cx, |view, cx| {
-                                view.dispatch_lyrics(LyricsIntent::SetLayers { layers: next }, cx);
-                            });
-                        }),
-                );
-            }
-            if available.romanized {
-                let weak_toggle = weak.clone();
-                let mut next = layers;
-                next.romanized = !next.romanized;
-                menu = menu.item(
-                    menu_choice(t!("lyrics.layer-romanized"))
-                        .checked(layers.romanized)
-                        .on_click(move |_, _, cx| {
-                            let _ = weak_toggle.update(cx, |view, cx| {
-                                view.dispatch_lyrics(LyricsIntent::SetLayers { layers: next }, cx);
-                            });
-                        }),
-                );
-            }
-            if available.translation {
-                let weak_toggle = weak.clone();
-                let mut next = layers;
-                next.translation = !next.translation;
-                menu = menu.item(
-                    menu_choice(t!("lyrics.layer-translation"))
-                        .checked(layers.translation)
-                        .on_click(move |_, _, cx| {
-                            let _ = weak_toggle.update(cx, |view, cx| {
-                                view.dispatch_lyrics(LyricsIntent::SetLayers { layers: next }, cx);
-                            });
-                        }),
-                );
-            }
-            menu = menu.separator();
-        }
+    let available = doc.map(AvailableLayers::of).unwrap_or_default();
+    // Romanization is a persistent preference even when this song has no reading yet.
+    #[derive(Clone, Copy)]
+    enum Layer {
+        Reading,
+        Romanization,
+        Translation,
     }
+    for (label, visible, checked, field) in [
+        (
+            t!("lyrics.layer-reading"),
+            available.reading,
+            layers.reading,
+            Layer::Reading,
+        ),
+        (
+            t!("lyrics.layer-romanized"),
+            true,
+            layers.romanized,
+            Layer::Romanization,
+        ),
+        (
+            t!("lyrics.layer-translation"),
+            available.translation,
+            layers.translation,
+            Layer::Translation,
+        ),
+    ] {
+        if !visible {
+            continue;
+        }
+        let weak_toggle = weak.clone();
+        menu = menu.item(menu_choice(label).checked(checked).on_click(move |_, _, cx| {
+            let _ = weak_toggle.update(cx, |view, cx| {
+                let mut next = view.ui.engine.slices().lyrics.borrow().layers;
+                match field {
+                    Layer::Reading => next.reading = !next.reading,
+                    Layer::Romanization => next.romanized = !next.romanized,
+                    Layer::Translation => next.translation = !next.translation,
+                }
+                view.dispatch_lyrics(LyricsIntent::SetLayers { layers: next }, cx);
+            });
+        }));
+    }
+    menu = menu.separator();
 
     menu = menu.item(au_ui_kit::controls::menu_submenu(
         t!("lyrics.size"),

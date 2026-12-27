@@ -741,11 +741,11 @@ fn layers_can_be_switched(cx: &mut TestAppContext) {
     view.update(|window, cx| window.click("lyrics-menu", cx));
     frame(view);
     let nodes = tree_nodes(view);
-    for item in ["Reading", "Romanised", "Translation"] {
+    for item in ["Reading", "Romanization", "Translation"] {
         assert!(has_menu_item(&nodes, item), "menu should include {item}");
     }
 
-    // Move to "Romanised" (Reading -> Romanised) and toggle it on.
+    // Move to "Romanization" (Reading -> Romanization) and toggle it on.
     view.simulate_keystrokes("down down");
     frame(view);
     view.simulate_keystrokes("enter");
@@ -767,7 +767,7 @@ fn layers_can_be_switched(cx: &mut TestAppContext) {
         })
     );
 
-    // Plain document with no extra layers hides all layer toggles from the menu.
+    // The preference remains reachable on songs without a romanized line.
     engine.set_lyrics(LyricsSlice {
         track: Some(TRACK_ID),
         state: LyricsState::Ready,
@@ -778,7 +778,8 @@ fn layers_can_be_switched(cx: &mut TestAppContext) {
     view.update(|window, cx| window.click("lyrics-menu", cx));
     frame(view);
     let plain_nodes = tree_nodes(view);
-    for item in ["Reading", "Romanised", "Translation"] {
+    assert!(has_menu_item(&plain_nodes, "Romanization"));
+    for item in ["Reading", "Translation"] {
         assert!(
             !has_menu_item(&plain_nodes, item),
             "{item} must stay hidden when absent"
@@ -981,6 +982,25 @@ fn not_found_offers_search_and_paste(cx: &mut TestAppContext) {
             artist: "Harbor Trio".into(),
             title: "Paper Lanterns".into(),
         }))
+    );
+
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Loading,
+        ..LyricsSlice::default()
+    });
+    frame(view);
+    assert!(present(view, "lyrics-loading-label"));
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::NotFound,
+        ..LyricsSlice::default()
+    });
+    frame(view);
+    assert!(
+        tree_nodes(view)
+            .iter()
+            .any(|node| node.to_string().contains("No lyrics found on search"))
     );
 
     // Paste dialog opens and dispatches LyricsIntent::SetText.

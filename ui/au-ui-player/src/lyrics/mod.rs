@@ -39,6 +39,7 @@ pub struct LyricsView {
     pub(super) timing: Option<Timing>,
     doc_ptr: Option<Arc<LyricsDoc>>,
     track: Option<TrackId>,
+    manual_search: bool,
     offset_ms: i32,
     tuning: bool,
     pending_offset: Option<i32>,
@@ -84,6 +85,7 @@ impl LyricsView {
                 timing,
                 doc_ptr: initial_lyrics.doc.clone(),
                 track: initial_lyrics.track,
+                manual_search: false,
                 offset_ms: initial_lyrics.offset_ms,
                 tuning: false,
                 pending_offset: None,
@@ -112,6 +114,11 @@ impl LyricsView {
     }
 
     pub(super) fn dispatch_lyrics(&mut self, intent: LyricsIntent, cx: &mut Context<Self>) {
+        match &intent {
+            LyricsIntent::Search { .. } | LyricsIntent::Refetch => self.manual_search = true,
+            LyricsIntent::SetText { .. } | LyricsIntent::Select { .. } => self.manual_search = false,
+            _ => {}
+        }
         self.ui.engine.dispatch(Intent::Lyrics(intent));
         cx.notify();
     }
@@ -175,6 +182,9 @@ impl LyricsView {
 
     pub(super) fn sync_slice(&mut self, slice: &LyricsSlice, _cx: &mut Context<Self>) {
         let track_changed = self.track != slice.track;
+        if track_changed {
+            self.manual_search = false;
+        }
         let doc_changed = match (&self.doc_ptr, &slice.doc) {
             (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
             (None, None) => false,

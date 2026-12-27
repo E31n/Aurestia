@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use au_contracts::engine::{LyricsIntent, SettingKey};
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::lyrics::{LyricLayers, LyricsOrigin};
+use au_contracts::lyrics::{LyricLayers, LyricsOrigin, LyricsState};
 use au_store::settings::SettingsRepo;
 
 use super::{Message, Shared, current, lookup};
@@ -46,8 +46,11 @@ async fn refetch(cx: &EngineCx, shared: &Shared) -> Result<(), CoreError> {
     for row in kept {
         shared.media.save_lyrics(row).await?;
     }
-    let seq = shared.next_seq();
-    lookup(shared, &track, play, seq).await;
+    if current(cx).is_some_and(|(now, _)| play == now) {
+        let seq = shared.next_seq();
+        cx.slices.lyrics.update(|slice| slice.state = LyricsState::Loading);
+        lookup(shared, &track, play, seq).await;
+    }
     Ok(())
 }
 
@@ -55,8 +58,16 @@ async fn search(cx: &EngineCx, shared: &Shared, artist: &str, title: &str) -> Re
     let Some((play, track)) = current(cx) else {
         return Ok(());
     };
-    let _ = shared.finder.search(&track, artist, title).await;
     let seq = shared.next_seq();
+    cx.slices.lyrics.update(|slice| {
+        if slice.track == Some(track.id) {
+            slice.state = LyricsState::Loading;
+        }
+    });
+    shared.finder.search(&track, artist, title).await;
+    if !shared.is_latest(seq) {
+        return Ok(());
+    }
     lookup(shared, &track, play, seq).await;
     Ok(())
 }
