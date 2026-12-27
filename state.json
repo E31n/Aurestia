@@ -1635,10 +1635,9 @@
     "NAV-04": {
       "id": "NAV-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_CIaLA8e3ZFKN3XTkFrBegvkI",
       "runId": "run_d135275610208a0f",
       "resources": [
         "ui/au-ui-shell/src/nav/",
@@ -1647,8 +1646,10 @@
         "ui/au-ui-shell/i18n/en/shell.ftl"
       ],
       "claimedAt": "2026-12-27T00:18:13Z",
-      "updatedAt": "2026-12-27T00:18:13Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:17:38Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:17:38Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "FONT-04": {
       "id": "FONT-04",
@@ -4144,6 +4145,15 @@
       "type": "release",
       "kind": "task",
       "id": "ART-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:17:38Z",
+      "type": "release",
+      "kind": "task",
+      "id": "NAV-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
