@@ -2127,21 +2127,32 @@
       "claimedAt": "2026-12-27T03:02:11Z",
       "updatedAt": "2026-12-27T03:02:11Z",
       "featureId": "DETAIL-07"
+    },
+    "LAYOUT-07": {
+      "id": "LAYOUT-07",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_MV-L8gdr_zmhRNdyatdZJ0-D",
+      "runId": "run_4224b34f2f90a821",
+      "resources": [
+        "ui/au-ui-library/src/playlists/",
+        "ui/au-ui-library/src/page.rs",
+        "ui/au-ui-library/src/lib.rs",
+        "ui/au-ui-library/src/detail.rs",
+        "ui/au-ui-library/tests/playlists.rs",
+        "ui/au-ui-library/tests/library.rs",
+        "ui/au-ui-library/tests/shots/",
+        "ui/au-ui-library/i18n/en/library.ftl",
+        "ui/au-ui-library/i18n/en/playlists.ftl"
+      ],
+      "claimedAt": "2026-12-27T03:02:20Z",
+      "updatedAt": "2026-12-27T03:02:20Z",
+      "featureId": "DETAIL-07"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T03:32:44Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FINISH-LOBBY-COMMAND",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_2727bd9cdd103e02",
-      "resources": [
-        "android/app/src/main/kotlin/dev/aurestia/aurestia/Requests.kt"
-      ]
-    },
     {
       "at": "2026-12-26T03:54:30Z",
       "type": "claim",
@@ -4494,6 +4505,26 @@
         "ui/au-ui-library/src/artists/",
         "ui/au-ui-library/tests/artists.rs",
         "ui/au-ui-library/i18n/en/artist.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-27T03:02:20Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LAYOUT-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4224b34f2f90a821",
+      "resources": [
+        "ui/au-ui-library/src/playlists/",
+        "ui/au-ui-library/src/page.rs",
+        "ui/au-ui-library/src/lib.rs",
+        "ui/au-ui-library/src/detail.rs",
+        "ui/au-ui-library/tests/playlists.rs",
+        "ui/au-ui-library/tests/library.rs",
+        "ui/au-ui-library/tests/shots/",
+        "ui/au-ui-library/i18n/en/library.ftl",
+        "ui/au-ui-library/i18n/en/playlists.ftl"
       ]
     }
   ]
