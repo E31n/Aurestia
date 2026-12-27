@@ -2743,10 +2743,9 @@
     "TIMING-97A28B": {
       "id": "TIMING-97A28B",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_0I-t_CV5Hg2RNUx6hysWL5yH",
       "runId": "run_3111c3fb621c5a87",
       "resources": [
         "crates/au-engine/src/handlers/playback/player/play.rs",
@@ -2754,9 +2753,11 @@
         "crates/au-engine/src/handlers/playback/player/clock.rs"
       ],
       "claimedAt": "2026-12-27T22:27:53Z",
-      "updatedAt": "2026-12-27T22:27:53Z",
+      "updatedAt": "2026-12-27T22:51:57Z",
       "featureId": "PLAYER-97A28B",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:51:57Z",
+      "releaseReason": "local edits integrated"
     },
     "VIZ-97A28B": {
       "id": "VIZ-97A28B",
@@ -2810,19 +2811,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:56:45Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ANDROID-DIST-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_b758ea37cc3f2d20",
-      "resources": [
-        "crates/au-engine/src/compose/mod.rs",
-        "crates/au-engine/src/compose/android.rs"
-      ]
-    },
     {
       "at": "2026-12-26T19:57:49Z",
       "type": "claim",
@@ -5184,6 +5172,15 @@
       "type": "release",
       "kind": "task",
       "id": "PLAYLIST-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T22:51:57Z",
+      "type": "release",
+      "kind": "task",
+      "id": "TIMING-97A28B",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
