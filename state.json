@@ -2300,10 +2300,9 @@
     "MOTION-09": {
       "id": "MOTION-09",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_WMZlBgpKYKHfqFjQaqRrJB4W",
       "runId": "run_fde3bd0baf67a23f",
       "resources": [
         "ui/au-ui-shell/",
@@ -2315,8 +2314,10 @@
         "ui/au-ui-player/src/"
       ],
       "claimedAt": "2026-12-27T04:13:22Z",
-      "updatedAt": "2026-12-27T04:13:22Z",
-      "featureId": "TABLES-09"
+      "updatedAt": "2026-12-27T05:00:24Z",
+      "featureId": "TABLES-09",
+      "releasedAt": "2026-12-27T05:00:24Z",
+      "releaseReason": "Completed tables, catalogue, selection and motion"
     },
     "ARTISTS-09": {
       "id": "ARTISTS-09",
@@ -2439,15 +2440,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T11:37:23Z",
-      "type": "release",
-      "kind": "task",
-      "id": "OUTFIT-RENDER-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 6667515"
-    },
     {
       "at": "2026-12-26T11:37:29Z",
       "type": "release",
@@ -4828,6 +4820,15 @@
       "resources": [
         "crates/au-contracts/tests/golden/engine.json"
       ]
+    },
+    {
+      "at": "2026-12-27T05:00:24Z",
+      "type": "release",
+      "kind": "task",
+      "id": "MOTION-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed tables, catalogue, selection and motion"
     }
   ]
 }
