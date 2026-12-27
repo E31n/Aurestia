@@ -1831,17 +1831,18 @@
     "CACHE-STORE-04": {
       "id": "CACHE-STORE-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_bQMuwLZyhGm1MJbyilxzCDhB",
       "runId": "run_77272cea05f93379",
       "resources": [
         "crates/au-store/src/media/cache.rs"
       ],
       "claimedAt": "2026-12-27T00:21:45Z",
-      "updatedAt": "2026-12-27T00:21:45Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:18:34Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:18:34Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "HUD-TEST-04": {
       "id": "HUD-TEST-04",
@@ -4224,6 +4225,15 @@
       "type": "release",
       "kind": "task",
       "id": "HUD-TEST-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:18:34Z",
+      "type": "release",
+      "kind": "task",
+      "id": "CACHE-STORE-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
