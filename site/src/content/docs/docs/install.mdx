@@ -18,9 +18,7 @@ Compare the SHA-256 hash of your downloaded archive against the matching line of
 <Tabs>
   <TabItem label="Windows (PowerShell)">
 ```powershell
-Get-FileHash .\aurestia-0.1.0-windows-x86_64-setup.exe -Algorithm SHA256
-# Or for the portable archive
-Get-FileHash .\aurestia-0.1.0-windows-x86_64-portable.zip -Algorithm SHA256
+Get-FileHash .\aurestia-0.1.0-windows-x86_64.zip -Algorithm SHA256
 ```
   </TabItem>
   <TabItem label="Linux">
@@ -37,11 +35,13 @@ shasum -a 256 aurestia-0.1.0-macos-arm64.tar.gz
 
 ## Windows
 
-Windows provides separate **Setup**, **Portable**, and **Relay** downloads:
+For **v0.1.0**, extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive includes the relay. Pass `--portable` to keep your profile beside the player.
 
-- **Setup installer (`aurestia-0.1.0-windows-x86_64-setup.exe`):** Per-user installation (no administrator privileges required) with a Start Menu shortcut and clean uninstall that keeps your profile data intact.
-- **Portable ZIP (`aurestia-0.1.0-windows-x86_64-portable.zip`):** Extract into a writable folder and run `aurestia-desktop.exe`. The bundled `portable.txt` marker file enables portable mode automatically, keeping application data beside the executable — keep that folder when upgrading.
-- **Relay ZIP (`aurestia-0.1.0-windows-x86_64-relay.zip`):** Optional standalone `aurestia-relay.exe` package for [self-hosting the browser player](/docs/deploy/).
+Newer builds split Windows into three packages. Choose one according to its filename.
+
+- **Setup** (`-windows-x86_64-setup.exe`) installs for your account without administrator privileges. Uninstalling keeps your profile.
+- **Portable** (`-windows-x86_64-portable.zip`) stores your profile beside the player automatically using `portable.txt`. Keep that folder when upgrading.
+- **Relay** (`-windows-x86_64-relay.zip`) supplies `aurestia-relay.exe` for [self-hosting the browser player](/docs/deploy/).
 
 <Aside type="note" title="Publisher signature">
 Early Windows v0.1.0 builds have no Authenticode signature, so Windows may display an unknown-publisher warning. Check the source repository and `SHA256SUMS` checksum before deciding whether to run it.

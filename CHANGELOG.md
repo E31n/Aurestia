@@ -24,6 +24,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- The installation guides identify the combined Windows ZIP published for v0.1.0 and explain the separate downloads in newer builds.
 - Album and artist titles now adjust selection when holding Ctrl/Command or Shift or while multiple items are selected, and plain-clicking a selected item during multi-selection narrows the selection to that item instead of navigating.
 - Web releases and the web container encode the bundled background as full-resolution WebP to keep the initial download within 12 MB. The build reports missing FFmpeg or libwebp support directly.
 - Android release builds let Cargo create its own temporary target directory so it can safely clean up between stages. UniFFI metadata stays within the workspace and R8 handles JNA's desktop-only references.

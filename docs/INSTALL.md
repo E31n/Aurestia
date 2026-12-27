@@ -9,7 +9,7 @@ Choose a file listed under **Assets** for your operating system. Source code arc
 Compare the SHA-256 hash with the matching line of `SHA256SUMS` from the same release. A checksum detects an incomplete or different download.
 
 ```powershell
-Get-FileHash .\aurestia-0.1.0-windows-x86_64-setup.exe -Algorithm SHA256
+Get-FileHash .\aurestia-0.1.0-windows-x86_64.zip -Algorithm SHA256
 ```
 
 ```sh
@@ -29,6 +29,10 @@ Keep the small `aurestia.updates` marker beside the Windows or Linux player. mac
 The published 0.1.0 player predates automatic updates. Install the first update-capable release manually.
 
 ## Windows
+
+For **v0.1.0**, extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive also includes the relay. Pass `--portable` to keep your profile beside the executable.
+
+Newer builds split Windows into three packages. Choose one according to its filename.
 
 - **Setup** (`-windows-x86_64-setup.exe`) installs for your account in `%LOCALAPPDATA%\Programs\Aurestia` by default. No administrator rights are needed. Use the Start menu or choose a desktop shortcut during setup. Uninstalling from Settings keeps your profile.
 - **Portable** (`-windows-x86_64-portable.zip`) runs from a writable folder. Extract the whole ZIP and double-click `aurestia-desktop.exe`. The included `portable.txt` beside the executable makes Aurestia store its profile there automatically.
@@ -65,7 +69,7 @@ The signing certificate SHA-256 fingerprint for this release line is
 
 ## Web and relay
 
-Extract the web ZIP and the Windows Relay ZIP (or the desktop archive on Linux and macOS) into the same parent folder. From the resulting `aurestia` directory run `./aurestia-relay --web-dir ./web` or `.\aurestia-relay.exe --web-dir .\web`. Open http://127.0.0.1:7700 in a browser. The relay serves runtime configuration as well as the static files. Opening `index.html` as a local file will not start the app.
+Extract the web ZIP and the archive containing the relay into the same parent folder. Use the desktop archive for v0.1.0, Linux and macOS, or the separate Relay ZIP for newer Windows builds. From the resulting `aurestia` directory run `./aurestia-relay --web-dir ./web` or `.\aurestia-relay.exe --web-dir .\web`. Open http://127.0.0.1:7700 in a browser. The relay serves runtime configuration as well as the static files. Opening `index.html` as a local file will not start the app.
 
 The relay has no built-in login. Keep it bound to loopback unless you have configured access controls. Read [server setup](../deploy/README.md) for Docker, allowed music servers, HTTPS and proxy headers.
 
