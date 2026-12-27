@@ -1628,6 +1628,24 @@
       "claimedAt": "2026-12-27T00:18:00Z",
       "updatedAt": "2026-12-27T00:18:00Z",
       "featureId": "LIBRARY-04"
+    },
+    "NAV-04": {
+      "id": "NAV-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_CIaLA8e3ZFKN3XTkFrBegvkI",
+      "runId": "run_d135275610208a0f",
+      "resources": [
+        "ui/au-ui-shell/src/nav/",
+        "ui/au-ui-shell/src/window/sidebar.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-shell/i18n/en/shell.ftl"
+      ],
+      "claimedAt": "2026-12-27T00:18:13Z",
+      "updatedAt": "2026-12-27T00:18:13Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3570,6 +3588,21 @@
       "resources": [
         "ui/au-ui-home/src/customise/",
         "ui/au-ui-home/tests/customise.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:18:13Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "NAV-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d135275610208a0f",
+      "resources": [
+        "ui/au-ui-shell/src/nav/",
+        "ui/au-ui-shell/src/window/sidebar.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-shell/i18n/en/shell.ftl"
       ]
     }
   ]
