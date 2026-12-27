@@ -18,6 +18,16 @@ sha256sum aurestia-0.1.0-linux-x86_64.tar.gz
 shasum -a 256 aurestia-0.1.0-macos-arm64.tar.gz
 ```
 
+## Desktop updates
+
+In desktop builds after 0.1.0, open **Settings → About → Desktop updates**. The player checks GitHub after startup and every six hours. A signed update downloads in the background. Choose **Restart to update** or quit normally to install it after the player saves its state. Closing to the tray keeps the player running. Switch off automatic updates to use **Check and download** manually. Offline-only mode blocks both paths.
+
+For a private repository, enable **Use GitHub CLI** only if you already use `gh` with access to the release. The player asks the CLI to retrieve the release using its existing sign-in. Public checks use HTTPS directly.
+
+Keep the small `aurestia.updates` marker beside the Windows or Linux player. macOS includes it in the app bundle. Use a writable install folder and store profiles outside the macOS bundle. Package-manager installations should omit the marker. Update the optional standalone relay separately.
+
+The published 0.1.0 player predates automatic updates. Install the first update-capable release manually.
+
 ## Windows
 
 Extract the ZIP into a writable folder. Open `aurestia-desktop.exe`. No administrator privileges are needed. The executable has no Authenticode signature, so Windows may display a warning about an unknown publisher. Check the source and checksum before deciding whether to run it.

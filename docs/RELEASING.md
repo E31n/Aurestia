@@ -50,6 +50,10 @@ For Android, use JDK 21 and the SDK, NDK and cargo-ndk versions in [the catalog]
 
 ## Collect, sign and publish
 
+Desktop updates require OpenSSL 3 and a separate Ed25519 release key. Back up the private key securely outside the repository. The publisher reads `AU_UPDATE_SIGNING_KEY` or, on Windows, `%LOCALAPPDATA%\AurestiaPublishing\updates\signing.pem`. It checks the public half against `apps/desktop/src/update/public.der` before signing a manifest of package names, sizes and SHA-256 digests. Publish `aurestia-update.json` with the matching archives. The publish command includes it automatically.
+
+Keep using the same key across releases. Changing the embedded public key requires a transition signed with the old key or a manual reinstall. Never upload the private key to a release or CI runner.
+
 Use a new output directory outside the checkout. Download only artifacts from a successful, reviewed run. Replace the example run number. Verify the artifact names and test the unpacked applications before publishing.
 
 ```powershell

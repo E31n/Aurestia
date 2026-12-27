@@ -65,6 +65,7 @@ pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -
     let splash = cx.new(|cx| Splash::new(ui.clone(), cx));
     cx.new(|cx| {
         let slices = ui.engine.slices();
+        au_ui_shell::settings::updates::observe(cx);
         follow(&slices.system, cx, |_: &mut Frame, _, _| {});
         follow(&slices.sources, cx, |_: &mut Frame, _, _| {});
         follow(&slices.settings, cx, |_: &mut Frame, settings, cx| {
@@ -273,7 +274,10 @@ impl Render for Frame {
                     .child(text!(message)),
             );
         }
-        frame.relative().children(self.splash.clone())
+        frame
+            .children(au_ui_shell::settings::updates::banner(cx))
+            .relative()
+            .children(self.splash.clone())
     }
 }
 

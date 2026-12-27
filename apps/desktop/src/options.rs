@@ -67,6 +67,17 @@ impl Options {
         Ok(options)
     }
 
+    pub fn restart_args(&self) -> Vec<OsString> {
+        // Forward the profile only. Replaying file arguments would replace the saved queue.
+        if let Some(directory) = &self.directory {
+            vec!["--data-dir".into(), directory.as_os_str().to_owned()]
+        } else if self.portable {
+            vec!["--portable".into()]
+        } else {
+            Vec::new()
+        }
+    }
+
     fn paths(&self) -> Result<Paths, CoreError> {
         if let Some(path) = &self.directory {
             let root = std::path::absolute(path).map_err(|_| invalid())?;
@@ -89,6 +100,17 @@ fn invalid() -> CoreError {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn restart_preserves_profile_not_open_files() -> Result<(), au_contracts::error::CoreError> {
+        let options = super::Options::parse(["--data-dir", "work profile", "song.flac"].map(Into::into))?;
+        assert_eq!(options.restart_args(), ["--data-dir", "work profile"]);
+        assert_eq!(
+            super::Options::parse(["--portable".into()])?.restart_args(),
+            ["--portable"]
+        );
+        Ok(())
+    }
+
     use super::*;
 
     #[test]

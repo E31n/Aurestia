@@ -14,6 +14,7 @@ const LICENCES: &str = include_str!("licences.txt");
 
 pub(super) fn version(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
+        super::updates::watch_settings(&ui, cx);
         follow(&ui.engine.slices().system, cx, |_: &mut VersionView, _, cx| cx.notify());
         VersionView { ui }
     })
@@ -122,6 +123,7 @@ impl Render for VersionView {
             .child(heading)
             .child(creator)
             .child(actions)
+            .children(super::updates::panel(&self.ui, cx))
     }
 }
 

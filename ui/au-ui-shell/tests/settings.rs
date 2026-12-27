@@ -930,6 +930,35 @@ fn plugins_are_switched_and_set_up(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn desktop_updates_respect_offline_mode_and_private_opt_in(cx: &mut TestAppContext) {
+    use au_ui_shell::settings::updates::{AUTO, PRIVATE, Status, Updates};
+    let engine = FakeEngine::new();
+    let (report, status) = tokio::sync::watch::channel(Arc::new(Status::Idle));
+    let (check, mut requests) = tokio::sync::mpsc::channel(1);
+    cx.update(|cx| {
+        cx.set_global(Updates {
+            status,
+            check,
+            restart: Default::default(),
+        })
+    });
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-about");
+    assert_eq!(checked(cx, AUTO), Some(true));
+    assert_eq!(checked(cx, PRIVATE), Some(false));
+    click(cx, "update-check");
+    assert!(requests.try_recv().is_ok());
+    report.send_replace(Arc::new(Status::Current));
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), t!("settings.update.current")));
+    engine.set_settings(settings(&[(SettingKey::PrivacyOfflineOnly, json!(true))], Vec::new()));
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), t!("settings.update.offline")));
+    click(cx, "update-check");
+    assert!(requests.try_recv().is_err());
+}
+
+#[gpui_kit::test]
 fn about_shows_licences(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_system(SystemSlice {

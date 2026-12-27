@@ -11,6 +11,11 @@ import tempfile
 import tomllib
 import zipfile
 
+if __package__:
+    from . import update_manifest
+else:
+    import update_manifest
+
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'^version = "([\d.]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 TAG = "v" + VERSION
@@ -91,6 +96,12 @@ def pack(target, out, binary):
             shutil.copytree(src, folder / "web")
             shutil.copy2(ROOT / "deploy/README.md", folder / "SERVING.md")
         else:
+            # Only official desktop packages opt into in-place replacement.
+            marker = folder / "aurestia.updates"
+            if target.startswith("macos"):
+                marker = folder / "Aurestia.app/Contents/Resources/aurestia.updates"
+                marker.parent.mkdir(parents=True)
+            marker.write_bytes(b"1\n")
             suffix = ".exe" if target.startswith("windows") else ""
             for app in ("aurestia-desktop", "aurestia-relay"):
                 src = binary / (app + suffix)
@@ -177,6 +188,11 @@ def publish(out, targets, commit):
         else:
             with tarfile.open(path) as tar:
                 tar.getmember("aurestia/LICENSE")
+    desktop = [out / filename(t) for t in PLATFORMS if t in targets and t not in ("android", "web")]
+    if desktop:
+        manifest = out / update_manifest.FILENAME
+        manifest.write_bytes(update_manifest.sign(VERSION, desktop, update_manifest.signing_key()))
+        paths.append(manifest)
     sums = out / "SHA256SUMS"
     sums.write_bytes("".join(f"{sha(p)}  {p.name}\n" for p in paths).encode())
     title, notes = release_text(targets)

@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -8,7 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-from tools import release
+from tools import release, update_manifest
 
 
 class AndroidStages(unittest.TestCase):
@@ -71,6 +72,27 @@ echo clean >> phases
 
 
 class Distribution(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("openssl"), "Signing requires OpenSSL")
+    def test_update_signature_covers_exact_package_and_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            key, public = directory / "test.pem", directory / "public.der"
+            subprocess.run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", key], check=True)
+            subprocess.run(["openssl", "pkey", "-in", key, "-pubout", "-outform", "DER", "-out", public], check=True)
+            asset = directory / release.filename("windows-x86_64")
+            asset.write_bytes(b"test package")
+            with self.assertRaises(ValueError):
+                update_manifest.sign(release.VERSION, [asset], key)
+            envelope = json.loads(update_manifest.sign(release.VERSION, [asset], key, public))
+            message, signature = directory / "signed", directory / "signature"
+            message.write_bytes(envelope["signed"].encode())
+            signature.write_bytes(bytes(envelope["signature"]))
+            manifest = json.loads(message.read_bytes())
+            self.assertEqual(manifest["version"], release.VERSION)
+            self.assertEqual(manifest["files"], {asset.name: {"size": 12, "sha256": release.sha(asset)}})
+            subprocess.run(["openssl", "pkeyutl", "-verify", "-rawin", "-pubin", "-keyform", "DER",
+                            "-inkey", public, "-in", message, "-sigfile", signature], check=True)
+
     def test_notes_list_only_available_packages(self):
         title, body = release.release_text(["windows-x86_64", "android"])
         self.assertIn(release.VERSION, title)
@@ -99,6 +121,7 @@ class Distribution(unittest.TestCase):
             with zipfile.ZipFile(out / release.filename("windows-x86_64")) as archive:
                 names = archive.namelist()
                 self.assertIn("aurestia/aurestia-desktop.exe", names)
+                self.assertIn("aurestia/aurestia.updates", names)
                 self.assertIn("aurestia/LICENSE", names)
                 self.assertIn("aurestia/notices/rquickjs-LICENSE.txt", names)
                 self.assertFalse(any(n.endswith(".p12") for n in names))

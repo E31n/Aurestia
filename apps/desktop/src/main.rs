@@ -4,6 +4,7 @@
 mod cold_start;
 mod logs;
 mod options;
+mod update;
 mod window;
 
 use std::path::PathBuf;
@@ -35,7 +36,7 @@ fn main() -> Result<(), CoreError> {
     let mut options = Options::parse(std::env::args_os().skip(1))?;
     let (send, receive) = mpsc::unbounded_channel();
     let forward = send.clone();
-    let Some((_instance, paths)) = options.start("aurestia-desktop", move |files| {
+    let Some((instance, paths)) = options.start("aurestia-desktop", move |files| {
         // An empty file list still raises the window, including from the tray.
         let _ = forward.send(Request::Open(files));
     })?
@@ -70,6 +71,8 @@ fn main() -> Result<(), CoreError> {
     });
 
     let quit = stop.clone();
+    let pending = update::Pending::default();
+    let updater = pending.clone();
     application()
         .with_assets(Assets)
         .with_quit_mode(QuitMode::Explicit)
@@ -82,6 +85,7 @@ fn main() -> Result<(), CoreError> {
                 };
                 let opening = cx.update(|cx| {
                     let ui = window::init(app.clone(), cx);
+                    updater.start(&app, cx);
                     let owner = app.clone();
                     open_window(window_options(&ui, cx), cx, move |window, cx| {
                         window::content(ui, owner, window, cx)
@@ -103,7 +107,10 @@ fn main() -> Result<(), CoreError> {
     stop.send_replace(true);
     lifetime
         .blocking_recv()
-        .map_err(|_| CoreError::new(ErrorCode::Internal, "desktop task stopped"))?
+        .map_err(|_| CoreError::new(ErrorCode::Internal, "desktop task stopped"))??;
+    drop(instance);
+    pending.finish(options.restart_args());
+    Ok(())
 }
 
 fn shutdown_hooks(cx: &App, stop: watch::Sender<bool>, saved: watch::Receiver<bool>) {

@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Added
+
+- Packaged desktop players check for signed updates and install on quit or restart. Settings → About includes manual checks, automatic downloads and optional GitHub CLI access for private releases. Offline-only mode pauses checks.
+
 ### Changed
 
 - The visualizer keeps song details at the top left in windowed and fullscreen views. Choose a blurred cover or plain background and enjoy smoother waveforms and curves.

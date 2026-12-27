@@ -13,6 +13,7 @@ mod pages;
 mod plugins;
 mod privacy;
 mod shortcuts;
+pub mod updates;
 mod view;
 
 use au_contracts::engine::SettingKey;
