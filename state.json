@@ -2199,29 +2199,21 @@
     "SONG-ACTIONS-07": {
       "id": "SONG-ACTIONS-07",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_cdw0v8_bqzwIgPvEaZQ2V5cd",
       "runId": "run_6ca7065dacd00084",
       "resources": [
         "ui/au-ui-library/src/tracks/ui.rs"
       ],
       "claimedAt": "2026-12-27T03:04:51Z",
-      "updatedAt": "2026-12-27T03:04:51Z",
-      "featureId": "DETAIL-07"
+      "updatedAt": "2026-12-27T03:26:58Z",
+      "featureId": "DETAIL-07",
+      "releasedAt": "2026-12-27T03:26:58Z",
+      "releaseReason": "Completed detail pages and player controls"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T09:06:54Z",
-      "type": "release",
-      "kind": "task",
-      "id": "LOBBY-ART-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 3da0d6c"
-    },
     {
       "at": "2026-12-26T09:07:01Z",
       "type": "release",
@@ -4551,6 +4543,15 @@
       "type": "release",
       "kind": "task",
       "id": "COMMON-07",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed detail pages and player controls"
+    },
+    {
+      "at": "2026-12-27T03:26:58Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SONG-ACTIONS-07",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed detail pages and player controls"
