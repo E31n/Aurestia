@@ -2913,18 +2913,28 @@
       "updatedAt": "2026-12-27T23:35:56Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "RAIL-97A-2": {
+      "id": "RAIL-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_N88_a3uQew9_m0P8lOJmsKpN",
+      "runId": "run_98b98014d00bb215",
+      "resources": [
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-shell/src/settings/view/navigation.rs",
+        "ui/au-ui-kit/src/controls/overlays.rs",
+        "ui/au-ui-kit/src/track_list/menu.rs"
+      ],
+      "claimedAt": "2026-12-27T23:36:02Z",
+      "updatedAt": "2026-12-27T23:36:02Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:26:20Z",
-      "type": "release",
-      "kind": "task",
-      "id": "FIXDIST-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Release batch merged and tagged"
-    },
     {
       "at": "2026-12-26T20:26:27Z",
       "type": "release",
@@ -5315,6 +5325,21 @@
         "ui/au-ui-player/src/visualizer/",
         "ui/au-ui-player/i18n/en/visualizer.ftl",
         "ui/au-ui-kit/src/visualizer/"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:36:02Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "RAIL-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_98b98014d00bb215",
+      "resources": [
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-shell/src/settings/view/navigation.rs",
+        "ui/au-ui-kit/src/controls/overlays.rs",
+        "ui/au-ui-kit/src/track_list/menu.rs"
       ]
     }
   ]
