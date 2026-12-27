@@ -928,6 +928,7 @@ fn artist_grid_selects_thumbnails_and_opens_captions(cx: &mut TestAppContext) {
     let selected = |cx: &mut VisualTestContext, i: usize| {
         cx.update(|window, _| window.find(("grid-tile", i)).selected()) == Some(true)
     };
+    assert!(cx.update(|w, _| w.try_find(("grid-check", 0usize)).is_none()));
     cx.update(|w, c| w.click(("grid-tile", 2usize), c));
     frame(cx);
     cx.update(|w, c| w.click(("grid-check", 0usize), c));
@@ -984,7 +985,8 @@ fn artist_grid_selects_thumbnails_and_opens_captions(cx: &mut TestAppContext) {
             what: PlayTarget::Artist(ArtistId(2)),
         }))
     );
-    cx.update(|w, c| w.click(("grid-caption", 1usize), c));
+    assert_eq!(cx.update(|w, _| w.find(("grid-tile", 1usize)).selected()), Some(true));
+    cx.update(|w, c| w.click(("grid-tile", 1usize), c));
     frame(cx);
     assert_eq!(cx.read(|cx| ui.nav.current(cx)), at(RouteKind::Artist, Some(2)));
 }
@@ -1023,6 +1025,7 @@ fn album_grid_range_and_context_actions_use_selection_order(cx: &mut TestAppCont
         }),
     );
     let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Albums, None));
+    assert!(cx.update(|w, _| w.try_find(("grid-check", 0usize)).is_none()));
     cx.update(|w, c| w.click(("grid-tile", 2usize), c));
     frame(cx);
     cx.update(|w, c| {
@@ -1050,6 +1053,9 @@ fn album_grid_range_and_context_actions_use_selection_order(cx: &mut TestAppCont
             what: PlayTarget::Tracks(vec![TrackId(3), TrackId(2), TrackId(1)])
         }))
     );
+    // Start a fresh keyboard selection. Clicking a selected cover now opens it.
+    key(cx, "escape");
+    frame(cx);
     cx.update(|w, c| w.click(("grid-tile", 0usize), c));
     frame(cx);
     key(cx, "ctrl-right ctrl-right ctrl-space");

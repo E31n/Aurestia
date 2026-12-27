@@ -449,50 +449,24 @@ impl Render for GridState {
                                     .flex_shrink_0()
                                     .rounded(px(8.))
                                     .overflow_hidden()
-                                    .child(crate::cover::cover(*cover, px(side)))
-                                    .when(selected, |art| {
-                                        art.child(
-                                            div()
-                                                .absolute()
-                                                .inset_0()
-                                                .rounded(px(8.))
-                                                .bg(tokens.accent.opacity(0.36)),
-                                        )
-                                    })
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .bottom(px(7.))
-                                            .left(px(7.))
-                                            .rounded(px(6.))
-                                            .bg(tokens.surface)
-                                            .shadow_sm()
-                                            .p(px(4.))
-                                            .child(
-                                                Checkbox::new(("grid-check", index))
-                                                    .tab_stop(false)
-                                                    .accessibility_label(t!(
-                                                        "kit.select-cover",
-                                                        name = title.to_string()
-                                                    ))
-                                                    .checked(selected)
-                                                    .on_click(cx.listener(move |grid, _, window, cx| {
-                                                        cx.stop_propagation();
-                                                        window.focus(&grid.focus_handle, cx);
-                                                        let mods = window.modifiers();
-                                                        if mods.shift {
-                                                            grid.selection.select(index, mods, false, cx);
-                                                        } else {
-                                                            grid.selection.toggle(index);
-                                                        }
-                                                        cx.notify();
-                                                    })),
-                                            ),
-                                    );
+                                    .child(crate::cover::cover(*cover, px(side)));
+                                let open = route.clone();
+                                let check = (!grid.selection.indices().is_empty()).then(|| {
+                                    Checkbox::new(("grid-check", index))
+                                        .tab_stop(false)
+                                        .accessibility_label(t!("kit.select-cover", name = title.to_string()))
+                                        .checked(selected)
+                                        .on_click(cx.listener(move |grid, _, window, cx| {
+                                            cx.stop_propagation();
+                                            window.focus(&grid.focus_handle, cx);
+                                            grid.selection.click_check(index, window.modifiers(), cx);
+                                            cx.notify();
+                                        }))
+                                });
                                 let caption = v_flex()
                                     .id(("grid-caption", index))
                                     .test_support()
-                                    .w_full()
+                                    .flex_1()
                                     .min_w_0()
                                     .gap(px(2.))
                                     .child(
@@ -535,10 +509,12 @@ impl Render for GridState {
                                     })
                                     .when(cursor && !selected, |this| this.bg(tokens.hover))
                                     .child(art)
-                                    .child(caption)
+                                    .child(h_flex().w_full().items_center().gap_2().children(check).child(caption))
                                     .on_click(cx.listener(move |grid, event: &ClickEvent, window, cx| {
                                         window.focus(&grid.focus_handle, cx);
-                                        grid.selection.select(index, event.modifiers(), false, cx);
+                                        if grid.selection.click_cover(index, event.modifiers(), cx) {
+                                            grid.ui.nav.go(open.clone(), cx);
+                                        }
                                         cx.notify();
                                     }))
                                     .on_mouse_down(

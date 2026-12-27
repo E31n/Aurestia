@@ -7,7 +7,9 @@ use au_ui_kit::controls::{DropdownMenu as _, IconName, icon_button, menu_item};
 use au_ui_kit::cover::cover;
 use au_ui_kit::track_list::DragTracks;
 use au_ui_kit::{Tokens, t};
+use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
     AnyElement, ClickEvent, Context, ElementId, Focusable as _, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div,
@@ -19,7 +21,48 @@ use crate::tracks::ui::{Load, format_duration_ms};
 use super::common::{ask_delete, heart_tile, source_label, sync_badge};
 use super::list::PlaylistsView;
 
+struct PlaylistTile<'a> {
+    index: usize,
+    label: String,
+    playlist: Option<&'a Playlist>,
+    caption: AnyElement,
+}
+
 impl PlaylistsView {
+    fn artwork(&self, index: usize, image: impl IntoElement, cx: &Context<Self>) -> AnyElement {
+        let focus = self.focus.get(index).clone();
+        div()
+            .id(("playlist-art", index))
+            .test_support()
+            .flex_shrink_0()
+            .child(image)
+            .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
+                window.focus(&focus, cx);
+                // Let the card's normal navigation handle a second plain click.
+                if !view.selection.click_cover(index, event.modifiers(), cx) {
+                    cx.stop_propagation();
+                    cx.notify();
+                }
+            }))
+            .into_any_element()
+    }
+
+    fn check(&self, index: usize, name: &str, cx: &Context<Self>) -> Option<Checkbox> {
+        (!self.selection.indices().is_empty()).then(|| {
+            let focus = self.focus.get(index).clone();
+            Checkbox::new(("playlist-check", index))
+                .tab_stop(false)
+                .accessibility_label(t!("kit.select-cover", name = name.to_owned()))
+                .checked(self.selection.contains(index))
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    cx.stop_propagation();
+                    window.focus(&focus, cx);
+                    view.selection.click_check(index, window.modifiers(), cx);
+                    cx.notify();
+                }))
+        })
+    }
+
     pub(super) fn render_rows(
         &mut self,
         range: std::ops::Range<usize>,
@@ -34,7 +77,7 @@ impl PlaylistsView {
         };
         range
             .map(|row| {
-                let mut line = h_flex().items_start().w_full().gap(px(16.)).h(px(size + 116.));
+                let mut line = h_flex().items_start().w_full().gap(px(16.)).h(px(size + 128.));
                 for index in row * columns..((row + 1) * columns).min(lists.len() + 1) {
                     line = line.child(if index == 0 {
                         self.liked_row(size, &tokens, window, cx)
@@ -60,20 +103,83 @@ impl PlaylistsView {
             .map(|count| t!("kit.songs", count = count))
             .unwrap_or_default();
         let label = format!("{name} — {songs}");
+        let caption = v_flex()
+            .gap_1()
+            .w_full()
+            .child(
+                h_flex()
+                    .h(px(28.))
+                    .w_full()
+                    .gap_1()
+                    .children(self.check(0, &name, cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(13.))
+                            .child(text!(id = "liked-songs-name", name)),
+                    ),
+            )
+            .child(
+                div()
+                    .truncate()
+                    .text_size(px(12.))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(id = "liked-songs-meta", songs)),
+            );
+        self.tile(
+            PlaylistTile {
+                index: 0,
+                label,
+                playlist: None,
+                caption: caption.into_any_element(),
+            },
+            size,
+            tokens,
+            window,
+            cx,
+        )
+    }
+
+    fn tile(
+        &self,
+        tile: PlaylistTile<'_>,
+        size: f32,
+        tokens: &Tokens,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let PlaylistTile {
+            index,
+            label,
+            playlist,
+            caption,
+        } = tile;
+        let element_id: ElementId = if index == 0 {
+            "liked-songs-row".into()
+        } else {
+            ("playlist-row", index - 1).into()
+        };
+        let id = playlist.map(|p| p.id);
+        let accepts_drop = playlist.is_none_or(|p| p.rules.is_none());
         let route = Route {
             kind: RouteKind::Playlist,
-            id: None,
+            id: id.map(|id| id.0),
             text: None,
         };
         let nav = self.ui.nav.clone();
         let nav_key = nav.clone();
-        let focus = self.focus.get(0).clone();
+        let focus = self.focus.get(index).clone();
         let click_focus = focus.clone();
         let check_focus = focus.clone();
+
         let click_route = route.clone();
         let key_route = route;
+        let selected = self.selection.contains(index);
+        let side = (size - 16.).max(1.);
         let mut row = div()
-            .id("liked-songs-row")
+            .id(element_id)
             .test_support()
             .relative()
             .role(Role::Button)
@@ -85,50 +191,60 @@ impl PlaylistsView {
             .flex()
             .flex_col()
             .gap_1()
-            .rounded(px(8.0))
-            .hover(|style| style.bg(tokens.surface))
+            .p(px(8.))
+            .rounded(px(12.))
+            .aria_selected(selected)
+            .when(selected, |row| row.bg(tokens.accent.opacity(0.36)))
+            .when(!selected, |row| row.hover(|style| style.bg(tokens.hover)))
             .on_click(move |_: &ClickEvent, window, cx| {
                 window.focus(&click_focus, cx);
                 nav.go(click_route.clone(), cx);
             })
-            .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            .on_key_down(cx.listener(move |view, event: &KeyDownEvent, window, cx| {
                 if event.is_held {
                     return;
                 }
                 let key = event.keystroke.key.as_str();
                 let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
+                let handled = if space && event.keystroke.modifiers.secondary(cx) {
+                    view.selection.toggle(index);
+                    true
+                } else if let Load::Ready(lists) = &view.playlists {
+                    view.selection.shortcut(event, lists.len() + 1, cx)
+                } else {
+                    false
+                };
+                if handled {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
                 if key == "enter" || space {
                     nav_key.go(key_route.clone(), cx);
                     window.prevent_default();
                     cx.stop_propagation();
                 }
-            })
-            .on_drop(cx.listener(|view, drag: &DragTracks, window, cx| {
-                drag.with_target(&view.ui, window, cx, |what, ui, _, _| {
-                    ui.engine
-                        .dispatch(Intent::Library(LibraryIntent::SetLiked { what, on: true }));
-                });
             }))
-            .child(heart_tile(px(size), tokens))
-            .child(
-                v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .gap_1()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(13.0))
-                            .child(text!(id = "liked-songs-name", name)),
-                    )
-                    .child(
-                        div()
-                            .truncate()
-                            .text_size(px(12.0))
-                            .text_color(tokens.ink_muted)
-                            .child(text!(id = "liked-songs-meta", songs)),
-                    ),
-            );
+            .on_drop(cx.listener(move |view, drag: &DragTracks, window, cx| {
+                if accepts_drop {
+                    drag.with_target(&view.ui, window, cx, move |what, ui, _, _| {
+                        ui.engine.dispatch(match id {
+                            Some(id) => Intent::Playlist(PlaylistIntent::Add { id, what }),
+                            None => Intent::Library(LibraryIntent::SetLiked { what, on: true }),
+                        });
+                    });
+                }
+            }))
+            .child(self.artwork(
+                index,
+                match playlist {
+                    Some(p) => cover(p.cover, px(side)).into_any_element(),
+                    None => heart_tile(px(side), tokens).into_any_element(),
+                },
+                cx,
+            ))
+            .child(caption);
         if check_focus.is_focused(window) && window.last_input_was_keyboard() {
             row = row.focus_ring_style(window, cx);
         }
@@ -144,8 +260,9 @@ impl PlaylistsView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let index = slot + 1;
         let id = playlist.id;
-        let manual = playlist.rules.is_none();
+
         let songs = t!("kit.songs", count = playlist.track_count).to_string();
         let length = format_duration_ms(playlist.duration_ms);
         let summary = super::sources::summary(&self.ui, playlist, self.sources.get(&id).map(Vec::as_slice));
@@ -155,18 +272,6 @@ impl PlaylistsView {
             summary.label,
             summary.sync.label()
         );
-        let route = Route {
-            kind: RouteKind::Playlist,
-            id: Some(id.0),
-            text: None,
-        };
-        let nav = self.ui.nav.clone();
-        let nav_key = self.ui.nav.clone();
-        let route_key = route.clone();
-        let focus = self.focus.get(slot + 1).clone();
-        let click_focus = focus.clone();
-        let check_focus = focus.clone();
-
         let entity = cx.entity();
         let input = self.input.clone();
         let engine = self.ui.engine.clone();
@@ -269,49 +374,14 @@ impl PlaylistsView {
                 format!("{songs} · {length}")
             })));
 
-        let mut row = div()
-            .id(("playlist-row", slot))
-            .test_support()
-            .relative()
-            .role(Role::Button)
-            .aria_label(SharedString::from(label))
-            .track_focus(&focus)
-            .tab_index(0)
-            .w(px(size))
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
+        let caption = v_flex()
             .gap_1()
-            .rounded(px(8.0))
-            .hover(|style| style.bg(tokens.surface))
-            .on_click(move |_: &ClickEvent, window, cx| {
-                window.focus(&click_focus, cx);
-                nav.go(route.clone(), cx);
-            })
-            .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if event.is_held {
-                    return;
-                }
-                let key = event.keystroke.key.as_str();
-                let space = key == "space" || key == " " || event.keystroke.key_char.as_deref() == Some(" ");
-                if key == "enter" || space {
-                    nav_key.go(route_key.clone(), cx);
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }
-            })
-            .on_drop(cx.listener(move |view, drag: &DragTracks, window, cx| {
-                if manual {
-                    drag.with_target(&view.ui, window, cx, move |what, ui, _, _| {
-                        ui.engine.dispatch(Intent::Playlist(PlaylistIntent::Add { id, what }));
-                    });
-                }
-            }))
-            .child(cover(playlist.cover, px(size)))
+            .w_full()
             .child(
                 h_flex()
                     .w_full()
                     .gap_1()
+                    .children(self.check(index, &playlist.name, cx))
                     .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(text!(
                         id = ElementId::NamedInteger("playlist-row-name".into(), id.0 as u64),
                         SharedString::from(playlist.name.clone())
@@ -321,9 +391,17 @@ impl PlaylistsView {
             .child(meta)
             .child(source_label(&summary, tokens))
             .child(sync_badge(summary.sync, tokens, "playlist-row-sync", id.0 as u64));
-        if check_focus.is_focused(window) && window.last_input_was_keyboard() {
-            row = row.focus_ring_style(window, cx);
-        }
-        row.into_any_element()
+        self.tile(
+            PlaylistTile {
+                index,
+                label,
+                playlist: Some(playlist),
+                caption: caption.into_any_element(),
+            },
+            size,
+            tokens,
+            window,
+            cx,
+        )
     }
 }

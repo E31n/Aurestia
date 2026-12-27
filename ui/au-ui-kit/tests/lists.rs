@@ -1122,7 +1122,8 @@ fn albums_in_dark() {
             cx.new(|_| GridView { ui }).into()
         },
         |window, cx| {
-            window.click(("grid-check", 1usize), cx);
+            window.click(("grid-tile", 1usize), cx);
+            window.draw(cx).clear(cx);
             window.click(("grid-check", 3usize), cx);
         },
     );

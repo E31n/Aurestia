@@ -798,6 +798,49 @@ fn sorting_is_only_a_view(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn playlist_selection_can_be_extended_and_cleared_without_navigation(cx: &mut TestAppContext) {
+    let tracks = sample_tracks();
+    let engine = FakeEngine::new();
+    engine.set_library(library(1));
+    answer_playlists(
+        &engine,
+        &[
+            playlist(1, "Morning", SyncState::LocalOnly, &tracks),
+            playlist(2, "Evening", SyncState::LocalOnly, &tracks),
+        ],
+    );
+    answer_liked_count(&engine, 2);
+    let (ui, cx) = open(cx, engine, at(RouteKind::Playlists, None));
+    frame(cx);
+    click(cx, ("playlist-art", 2usize));
+    frame(cx);
+    cx.update(|w, c| {
+        w.click_with_modifiers(
+            ("playlist-art", 0usize),
+            gpui_kit::Modifiers {
+                shift: true,
+                ..Default::default()
+            },
+            c,
+        )
+    });
+    frame(cx);
+    assert_eq!(
+        cx.update(|w, _| w.find(("playlist-row", 0usize)).selected()),
+        Some(true)
+    );
+    key(cx, "escape");
+    frame(cx);
+    assert!(cx.update(|w, _| w.try_find(("playlist-check", 1usize)).is_none()));
+    assert_eq!(cx.update(|_, c| ui.nav.current(c)), at(RouteKind::Playlists, None));
+    click(cx, ("playlist-art", 1usize));
+    frame(cx);
+    click(cx, ("playlist-art", 1usize));
+    frame(cx);
+    assert_eq!(cx.update(|_, c| ui.nav.current(c)), at(RouteKind::Playlist, Some(1)));
+}
+
+#[gpui_kit::test]
 fn liked_songs_entry_opens(cx: &mut TestAppContext) {
     let tracks = sample_tracks();
     let liked: Vec<Track> = tracks.iter().filter(|track| track.state.liked).cloned().collect();
@@ -810,6 +853,25 @@ fn liked_songs_entry_opens(cx: &mut TestAppContext) {
     {
         let (ui, cx) = open(cx, engine.clone(), at(RouteKind::Playlists, None));
         frame(cx);
+        assert!(cx.update(|w, _| w.try_find(("playlist-check", 0usize)).is_none()));
+        click(cx, ("playlist-art", 1usize));
+        frame(cx);
+        assert_eq!(cx.update(|_, cx| ui.nav.current(cx)), at(RouteKind::Playlists, None));
+        click(cx, ("playlist-check", 0usize));
+        frame(cx);
+        click(cx, "playlists-enqueue");
+        frame(cx);
+        assert!(engine.intents().ends_with(&[
+            Intent::Queue(au_contracts::engine::QueueIntent::Append {
+                what: au_contracts::engine::PlayTarget::Playlist(member.id)
+            }),
+            Intent::Queue(au_contracts::engine::QueueIntent::Append {
+                what: au_contracts::engine::PlayTarget::Liked
+            }),
+        ]));
+        click(cx, "liked-songs-row");
+        frame(cx);
+        assert_eq!(cx.update(|w, _| w.find("liked-songs-row").selected()), Some(true));
         click(cx, "liked-songs-row");
         assert_eq!(
             cx.update(|_, cx| ui.nav.current(cx)),

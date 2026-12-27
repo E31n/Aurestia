@@ -1,10 +1,12 @@
 //! The list of playlists and the "Liked songs" entry.
 
 use au_contracts::engine::{Intent, PlaylistIntent, Query, QueryResult, TrackFilter, TrackSort};
+use au_contracts::engine::{PlayTarget, QueueIntent};
 use au_contracts::ids::PlaylistId;
 use au_contracts::model::Playlist;
 use au_contracts::nav::Route;
 use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state, field, field_state, skeleton};
+use au_ui_kit::grid::CoverSelection;
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::component::{h_flex, v_flex};
@@ -30,6 +32,7 @@ pub(super) struct PlaylistsView {
     pub(super) renaming: Option<PlaylistId>,
     pub(super) sources: super::sources::PlaylistSources,
     pub(super) playlists: Load<Vec<Playlist>>,
+    pub(super) selection: CoverSelection,
     pub(super) liked_total: Option<u32>,
     width: f32,
     revision: u64,
@@ -54,6 +57,7 @@ impl PlaylistsView {
             renaming: None,
             sources: Default::default(),
             playlists: Load::Loading,
+            selection: Default::default(),
             liked_total: None,
             width: 0.,
             revision,
@@ -96,6 +100,8 @@ impl PlaylistsView {
                     return;
                 }
                 view.sources = sources;
+                // A reload can reorder or remove the playlists referenced by selection indices.
+                view.selection = Default::default();
                 view.playlists = match lists {
                     Ok(QueryResult::Playlists(list)) => Load::Ready(list),
                     _ => Load::Failed,
@@ -159,6 +165,40 @@ impl Render for PlaylistsView {
                 button("playlist-import", t!("playlists.import"))
                     .on_click(move |_, window, cx| super::m3u::import(&ui, window, cx)),
             )
+        };
+        let actions = if self.selection.indices().is_empty() {
+            actions
+        } else {
+            h_flex()
+                .flex_wrap()
+                .gap_2()
+                .child(
+                    button("playlists-enqueue", t!("kit.menu-add-to-queue"))
+                        .primary()
+                        .icon(IconName::ListArrowDown)
+                        .on_click(cx.listener(|view, _: &ClickEvent, _, cx| {
+                            if let Load::Ready(lists) = &view.playlists {
+                                for &index in view.selection.indices() {
+                                    let what = if index == 0 {
+                                        PlayTarget::Liked
+                                    } else {
+                                        PlayTarget::Playlist(lists[index - 1].id)
+                                    };
+                                    view.ui.engine.dispatch(Intent::Queue(QueueIntent::Append { what }));
+                                }
+                            }
+                            view.selection = Default::default();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    button("playlists-clear", t!("playlists.clear-selection")).on_click(cx.listener(
+                        |view, _: &ClickEvent, _, cx| {
+                            view.selection = Default::default();
+                            cx.notify();
+                        },
+                    )),
+                )
         };
         let mut page = crate::page::page(window, &tokens).child(crate::page::header(
             t!("playlists.title"),

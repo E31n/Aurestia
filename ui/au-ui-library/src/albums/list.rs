@@ -449,19 +449,12 @@ impl Render for AlbumList {
                                 .rounded(px(6.))
                                 .overflow_hidden()
                                 .child(cover(cover_id, px(44.)))
-                                .when(selected, |el| {
-                                    el.child(
-                                        div()
-                                            .absolute()
-                                            .inset_0()
-                                            .rounded(px(6.))
-                                            .bg(tokens.accent.opacity(0.36)),
-                                    )
-                                })
                                 .on_click(cx.listener(move |list, event: &ClickEvent, window, cx| {
                                     window.focus(&list.focus_handle, cx);
                                     cx.stop_propagation();
-                                    list.selection.select(index, event.modifiers(), false, cx);
+                                    if list.selection.click_cover(index, event.modifiers(), cx) {
+                                        list.open_index(index, cx);
+                                    }
                                     cx.notify();
                                 }));
                             let mut label = format!("{title} — {artist}");

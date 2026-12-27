@@ -33,6 +33,27 @@ impl CoverSelection {
         self.picked.contains(&index)
     }
 
+    pub fn indices(&self) -> &[usize] {
+        &self.ordered
+    }
+
+    /// A plain second click opens a picked cover. Modified clicks always adjust the selection.
+    pub fn click_cover(&mut self, index: usize, mods: Modifiers, cx: &App) -> bool {
+        if self.contains(index) && !mods.shift && !mods.secondary(cx) {
+            return true;
+        }
+        self.select(index, mods, false, cx);
+        false
+    }
+
+    pub fn click_check(&mut self, index: usize, mods: Modifiers, cx: &App) {
+        if mods.shift {
+            self.select(index, mods, false, cx);
+        } else {
+            self.toggle(index);
+        }
+    }
+
     pub fn multiple(&self) -> bool {
         self.ordered.len() > 1
     }
