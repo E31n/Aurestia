@@ -290,6 +290,18 @@
       "updatedAt": "2026-12-27T03:58:52Z",
       "releasedAt": "2026-12-27T03:58:52Z",
       "releaseReason": "Completed selection, statistics and animations"
+    },
+    "TABLES-09": {
+      "id": "TABLES-09",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_GUSYYtvE1kZtwzmgziI2EqCY",
+      "runId": "run_2b492c957de449fc",
+      "resources": [],
+      "claimedAt": "2026-12-27T04:13:14Z",
+      "updatedAt": "2026-12-27T04:13:14Z"
     }
   },
   "tasks": {
@@ -2287,15 +2299,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T09:59:48Z",
-      "type": "release",
-      "kind": "task",
-      "id": "LISTENING-BAR-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 588af03"
-    },
     {
       "at": "2026-12-26T09:59:55Z",
       "type": "release",
@@ -4637,6 +4640,16 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed selection, statistics and animations"
+    },
+    {
+      "at": "2026-12-27T04:13:14Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "TABLES-09",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_2b492c957de449fc",
+      "resources": []
     }
   ]
 }
