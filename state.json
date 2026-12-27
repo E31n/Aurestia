@@ -2780,18 +2780,19 @@
     "TITLE-97A28B": {
       "id": "TITLE-97A28B",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_TxKkNCjO0KLQa7qEEbS0hL2t",
       "runId": "run_bfc7a6542fceef49",
       "resources": [
         "ui/au-ui-shell/src/window/title_bar.rs"
       ],
       "claimedAt": "2026-12-27T22:39:29Z",
-      "updatedAt": "2026-12-27T22:39:29Z",
+      "updatedAt": "2026-12-27T22:52:11Z",
       "featureId": "PLAYER-97A28B",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:52:11Z",
+      "releaseReason": "local edits integrated"
     },
     "BAR-97A28B": {
       "id": "BAR-97A28B",
@@ -2812,19 +2813,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:08:56Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PHONE-HTTPS-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_dadfdc64c1708541",
-      "resources": [
-        "android/feature-settings/src/main/kotlin/dev/aurestia/feature/settings/Sources.kt",
-        "android/feature-settings/src/main/res/values/strings.xml"
-      ]
-    },
     {
       "at": "2026-12-26T20:12:19Z",
       "type": "claim",
@@ -5175,6 +5163,15 @@
       "type": "release",
       "kind": "task",
       "id": "SETTINGS-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T22:52:11Z",
+      "type": "release",
+      "kind": "task",
+      "id": "TITLE-97A28B",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
