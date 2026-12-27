@@ -157,7 +157,7 @@ pub(super) struct ColumnLayout {
 }
 
 impl ColumnLayout {
-    pub fn defaults(columns: &[Column]) -> Self {
+    fn defaults(columns: &[Column], hidden: &[Column]) -> Self {
         let mut ordered = Vec::new();
         for column in if columns.is_empty() { &Column::ALL[..] } else { columns } {
             if !ordered.contains(column) {
@@ -178,13 +178,14 @@ impl ColumnLayout {
                     descending: false,
                 })
         };
+        let hide = ordered.iter().any(|column| !hidden.contains(column));
         Self {
             columns: ordered
                 .into_iter()
                 .map(|column| ColumnSlot {
                     column,
                     width: column.default_width(),
-                    visible: true,
+                    visible: !hide || !hidden.contains(&column),
                 })
                 .collect(),
             sort,
@@ -195,16 +196,20 @@ impl ColumnLayout {
 
     /// Loads what was saved under `ui.<name>` and fills in whatever the defaults have that the saved value
     /// does not know.
-    pub fn load(ui: &UiCx, name: &str, columns: &[Column]) -> Self {
-        let defaults = Self::defaults(columns);
+    pub fn load(ui: &UiCx, name: &str, columns: &[Column], hidden: &[Column]) -> Self {
+        let defaults = Self::defaults(columns, hidden);
         let saved = {
             let settings = ui.engine.slices().settings.borrow();
             settings.ui::<Self>(name)
         };
-        let Some(saved) = saved else {
-            return defaults;
-        };
-        let allowed: Vec<Column> = defaults.columns.iter().map(|slot| slot.column).collect();
+        match saved {
+            Some(saved) => defaults.merge(saved),
+            None => defaults,
+        }
+    }
+
+    fn merge(self, saved: Self) -> Self {
+        let allowed = self.all_columns();
         let mut merged: Vec<ColumnSlot> = Vec::new();
         for slot in saved.columns {
             if allowed.contains(&slot.column) && !merged.iter().any(|other| other.column == slot.column) {
@@ -215,7 +220,7 @@ impl ColumnLayout {
                 });
             }
         }
-        for slot in defaults.columns {
+        for slot in self.columns {
             if !merged.iter().any(|other| other.column == slot.column) {
                 merged.push(slot);
             }
@@ -228,7 +233,7 @@ impl ColumnLayout {
         let sort = saved
             .sort
             .filter(|choice| allowed.contains(&choice.column) && choice.column.sort_key().is_some())
-            .or(defaults.sort);
+            .or(self.sort);
         Self {
             columns: merged,
             sort,
@@ -396,5 +401,29 @@ impl ColumnLayout {
         }
         slot.visible = visible;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hidden_columns_remain_available_and_saved_choices_win() {
+        let hidden = [Column::Added, Column::Plays, Column::Rating];
+        let mut layout = ColumnLayout::defaults(&Column::ALL, &hidden);
+        assert_eq!(layout.all_columns(), Column::ALL);
+        for column in hidden {
+            assert!(!layout.is_visible(column));
+        }
+        assert!(layout.set_visible(Column::Rating, true));
+        assert!(layout.set_visible(Column::Artist, false));
+        let mut saved: ColumnLayout = serde_json::from_value(layout.save_value().unwrap()).unwrap();
+        saved.columns.retain(|slot| slot.column != Column::Added);
+        let loaded = ColumnLayout::defaults(&Column::ALL, &hidden).merge(saved);
+        assert!(loaded.is_visible(Column::Rating));
+        assert!(!loaded.is_visible(Column::Artist));
+        assert!(!loaded.is_visible(Column::Added));
+        assert!(!loaded.is_visible(Column::Plays));
     }
 }

@@ -350,6 +350,128 @@ fn selection_model(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn ordered_selection_plays_from_the_first_pick(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 5, TrackFilter::All);
+    engine.answer(Query::Playlists, QueryResult::Playlists(Vec::new()));
+    let (_, cx) = open_tracks(cx, engine.clone());
+    let ctrl = Modifiers {
+        control: true,
+        ..Modifiers::default()
+    };
+    click_row(cx, 4, Modifiers::default());
+    click_row(cx, 1, ctrl);
+    click_row(cx, 3, ctrl);
+    click_row(cx, 1, ctrl);
+    click_row(cx, 1, ctrl);
+    let what = PlayTarget::Tracks(vec![TrackId(5), TrackId(4), TrackId(2)]);
+    let play = Intent::Queue(QueueIntent::Play {
+        what: what.clone(),
+        start: Start::First,
+        shuffle: None,
+    });
+    key(cx, "enter");
+    assert_eq!(engine.intents().last(), Some(&play));
+
+    choose_row_menu(cx, 3, 2, false);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::PlayNext { what }))
+    );
+    choose_row_menu(cx, 1, 1, false);
+    assert_eq!(engine.intents().last(), Some(&play));
+
+    let before = engine.intents().len();
+    cx.update(|window, cx| window.double_click(("track-row", 3usize), cx));
+    frame(cx);
+    assert_eq!(&engine.intents()[before..], &[play]);
+    assert_eq!(row_selected(cx, 4), Some(true));
+
+    click_row(cx, 2, Modifiers::default());
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::List {
+                filter: TrackFilter::All,
+                sort: TrackSort::default()
+            },
+            start: Start::Song { id: TrackId(3) },
+            shuffle: None,
+        }))
+    );
+}
+
+#[gpui_kit::test]
+fn keyboard_selection_distinguishes_a_reverse_range_from_select_all(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 4, TrackFilter::All);
+    let (_, cx) = open_tracks(cx, engine.clone());
+    click_row(cx, 3, Modifiers::default());
+    key(cx, "shift-home");
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(4), TrackId(3), TrackId(2), TrackId(1)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+
+    click_row(cx, 3, Modifiers::default());
+    key(cx, "ctrl-up ctrl-up");
+    assert_eq!(row_selected(cx, 1), Some(false));
+    assert_eq!(row_selected(cx, 3), Some(true));
+    key(cx, "ctrl-space");
+    assert_eq!(row_selected(cx, 1), Some(true));
+    key(cx, "ctrl-shift-up");
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(4), TrackId(2), TrackId(1)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    key(cx, "ctrl-a");
+    let before = track_query_count(&engine);
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::List {
+                filter: TrackFilter::All,
+                sort: TrackSort::default()
+            },
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+    assert_eq!(track_query_count(&engine), before);
+}
+
+#[gpui_kit::test]
+fn keyboard_picks_keep_their_positions_across_pages(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 1000, TrackFilter::All);
+    let (_, cx) = open_tracks(cx, engine.clone());
+    click_row(cx, 3, Modifiers::default());
+    key(cx, "ctrl-end ctrl-space");
+    key(cx, "ctrl-home ctrl-space");
+    key(cx, "enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(4), TrackId(1000), TrackId(1)]),
+            start: Start::First,
+            shuffle: None,
+        }))
+    );
+}
+
+#[gpui_kit::test]
 fn selection_never_submits_a_partial_list(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     prepare_pages(&engine, 1600, TrackFilter::All);
@@ -370,6 +492,15 @@ fn selection_never_submits_a_partial_list(cx: &mut TestAppContext) {
             offset: 800,
             total: 1600,
         }),
+    );
+    let before = engine.asked().len();
+    key(cx, "enter");
+    assert!(engine.asked()[before..].contains(&middle));
+    assert!(
+        !engine
+            .intents()
+            .iter()
+            .any(|i| matches!(i, Intent::Queue(QueueIntent::Play { .. })))
     );
     let before = engine.asked().len();
     choose_row_menu(cx, 1599, 4, false);

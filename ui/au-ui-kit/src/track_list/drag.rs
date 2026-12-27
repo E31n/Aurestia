@@ -1,5 +1,6 @@
 //! Songs being carried to a playlist or the queue.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use au_contracts::engine::{PlayTarget, QueryResult, TrackSort};
@@ -84,24 +85,36 @@ async fn read_rows(
     rows: &[usize],
 ) -> Option<PlayTarget> {
     let current = || ui.engine.slices().library.borrow().revision == revision;
-    let mut ids = Vec::with_capacity(rows.len());
-    // Rows are sorted once when the selection changes. Hold at most one page of metadata.
-    for group in rows.chunk_by(|a, b| a / PAGE_SIZE as usize == b / PAGE_SIZE as usize) {
+    // Fetch each page once, even when the picks alternate between distant pages.
+    // The output positions belong to the selection, not the page traversal.
+    let mut pages = BTreeMap::<_, Vec<_>>::new();
+    for (position, &row) in rows.iter().enumerate() {
+        let row = u32::try_from(row).ok()?;
+        let offset = row / PAGE_SIZE * PAGE_SIZE;
+        pages
+            .entry(offset)
+            .or_default()
+            .push((position, (row - offset) as usize));
+    }
+    let mut ids = vec![None; rows.len()];
+    for (offset, group) in pages {
         if !current() {
             return None;
         }
-        let offset = u32::try_from(group[0]).ok()? / PAGE_SIZE * PAGE_SIZE;
         let QueryResult::Tracks(page) = ui.engine.query(source.query(sort, offset, PAGE_SIZE)).await.ok()? else {
             return None;
         };
         if page.total != total || page.offset != offset {
             return None;
         }
-        for row in group {
-            ids.push(page.items.get(row - offset as usize)?.id);
+        for (position, index) in group {
+            ids[position] = Some(page.items.get(index)?.id);
         }
     }
-    (current() && !ids.is_empty()).then_some(PlayTarget::Tracks(ids))
+    if !current() || ids.is_empty() {
+        return None;
+    }
+    Some(PlayTarget::Tracks(ids.into_iter().collect::<Option<_>>()?))
 }
 
 pub(super) struct DragPreview {

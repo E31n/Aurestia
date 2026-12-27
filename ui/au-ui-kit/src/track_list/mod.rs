@@ -6,10 +6,12 @@ mod delegate;
 mod drag;
 mod menu;
 pub(crate) mod pages;
+mod selection;
 mod source;
 
 use std::rc::Rc;
 
+use gpui_kit::component::input::SelectAll;
 use gpui_kit::component::table::{DataTable, TableDelegate as _, TableEvent, TableState};
 use gpui_kit::component::{SelectionChange, Sizable};
 use gpui_kit::{
@@ -17,7 +19,7 @@ use gpui_kit::{
 };
 
 use self::columns::ColumnLayout;
-use self::delegate::{SelectionSnapshot, TrackDelegate};
+use self::delegate::TrackDelegate;
 use self::pages::Pager;
 use crate::follow::{follow, follow_when};
 use crate::registry::{Registry, UiCx};
@@ -26,7 +28,9 @@ use crate::theme::Tokens;
 
 pub use self::columns::Column;
 pub use self::drag::DragTracks;
-pub use self::menu::{Menu, open_create_playlist_dialog, playlist_menu_label, playlist_source_label, track_menu};
+pub use self::menu::{
+    Menu, open_create_playlist_dialog, open_playlist_creator, playlist_menu_label, playlist_source_label, track_menu,
+};
 pub use self::source::{PageSource, PlaylistSource, TrackSource};
 
 pub fn register(_: &mut Registry) {}
@@ -40,6 +44,7 @@ pub struct TrackList {
     /// Whose columns and sorting it has.
     layout: String,
     columns: Vec<Column>,
+    hidden: Vec<Column>,
     compact: bool,
 }
 
@@ -52,6 +57,7 @@ impl TrackList {
             layout: name.clone(),
             name,
             columns,
+            hidden: Vec::new(),
             compact: false,
         }
     }
@@ -67,6 +73,12 @@ impl TrackList {
         self.compact = compact;
         self
     }
+
+    /// Keep these columns in the header menu, using saved visibility when available.
+    pub fn hidden_by_default(mut self, columns: impl Into<Vec<Column>>) -> Self {
+        self.hidden = columns.into();
+        self
+    }
 }
 
 impl RenderOnce for TrackList {
@@ -76,10 +88,11 @@ impl RenderOnce for TrackList {
         let name = self.name;
         let layout_name = self.layout;
         let columns = self.columns;
+        let hidden = self.hidden;
         let compact = self.compact;
         let key: ElementId = format!("track-list:{name}").into();
         let state = window.use_keyed_state::<TableState<TrackDelegate>>(key, cx, move |window, cx| {
-            let layout = ColumnLayout::load(&ui, &layout_name, &columns);
+            let layout = ColumnLayout::load(&ui, &layout_name, &columns, &hidden);
             let pager = Pager::new(ui.engine.slices().library.borrow().revision);
             let playing = ui
                 .engine
@@ -99,23 +112,20 @@ impl RenderOnce for TrackList {
                 .sortable(true)
                 .loop_selection(false);
             let entity = cx.entity();
-            let events = cx.subscribe(
+            let events = cx.subscribe_in(
                 &entity,
-                |state: &mut TableState<TrackDelegate>, _, event: &TableEvent, cx| {
-                    state.delegate_mut().on_table_event(event, cx);
+                window,
+                |state: &mut TableState<TrackDelegate>, _, event: &TableEvent, window, cx| match event {
+                    TableEvent::DoubleClickedRow(row) => selection::double_click(state, *row, window, cx),
+                    TableEvent::SelectRow(_) | TableEvent::ClearSelection => state.delegate_mut().cursor = None,
+                    _ => state.delegate_mut().on_table_event(event, cx),
                 },
             );
             let selection_events = state.selection_events().clone();
             let selection = cx.subscribe(
                 &selection_events,
                 |state: &mut TableState<TrackDelegate>, _, _: &SelectionChange, cx| {
-                    let total = state.delegate().rows_count(cx);
-                    let count = state.selected_row_count(cx);
-                    let all = total > 0 && count == total;
-                    let rows = if all { Vec::new() } else { state.selected_rows(cx) };
-                    let mut rows = rows;
-                    rows.sort_unstable();
-                    state.delegate_mut().selection = SelectionSnapshot { rows: rows.into(), all };
+                    selection::changed(state, cx);
                 },
             );
             state.delegate_mut().listen(events, selection);
@@ -163,32 +173,14 @@ impl RenderOnce for TrackList {
             .relative()
             .size_full()
             .text_color(tokens.ink)
-            .on_key_down({
-                let state = state.clone();
-                move |event, _window, cx| {
-                    if event.keystroke.key == "enter" && !event.is_held && !event.keystroke.modifiers.modified() {
-                        state.update(cx, |state, cx| {
-                            if let Some(row) = state.selected_row() {
-                                let loaded = state.delegate().pager.item(row).is_some();
-                                if loaded {
-                                    state.delegate_mut().play_row(row);
-                                } else {
-                                    let all = state.delegate().selection.all;
-                                    if all {
-                                        state.delegate_mut().play_all();
-                                    }
-                                }
-                            } else {
-                                let total = state.delegate().rows_count(cx);
-                                if total > 0 && state.selected_row_count(cx) == total {
-                                    state.delegate_mut().play_all();
-                                }
-                            }
-                        });
-                        cx.stop_propagation();
-                    }
+            .capture_action(window.listener_for(&state, |state, _: &SelectAll, _, cx| {
+                if state.delegate().rows_count(cx) > 0 {
+                    state.delegate_mut().selection.select_all();
+                    state.delegate_mut().cursor = None;
+                    cx.notify();
                 }
-            })
+            }))
+            .on_key_down(window.listener_for(&state, selection::key_down))
             .child(measure)
             .child(
                 DataTable::new(&state)
