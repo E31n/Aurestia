@@ -2706,10 +2706,9 @@
     "PLAYLIST-97A28B": {
       "id": "PLAYLIST-97A28B",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_2M8YyUpOXCQ-H-tiej5sRGVg",
       "runId": "run_22d4e2b5cf52ad38",
       "resources": [
         "ui/au-ui-shell/src/window/rail.rs",
@@ -2718,9 +2717,11 @@
         "crates/au-store/src/playlists/"
       ],
       "claimedAt": "2026-12-27T22:15:13Z",
-      "updatedAt": "2026-12-27T22:15:13Z",
+      "updatedAt": "2026-12-27T22:51:51Z",
       "featureId": "PLAYER-97A28B",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-27T22:51:51Z",
+      "releaseReason": "local edits integrated"
     },
     "SETTINGS-97A28B": {
       "id": "SETTINGS-97A28B",
@@ -2809,23 +2810,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T19:48:13Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "DIST-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_61387a2ed12a0bcd",
-      "resources": [
-        "README.md",
-        "docs/",
-        ".github/workflows/release.yml",
-        "tools/release.py",
-        "tools/tests/test_release.py",
-        "packaging/"
-      ]
-    },
     {
       "at": "2026-12-26T19:56:45Z",
       "type": "claim",
@@ -5191,6 +5175,15 @@
       "type": "release",
       "kind": "task",
       "id": "MENU-97A28B",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "local edits integrated"
+    },
+    {
+      "at": "2026-12-27T22:51:51Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PLAYLIST-97A28B",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "local edits integrated"
