@@ -35,7 +35,9 @@ cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --feat
 python tools/release.py pack windows-x86_64 --out ../release
 ```
 
-For web, use Trunk 0.22.3 and Node. Run `trunk build --release --dist dist` inside `apps/web` followed by `node size_budget.mjs`. For Android, use JDK 21 and the SDK, NDK and cargo-ndk versions in [the catalog](../android/gradle/libs.versions.toml). From `android` run `./gradlew :app:assembleRelease`. Use `tools/release.py pack web` or `pack android` from the repository root with `--out`.
+For web, use Trunk 0.22.3 and Node. Follow the [optimized web build](../apps/web/README.md) and run `node size_budget.mjs` before packaging. The default Cargo release profile omits the size optimizations.
+
+For Android, use JDK 21 and the SDK, NDK and cargo-ndk versions in [the catalog](../android/gradle/libs.versions.toml). From `android` run `./gradlew :app:assembleRelease`. The hosted runner builds both native libraries first, checks the copies in Gradle’s output directory and frees Cargo build space before compiling the host binding generator. Use `tools/release.py pack web` or `pack android` from the repository root with `--out`.
 
 ## Collect, sign and publish
 

@@ -32,7 +32,7 @@ impl System for Native {
     fn subscribe(&self, notify: Notifier) -> BoxFut<'_, Result<Subscription, CoreError>> {
         Box::pin(async move {
             let runtime = Arc::clone(&self.runtime);
-            let task = runtime.spawn(
+            let task = self.runtime.spawn(
                 "network-watch",
                 Box::pin(async move {
                     let mut last = read_state();
