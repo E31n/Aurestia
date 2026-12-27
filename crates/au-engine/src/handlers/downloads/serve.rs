@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use au_contracts::engine::{DownloadIntent, DownloadItem, PlayTarget, Quality, SettingKey};
+use au_contracts::engine::{DownloadIntent, DownloadItem, NoticeLevel, PlayTarget, Quality, SettingKey};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
 use au_library::offline::Offline;
@@ -13,7 +13,7 @@ use tokio::sync::watch;
 
 use super::songs::{self, Chosen};
 use super::{Saved, Wish, lock, saved_key};
-use crate::spine::{EngineCx, unfilled};
+use crate::spine::{EngineCx, notice, unfilled};
 
 pub(super) async fn serve_intent(
     cx: &EngineCx,
@@ -117,6 +117,15 @@ pub(super) async fn serve_intent(
             if !versions.is_empty() {
                 offline.remove(versions);
             }
+            Ok(())
+        }
+        DownloadIntent::ClearPlaybackCache => {
+            let cleared = offline.clear_cache(cx.slices.playback.watch()).await?;
+            cx.notice(if cleared {
+                notice(NoticeLevel::Success, "downloads.cache-cleared")
+            } else {
+                notice(NoticeLevel::Info, "downloads.cache-empty")
+            });
             Ok(())
         }
         DownloadIntent::SetCacheLimit { bytes } => {

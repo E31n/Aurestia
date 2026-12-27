@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use au_contracts::engine::{DownloadItem, DownloadState, Quality};
+use au_contracts::engine::{DownloadItem, DownloadState, PlaybackSlice, Quality};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{UnixMs, VersionId};
 use au_contracts::model::AudioFormat;
@@ -21,7 +21,7 @@ use au_net::http::Net;
 use au_store::db::Db;
 use au_store::media::{DownloadRecord, MediaRepo};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
-use tokio::sync::watch;
+use tokio::sync::{oneshot, watch};
 
 use super::job::{self, JobSpec};
 use super::version::{self, VersionInfo};
@@ -45,13 +45,27 @@ pub struct OfflineConfig {
 }
 
 pub(crate) enum Command {
-    Enqueue { versions: Vec<VersionId>, quality: Quality },
-    Remove { versions: Vec<VersionId> },
-    OfferCache { version: VersionId, file: String },
-    TouchCache { version: VersionId },
+    Enqueue {
+        versions: Vec<VersionId>,
+        quality: Quality,
+    },
+    Remove {
+        versions: Vec<VersionId>,
+    },
+    OfferCache {
+        version: VersionId,
+        file: String,
+    },
+    TouchCache {
+        version: VersionId,
+    },
     PauseAll,
     ResumeAll,
     CacheLimitChanged,
+    ClearCache {
+        playback: watch::Receiver<Arc<PlaybackSlice>>,
+        reply: oneshot::Sender<Result<bool, CoreError>>,
+    },
     NetworkChanged,
 }
 
@@ -255,6 +269,9 @@ impl Worker {
             Command::PauseAll => self.pause_all().await,
             Command::ResumeAll => self.resume_all().await,
             Command::CacheLimitChanged => self.evict_cache().await,
+            Command::ClearCache { playback, reply } => {
+                let _ = reply.send(self.clear_cache(&playback).await);
+            }
             Command::NetworkChanged => self.schedule().await,
         }
     }

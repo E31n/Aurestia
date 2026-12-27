@@ -325,6 +325,8 @@ pub enum DownloadIntent {
     SetCacheLimit {
         bytes: u64,
     },
+    /// Remove disposable playback copies without changing the configured limit.
+    ClearPlaybackCache,
     PauseAll,
     ResumeAll,
 }
