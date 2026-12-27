@@ -21,17 +21,25 @@ pub enum FrostLevel {
 /// Fills its parent with the shared blurred cover behind `veil`. Without a cover, draws `background`.
 #[derive(IntoElement)]
 pub struct Veil {
+    detailed: bool,
     radius: Corners<Pixels>,
 }
 
 /// Fills its parent with the shared blurred cover behind `veil`. Place it inside a positioned container.
 pub fn veil() -> Veil {
     Veil {
+        detailed: false,
         radius: Corners::default(),
     }
 }
 
 impl Veil {
+    /// Retain more of the album composition on the visualizer stage.
+    pub fn detailed(mut self) -> Self {
+        self.detailed = true;
+        self
+    }
+
     pub fn rounded(mut self, radius: Pixels) -> Self {
         self.radius = Corners::from(radius);
         self
@@ -45,7 +53,12 @@ impl RenderOnce for Veil {
             |_, _, _| (),
             move |bounds, (), window, cx| {
                 let tokens = *Tokens::get(cx);
-                let Some(image) = store::current(cx) else {
+                let cover = if self.detailed {
+                    store::detailed(cx)
+                } else {
+                    store::current(cx)
+                };
+                let Some(image) = cover else {
                     paint_fill(bounds, radius, tokens.background, window);
                     return;
                 };

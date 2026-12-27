@@ -30,6 +30,16 @@ const DITHER_HALF: f32 = 0.45;
 ///
 /// The result keeps `ink_muted` at least 4.5:1 against the worst spot when `veil` is painted over it.
 pub fn process_pixels(input: &RgbaImage, ink_muted: Rgba, veil: Rgba, is_dark: bool) -> RgbaImage {
+    process_with_radius(input, ink_muted, veil, is_dark, BOX_RADIUS)
+}
+
+pub(super) fn process_with_radius(
+    input: &RgbaImage,
+    ink_muted: Rgba,
+    veil: Rgba,
+    is_dark: bool,
+    radius: usize,
+) -> RgbaImage {
     let (in_w, in_h) = input.dimensions();
     if in_w == 0 || in_h == 0 {
         return RgbaImage::new(1, 1);
@@ -50,8 +60,8 @@ pub fn process_pixels(input: &RgbaImage, ink_muted: Rgba, veil: Rgba, is_dark: b
     }
     let mut scratch = vec![[0.0_f32; 3]; work.len()];
 
-    let radius_x = scaled_radius(work_w);
-    let radius_y = scaled_radius(work_h);
+    let radius_x = scaled_radius(work_w, radius);
+    let radius_y = scaled_radius(work_h, radius);
     for _ in 0..BLUR_PASSES {
         for _ in 0..BOXES_PER_PASS {
             if radius_x > 0 {
@@ -95,11 +105,11 @@ fn fit_side(width: u32, height: u32, target: u32) -> (u32, u32) {
     (w, h)
 }
 
-fn scaled_radius(side: u32) -> usize {
+fn scaled_radius(side: u32, radius: usize) -> usize {
     if side <= 1 {
         return 0;
     }
-    let scaled = ((BOX_RADIUS as f64 * side as f64) / WORK_SIDE as f64).round() as usize;
+    let scaled = ((radius as f64 * side as f64) / WORK_SIDE as f64).round() as usize;
     scaled.max(1)
 }
 

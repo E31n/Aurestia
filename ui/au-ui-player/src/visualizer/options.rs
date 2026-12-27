@@ -1,11 +1,12 @@
 //! What can be changed about a style. It lies over a corner, so that the picture shows every change at once.
 
 use au_ui_kit::controls::{
-    ButtonVariants as _, Disableable as _, SliderEvent, SliderState, button, icon_button, slider, slider_state, switch,
+    ButtonVariants as _, Disableable as _, SliderEvent, SliderState, button, icon_button, segmented, slider,
+    slider_state, switch,
 };
 use au_ui_kit::visualizer::{Kind, Part};
 use au_ui_kit::{IconName, Tokens, t};
-use gpui_kit::component::{h_flex, v_flex};
+use gpui_kit::component::{h_flex, scroll::ScrollableElement as _, v_flex};
 use gpui_kit::{
     AnyElement, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement as _, ParentElement as _,
     SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _, Window, div, px,
@@ -100,6 +101,7 @@ impl Amount {
 
 pub(super) struct Options {
     pub(super) focus: FocusHandle,
+    scroll: gpui_kit::ScrollHandle,
     sliders: Vec<(Amount, Entity<SliderState>)>,
     _changes: Vec<Subscription>,
 }
@@ -128,6 +130,7 @@ impl Options {
             .collect();
         Self {
             focus: cx.focus_handle(),
+            scroll: gpui_kit::ScrollHandle::new(),
             sliders,
             _changes: changes,
         }
@@ -232,7 +235,35 @@ impl Visualizer {
         let options = self.options.as_ref()?;
         let tokens = *Tokens::get(cx);
         let setup = self.prefs.setup(self.style);
-        let mut rows = v_flex().w_full();
+        let colours = segmented(
+            "visualizer-colours",
+            t!("visualizer.colours"),
+            [t!("visualizer.gradient"), t!("visualizer.single-colour")],
+            usize::from(!self.gradient),
+        )
+        .on_choose({
+            let view = cx.weak_entity();
+            move |index, _, cx| {
+                let _ = view.update(cx, |view, cx| {
+                    let gradient = index == 0;
+                    if view.gradient != gradient {
+                        view.gradient = gradient;
+                        super::prefs::save_gradient(view.ui.engine.as_ref(), gradient);
+                        cx.notify();
+                    }
+                });
+            }
+        });
+        let mut rows = v_flex().w_full().flex_shrink_0().child(
+            h_flex()
+                .w_full()
+                .flex_wrap()
+                .justify_between()
+                .gap_1()
+                .py_1()
+                .child(text!(t!("visualizer.colours")))
+                .child(colours),
+        );
         rows = rows.children(self.amount(Amount::Gain, &setup, window, cx));
         for part in self.style.parts() {
             let amount = match part {
@@ -278,17 +309,21 @@ impl Visualizer {
                 .test_support()
                 .track_focus(&options.focus)
                 .occlude()
+                .flex()
+                .flex_col()
                 .w_full()
                 .min_h_0()
-                .overflow_y_scroll()
                 .p(px(16.0))
                 .bg(tokens.sheet_strong)
+                .border_1()
+                .border_color(tokens.sheet_edge)
                 .rounded(px(20.0))
                 .shadow(pill_shadow(&tokens))
                 .text_size(px(13.0))
                 .child(
                     h_flex()
                         .w_full()
+                        .flex_shrink_0()
                         .pb(px(6.0))
                         .justify_between()
                         .child(
@@ -310,7 +345,23 @@ impl Visualizer {
                             .on_click(cx.listener(|view, _, window, cx| view.toggle_options(window, cx))),
                         ),
                 )
-                .child(rows)
+                .child(
+                    v_flex()
+                        .relative()
+                        .min_h_0()
+                        .w_full()
+                        .child(
+                            v_flex()
+                                .id("visualizer-options-scroll")
+                                .min_h_0()
+                                .w_full()
+                                .pr(px(8.0))
+                                .overflow_y_scroll()
+                                .track_scroll(&options.scroll)
+                                .child(rows),
+                        )
+                        .vertical_scrollbar(&options.scroll),
+                )
                 .into_any_element(),
         )
     }

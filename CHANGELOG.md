@@ -7,6 +7,11 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Added
 
 - Press Play on an empty queue to start random library playback. Autoplay skips tracks already in the queue and is on by default. Turn it off in the queue or Playback settings. Empty extra queues can be removed.
+- Choose Gradient or Single colour in the visualizer. The choice persists across sessions.
+
+### Changed
+
+- The visualizer uses a lighter album blur, spans the stage and stays in place through lyric gaps. Styles and cover art transition smoothly, and live previews share audio analysis.
 
 ### Fixed
 

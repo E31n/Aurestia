@@ -45,6 +45,35 @@ pub(super) fn trace_open(path: &mut PathBuilder, points: &[Point<Pixels>], move_
     path.line_to(prev);
 }
 
+/// Uniform horizontal spacing lets us interpolate the actual band heights without resampling.
+/// A flat tangent at each extremum keeps a loud neighbour from pulling a trough below the floor.
+pub(super) fn trace_spectrum(path: &mut PathBuilder, points: &[Point<Pixels>], area: bool) {
+    let Some(&first) = points.first() else { return };
+    if area {
+        path.line_to(first);
+    } else {
+        path.move_to(first);
+    }
+    let mut slope = 0.0;
+    for (i, pair) in points.windows(2).enumerate() {
+        let (a, b) = (pair[0], pair[1]);
+        let dx = (b.x - a.x) / 3.0;
+        let rise = (b.y - a.y).as_f32();
+        let next = points.get(i + 2).map_or(0.0, |c| (c.y - b.y).as_f32());
+        let end = if rise * next > 0.0 {
+            2.0 * rise * next / (rise + next)
+        } else {
+            0.0
+        };
+        path.cubic_bezier_to(
+            b,
+            point(a.x + dx, a.y + gpui_kit::px(slope / 3.0)),
+            point(b.x - dx, b.y - gpui_kit::px(end / 3.0)),
+        );
+        slope = end;
+    }
+}
+
 /// Trace a C1-continuous closed quadratic curve through `points`, in forward or reverse order.
 pub(super) fn trace_closed(path: &mut PathBuilder, points: &[Point<Pixels>], reverse: bool) {
     let n = points.len();

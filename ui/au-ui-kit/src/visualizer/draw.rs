@@ -11,7 +11,7 @@ use gpui_kit::{
     size,
 };
 
-use super::curve::{smooth_open, trace_open};
+use super::curve::{smooth_open, trace_open, trace_spectrum};
 use super::signal::{COLUMNS, ROWS, band, smooth_band};
 use super::{DisplayFrame, Kind, Looked, Style};
 
@@ -65,7 +65,7 @@ impl Style for Looked {
             } else {
                 1.0
             },
-            colors,
+            colors: self.palette(colors, frame.rotation),
             look: self.look.clone().clamped(),
             spin: if self.rotate { frame.rotation } else { 0.0 },
         };
@@ -364,8 +364,8 @@ impl Plot<'_> {
         smooth_open(&raw, count, &mut pass);
         smooth_open(&pass, count, &mut smooth);
 
-        let baseline = self.h * 0.86;
-        let range = self.h * 0.70 * self.length();
+        let baseline = (self.h - 3.0).max(self.h * 0.85);
+        let range = self.h * 0.84 * self.length();
         let mut pts = [point(px(0.0), px(0.0)); 128];
         let denom = (count - 1).max(1) as f32;
         for (i, slot) in pts.iter_mut().take(count).enumerate() {
@@ -379,7 +379,7 @@ impl Plot<'_> {
         if filled {
             let mut area = PathBuilder::fill();
             area.move_to(self.at(0.0, baseline));
-            trace_open(&mut area, &pts[..count], false);
+            trace_spectrum(&mut area, &pts[..count], true);
             area.line_to(self.at(self.w, baseline));
             area.close();
             paint(
@@ -387,11 +387,11 @@ impl Plot<'_> {
                 area,
                 if self.look.fade {
                     // The strong side is at the line, also upside down.
-                    let ends = [first.opacity(0.48), middle.opacity(0.02)];
+                    let ends = [first.opacity(0.42), middle.opacity(0.13)];
                     let [top, bottom] = if self.look.flip { [ends[1], ends[0]] } else { ends };
                     vertical_gradient(top, bottom)
                 } else {
-                    first.opacity(0.48).into()
+                    first.opacity(0.32).into()
                 },
             );
         }
@@ -407,12 +407,12 @@ impl Plot<'_> {
                 echo[i] = point(pts[i].x, pts[i].y + px(shift));
             }
             let mut trail = PathBuilder::stroke((stroke * 0.65).max(px(1.0)));
-            trace_open(&mut trail, &echo[..count], true);
+            trace_spectrum(&mut trail, &echo[..count], false);
             paint(window, trail, last.opacity(0.24));
         }
 
         let mut line = PathBuilder::stroke(stroke);
-        trace_open(&mut line, &pts[..count], true);
+        trace_spectrum(&mut line, &pts[..count], false);
         paint(window, line, gradient(first, middle));
     }
 

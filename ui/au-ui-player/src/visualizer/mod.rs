@@ -5,29 +5,24 @@ mod controls;
 mod options;
 mod overlay;
 mod prefs;
+mod stage;
 
 use std::time::Duration;
 
 use au_contracts::engine::PlayStatus;
-use au_contracts::ids::{CoverId, TrackId};
+use au_contracts::ids::{CoverId, TrackId, VersionId};
 use au_contracts::model::AudioFormat;
 use au_contracts::nav::RouteKind;
-use au_ui_kit::backdrop::{self, veil};
-use au_ui_kit::cover::cover;
-use au_ui_kit::motion::Category;
-use au_ui_kit::visualizer::{Kind, spectrum};
-use au_ui_kit::{Registry, Tokens, UiCx};
+use au_ui_kit::visualizer::Kind;
+use au_ui_kit::{Registry, UiCx, follow_when};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{
-    AppContext as _, Context, InteractiveElement as _, IntoElement, KeyDownEvent, Keystroke, ParentElement as _,
-    PlatformInput, Point, Render, Styled as _, Subscription, Task, TestSupportExt as _, Window, anchored, canvas,
-    deferred, div, point, px, size,
-};
+use gpui_kit::{AppContext as _, Context, KeyDownEvent, Keystroke, PlatformInput, Subscription, Task, Window};
 
 use self::options::Options;
 use self::prefs::Prefs;
 
 const IDLE: Duration = Duration::from_secs(2);
+const FADE: Duration = Duration::from_millis(320);
 const LYRIC_TICK: Duration = Duration::from_millis(80);
 const HIDE_POINTER: &str = "visualizer-hide-pointer";
 
@@ -42,6 +37,8 @@ pub fn register(reg: &mut Registry) {
 struct PlaybackKey {
     cover: Option<CoverId>,
     track: Option<TrackId>,
+    version: Option<VersionId>,
+    duration_ms: u32,
     format: Option<AudioFormat>,
     output_rate: Option<u32>,
     transcoded: bool,
@@ -54,6 +51,8 @@ impl PlaybackKey {
         Self {
             cover: slice.track.as_ref().and_then(|t| t.cover),
             track: slice.track.as_ref().map(|t| t.id),
+            version: slice.version,
+            duration_ms: slice.duration_ms,
             format: slice.format,
             output_rate: slice.output.as_ref().and_then(|d| d.sample_rate_hz),
             transcoded: slice.transcoded,
@@ -67,6 +66,9 @@ struct Visualizer {
     ui: UiCx,
     style: Kind,
     prefs: Prefs,
+    gradient: bool,
+    details: Option<overlay::Details>,
+    scene: stage::Scene,
     choosing: bool,
     selected_choice: gpui_kit::FocusHandle,
     choices_scroll: gpui_kit::ScrollHandle,
@@ -74,6 +76,8 @@ struct Visualizer {
     /// A slider is still being moved.
     unsaved: bool,
     hidden: bool,
+    dimming: bool,
+    last_input_ms: u64,
     timeout: Option<Task<()>>,
     lyric_tick: Option<Task<()>>,
     lyric_width: overlay::LyricWidth,
@@ -137,6 +141,7 @@ impl Visualizer {
         let visibility = cx.observe_window_visibility(window, |view, visibility, window, cx| {
             view.timeout = None;
             view.hidden = false;
+            view.dimming = false;
             view.sync_lyric_tick(window, cx);
             if visibility.is_visible() {
                 cx.notify();
@@ -144,29 +149,45 @@ impl Visualizer {
         });
         // Watch track, quality and status changes without redrawing on every position tick.
         let mut playback = ui.engine.slices().playback.clone();
-        let mut previous = PlaybackKey::from_slice(&playback.borrow_and_update());
+        let mut snapshot = playback.borrow_and_update().clone();
+        let mut previous = PlaybackKey::from_slice(&snapshot);
         let playback_task = cx.spawn_in(window, async move |view, cx| {
             while playback.changed().await.is_ok() {
-                let next = PlaybackKey::from_slice(&playback.borrow_and_update());
-                if next == previous {
+                let current = playback.borrow_and_update().clone();
+                let next = PlaybackKey::from_slice(&current);
+                let tags_changed = snapshot
+                    .track
+                    .as_ref()
+                    .zip(current.track.as_ref())
+                    .is_some_and(|(a, b)| a.title != b.title || a.artists != b.artists || a.album != b.album);
+                if next == previous && !tags_changed {
                     continue;
                 }
+                snapshot = current;
                 let old = previous;
                 previous = next;
                 let _ = view.update_in(cx, |view, window, cx| {
                     if next.status != old.status || next.track != old.track {
                         view.sync_lyric_tick(window, cx);
                     }
-                    let cover_moved =
-                        next.cover != old.cover && (view.style.around_art() || view.prefs.blurred_background);
-                    let info_moved = view.prefs.info
-                        && (next.track != old.track
-                            || next.format != old.format
-                            || next.output_rate != old.output_rate
-                            || next.transcoded != old.transcoded);
+                    let cover_moved = next.cover != old.cover;
+                    let info_moved = tags_changed
+                        || next.track != old.track
+                        || cover_moved
+                        || next.version != old.version
+                        || next.duration_ms != old.duration_ms
+                        || next.format != old.format
+                        || next.output_rate != old.output_rate
+                        || next.transcoded != old.transcoded;
+                    if info_moved {
+                        view.details = overlay::Details::read(&view.ui);
+                    }
+                    if next.track != old.track {
+                        view.scene.song.advance();
+                    }
                     let lyrics_moved =
                         view.prefs.lyrics && (next.still_position != old.still_position || next.track != old.track);
-                    if window.is_visible() && (cover_moved || info_moved || lyrics_moved || next.track != old.track) {
+                    if window.is_visible() && (info_moved || lyrics_moved || next.status != old.status) {
                         cx.notify();
                     }
                 });
@@ -184,7 +205,18 @@ impl Visualizer {
                 });
             }
         });
+        let settings = &ui.engine.slices().settings;
+        let gradient = prefs::gradient(&settings.borrow());
+        follow_when(
+            settings,
+            cx,
+            |before, after| prefs::gradient(before) != prefs::gradient(after),
+            |view: &mut Self, settings, _| view.gradient = prefs::gradient(&settings),
+        );
         let mut view = Self {
+            details: overlay::Details::read(&ui),
+            scene: stage::Scene::default(),
+            gradient,
             ui,
             style,
             prefs,
@@ -194,6 +226,8 @@ impl Visualizer {
             options: None,
             unsaved: false,
             hidden: false,
+            dimming: false,
+            last_input_ms: 0,
             timeout: None,
             lyric_tick: None,
             lyric_width: Default::default(),
@@ -254,6 +288,9 @@ impl Visualizer {
 
     fn choose(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         self.choosing = false;
+        if kind != self.style {
+            self.scene.switch(self.style);
+        }
         self.style = kind;
         self.prefs.style = self.style.name().to_owned();
         self.save();
@@ -289,6 +326,7 @@ impl Visualizer {
     fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.timeout = None;
         self.hidden = false;
+        self.dimming = false;
         window.toggle_fullscreen();
         cx.notify();
     }
@@ -297,18 +335,45 @@ impl Visualizer {
         if !window.is_fullscreen() || !window.is_visible() {
             return;
         }
+        self.last_input_ms = self.ui.engine.mono_ms();
+        if self.dimming || self.hidden {
+            self.dimming = false;
+            self.hidden = false;
+            self.timeout = None;
+            cx.notify();
+        }
         if self.options.is_some() || self.choosing {
             self.hidden = false;
             self.timeout = None;
             return;
         }
-        if self.hidden {
-            self.hidden = false;
-            cx.notify();
+        if self.timeout.is_some() {
+            return;
         }
-        // One cancellable deadline. A paused player does not have to keep rendering to check the clock.
+        // Mouse motion only moves the deadline. Even a high-rate mouse keeps one timer task.
+        let mut last_input = self.last_input_ms;
         self.timeout = Some(cx.spawn_in(window, async move |view, cx| {
-            cx.background_executor().timer(IDLE).await;
+            let mut remaining = IDLE;
+            let hide = loop {
+                let hide = cx.background_executor().timer(remaining);
+                cx.background_executor().timer(remaining.saturating_sub(FADE)).await;
+                let Ok((latest, now)) = view.update_in(cx, |view, _, _| (view.last_input_ms, view.ui.engine.mono_ms()))
+                else {
+                    return;
+                };
+                if latest == last_input {
+                    break hide;
+                }
+                last_input = latest;
+                remaining = IDLE.saturating_sub(Duration::from_millis(now.saturating_sub(latest)));
+            };
+            let _ = view.update_in(cx, |view, window, cx| {
+                if window.is_fullscreen() {
+                    view.dimming = true;
+                    cx.notify();
+                }
+            });
+            hide.await;
             let _ = cx.update(|window, cx| {
                 if !window.is_fullscreen() || !window.is_visible() {
                     return;
@@ -330,186 +395,6 @@ impl Visualizer {
             });
         }));
     }
-}
-
-impl Render for Visualizer {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let full = window.is_fullscreen();
-        if !full {
-            self.timeout = None;
-            self.hidden = false;
-        } else if !self.hidden && self.timeout.is_none() && self.options.is_none() && !self.choosing {
-            self.reveal(window, cx);
-        }
-        let tokens = *Tokens::get(cx);
-        let mut stage = div()
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .bg(tokens.background)
-            .text_color(tokens.ink)
-            .occlude()
-            .on_mouse_move(cx.listener(|view, _, window, cx| view.reveal(window, cx)))
-            .on_any_mouse_down(cx.listener(|view, _, window, cx| view.reveal(window, cx)));
-        if self.prefs.blurred_background {
-            backdrop::sync(window, cx);
-            stage = stage.child(
-                div()
-                    .id("visualizer-backdrop")
-                    .test_support()
-                    .absolute()
-                    .inset_0()
-                    .child(veil()),
-            );
-        }
-
-        // The toolbar's two groups occupy separate rows on phone-sized windows.
-        let wrapped = window.viewport_size().width < px(404.0);
-        let clearance = if wrapped { 42.0 } else { 0.0 };
-        let lyric = if self.prefs.lyrics {
-            overlay::lyric(&self.ui, full, &tokens, &mut self.lyric_width, window)
-        } else {
-            None
-        };
-        let bottom = if lyric.is_some() {
-            88.0
-        } else if full {
-            16.0
-        } else {
-            70.0
-        };
-        let narrow = window.viewport_size().width < px(if full { 1180.0 } else { 1400.0 });
-        let setup = self.prefs.setup(self.style);
-        let hole = f32::from(setup.look.hole) / 100.0;
-        let mut picture = div().relative().size_full().child(spectrum(
-            self.style
-                .with(setup.look)
-                .rotate(setup.rotate && Category::Visualizer.enabled(cx)),
-            setup.bars,
-            f32::from(setup.gain) / 100.0,
-            None,
-        ));
-        if self.style.around_art() {
-            let playback = self.ui.engine.slices().playback.borrow();
-            picture = picture.child(center_art(
-                playback.track.as_ref().and_then(|t| t.cover),
-                hole,
-                setup.art_gap,
-            ));
-        }
-        let info = if self.prefs.info {
-            overlay::info(&self.ui, &tokens, narrow)
-        } else {
-            None
-        };
-        if info.is_some() {
-            stage = stage.child(overlay::top_scrim(&tokens));
-        }
-        if lyric.is_some() {
-            stage = stage.child(overlay::bottom_scrim(&tokens));
-        }
-        // Only the current line's measured rows take space from the picture.
-        // Its column spans the whole stage, including both sides of a ring.
-        stage = stage.child(
-            div()
-                .absolute()
-                .inset_0()
-                .flex()
-                .flex_col()
-                .pt(px(if narrow && self.prefs.info {
-                    88.0
-                } else if self.prefs.info {
-                    96.0
-                } else if full {
-                    16.0
-                } else {
-                    70.0
-                }))
-                .pb(px(bottom + clearance))
-                .child(div().w_full().flex_1().min_h_0().px(px(24.0)).child(picture))
-                .children(lyric),
-        );
-        if let Some(info) = info {
-            stage = stage.child(info);
-        }
-
-        if self.ui.engine.slices().playback.borrow().track.is_none() {
-            stage = stage.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_color(tokens.ink_muted)
-                    .child(gpui_kit::text!(au_ui_kit::t!("now_playing.empty-title"))),
-            );
-        }
-        if !self.hidden {
-            // Both panels shrink and scroll above the controls, even when the
-            // controls wrap or the player shares the viewport with a sidebar.
-            stage = stage.child(
-                div()
-                    .absolute()
-                    .bottom(px(16.0))
-                    .left_0()
-                    .right_0()
-                    .mx_auto()
-                    .w(px(420.0))
-                    .max_w(gpui_kit::relative(0.96))
-                    .max_h(gpui_kit::relative(0.94))
-                    .flex()
-                    .flex_col()
-                    .gap(px(10.0))
-                    .items_center()
-                    .on_mouse_down_out(cx.listener(|view, _, window, cx| {
-                        if view.choosing {
-                            view.toggle_chooser(window, cx);
-                        }
-                    }))
-                    .children(self.chooser(cx))
-                    .children(self.options_panel(window, cx))
-                    .child(self.controls(full, cx)),
-            );
-        }
-        if full {
-            let viewport = window.viewport_size();
-            // Draw over the rail and player bar without changing the layout of the shell beneath.
-            deferred(
-                anchored()
-                    .position(Point::default())
-                    .child(stage.w(viewport.width).h(viewport.height)),
-            )
-            .into_any_element()
-        } else {
-            stage.into_any_element()
-        }
-    }
-}
-
-/// The page can be much narrower than the window. Fit the round disc inside the ring and keep the chosen gap
-/// between the disc edge and the inner start of the bars at every bass level.
-fn center_art(id: Option<CoverId>, hole: f32, art_gap: u16) -> impl IntoElement {
-    canvas(
-        move |bounds, window, cx| {
-            let bass = if !Category::Visualizer.enabled(cx) {
-                0.0
-            } else {
-                au_ui_kit::visualizer::bass(cx)
-            };
-            let bar_r = bounds.size.width.min(bounds.size.height) * (0.24 + bass * 0.03) * hole;
-            let share = 0.96 - 0.40 * (f32::from(art_gap.min(100)) / 100.0);
-            let side = bar_r * 2.0 * share;
-            let center = bounds.center();
-            let origin = point(center.x - side * 0.5, center.y - side * 0.5);
-            let mut art = cover(id, side).round(side * 0.5).into_any_element();
-            let _ = art.prepaint_as_root(origin, size(side, side).into(), window, cx);
-            art
-        },
-        |_, mut art, window, cx| art.paint(window, cx),
-    )
-    .absolute()
-    .inset_0()
 }
 
 /// GPUI 0.3 keeps Platform::hide_cursor_until_mouse_moves private to the app. Its public

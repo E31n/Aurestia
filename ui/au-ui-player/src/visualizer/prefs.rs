@@ -2,13 +2,26 @@
 
 use std::collections::BTreeMap;
 
-use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent};
+use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent, SettingsSlice};
 use au_contracts::widget::SpectrumLook;
 use au_ui_kit::UiCx;
 use au_ui_kit::visualizer::Kind;
 use serde::{Deserialize, Serialize};
 
 pub(super) const KEY: &str = "visualizer";
+
+const GRADIENT: &str = "visualizer.gradient";
+
+pub(super) fn gradient(settings: &SettingsSlice) -> bool {
+    settings.ui::<bool>(GRADIENT).unwrap_or(true)
+}
+
+pub(super) fn save_gradient(engine: &dyn EngineApi, enabled: bool) {
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::Ui(GRADIENT.into()),
+        value: enabled.into(),
+    }));
+}
 
 pub(super) const DEFAULT_ART_GAP: u16 = 35;
 

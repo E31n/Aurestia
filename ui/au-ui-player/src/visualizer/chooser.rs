@@ -1,7 +1,7 @@
 //! Direct selection and compact live previews, using the stage's shared analysis.
 
 use au_ui_kit::controls::{ButtonVariants as _, icon_button};
-use au_ui_kit::visualizer::{Kind, spectrum};
+use au_ui_kit::visualizer::{Kind, preview};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{h_flex, scroll::ScrollableElement as _, v_flex};
@@ -58,20 +58,20 @@ impl Visualizer {
         cx.notify();
     }
 
-    fn choice(&self, style: Kind, cx: &Context<Self>) -> AnyElement {
+    fn choice(&self, style: Kind, playing: bool, cx: &Context<Self>) -> AnyElement {
         let tokens = Tokens::get(cx);
         let selected = self.style == style;
         let label = t!(style_label(style));
+        let setup = self.prefs.setup(style);
+        let drawing = style.with(setup.look).gradient(self.gradient);
         let content = h_flex()
             .w_full()
-            .gap(px(6.0))
-            .child(
-                div()
-                    .w(px(28.0))
-                    .h(px(24.0))
-                    .flex_shrink_0()
-                    .child(spectrum(style, 12, 1.0, None)),
-            )
+            .gap(px(8.0))
+            .child(div().w(px(38.0)).h(px(28.0)).flex_shrink_0().child(preview(
+                drawing,
+                f32::from(setup.gain) / 100.0,
+                playing,
+            )))
             .child(
                 div()
                     .min_w_0()
@@ -83,10 +83,13 @@ impl Visualizer {
             .ghost()
             .accessibility_label(label)
             .w_full()
-            .h(px(42.0))
+            .h(px(46.0))
             .px(px(8.0))
             .rounded(px(12.0))
             .toggled(selected)
+            .aria_selected(selected)
+            .border_1()
+            .border_color(if selected { tokens.accent } else { tokens.border })
             .bg(if selected {
                 tokens.accent_soft
             } else {
@@ -107,6 +110,7 @@ impl Visualizer {
         if !self.choosing {
             return None;
         }
+        let playing = self.ui.engine.slices().playback.borrow().status == au_contracts::engine::PlayStatus::Playing;
         let tokens = Tokens::get(cx);
         let mut list = v_flex()
             .id("visualizer-choices")
@@ -130,7 +134,7 @@ impl Visualizer {
             for pair in styles.chunks(2) {
                 let mut row = h_flex().w_full().flex_shrink_0().gap(px(6.0));
                 for &style in pair {
-                    row = row.child(self.choice(style, cx));
+                    row = row.child(self.choice(style, playing, cx));
                 }
                 if pair.len() == 1 {
                     row = row.child(div().flex_1());
@@ -165,6 +169,8 @@ impl Visualizer {
                 .p(px(12.0))
                 .rounded(px(20.0))
                 .bg(tokens.sheet_strong)
+                .border_1()
+                .border_color(tokens.sheet_edge)
                 .shadow(pill_shadow(tokens))
                 .occlude()
                 .child(header)

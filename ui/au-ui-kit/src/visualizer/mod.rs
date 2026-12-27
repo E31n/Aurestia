@@ -147,6 +147,7 @@ impl Kind {
             kind: self,
             look,
             rotate: false,
+            gradient: None,
         }
     }
 }
@@ -157,6 +158,8 @@ pub struct Looked {
     kind: Kind,
     look: SpectrumLook,
     rotate: bool,
+    // Unset for widgets, which keep the palette supplied by their own skin.
+    gradient: Option<bool>,
 }
 
 impl Looked {
@@ -164,6 +167,30 @@ impl Looked {
     pub fn rotate(mut self, rotate: bool) -> Self {
         self.rotate = rotate;
         self
+    }
+
+    /// Use the visualizer page's colour mode, including for its miniature previews.
+    pub fn gradient(mut self, enabled: bool) -> Self {
+        self.gradient = Some(enabled);
+        self
+    }
+
+    fn palette(&self, colors: [Hsla; 3], rotation: f32) -> [Hsla; 3] {
+        match self.gradient {
+            None => colors,
+            Some(false) => [colors[0]; 3],
+            Some(true) => {
+                // The audio clock already stops on pause and with reduced motion. Shift the
+                // stops together so every preview follows the same continuous colour cycle.
+                let phase = rotation * (3.0 / std::f32::consts::TAU);
+                let t = phase.fract();
+                let blend = t * t * (3.0 - 2.0 * t);
+                std::array::from_fn(|i| {
+                    let start = (i + phase as usize) % 3;
+                    crate::theme::mix(colors[start], colors[(start + 1) % 3], blend)
+                })
+            }
+        }
     }
 }
 
@@ -183,6 +210,15 @@ pub trait Style: 'static {
 /// Fill the parent. Pass the skin's three colours, or None to follow the current album palette.
 /// The host shares its UiCx once, as for covers and the backdrop.
 pub fn spectrum(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>) -> AnyElement {
+    plot(style, bars, sensitivity, colors, false)
+}
+
+/// Only the chooser uses a static example when no sound is playing. The stage always shows the tap.
+pub fn preview(style: Looked, sensitivity: f32, playing: bool) -> AnyElement {
+    plot(style, 12, sensitivity, None, !playing)
+}
+
+fn plot(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>, example: bool) -> AnyElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
@@ -196,7 +232,12 @@ pub fn spectrum(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[H
                 let t = Tokens::get(cx);
                 [t.viz1, t.viz2, t.viz3]
             });
-            if let Some(frame) = signal::current(window, cx) {
+            let frame = if example {
+                Some(signal::example())
+            } else {
+                signal::current(window, cx)
+            };
+            if let Some(frame) = frame {
                 window.with_content_mask(Some(ContentMask { bounds }), |window| {
                     style.paint(frame, bounds, bars, sensitivity, palette, window);
                 });

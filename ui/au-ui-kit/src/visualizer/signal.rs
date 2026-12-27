@@ -186,6 +186,43 @@ impl DisplayFrame {
         let attack = 1.0 - (-dt / if reduced { 0.65 } else { 0.025 }).exp();
         let release = dt / if reduced { 1.0 } else { 0.46 };
         let mut moving = false;
+        let filter = |attack, release| Envelope::new(dt, attack, release);
+        let stop = |tau| filter(tau, tau);
+        // Coefficients depend on frame time, never on the band. Compute them once for all 128.
+        let [curve_in, curve_out, wave_in, wave_out, mid, echo] = match (sound.is_some(), reduced) {
+            (true, false) => [
+                filter(CURVE_ATTACK_IN_TAU, CURVE_RELEASE_IN_TAU),
+                filter(CURVE_ATTACK_OUT_TAU, CURVE_RELEASE_OUT_TAU),
+                filter(WAVE_ATTACK_IN_TAU, WAVE_RELEASE_IN_TAU),
+                filter(WAVE_ATTACK_OUT_TAU, WAVE_RELEASE_OUT_TAU),
+                filter(WAVE_MID_ATTACK_TAU, WAVE_MID_RELEASE_TAU),
+                filter(WAVE_ECHO_ATTACK_TAU, WAVE_ECHO_RELEASE_TAU),
+            ],
+            (true, true) => [
+                filter(CURVE_ATTACK_IN_REDUCED_TAU, CURVE_RELEASE_IN_REDUCED_TAU),
+                filter(CURVE_ATTACK_OUT_REDUCED_TAU, CURVE_RELEASE_OUT_REDUCED_TAU),
+                filter(WAVE_ATTACK_IN_REDUCED_TAU, WAVE_RELEASE_IN_REDUCED_TAU),
+                filter(WAVE_ATTACK_OUT_REDUCED_TAU, WAVE_RELEASE_OUT_REDUCED_TAU),
+                filter(WAVE_MID_ATTACK_REDUCED_TAU, WAVE_MID_RELEASE_REDUCED_TAU),
+                filter(WAVE_ECHO_ATTACK_REDUCED_TAU, WAVE_ECHO_RELEASE_REDUCED_TAU),
+            ],
+            (false, false) => [
+                stop(CURVE_STOP_IN_TAU),
+                stop(CURVE_STOP_OUT_TAU),
+                stop(WAVE_STOP_IN_TAU),
+                stop(WAVE_STOP_OUT_TAU),
+                stop(WAVE_STOP_MID_TAU),
+                stop(WAVE_STOP_ECHO_TAU),
+            ],
+            (false, true) => [
+                stop(CURVE_STOP_IN_REDUCED_TAU),
+                stop(CURVE_STOP_OUT_REDUCED_TAU),
+                stop(WAVE_STOP_IN_REDUCED_TAU),
+                stop(WAVE_STOP_OUT_REDUCED_TAU),
+                stop(WAVE_STOP_MID_REDUCED_TAU),
+                stop(WAVE_STOP_ECHO_REDUCED_TAU),
+            ],
+        };
 
         for i in 0..BINS {
             let target = sound.map_or(0.0, |f| clamp01(sample(&f.bars, i, 0.0)));
@@ -207,33 +244,8 @@ impl DisplayFrame {
                 *bar = next;
             }
 
-            if sound.is_none() {
-                let (in_tau, out_tau) = if reduced {
-                    (CURVE_STOP_IN_REDUCED_TAU, CURVE_STOP_OUT_REDUCED_TAU)
-                } else {
-                    (CURVE_STOP_IN_TAU, CURVE_STOP_OUT_TAU)
-                };
-                self.curve_in[i] = smooth_toward(self.curve_in[i], 0.0, dt, in_tau, in_tau);
-                self.curve[i] = smooth_toward(self.curve[i], self.curve_in[i], dt, out_tau, out_tau);
-            } else {
-                let (in_atk, in_rel, out_atk, out_rel) = if reduced {
-                    (
-                        CURVE_ATTACK_IN_REDUCED_TAU,
-                        CURVE_RELEASE_IN_REDUCED_TAU,
-                        CURVE_ATTACK_OUT_REDUCED_TAU,
-                        CURVE_RELEASE_OUT_REDUCED_TAU,
-                    )
-                } else {
-                    (
-                        CURVE_ATTACK_IN_TAU,
-                        CURVE_RELEASE_IN_TAU,
-                        CURVE_ATTACK_OUT_TAU,
-                        CURVE_RELEASE_OUT_TAU,
-                    )
-                };
-                self.curve_in[i] = smooth_toward(self.curve_in[i], target, dt, in_atk, in_rel);
-                self.curve[i] = smooth_toward(self.curve[i], self.curve_in[i], dt, out_atk, out_rel);
-            }
+            self.curve_in[i] = curve_in.apply(self.curve_in[i], target);
+            self.curve[i] = curve_out.apply(self.curve[i], self.curve_in[i]);
 
             if reduced || *bar >= self.peaks[i] {
                 self.peaks[i] = *bar;
@@ -254,43 +266,9 @@ impl DisplayFrame {
                 (Some(f), None) => (sample(&f.wave, i, 0.5) * 2.0 - 1.0).clamp(-1.0, 1.0),
                 (None, _) => 0.0,
             };
-            if sound.is_none() {
-                let (in_tau, out_tau, mid_tau) = if reduced {
-                    (
-                        WAVE_STOP_IN_REDUCED_TAU,
-                        WAVE_STOP_OUT_REDUCED_TAU,
-                        WAVE_STOP_MID_REDUCED_TAU,
-                    )
-                } else {
-                    (WAVE_STOP_IN_TAU, WAVE_STOP_OUT_TAU, WAVE_STOP_MID_TAU)
-                };
-                self.wave_target[i] = smooth_signed_toward(self.wave_target[i], 0.0, dt, in_tau, in_tau);
-                self.wave[i] = smooth_signed_toward(self.wave[i], self.wave_target[i], dt, out_tau, out_tau);
-                self.wave_mid[i] = smooth_signed_toward(self.wave_mid[i], self.wave[i], dt, mid_tau, mid_tau);
-            } else {
-                let (in_atk, in_rel, out_atk, out_rel, mid_atk, mid_rel) = if reduced {
-                    (
-                        WAVE_ATTACK_IN_REDUCED_TAU,
-                        WAVE_RELEASE_IN_REDUCED_TAU,
-                        WAVE_ATTACK_OUT_REDUCED_TAU,
-                        WAVE_RELEASE_OUT_REDUCED_TAU,
-                        WAVE_MID_ATTACK_REDUCED_TAU,
-                        WAVE_MID_RELEASE_REDUCED_TAU,
-                    )
-                } else {
-                    (
-                        WAVE_ATTACK_IN_TAU,
-                        WAVE_RELEASE_IN_TAU,
-                        WAVE_ATTACK_OUT_TAU,
-                        WAVE_RELEASE_OUT_TAU,
-                        WAVE_MID_ATTACK_TAU,
-                        WAVE_MID_RELEASE_TAU,
-                    )
-                };
-                self.wave_target[i] = smooth_signed_toward(self.wave_target[i], target_wave, dt, in_atk, in_rel);
-                self.wave[i] = smooth_signed_toward(self.wave[i], self.wave_target[i], dt, out_atk, out_rel);
-                self.wave_mid[i] = smooth_signed_toward(self.wave_mid[i], self.wave[i], dt, mid_atk, mid_rel);
-            }
+            self.wave_target[i] = wave_in.apply(self.wave_target[i], target_wave);
+            self.wave[i] = wave_out.apply(self.wave[i], self.wave_target[i]);
+            self.wave_mid[i] = mid.apply(self.wave_mid[i], self.wave[i]);
             moving |= self.peaks[i] > 0.0
                 || self.curve[i] > 0.0
                 || self.curve_in[i] > 0.0
@@ -309,29 +287,19 @@ impl DisplayFrame {
             }
             let next_head = (self.wave_head + 1) % WAVE_DELAY;
             let frac = (self.wave_elapsed / WAVE_STEP).clamp(0.0, 1.0);
-            let (echo_atk, echo_rel) = if reduced {
-                (WAVE_ECHO_ATTACK_REDUCED_TAU, WAVE_ECHO_RELEASE_REDUCED_TAU)
-            } else {
-                (WAVE_ECHO_ATTACK_TAU, WAVE_ECHO_RELEASE_TAU)
-            };
             for i in 0..BINS {
                 let a = self.wave_delay[self.wave_head][i];
                 let b = self.wave_delay[next_head][i];
                 let delayed = a + (b - a) * frac;
-                self.wave_echo[i] = smooth_signed_toward(self.wave_echo[i], delayed, dt, echo_atk, echo_rel);
+                self.wave_echo[i] = echo.apply(self.wave_echo[i], delayed);
                 moving |= self.wave_echo[i].abs() > 0.0;
             }
         } else {
             self.wave_elapsed = 0.0;
-            let echo_tau = if reduced {
-                WAVE_STOP_ECHO_REDUCED_TAU
-            } else {
-                WAVE_STOP_ECHO_TAU
-            };
             let mut any_echo = false;
-            for echo in &mut self.wave_echo {
-                *echo = smooth_signed_toward(*echo, 0.0, dt, echo_tau, echo_tau);
-                any_echo |= *echo != 0.0;
+            for sample in &mut self.wave_echo {
+                *sample = echo.apply(*sample, 0.0);
+                any_echo |= *sample != 0.0;
             }
             if !any_echo {
                 for slot in &mut self.wave_delay {
@@ -369,6 +337,9 @@ impl DisplayFrame {
         }
         moving |= self.beat > 0.0;
 
+        if reduced {
+            self.pulses.fill(0.0);
+        }
         for pulse in &mut self.pulses {
             if *pulse > 0.0 {
                 *pulse += dt / PULSE_LIFE;
@@ -445,36 +416,36 @@ fn clamp01(value: f32) -> f32 {
     if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
 }
 
-fn smooth_toward(current: f32, target: f32, dt: f32, attack_tau: f32, release_tau: f32) -> f32 {
-    if dt <= 0.0 {
-        return current;
+struct Envelope {
+    attack: f32,
+    release: f32,
+}
+
+impl Envelope {
+    fn new(dt: f32, attack: f32, release: f32) -> Self {
+        Self {
+            attack: 1.0 - (-dt / attack).exp(),
+            release: 1.0 - (-dt / release).exp(),
+        }
     }
-    if target > current {
-        let a = 1.0 - (-dt / attack_tau).exp();
-        current + (target - current) * a
-    } else {
-        let r = 1.0 - (-dt / release_tau).exp();
-        let next = current + (target - current) * r;
-        if target == 0.0 && next < REST_EPS { 0.0 } else { next }
+
+    fn apply(&self, current: f32, target: f32) -> f32 {
+        let amount = if target.abs() > current.abs() {
+            self.attack
+        } else {
+            self.release
+        };
+        let next = current + (target - current) * amount;
+        if target == 0.0 && next.abs() < REST_EPS {
+            0.0
+        } else {
+            next
+        }
     }
 }
 
-fn smooth_signed_toward(current: f32, target: f32, dt: f32, attack_tau: f32, release_tau: f32) -> f32 {
-    if dt <= 0.0 {
-        return current;
-    }
-    let tau = if target.abs() > current.abs() {
-        attack_tau
-    } else {
-        release_tau
-    };
-    let k = 1.0 - (-dt / tau).exp();
-    let next = current + (target - current) * k;
-    if target == 0.0 && next.abs() < REST_EPS {
-        0.0
-    } else {
-        next
-    }
+fn smooth_toward(current: f32, target: f32, dt: f32, attack_tau: f32, release_tau: f32) -> f32 {
+    Envelope::new(dt, attack_tau, release_tau).apply(current, target)
 }
 
 fn sample(values: &[f32], index: usize, rest: f32) -> f32 {
@@ -505,12 +476,15 @@ pub(super) fn smooth_band(values: &[f32], index: usize, count: usize) -> f32 {
 struct Shared {
     display: DisplayFrame,
     analyzer: Option<Analyzer>,
+    target: Frame,
+    live: bool,
     samples: Vec<f32>,
     wave_buf: [f32; BINS],
     wave_peak: f32,
     rate: u32,
     last_ms: Option<u64>,
     analyzed_ms: Option<u64>,
+    next_sample: u64,
     fresh: bool,
     animate: bool,
     requested: Vec<EntityId>,
@@ -521,12 +495,15 @@ impl Default for Shared {
         Self {
             display: DisplayFrame::default(),
             analyzer: None,
+            target: Frame::default(),
+            live: false,
             samples: Vec::new(),
             wave_buf: [0.0; BINS],
             wave_peak: 0.0,
             rate: 0,
             last_ms: None,
             analyzed_ms: None,
+            next_sample: 0,
             fresh: false,
             animate: false,
             requested: Vec::new(),
@@ -543,7 +520,35 @@ impl Shared {
             (now.saturating_sub(last) as f32 * 0.001).clamp(0.001, 0.1)
         });
         let playing = engine.slices().playback.borrow().status == PlayStatus::Playing;
-        let sound = if playing && let Some(tap) = engine.tap() {
+        // At high refresh rates keep drawing every frame, but reuse the last FFT between
+        // samples. Pausing must stop reading the tap immediately, even within that interval.
+        let interval = if reduced { 40 } else { 16 };
+        if !playing {
+            self.live = false;
+        } else if !self.live || now >= self.next_sample {
+            // Carry a partial frame forward on displays whose refresh period does not divide 16 ms.
+            let late = now.saturating_sub(self.next_sample);
+            let delay = if self.live && late < interval {
+                interval - late
+            } else {
+                interval
+            };
+            self.next_sample = now.saturating_add(delay);
+            self.live = self.analyze(engine, now, dt);
+        }
+        let sound = self.live.then_some(&self.target);
+        let steady = if self.live {
+            Some(&self.wave_buf)
+        } else {
+            wave::decay_peak(&mut self.wave_peak, dt);
+            None
+        };
+        let tail = self.display.advance_with_wave(sound, steady, dt, reduced);
+        self.animate = self.live || tail;
+    }
+
+    fn analyze(&mut self, engine: &dyn EngineApi, now: u64, dt: f32) -> bool {
+        if let Some(tap) = engine.tap() {
             self.samples.resize(SAMPLES, 0.0);
             let info = tap.latest(&mut self.samples);
             let n = (info.written as usize).min(SAMPLES);
@@ -566,27 +571,20 @@ impl Shared {
                 wave::steady_wave(
                     &self.samples[SAMPLES - n..],
                     &mut self.wave_peak,
-                    dt,
+                    elapsed,
                     &mut self.wave_buf,
                 );
-                self.analyzer
-                    .as_mut()
-                    .map(|analyzer| analyzer.frame(&self.samples, elapsed))
-            } else {
-                None
+                if let Some(analyzer) = &mut self.analyzer {
+                    let frame = analyzer.frame(&self.samples, elapsed);
+                    // The steady waveform lives in wave_buf. Only retain what the envelopes use.
+                    self.target.bars.clone_from(&frame.bars);
+                    self.target.level = frame.level;
+                    self.target.beat = frame.beat;
+                    return true;
+                }
             }
-        } else {
-            None
-        };
-        let live = sound.is_some();
-        let steady = if live {
-            Some(&self.wave_buf)
-        } else {
-            wave::decay_peak(&mut self.wave_peak, dt);
-            None
-        };
-        let tail = self.display.advance_with_wave(sound, steady, dt, reduced);
-        self.animate = live || tail;
+        }
+        false
     }
 }
 
@@ -633,6 +631,29 @@ fn sleep(window: &mut Window, cx: &mut App) {
 
 pub(super) fn bass(cx: &App) -> f32 {
     cx.try_global::<Shared>().map_or(0.0, |s| s.display.bass())
+}
+
+/// One still illustration shared by all inactive chooser tiles. No tap or wake subscriptions.
+pub(super) fn example() -> &'static DisplayFrame {
+    static EXAMPLE: std::sync::LazyLock<DisplayFrame> = std::sync::LazyLock::new(|| {
+        let mut frame = DisplayFrame::default();
+        let mut sample = Frame {
+            bars: vec![0.; BINS],
+            wave: vec![0.5; BINS],
+            ..Frame::default()
+        };
+        for step in 0..COLUMNS {
+            let phase = step as f32 * 0.13;
+            for i in 0..BINS {
+                let x = i as f32 / BINS as f32;
+                sample.bars[i] = 0.12 + 0.70 * (x * 8.0 + phase).sin().powi(4);
+                sample.wave[i] = 0.5 + 0.45 * (x * 17.0 + phase).sin();
+            }
+            frame.advance(Some(&sample), 0.055, false);
+        }
+        frame
+    });
+    &EXAMPLE
 }
 
 pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App) -> Option<&'a DisplayFrame> {

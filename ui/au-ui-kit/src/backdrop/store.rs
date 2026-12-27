@@ -1,4 +1,4 @@
-//! Holds the single blurred cover shared by every frosted sheet and page in the window.
+//! Cache both backdrop strengths for the current cover. Decode once, outside the render loop.
 
 use std::sync::Arc;
 
@@ -23,6 +23,7 @@ struct Key {
 #[derive(Default)]
 struct Store {
     image: Option<Arc<RenderImage>>,
+    detailed: Option<Arc<RenderImage>>,
     for_key: Option<Key>,
     blurs: u64,
     _task: Option<Task<()>>,
@@ -37,6 +38,20 @@ pub fn current(cx: &App) -> Option<Arc<RenderImage>> {
     cx.try_global::<Store>().and_then(|store| store.image.clone())
 }
 
+pub(super) fn detailed(cx: &App) -> Option<Arc<RenderImage>> {
+    cx.try_global::<Store>().and_then(|store| store.detailed.clone())
+}
+
+fn replace(store: &mut Store, images: (RenderImage, RenderImage)) {
+    store.blurs += 1;
+    if let Some(old) = store.image.replace(Arc::new(images.0)) {
+        store.retired.push(old);
+    }
+    if let Some(old) = store.detailed.replace(Arc::new(images.1)) {
+        store.retired.push(old);
+    }
+}
+
 /// How many times a cover has been blurred in this app session.
 pub fn blur_count(cx: &App) -> u64 {
     cx.try_global::<Store>().map_or(0, |store| store.blurs)
@@ -48,15 +63,11 @@ pub fn blur_count(cx: &App) -> u64 {
 pub fn set_image(cover: CoverId, image: RgbaImage, cx: &mut App) {
     let goal = *theme::goal(cx);
     let key = key_of(cover, &goal);
-    let processed = process_pixels(&image, key.ink_muted, key.veil, key.is_dark);
-    let render = Arc::new(to_render_image(processed));
+    let images = render_pair(&image, key.ink_muted, key.veil, key.is_dark);
     let store = cx.default_global::<Store>();
     store.for_key = Some(key);
     store._task = None;
-    store.blurs += 1;
-    if let Some(old) = store.image.replace(render) {
-        store.retired.push(old);
-    }
+    replace(store, images);
     cx.refresh_windows();
 }
 
@@ -96,6 +107,9 @@ pub fn sync(window: &mut Window, cx: &mut App) {
     store._task = None;
 
     let Some(key) = next_key else {
+        if let Some(old) = store.detailed.take() {
+            store.retired.push(old);
+        }
         if let Some(old) = store.image.take() {
             store.retired.push(old);
         }
@@ -147,10 +161,7 @@ pub fn sync(window: &mut Window, cx: &mut App) {
             if store.for_key != Some(key) {
                 return;
             }
-            store.blurs += 1;
-            if let Some(old) = store.image.replace(Arc::new(render_image)) {
-                store.retired.push(old);
-            }
+            replace(store, render_image);
             cx.refresh_windows();
         });
     });
@@ -184,10 +195,15 @@ fn hsla_to_rgba(colour: Hsla) -> Rgba {
     Rgba((byte(c.r) << 24) | (byte(c.g) << 16) | (byte(c.b) << 8) | byte(c.a))
 }
 
-fn decode_and_blur(bytes: &[u8], ink_muted: Rgba, veil: Rgba, is_dark: bool) -> Option<RenderImage> {
+fn decode_and_blur(bytes: &[u8], ink_muted: Rgba, veil: Rgba, is_dark: bool) -> Option<(RenderImage, RenderImage)> {
     let decoded = image::load_from_memory(bytes).ok()?;
-    let processed = process_pixels(&decoded.to_rgba8(), ink_muted, veil, is_dark);
-    Some(to_render_image(processed))
+    Some(render_pair(&decoded.to_rgba8(), ink_muted, veil, is_dark))
+}
+
+fn render_pair(image: &RgbaImage, ink_muted: Rgba, veil: Rgba, is_dark: bool) -> (RenderImage, RenderImage) {
+    let regular = process_pixels(image, ink_muted, veil, is_dark);
+    let detailed = super::process::process_with_radius(image, ink_muted, veil, is_dark, 6);
+    (to_render_image(regular), to_render_image(detailed))
 }
 
 fn to_render_image(mut rgba: RgbaImage) -> RenderImage {

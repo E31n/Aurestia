@@ -582,7 +582,7 @@ fn blurred_background_option_persists_and_survives_reset(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
-fn visualizer_reserves_only_the_rows_on_the_active_line(cx: &mut TestAppContext) {
+fn spectrum_stays_fixed_as_lyric_layers_and_gaps_change(cx: &mut TestAppContext) {
     let (engine, view) = open_with(cx, Some("ring"), FakeEngine::new());
     engine.set_playback(sample_playback());
     let mut lyrics = sample_lyrics(SyncLevel::Line);
@@ -590,9 +590,19 @@ fn visualizer_reserves_only_the_rows_on_the_active_line(cx: &mut TestAppContext)
     draw(view);
     let height =
         |view: &mut VisualTestContext| view.update(|window, _| window.find("visualizer-lyric").bounds().size.height);
+    let picture = |view: &mut VisualTestContext| view.update(|window, _| window.find("visualizer-picture").bounds());
+    let stable = picture(view);
     let translated = height(view);
     Arc::make_mut(lyrics.doc.as_mut().unwrap()).lines[0].translation = None;
     engine.set_lyrics(lyrics);
     draw(view);
     assert!(height(view) < translated);
+    assert_eq!(picture(view), stable);
+    engine.set_playback(PlaybackSlice {
+        position_ms: 20_000,
+        ..sample_playback()
+    });
+    draw(view);
+    assert!(!shown(view, "visualizer-lyric"));
+    assert_eq!(picture(view), stable);
 }

@@ -86,7 +86,14 @@ impl Visualizer {
                             .text_size(px(14.0))
                             .child(text!(t!(label))),
                     )
-                    .child(Icon::new(IconName::AltArrowDown).with_size(px(14.0))),
+                    .child(
+                        Icon::new(if self.choosing {
+                            IconName::AltArrowUp
+                        } else {
+                            IconName::AltArrowDown
+                        })
+                        .with_size(px(14.0)),
+                    ),
             );
         let styles = h_flex()
             .flex_1()
@@ -121,6 +128,8 @@ impl Visualizer {
             .px(px(8.0))
             .py(px(6.0))
             .bg(tokens.sheet_strong)
+            .border_1()
+            .border_color(tokens.sheet_edge)
             .rounded(px(24.0))
             .shadow(pill_shadow(tokens))
             .child(styles)

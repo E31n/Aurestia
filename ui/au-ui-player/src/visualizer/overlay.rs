@@ -2,6 +2,7 @@
 
 use au_contracts::lyrics::SyncLevel;
 use au_lyrics::timing::Timing;
+use au_ui_kit::motion::{Category, Preset, Reveal};
 use au_ui_kit::sung_line::{SungLook, fitted_line, longest_line_em};
 use au_ui_kit::{Tokens, UiCx};
 use gpui_kit::{
@@ -25,7 +26,7 @@ pub(super) fn top_scrim(tokens: &Tokens) -> AnyElement {
         .top_0()
         .left_0()
         .right_0()
-        .h(px(140.0))
+        .h(px(188.0))
         .bg(shade)
         .into_any_element()
 }
@@ -47,64 +48,130 @@ pub(super) fn bottom_scrim(tokens: &Tokens) -> AnyElement {
         .into_any_element()
 }
 
-/// Top-left song details. Returns `None` when nothing is loaded.
-pub(super) fn info(ui: &UiCx, tokens: &Tokens, narrow: bool) -> Option<AnyElement> {
-    let playback = ui.engine.slices().playback.borrow();
-    let track = playback.track.as_ref()?;
-    let position = playback.position_at(ui.engine.mono_ms());
-    let quality = nerds::line(&nerds::Facts::of(&playback, track, position));
-    let artists = track
-        .artists
-        .iter()
-        .map(|artist| artist.name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-    let title = SharedString::from(track.title.clone());
+/// Format these strings on track or quality changes, outside the spectrum's paint loop.
+pub(super) struct Details {
+    title: SharedString,
+    subtitle: SharedString,
+    quality: SharedString,
+    cover: Option<au_contracts::ids::CoverId>,
+}
 
-    let mut column = div()
-        .id("visualizer-info")
-        .test_support()
-        .flex()
-        .flex_col()
-        .items_start()
-        .gap(px(2.0))
-        .max_w(px(360.0))
-        .min_w_0()
-        .child(
-            div()
-                .truncate()
-                .text_size(px(16.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(tokens.ink)
-                .child(text!(title)),
-        );
-    if !artists.is_empty() {
-        let artists = SharedString::from(artists);
-        column = column.child(
-            div()
-                .truncate()
-                .text_size(px(13.5))
-                .text_color(tokens.ink_muted)
-                .child(text!(artists)),
-        );
-    }
-    if !quality.is_empty() {
-        let quality = SharedString::from(quality);
-        column = column.child(
-            div()
-                .truncate()
-                .text_size(px(12.0))
-                .text_color(tokens.ink_muted)
-                .child(text!(quality)),
-        );
+impl Details {
+    pub fn read(ui: &UiCx) -> Option<Self> {
+        let playback = ui.engine.slices().playback.borrow();
+        let track = playback.track.as_ref()?;
+        let mut facts = nerds::Facts::of(&playback, track, playback.position_ms);
+        // Buffer countdown changes continuously. Only the recording's details belong here.
+        facts.buffer_ms = None;
+        let mut quality = nerds::line(&facts);
+        if playback.duration_ms > 0 {
+            if !quality.is_empty() {
+                quality.push_str("   ·   ");
+            }
+            quality.push_str(&crate::format_time(playback.duration_ms));
+        }
+        let mut subtitle = track
+            .artists
+            .iter()
+            .map(|a| a.name.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        if let Some(album) = &track.album
+            && !album.title.is_empty()
+        {
+            if !subtitle.is_empty() {
+                subtitle.push_str("  ·  ");
+            }
+            subtitle.push_str(&album.title);
+        }
+        Some(Self {
+            title: track.title.clone().into(),
+            subtitle: subtitle.into(),
+            quality: quality.into(),
+            cover: track.cover,
+        })
     }
 
-    let position = if narrow {
-        div().absolute().top(px(12.0)).left(px(16.0)).right(px(16.0))
-    } else {
-        div().absolute().top(px(24.0)).left(px(28.0))
-    };
-    Some(position.child(column).into_any_element())
+    pub fn draw(&self, tokens: &Tokens, layout: &super::stage::Layout, travel: f32) -> AnyElement {
+        let scale = layout.scale;
+        let margin = px(14.0 + 20.0 * scale);
+        let side = px(56.0 + 42.0 * scale);
+        let radius = px(9.0 + 5.0 * scale);
+        let mut column = div()
+            .id("visualizer-info")
+            .test_support()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .gap(px(3.0 + scale))
+            .child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .text_size(px(20.0 + 14.0 * scale))
+                    .line_height(px(25.0 + 16.0 * scale))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(tokens.ink)
+                    .child(text!(self.title.clone())),
+            );
+        if !self.subtitle.is_empty() {
+            column = column.child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .text_size(px(13.0 + 4.0 * scale))
+                    .line_height(px(17.0 + 5.0 * scale))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tokens.ink.opacity(0.88))
+                    .child(text!(self.subtitle.clone())),
+            );
+        }
+        if !self.quality.is_empty() {
+            column = column.child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .pt(px(2.0 + 3.0 * scale))
+                    .text_size(px(11.0 + 3.5 * scale))
+                    .line_height(px(15.0 + 5.0 * scale))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(tokens.ink.opacity(0.82))
+                    .child(text!(self.quality.clone())),
+            );
+        }
+        let art = self.cover.map(|id| {
+            div()
+                .id("visualizer-album-art")
+                .test_support()
+                .relative()
+                .size(side)
+                .flex_shrink_0()
+                .rounded(radius)
+                .shadow(super::controls::pill_shadow(tokens))
+                .child(au_ui_kit::cover::cover(Some(id), side).round(radius))
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(radius)
+                        .border_1()
+                        .border_color(tokens.ink.opacity(0.12)),
+                )
+        });
+        div()
+            .absolute()
+            .top(px(12.0 + 12.0 * scale + 7.0 * travel))
+            .left(margin)
+            .right(margin)
+            .flex()
+            .items_start()
+            .gap(px(14.0))
+            .opacity(1.0 - travel * 0.68)
+            .child(column)
+            .children(art)
+            .into_any_element()
+    }
 }
 
 /// True when the current track has synced lyrics loaded.
@@ -125,16 +192,19 @@ pub(super) fn has_synced_lyrics(ui: &UiCx) -> bool {
 pub(super) struct LyricWidth {
     doc: std::sync::Weak<au_contracts::lyrics::LyricsDoc>,
     em: f32,
+    line: Option<u32>,
+    reveal: Reveal,
 }
 
 /// Active synced lyric line centred above the control pill, with reading or translation if present.
 /// Returns `None` when there are no synced lyrics or no active line at the current position.
 pub(super) fn lyric(
     ui: &UiCx,
-    full: bool,
+    layout: &super::stage::Layout,
     tokens: &Tokens,
     metrics: &mut LyricWidth,
-    window: &gpui_kit::Window,
+    window: &mut gpui_kit::Window,
+    cx: &mut gpui_kit::App,
 ) -> Option<AnyElement> {
     let slices = ui.engine.slices();
     let lyrics = slices.lyrics.borrow();
@@ -153,17 +223,33 @@ pub(super) fn lyric(
         return None;
     }
     let weak = std::sync::Arc::downgrade(doc);
-    if !metrics.doc.ptr_eq(&weak) {
+    let changed = !metrics.doc.ptr_eq(&weak);
+    if changed {
         metrics.doc = weak;
         metrics.em = longest_line_em(&doc.lines, window);
     }
+    if changed || metrics.line != now.line {
+        metrics.line = now.line;
+        metrics.reveal.advance();
+    }
+    let motion = Category::Visualizer.enabled(cx) && Category::Lyrics.enabled(cx);
+    let travel = metrics
+        .reveal
+        .remaining("visualizer-line", Preset::Snappy, motion, window, cx);
+    if motion
+        && now.word.is_some()
+        && now.word_progress < 1.0
+        && playback.status == au_contracts::engine::PlayStatus::Playing
+        && window.is_visible()
+    {
+        window.request_animation_frame();
+    }
     let look = SungLook {
-        size: px(if full { 24.0 } else { 20.0 }),
+        size: px(18.0 + 12.0 * layout.scale),
         active: tokens.lyric_active,
         idle: tokens.lyric_idle,
         reading: true,
-        romanized: lyrics.layers.romanized
-            || (line.translation.as_deref().is_none_or(|t| t.trim().is_empty()) && line.romanized.is_some()),
+        romanized: lyrics.layers.romanized,
         translation: true,
         max_lines: Some(2),
     };
@@ -174,7 +260,10 @@ pub(super) fn lyric(
             .test_support()
             .w_full()
             .flex_shrink_0()
-            .px(px(28.0))
+            .px(px(16.0 + 12.0 * layout.scale))
+            .opacity(1.0 - 0.60 * travel)
+            .relative()
+            .top(px(6.0 * travel))
             .flex()
             .justify_center()
             .child(
