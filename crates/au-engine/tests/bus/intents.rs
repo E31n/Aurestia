@@ -147,8 +147,8 @@ fn answerer(query: &str) -> &'static str {
         "artPreview" | "exportPack" | "blob" | "lobby" => "home",
         "widgetCatalog" | "widgetManifest" => "widgets",
         "canvas" => "canvas",
-        "tracks" | "albums" | "artists" | "album" | "artist" | "playlists" | "playlistItems" | "folder" | "search"
-        | "recent" | "bookmarks" | "stats" | "cover" | "tracksByIds" => "query",
+        "tracks" | "albums" | "artists" | "album" | "artist" | "playlists" | "playlistSources" | "playlistItems"
+        | "folder" | "search" | "recent" | "bookmarks" | "stats" | "cover" | "tracksByIds" => "query",
         _ => panic!("nobody has decided who answers {query}"),
     }
 }
