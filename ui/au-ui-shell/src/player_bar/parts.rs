@@ -49,7 +49,7 @@ pub(super) fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
     .into()
 }
 
-pub(super) fn format_time(ms: u32) -> String {
+pub(crate) fn format_time(ms: u32) -> String {
     let total = u64::from(ms) / 1000;
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;

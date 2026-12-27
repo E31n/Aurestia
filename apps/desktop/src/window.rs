@@ -36,6 +36,8 @@ fn first_page(empty: bool, has_sources: bool, show_home: bool) -> RouteKind {
 
 pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
     au_ui_kit::init(cx);
+    #[cfg(windows)]
+    mini::set_popup_frame(au_platform::tray::quiet_popup_frame, cx);
     #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
     {
         let status = app.dictionaries.clone();

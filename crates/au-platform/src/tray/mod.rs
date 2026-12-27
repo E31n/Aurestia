@@ -154,6 +154,29 @@ fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
     Some(icon)
 }
 
+/// Suppress the system's large floating-window shadow on the mini player only.
+#[cfg(windows)]
+pub fn quiet_popup_frame(window: &impl HasWindowHandle) {
+    use raw_window_handle::RawWindowHandle;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{DWMNCRP_DISABLED, DWMWA_NCRENDERING_POLICY, DwmSetWindowAttribute};
+
+    if let Ok(handle) = window.window_handle()
+        && let RawWindowHandle::Win32(raw) = handle.as_raw()
+    {
+        let policy = DWMNCRP_DISABLED;
+        // SAFETY: the borrowed HWND and the correctly sized, read-only policy are live for this call.
+        let _ = unsafe {
+            DwmSetWindowAttribute(
+                HWND(raw.hwnd.get() as *mut _),
+                DWMWA_NCRENDERING_POLICY,
+                std::ptr::from_ref(&policy).cast(),
+                std::mem::size_of_val(&policy) as u32,
+            )
+        };
+    }
+}
+
 /// Hide only the main window, leaving the mini player and the shell's request loop running.
 /// Returns false on platforms where the host should use its own window manager.
 pub fn visible(window: &impl HasWindowHandle, show: bool) -> bool {

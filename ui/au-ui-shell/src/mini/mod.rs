@@ -15,6 +15,27 @@ pub use self::desktop::{ask, desktop};
 pub use self::place::{options, remember};
 pub use self::shortcuts::{connect_shortcuts, sync_shortcuts, tray_ready};
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Style {
+    Standard,
+    Tiny,
+    Artwork,
+}
+
+impl Style {
+    fn bar(tiny: bool) -> Self {
+        if tiny { Self::Tiny } else { Self::Standard }
+    }
+}
+
+struct PopupFrame(fn(&gpui_kit::Window));
+impl Global for PopupFrame {}
+
+/// The desktop host owns native window styling.
+pub fn set_popup_frame(apply: fn(&gpui_kit::Window), cx: &mut App) {
+    cx.set_global(PopupFrame(apply));
+}
+
 pub fn register(reg: &mut Registry) {
     if !reg.pages().iter().any(|page| page.id == "desktop") {
         return;
@@ -25,7 +46,15 @@ pub fn register(reg: &mut Registry) {
         section: "player",
         keys: &[],
         widgets: None,
-        run: |ui, cx| toggle(ui, false, cx),
+        run: |ui, cx| toggle(ui, Style::Standard, cx),
+    });
+    reg.command(Command {
+        id: "mini-artwork",
+        title: "mini.artwork-title",
+        section: "player",
+        keys: &[],
+        widgets: None,
+        run: |ui, cx| toggle(ui, Style::Artwork, cx),
     });
     reg.command(Command {
         id: "desktop-quit",
@@ -38,24 +67,27 @@ pub fn register(reg: &mut Registry) {
 }
 
 struct Floating {
-    tiny: bool,
+    style: Style,
     handle: Option<AnyWindowHandle>,
 }
 
 impl Global for Floating {}
 
-fn toggle(ui: &UiCx, tiny: bool, cx: &mut App) {
+fn toggle(ui: &UiCx, style: Style, cx: &mut App) {
     if let Some(current) = cx.try_global::<Floating>() {
-        let same_size = current.tiny == tiny;
+        let same_size = current.style == style;
         let Some(handle) = current.handle else { return };
         if handle.update(cx, |_, window, _| window.remove_window()).is_ok() && same_size {
             return;
         }
     }
     let ui = ui.clone();
-    cx.set_global(Floating { tiny, handle: None });
-    let opening = open_window(options(&ui, tiny, cx), cx, move |window, cx| {
-        cx.new(|cx| Mini::new(ui, tiny, window, cx))
+    cx.set_global(Floating { style, handle: None });
+    let opening = open_window(place::for_style(&ui, style, cx), cx, move |window, cx| {
+        if let Some(frame) = cx.try_global::<PopupFrame>() {
+            (frame.0)(window);
+        }
+        cx.new(|cx| Mini::with_style(ui, style, window, cx))
     });
     cx.spawn(async move |cx| {
         let result = opening.await;

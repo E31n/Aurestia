@@ -10,6 +10,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Preview an interface font size from 8 to 24 px. Font and language selectors align, the settings sidebar has its own background and storage settings show playback cache usage.
 - Choose Gradient or Single colour in the visualizer or Settings → Appearance. Both controls use the same saved preference.
 - Set a playlist image, use the first song or build an automatic four-cover grid. Right-click playlists in the expanded or collapsed sidebar for playlist actions.
+- Choose an artwork mini player with a full-cover layout, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.
 
 ### Changed
 
@@ -20,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - The player restores the end time and seek controls when a track duration becomes available from metadata, audio events or the completed file.
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it.
 - Romanization stays available in the lyrics menu and shares the Settings preference. Manual lookups show progress and distinguish unsuccessful searches.
+- Floating mini players use a lighter frame on Windows.
 
 ## [0.0.2] - 2026-12-28
 
