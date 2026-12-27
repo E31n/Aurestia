@@ -2250,10 +2250,9 @@
     "BROWSE-08": {
       "id": "BROWSE-08",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_qM88V4ZCKnL4Fjlk6xZFG7mr",
       "runId": "run_e12712413628ba93",
       "resources": [
         "ui/au-ui-kit/src/grid/",
@@ -2264,8 +2263,10 @@
         "ui/au-ui-library/i18n/en/"
       ],
       "claimedAt": "2026-12-27T03:31:02Z",
-      "updatedAt": "2026-12-27T03:31:02Z",
-      "featureId": "LIBRARY-08"
+      "updatedAt": "2026-12-27T03:58:37Z",
+      "featureId": "LIBRARY-08",
+      "releasedAt": "2026-12-27T03:58:37Z",
+      "releaseReason": "Completed selection, statistics and animations"
     },
     "COMPACT-08": {
       "id": "COMPACT-08",
@@ -2284,15 +2285,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T09:40:29Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "CONTINUITY-26",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Merged into develop at 97795ca"
-    },
     {
       "at": "2026-12-26T09:55:27Z",
       "type": "claim",
@@ -4636,6 +4628,15 @@
       "type": "release",
       "kind": "task",
       "id": "MOTION-08",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Completed selection, statistics and animations"
+    },
+    {
+      "at": "2026-12-27T03:58:37Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BROWSE-08",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Completed selection, statistics and animations"
