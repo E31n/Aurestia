@@ -3047,18 +3047,34 @@
       "updatedAt": "2026-12-27T23:49:53Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "DETAILS-97A-2": {
+      "id": "DETAILS-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_YOdCbHmKB368aS4y3IdXw5l9",
+      "runId": "run_70de40dd0c7a5e0a",
+      "resources": [
+        "crates/au-lyrics/src/detect/mod.rs",
+        "crates/au-engine/src/compose/readings.rs",
+        "crates/au-engine/tests/lyrics.rs",
+        "crates/au-lyrics/tests/ja.rs",
+        "crates/au-lyrics/tests/zh_ko.rs",
+        "ui/au-ui-player/tests/lyrics.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-kit/src/controls/field.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/tests/kit.rs"
+      ],
+      "claimedAt": "2026-12-27T23:55:43Z",
+      "updatedAt": "2026-12-27T23:55:43Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:53:22Z",
-      "type": "release",
-      "kind": "task",
-      "id": "MOTION-LIFECYCLE",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "merged"
-    },
     {
       "at": "2026-12-26T20:53:29Z",
       "type": "claim",
@@ -5494,6 +5510,27 @@
       "runId": "run_31a801db071560e1",
       "resources": [
         "ui/au-ui-kit/src/theme/accents.rs"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:55:43Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "DETAILS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_70de40dd0c7a5e0a",
+      "resources": [
+        "crates/au-lyrics/src/detect/mod.rs",
+        "crates/au-engine/src/compose/readings.rs",
+        "crates/au-engine/tests/lyrics.rs",
+        "crates/au-lyrics/tests/ja.rs",
+        "crates/au-lyrics/tests/zh_ko.rs",
+        "ui/au-ui-player/tests/lyrics.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-kit/src/controls/field.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/tests/kit.rs"
       ]
     }
   ]
