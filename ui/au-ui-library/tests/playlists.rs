@@ -519,7 +519,9 @@ fn mixed_sources_override_synced_and_label_effective_versions(cx: &mut TestAppCo
     let mut tracks = sample_tracks();
     tracks.truncate(3);
     tracks[0].versions = vec![version(1), version(2)];
-    tracks[1].versions = vec![version(3), version(1)];
+    let mut missing = version(2);
+    missing.availability = Availability::Missing;
+    tracks[1].versions = vec![missing, version(3), version(1)];
     tracks[2].versions = vec![version(3)];
     let member = playlist(1, "Mix", SyncState::Synced, &tracks);
     answer_playlists(&engine, std::slice::from_ref(&member));

@@ -167,7 +167,12 @@ async fn rename(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId, name: String
 async fn delete(cx: &EngineCx, sync: &PlaylistSync, id: PlaylistId) -> Result<(), CoreError> {
     let repo = repo(cx)?;
     let info = repo.sync_info(id).await?;
-    if let Some(source) = info.source {
+    // Removing an unsynced mix is local, even if it began as a server list.
+    // Check membership too: deletion can race the first background sync.
+    if let Some(source) = info.source
+        && !repo.needs_other_server(id, source).await?
+        && find_list(&repo, id).await?.sync != SyncState::LocalOnly
+    {
         if !sync.writable(id).await? {
             return Err(CoreError::new(
                 ErrorCode::PermissionDenied,

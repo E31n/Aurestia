@@ -131,9 +131,13 @@ impl Kit {
 }
 
 fn add_source(kit: &Kit, name: &str) -> SourceId {
+    add_kind(kit, name, SourceKind::Local)
+}
+
+fn add_kind(kit: &Kit, name: &str, kind: SourceKind) -> SourceId {
     let config = SourceConfig {
         id: SourceId(0),
-        kind: SourceKind::Local,
+        kind,
         name: name.into(),
         enabled: true,
         priority: 0,
@@ -486,6 +490,37 @@ fn conflict_fixture() -> Conflict {
         playlist: playlist.id,
         ids,
     }
+}
+
+#[test]
+fn deleting_a_cross_server_mix_leaves_the_original_server_list_intact() {
+    let kit = Kit::new();
+    let source = add_kind(&kit, "North", SourceKind::Subsonic);
+    let other = add_kind(&kit, "South", SourceKind::Jellyfin);
+    let songs = vec![remote("a", "Alpha")];
+    seed(&kit, source, &songs);
+    let more = seed(&kit, other, &[remote("b", "Beta")]);
+    let server = Server::new(source, kit.rt.clone(), songs);
+    server.add_playlist("list", "Server list", &["a"], true);
+    let engine = kit.engine();
+    engine.cx(Part::Playlists).providers.put(server.clone());
+    kit.rt.run_until_idle();
+    engine.cx(Part::Playlists).emit(Event::ScanFinished { source });
+    kit.rt.run_until_idle();
+    let id = named_playlist(&kit, &engine, "Server list").id;
+    playlist_intent(
+        &kit,
+        &engine,
+        PlaylistIntent::Add {
+            id,
+            what: PlayTarget::Tracks(vec![more["b"]]),
+        },
+    );
+    assert_eq!(items(&kit, &engine, id).len(), 2);
+    playlist_intent(&kit, &engine, PlaylistIntent::Delete { id });
+    assert!(playlists(&kit, &engine).iter().all(|p| p.id != id));
+    assert_eq!(server.row("list").unwrap().items, keys(&["a"]));
+    assert!(server.writes().is_empty());
 }
 
 #[test]

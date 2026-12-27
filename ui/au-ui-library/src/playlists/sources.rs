@@ -106,18 +106,13 @@ pub(super) fn summary(ui: &UiCx, playlist: &Playlist, ids: Option<&[SourceId]>) 
 /// Mirror the effective version used by PlaylistSources, independent of the view sort.
 pub(super) fn song_source(ui: &UiCx, preferred: Option<SourceId>, track: &Track) -> SharedString {
     let sources = ui.engine.slices().sources.borrow();
-    let versions = &track.versions;
-    let version = versions
+    track
+        .versions
         .iter()
-        .find(|v| Some(v.source) == preferred)
-        .or_else(|| {
-            versions
-                .iter()
-                .find(|v| config(&sources, v.source).is_some_and(|s| s.kind == SourceKind::Local))
-        })
-        .or_else(|| versions.first());
-    version
-        .and_then(|v| config(&sources, v.source))
+        .filter(|v| v.availability != au_contracts::model::Availability::Missing)
+        .filter_map(|v| config(&sources, v.source))
+        .filter(|s| s.enabled)
+        .min_by_key(|s| (Some(s.id) != preferred, s.kind != SourceKind::Local, s.id))
         .map(|s| SharedString::from(s.name.clone()))
         .unwrap_or_else(|| t!("playlists.source-unknown"))
 }
