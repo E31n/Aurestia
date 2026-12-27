@@ -3,8 +3,8 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Icon, Sizable, Size};
 use gpui_kit::{
-    AnimationExt as _, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, MouseButton, Pixels,
-    RenderOnce, SharedString, Styled, Window, px,
+    AnimationExt as _, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled, Window, div, px,
 };
 
 use crate::icons::IconName;
@@ -87,11 +87,11 @@ pub fn moving_icon(id: impl Into<ElementId>, button: Button, size: Pixels, icon:
 impl RenderOnce for MovingIcon {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         if cx.reduce_motion() {
-            return self.button.sized(self.size, self.icon);
+            return self.button.sized(self.size, self.icon).into_any_element();
         }
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| 0.0_f32);
         let target = *state.read(cx);
-        let emphasis = spring((self.id, "icon-size"), target, Preset::Snappy, window, cx);
+        let emphasis = spring((self.id.clone(), "icon-size"), target, Preset::Snappy, window, cx);
         let set = move |value, cx: &mut App| {
             if *state.read(cx) != value {
                 state.update(cx, |current, cx| {
@@ -103,12 +103,17 @@ impl RenderOnce for MovingIcon {
         let hover = set.clone();
         let down = set.clone();
         let up = set.clone();
-        self.button
-            .sized(self.size, self.icon * (1.0 + 0.07 * emphasis))
+        // Button owns its hover listener. Let the fixed-size parent observe the pointer.
+        div()
+            .id(self.id)
+            .size(self.size)
+            .flex_shrink_0()
+            .child(self.button.sized(self.size, self.icon * (1.0 + 0.07 * emphasis)))
             .on_hover(move |over, _, cx| hover(if *over { 1.0 } else { 0.0 }, cx))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| down(-1.5, cx))
             .on_mouse_up(MouseButton::Left, move |_, _, cx| up(1.0, cx))
             .on_mouse_up_out(MouseButton::Left, move |_, _, cx| set(0.0, cx))
+            .into_any_element()
     }
 }
 

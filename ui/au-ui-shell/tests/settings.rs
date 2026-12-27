@@ -987,6 +987,15 @@ fn every_setting_appears_once() {
 
 #[test]
 fn settings_looks_right() {
+    au_ui_kit::testing::shot_after(
+        "settings/animations",
+        DESKTOP,
+        ThemeMode::Dark,
+        |window, cx| picture(window, cx, FakeEngine::new()),
+        |window, cx| {
+            window.click("settings-page-animations", cx);
+        },
+    );
     shot(
         "settings/settings-compact",
         gpui_kit::size(gpui_kit::px(390.), gpui_kit::px(844.)),
