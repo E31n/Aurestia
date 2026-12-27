@@ -7,6 +7,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Fixed
 
 - The player restores the end time and seek controls when a track duration becomes available from metadata, audio events or the completed file.
+- Single-click a song on an album or artist page to select it. Double-click or press Enter to play it.
 
 ## [0.0.2] - 2026-12-28
 

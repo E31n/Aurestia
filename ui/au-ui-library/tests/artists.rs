@@ -151,7 +151,11 @@ fn all_songs_plays_outside_the_top_ten_and_returns_to_overview(cx: &mut TestAppC
     cx.update(|w, c| w.click("artist-all-songs", c));
     frame(cx);
     assert!(engine.asked().contains(&query));
+    let before_click = engine.intents();
     cx.update(|w, c| w.click(("track-row", 2usize), c));
+    frame(cx);
+    assert_eq!(engine.intents(), before_click);
+    cx.update(|w, c| w.double_click(("track-row", 2usize), c));
     frame(cx);
     assert_eq!(
         engine.intents().last(),
@@ -176,7 +180,11 @@ fn all_songs_plays_outside_the_top_ten_and_returns_to_overview(cx: &mut TestAppC
     }));
     cx.update(|w, c| w.click("artist-overview", c));
     frame(cx);
+    let before_click = engine.intents();
     cx.update(|w, c| w.click(("artist-track-1", 0usize), c));
+    frame(cx);
+    assert_eq!(engine.intents(), before_click);
+    cx.update(|w, c| w.double_click(("artist-track-1", 0usize), c));
     frame(cx);
     assert_eq!(
         engine.intents().last(),

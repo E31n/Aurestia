@@ -463,7 +463,11 @@ fn album_table_selects_filters_and_plays_in_display_order(cx: &mut TestAppContex
         assert!(contains_text(&shown, number));
     }
     assert!(!contains_text(&shown, "11"));
+    let before_click = engine.intents();
     cx.update(|w, c| w.click(("album-track-2", 1usize), c));
+    frame(cx);
+    assert_eq!(engine.intents(), before_click);
+    cx.update(|w, c| w.double_click(("album-track-2", 1usize), c));
     frame(cx);
     assert_eq!(
         cx.update(|w, _| w.find(("album-track-2", 1usize)).selected()),

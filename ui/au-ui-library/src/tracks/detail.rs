@@ -476,7 +476,7 @@ impl SongTable {
                         if !view.selection.contains(index) {
                             view.selection.select(index, mods, false, cx);
                         }
-                        if event.click_count() == 1 {
+                        if event.click_count() == 2 {
                             view.play(index);
                         }
                     }
