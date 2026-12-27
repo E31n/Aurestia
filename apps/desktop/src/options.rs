@@ -1,7 +1,7 @@
 //! Parse startup options locally. Only file requests go to a running player.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use au_contracts::error::{CoreError, ErrorCode};
 use au_platform::instance::{InstanceGuard, single_instance_with_args};
@@ -79,13 +79,20 @@ impl Options {
     }
 
     fn paths(&self) -> Result<Paths, CoreError> {
+        let exe = std::env::current_exe();
+        self.paths_for(exe.as_deref().ok().and_then(Path::parent))
+    }
+
+    fn paths_for(&self, exe_dir: Option<&Path>) -> Result<Paths, CoreError> {
         if let Some(path) = &self.directory {
             let root = std::path::absolute(path).map_err(|_| invalid())?;
             return Ok(Paths::portable(&root));
         }
         if self.portable {
-            let exe = std::env::current_exe().map_err(|_| invalid())?;
-            return Ok(Paths::portable(exe.parent().ok_or_else(invalid)?));
+            return Ok(Paths::portable(exe_dir.ok_or_else(invalid)?));
+        }
+        if let Some(dir) = exe_dir.filter(|dir| dir.join("portable.txt").is_file()) {
+            return Ok(Paths::portable(dir));
         }
         Paths::system()
     }
@@ -100,6 +107,8 @@ fn invalid() -> CoreError {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     #[test]
     fn restart_preserves_profile_not_open_files() -> Result<(), au_contracts::error::CoreError> {
         let options = super::Options::parse(["--data-dir", "work profile", "song.flac"].map(Into::into))?;
@@ -111,7 +120,21 @@ mod tests {
         Ok(())
     }
 
-    use super::*;
+    #[test]
+    fn portable_marker_and_explicit_profile_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let default = Options::parse([]).unwrap();
+        assert_eq!(default.paths_for(Some(root)).unwrap(), Paths::system().unwrap());
+        let forced = Options::parse(["--portable".into()]).unwrap();
+        assert_eq!(forced.paths_for(Some(root)).unwrap(), Paths::portable(root));
+
+        std::fs::write(root.join("portable.txt"), "").unwrap();
+        assert_eq!(default.paths_for(Some(root)).unwrap(), Paths::portable(root));
+        let other = root.join("other");
+        let custom = Options::parse(["--data-dir".into(), other.clone().into()]).unwrap();
+        assert_eq!(custom.paths_for(Some(root)).unwrap(), Paths::portable(&other));
+    }
 
     #[test]
     fn installed_and_portable_launches_share_a_player() {

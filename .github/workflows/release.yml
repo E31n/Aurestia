@@ -13,7 +13,7 @@ on:
         type: choice
         required: true
         default: all
-        options: [all, linux-x86_64, windows-x86_64, macos-arm64, macos-x86_64, web, android]
+        options: [all, linux-x86_64, windows-x86_64-setup, windows-x86_64-portable, windows-x86_64-relay, macos-arm64, macos-x86_64, web, android]
 
 permissions:
   contents: read
@@ -53,9 +53,14 @@ jobs:
           echo "commit=$sha" >> "$GITHUB_OUTPUT"
           python - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
-          from tools.release import PLATFORMS
-          runners = {"windows-x86_64":"windows-2025","macos-arm64":"macos-15","macos-x86_64":"macos-15-intel"}
-          matrix = [{"target":p, "os":runners.get(p, "ubuntu-24.04")} for p in PLATFORMS if os.environ["TARGET"] in ("all", p)]
+          from tools.release import PLATFORMS, WINDOWS
+          runners = {"macos-arm64":"macos-15","macos-x86_64":"macos-15-intel"}
+          selected = [p for p in PLATFORMS if os.environ["TARGET"] in ("all", p)]
+          matrix = [{"target":p, "os":runners.get(p, "ubuntu-24.04")} for p in selected if p not in WINDOWS]
+          windows = [p for p in selected if p in WINDOWS]
+          if windows:
+              matrix.append({"target": "windows-x86_64" if len(windows) > 1 else windows[0],
+                             "os": "windows-2025", "products": windows})
           assert matrix
           print("matrix=" + json.dumps({"include":matrix}))
           PY
@@ -92,14 +97,35 @@ jobs:
           . tools/enter.sh
           cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --features aurestia-desktop/full
           python tools/release.py pack "$TARGET" --out artifacts
+      - name: Check Inno Setup
+        if: runner.os == 'Windows' && contains(matrix.products, 'windows-x86_64-setup')
+        shell: pwsh
+        run: |
+          python -c "from tools.release import iscc; print(iscc())" 2>$null
+          if ($LASTEXITCODE) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            python -c "from tools.release import iscc; print(iscc())"
+          }
       - name: Compile Windows and relay
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           & ./tools/enter.ps1
-          cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --features aurestia-desktop/full
+          $products = ConvertFrom-Json -InputObject '${{ toJSON(matrix.products) }}'
+          $packages = @()
+          if ($products -contains 'windows-x86_64-relay') {
+            $packages += @('-p', 'aurestia-relay')
+          }
+          if ($products -contains 'windows-x86_64-setup' -or $products -contains 'windows-x86_64-portable') {
+            $packages += @('-p', 'aurestia-desktop', '--features', 'aurestia-desktop/full')
+          }
+          cargo build --locked --profile dist @packages
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python tools/release.py pack $env:TARGET --out artifacts
+          foreach ($product in $products) {
+            python tools/release.py pack $product --out artifacts
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
       - name: Build web bundle
         if: matrix.target == 'web'
         run: |

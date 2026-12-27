@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Choose a per-user Windows installer, a portable ZIP that stores your profile beside the player, or a standalone relay ZIP. Both player packages use the portable archive for updates. Release packages now include attribution notices from the source tree.
 - Choose IPADIC or SudachiDict for Japanese readings and search on desktop. Install, switch or remove dictionaries in Settings, or turn readings off.
 - Manual LRCLIB searches also find English versions. On narrow screens the lyrics controls wrap below the title.
 - Browse Subsonic and Jellyfin artist portraits and collages for joint credits. The cover cache checks images before storing them and removes unused artwork after sources sync.

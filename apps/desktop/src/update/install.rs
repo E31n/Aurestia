@@ -11,7 +11,7 @@ use tempfile::TempDir;
 
 pub(super) fn platform() -> Option<&'static str> {
     match (env::consts::OS, env::consts::ARCH) {
-        ("windows", "x86_64") => Some("windows-x86_64.zip"),
+        ("windows", "x86_64") => Some("windows-x86_64-portable.zip"),
         ("linux", "x86_64") => Some("linux-x86_64.tar.gz"),
         ("macos", "aarch64") => Some("macos-arm64.tar.gz"),
         ("macos", "x86_64") => Some("macos-x86_64.tar.gz"),

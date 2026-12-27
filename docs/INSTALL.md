@@ -9,7 +9,7 @@ Choose a file listed under **Assets** for your operating system. Source code arc
 Compare the SHA-256 hash with the matching line of `SHA256SUMS` from the same release. A checksum detects an incomplete or different download.
 
 ```powershell
-Get-FileHash .\aurestia-0.1.0-windows-x86_64.zip -Algorithm SHA256
+Get-FileHash .\aurestia-0.1.0-windows-x86_64-setup.exe -Algorithm SHA256
 ```
 
 ```sh
@@ -30,7 +30,11 @@ The published 0.1.0 player predates automatic updates. Install the first update-
 
 ## Windows
 
-Extract the ZIP into a writable folder. Open `aurestia-desktop.exe`. No administrator privileges are needed. The executable has no Authenticode signature, so Windows may display a warning about an unknown publisher. Check the source and checksum before deciding whether to run it.
+- **Setup** (`-windows-x86_64-setup.exe`) installs for your account in `%LOCALAPPDATA%\Programs\Aurestia` by default. No administrator rights are needed. Use the Start menu or choose a desktop shortcut during setup. Uninstalling from Settings keeps your profile.
+- **Portable** (`-windows-x86_64-portable.zip`) runs from a writable folder. Extract the whole ZIP and double-click `aurestia-desktop.exe`. The included `portable.txt` beside the executable makes Aurestia store its profile there automatically.
+- **Relay** (`-windows-x86_64-relay.zip`) contains `aurestia-relay.exe` for [web hosting](#web-and-relay). Neither desktop download includes it.
+
+Unsigned builds may trigger a Windows unknown publisher warning. Check the source and checksum before deciding whether to run them.
 
 Aurestia runs one desktop player per user account. Launching it again brings the player to the front and passes any music files to the running player. To switch profiles, quit Aurestia first, including the tray icon if it is still running. Then start it with the profile you want.
 
@@ -40,7 +44,7 @@ Aurestia runs one desktop player per user account. Launching it again brings the
 .\aurestia-desktop.exe "D:\Music\Album\01.flac"
 ```
 
-Portable mode stores application data beside the executable. Keep that folder when upgrading. A normal desktop launch uses the system profile.
+Keep the portable folder when upgrading. Without the marker, Aurestia uses the system profile unless you pass `--portable`. An explicit `--data-dir` takes priority over both.
 
 ## Linux
 
@@ -61,7 +65,7 @@ The signing certificate SHA-256 fingerprint for this release line is
 
 ## Web and relay
 
-Extract the web ZIP and the desktop archive for the host operating system into the same parent folder. From the resulting `aurestia` directory run `./aurestia-relay --web-dir ./web` or `.\aurestia-relay.exe --web-dir .\web`. Open http://127.0.0.1:7700 in a browser. The relay serves runtime configuration as well as the static files. Opening `index.html` as a local file will not start the app.
+Extract the web ZIP and the Windows Relay ZIP (or the desktop archive on Linux and macOS) into the same parent folder. From the resulting `aurestia` directory run `./aurestia-relay --web-dir ./web` or `.\aurestia-relay.exe --web-dir .\web`. Open http://127.0.0.1:7700 in a browser. The relay serves runtime configuration as well as the static files. Opening `index.html` as a local file will not start the app.
 
 The relay has no built-in login. Keep it bound to loopback unless you have configured access controls. Read [server setup](../deploy/README.md) for Docker, allowed music servers, HTTPS and proxy headers.
 

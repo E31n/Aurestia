@@ -28,20 +28,26 @@ gh run list --workflow release.yml --limit 1
 
 | Job | Output |
 | --- | --- |
-| windows-x86_64 | Portable ZIP with desktop and relay |
+| windows-x86_64-setup | Per-user installer for `%LOCALAPPDATA%\Programs\Aurestia`, no administrator rights needed |
+| windows-x86_64-portable | Desktop ZIP with `portable.txt` for automatic portable mode |
+| windows-x86_64-relay | Separate ZIP with `aurestia-relay.exe` for the web client |
 | linux-x86_64 | Desktop and relay tarball, plus an Arch recipe in `aur.tar.gz` |
 | macos-arm64 and macos-x86_64 | An ad hoc signed app bundle and relay for each CPU |
 | web | Trunk output with offline cache and compressed assets |
 | android | Unsigned APK containing arm64-v8a and x86_64 libraries |
 
-Use a single target for a retry. Recheck the run commit before collecting its files. The Arch workflow checks the generated recipe with makepkg. Follow [the AUR guide](../packaging/aur/README.md) for a full Arch test and public submission.
+An all-products run groups the three Windows downloads in one Windows artifact. Use a single target for a retry. Recheck the run commit before collecting its files. The Arch workflow checks the generated recipe with makepkg. Follow [the AUR guide](../packaging/aur/README.md) for a full Arch test and public submission.
 
-To package Windows locally with the pinned Rust toolchain, use the commands below. On Unix source `tools/enter.sh` and select the matching platform name. The packaging command accepts `--bin` for a custom Cargo output folder.
+Include the portable ZIP whenever you publish a Windows player update. Both Setup and Portable replace only the player executable from that archive. Setup keeps the system profile and Portable keeps its `portable.txt` marker. The relay updates separately.
+
+Install [Inno Setup](../packaging/windows/README.md) for the Setup target. To package Windows locally with the pinned Rust toolchain, use the commands below. On Unix source `tools/enter.sh` and select the matching platform name. The packaging command accepts `--bin` for a custom Cargo output folder.
 
 ```powershell
 & ./tools/enter.ps1
 cargo build --locked --profile dist -p aurestia-desktop -p aurestia-relay --features aurestia-desktop/full
-python tools/release.py pack windows-x86_64 --out ../release
+python tools/release.py pack windows-x86_64-setup --out ../release
+python tools/release.py pack windows-x86_64-portable --out ../release
+python tools/release.py pack windows-x86_64-relay --out ../release
 ```
 
 For web, use Trunk 0.22.3, Node and FFmpeg with libwebp. Follow the [optimized web build](../apps/web/README.md) and run `node size_budget.mjs` before packaging. The default Cargo release profile omits the size optimizations.
@@ -62,9 +68,9 @@ New-Item -ItemType Directory -Path ../release
 Get-ChildItem ../artifacts -Recurse -File -Filter 'aurestia-0.1.0-*' | Copy-Item -Destination ../release
 & ./tools/enter.ps1
 & ./packaging/sign-android.ps1 -Directory ../release
-python tools/release.py publish windows-x86_64 linux-x86_64 macos-arm64 macos-x86_64 web android --out ../release --commit (git rev-parse HEAD)
+python tools/release.py publish windows-x86_64-setup windows-x86_64-portable windows-x86_64-relay linux-x86_64 macos-arm64 macos-x86_64 web android --out ../release --commit (git rev-parse HEAD)
 ```
 
-The final command publishes immediately. It checks the clean checkout and remote tag, verifies the signed APK and archive structure, and attaches only the named products and SHA256SUMS. Leave out unavailable targets. Never replace a release tag to retry a build.
+The final command publishes immediately. It checks the clean checkout and remote tag, checks the installer’s `MZ` header, signed APK and archive structure, and attaches only the named products and SHA256SUMS. Leave out unavailable targets. Never replace a release tag to retry a build.
 
 The Windows signing helper reads a PKCS#12 file and a DPAPI-protected password from `%LOCALAPPDATA%\AurestiaPublishing`. The encrypted password is tied to the Windows account and machine. **Back up the key and a recoverable password separately in secure storage before migrating the computer.** Losing either may prevent updates. Check the certificate fingerprint against [the installation guide](INSTALL.md#android).

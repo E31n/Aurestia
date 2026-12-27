@@ -20,12 +20,15 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'^version = "([\d.]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
 TAG = "v" + VERSION
 NAME = "aurestia-" + VERSION
-PLATFORMS = ("windows-x86_64", "linux-x86_64", "macos-arm64", "macos-x86_64", "web", "android")
+WINDOWS = ("windows-x86_64-setup", "windows-x86_64-portable", "windows-x86_64-relay")
+PLATFORMS = (*WINDOWS, "linux-x86_64", "macos-arm64", "macos-x86_64", "web", "android")
 REPO = "E31n/Aurestia"
 
 
 def filename(target):
-    ext = "apk" if target == "android" else "tar.gz" if target.startswith(("linux", "macos")) else "zip"
+    ext = {"android": "apk", "windows-x86_64-setup": "exe"}.get(target, "zip")
+    if target.startswith(("linux", "macos")):
+        ext = "tar.gz"
     return f"{NAME}-{target}.{ext}"
 
 
@@ -38,15 +41,22 @@ def sha(path):
 
 
 def notices(dest):
+    directory = dest / "notices"
+
+    def copy_notice(path):
+        copy = directory / path.relative_to(ROOT)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, copy)
+
     for name in ("LICENSE", "NOTICE.md"):
         shutil.copy2(ROOT / name, dest)
+    for tree in ("apps", "crates", "ui"):
+        for path in (ROOT / tree).glob("*/src/**/NOTICE.md"):
+            copy_notice(path)
     for folder in ("assets", "ui/au-ui-kit", "android/design/src/main/assets"):
         for path in (ROOT / folder).rglob("*"):
             if path.is_file() and (path.name in ("SOURCES.md", "OFL.txt") or "LICENSE" in path.name):
-                copy = dest / "notices" / path.relative_to(ROOT)
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(path, copy)
-    directory = dest / "notices"
+                copy_notice(path)
     shutil.copy2(ROOT / "packaging/QuickJS-LICENSE.txt", directory)
     shutil.copy2(ROOT / "packaging/rquickjs-LICENSE.txt", directory)
     registry = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "registry/src"
@@ -75,6 +85,28 @@ def notices(dest):
     (directory / "dependencies.txt").write_text("\n".join(records) + "\n", encoding="utf-8")
 
 
+def iscc():
+    compiler = shutil.which("iscc")
+    if compiler:
+        return compiler
+    for key in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        if key in os.environ:
+            base = Path(os.environ[key])
+            if key == "LOCALAPPDATA":
+                base /= "Programs"
+            for version in (7, 6):
+                path = base / f"Inno Setup {version}/ISCC.exe"
+                if path.is_file():
+                    return str(path)
+    raise FileNotFoundError("Install Inno Setup 6.3 or later or add ISCC.exe to PATH to build Windows Setup")
+
+
+def check_setup(path):
+    with path.open("rb") as exe:
+        if exe.read(2) != b"MZ":
+            raise ValueError("Invalid Windows Setup executable")
+
+
 def pack(target, out, binary):
     out.mkdir(parents=True, exist_ok=True)
     if target == "android":
@@ -96,19 +128,26 @@ def pack(target, out, binary):
             shutil.copytree(src, folder / "web")
             shutil.copy2(ROOT / "deploy/README.md", folder / "SERVING.md")
         else:
-            # Only official desktop packages opt into in-place replacement.
-            marker = folder / "aurestia.updates"
-            if target.startswith("macos"):
-                marker = folder / "Aurestia.app/Contents/Resources/aurestia.updates"
-                marker.parent.mkdir(parents=True)
-            marker.write_bytes(b"1\n")
             suffix = ".exe" if target.startswith("windows") else ""
-            for app in ("aurestia-desktop", "aurestia-relay"):
+            apps = ("aurestia-desktop", "aurestia-relay")
+            if target in WINDOWS:
+                apps = ("aurestia-relay",) if target == "windows-x86_64-relay" else ("aurestia-desktop",)
+            for app in apps:
                 src = binary / (app + suffix)
                 if not src.stat().st_size:
                     raise ValueError("Empty binary")
                 shutil.copy2(src, folder)
-            shutil.copy2(ROOT / "assets/brand/aurestia.svg", folder)
+            if "aurestia-desktop" in apps:
+                # Only official desktop packages opt into in-place replacement.
+                marker = folder / "aurestia.updates"
+                if target.startswith("macos"):
+                    marker = folder / "Aurestia.app/Contents/Resources/aurestia.updates"
+                    marker.parent.mkdir(parents=True)
+                marker.write_bytes(b"1\n")
+                shutil.copy2(ROOT / "assets/brand/aurestia.svg", folder)
+            if target == "windows-x86_64-portable":
+                (folder / "portable.txt").write_text(
+                    "Keep this file beside aurestia-desktop.exe to store your profile here.\n", encoding="utf-8")
             if target.startswith("macos"):
                 bundle = folder / "Aurestia.app/Contents"
                 (bundle / "MacOS").mkdir(parents=True)
@@ -121,7 +160,12 @@ def pack(target, out, binary):
                     NSHighResolutionCapable=True)))
                 subprocess.run(["codesign", "--force", "--sign", "-", bundle.parent], check=True)
         archive = out / filename(target)
-        if archive.suffix == ".zip":
+        if target == "windows-x86_64-setup":
+            subprocess.run([iscc(), f"/DAppVersion={VERSION}", f"/DInputDir={folder.resolve()}",
+                            f"/DOutputDir={out.resolve()}", str(ROOT / "packaging/windows/aurestia.iss")],
+                           check=True)
+            check_setup(archive)
+        elif archive.suffix == ".zip":
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
                 for path in sorted(folder.rglob("*")):
                     if path.is_file():
@@ -149,7 +193,9 @@ def release_text(targets):
     if not title or VERSION not in title:
         raise ValueError("Add a versioned title to the release notes")
     labels = {
-        "windows-x86_64": ("Windows", "64-bit ZIP · extract and run `aurestia-desktop.exe`"),
+        "windows-x86_64-setup": ("Windows Setup", "64-bit installer · no administrator rights needed"),
+        "windows-x86_64-portable": ("Windows Portable", "Extract and run `aurestia-desktop.exe`"),
+        "windows-x86_64-relay": ("Windows Relay", "Extract `aurestia-relay.exe` for the web client"),
         "linux-x86_64": ("Linux", "x86-64 · extract and run `aurestia-desktop`"),
         "macos-arm64": ("macOS", "Apple silicon · open `Aurestia.app`"),
         "macos-x86_64": ("macOS", "Intel · open `Aurestia.app`"),
@@ -179,7 +225,11 @@ def publish(out, targets, commit):
         raise ValueError("Expected a lightweight remote tag on this commit")
     paths = [out / filename(target) for target in sorted(set(targets))]
     for path in paths:
-        if path.suffix == ".apk":
+        if not path.stat().st_size:
+            raise ValueError(f"Empty release file: {path.name}")
+        if path.suffix == ".exe":
+            check_setup(path)
+        elif path.suffix == ".apk":
             subprocess.run([os.environ["APKSIGNER"], "verify", str(path)], check=True)
         elif path.suffix == ".zip":
             with zipfile.ZipFile(path) as z:
@@ -188,7 +238,9 @@ def publish(out, targets, commit):
         else:
             with tarfile.open(path) as tar:
                 tar.getmember("aurestia/LICENSE")
-    desktop = [out / filename(t) for t in PLATFORMS if t in targets and t not in ("android", "web")]
+    # Both Windows installs update just the player from the portable archive.
+    desktop = [out / filename(t) for t in PLATFORMS
+               if t in targets and (t == "windows-x86_64-portable" or t.startswith(("linux", "macos")))]
     if desktop:
         manifest = out / update_manifest.FILENAME
         manifest.write_bytes(update_manifest.sign(VERSION, desktop, update_manifest.signing_key()))
