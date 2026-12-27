@@ -179,6 +179,11 @@ pub enum TrackFilter {
     Genre(String),
     Source(SourceId),
     Rules(SmartRules),
+    /// Restrict a paged artist catalogue before sorting and counting.
+    ArtistSearch {
+        artist: ArtistId,
+        text: String,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -27,9 +27,16 @@ pub(crate) fn track_filter(filter: &TrackFilter) -> Result<FilterSql, CoreError>
              JOIN sources s ON s.id = v.source_id AND s.enabled WHERE v.album_id = ?)"
                 .to_owned()
         }
-        TrackFilter::Artist(artist) => {
+        TrackFilter::Artist(artist) | TrackFilter::ArtistSearch { artist, .. } => {
             params.push(Value::Integer(artist.0));
-            "+t.hidden = 0 AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id = ?)".to_owned()
+            let mut clause =
+                "+t.hidden = 0 AND t.id IN (SELECT track_id FROM track_artists WHERE artist_id = ?)".to_owned();
+            if let TrackFilter::ArtistSearch { text, .. } = filter {
+                let term = Value::Text(text.trim().to_lowercase());
+                params.extend([term.clone(), term]);
+                clause.push_str(" AND (instr(lower(t.title), ?) > 0 OR EXISTS (SELECT 1 FROM albums a WHERE a.id=t.album_id AND instr(lower(a.title), ?) > 0))");
+            }
+            clause
         }
         TrackFilter::Genre(genre) => {
             params.push(Value::Text(genre.clone()));
@@ -118,4 +125,37 @@ pub(super) fn album_order(sort: AlbumSort) -> String {
     };
     let direction = if sort.descending { "DESC" } else { "ASC" };
     format!("a.{column} {direction}, a.id {direction}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use au_contracts::ids::ArtistId;
+    use rusqlite::{Connection, params_from_iter};
+
+    #[test]
+    fn artist_search_matches_song_and_album_literally_without_crossing_artists() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE tracks(id INTEGER, title TEXT, album_id INTEGER, hidden INTEGER);
+        CREATE TABLE albums(id INTEGER, title TEXT);
+        CREATE TABLE track_artists(track_id INTEGER, artist_id INTEGER);
+        INSERT INTO albums VALUES (1,'Night Sky');
+        INSERT INTO tracks VALUES (1,'Intro',1,0),(2,'NIGHT 100%',NULL,0),(3,'Night',1,1),(4,'Night',1,0);
+        INSERT INTO track_artists VALUES (1,7),(2,7),(3,7),(4,8);",
+        )
+        .unwrap();
+        for (term, expected) in [("NIGHT", 2), ("100%", 1), ("_", 0), ("sky", 1)] {
+            let filter = track_filter(&TrackFilter::ArtistSearch {
+                artist: ArtistId(7),
+                text: term.into(),
+            })
+            .unwrap();
+            let sql = format!("SELECT count(*) FROM tracks t WHERE {}", filter.clause);
+            let count: i64 = db
+                .query_row(&sql, params_from_iter(filter.params), |row| row.get(0))
+                .unwrap();
+            assert_eq!(count, expected);
+        }
+    }
 }
