@@ -1654,10 +1654,9 @@
     "FONT-04": {
       "id": "FONT-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_LOVYGZTb81mn4LcfXtvO_Fwb",
       "runId": "run_50416ff0a356291b",
       "resources": [
         "ui/au-ui-kit/src/theme.rs",
@@ -1667,8 +1666,10 @@
         "ui/au-ui-shell/src/window/mod.rs"
       ],
       "claimedAt": "2026-12-27T00:18:20Z",
-      "updatedAt": "2026-12-27T00:18:20Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:17:45Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:17:45Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     },
     "ART-04": {
       "id": "ART-04",
@@ -4154,6 +4155,15 @@
       "type": "release",
       "kind": "task",
       "id": "NAV-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:17:45Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FONT-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
