@@ -1959,6 +1959,23 @@
       "claimedAt": "2026-12-27T01:28:55Z",
       "updatedAt": "2026-12-27T01:28:55Z",
       "featureId": "DEFAULT-05"
+    },
+    "BRIDGE-05": {
+      "id": "BRIDGE-05",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_VOe3fUys12K8_Z3kwZCwwTOt",
+      "runId": "run_4ad8206f32be25f6",
+      "resources": [
+        "android/core-bridge/generate.py",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/",
+        "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/Contracts.kt"
+      ],
+      "claimedAt": "2026-12-27T01:36:42Z",
+      "updatedAt": "2026-12-27T01:36:42Z",
+      "featureId": "DEFAULT-05"
     }
   },
   "events": [
@@ -4339,6 +4356,20 @@
         "assets/backgrounds/",
         "android/design/src/main/kotlin/dev/aurestia/design/Tracks.kt",
         "ui/au-ui-home/tests/shots/"
+      ]
+    },
+    {
+      "at": "2026-12-27T01:36:42Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "BRIDGE-05",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4ad8206f32be25f6",
+      "resources": [
+        "android/core-bridge/generate.py",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/",
+        "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/Contracts.kt"
       ]
     }
   ]
