@@ -229,14 +229,15 @@
     "LIBRARY-04": {
       "id": "LIBRARY-04",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_-QwD8H85IZyOKThgXEZ6QZDv",
       "runId": "run_3f174118c1e740be",
       "resources": [],
       "claimedAt": "2026-12-27T00:17:17Z",
-      "updatedAt": "2026-12-27T00:17:17Z"
+      "updatedAt": "2026-12-27T01:19:09Z",
+      "releasedAt": "2026-12-27T01:19:09Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     }
   },
   "tasks": {
@@ -4274,6 +4275,15 @@
       "type": "release",
       "kind": "task",
       "id": "FILTER-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
+    },
+    {
+      "at": "2026-12-27T01:19:09Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "LIBRARY-04",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Library and lobby batch verified and integrated"
