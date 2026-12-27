@@ -1612,6 +1612,22 @@
       "claimedAt": "2026-12-27T00:17:51Z",
       "updatedAt": "2026-12-27T00:17:51Z",
       "featureId": "LIBRARY-04"
+    },
+    "PREVIEW-04": {
+      "id": "PREVIEW-04",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_zJlQEMN4oPLwHZzjLFW7vkJo",
+      "runId": "run_698166eaee254c44",
+      "resources": [
+        "ui/au-ui-home/src/customise/",
+        "ui/au-ui-home/tests/customise.rs"
+      ],
+      "claimedAt": "2026-12-27T00:18:00Z",
+      "updatedAt": "2026-12-27T00:18:00Z",
+      "featureId": "LIBRARY-04"
     }
   },
   "events": [
@@ -3541,6 +3557,19 @@
         "ui/au-ui-library/i18n/en/playlists.ftl",
         "ui/au-ui-kit/src/track_list/menu.rs",
         "ui/au-ui-kit/i18n/en/kit.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-27T00:18:00Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PREVIEW-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_698166eaee254c44",
+      "resources": [
+        "ui/au-ui-home/src/customise/",
+        "ui/au-ui-home/tests/customise.rs"
       ]
     }
   ]
