@@ -1,44 +1,37 @@
 {
   "schemaVersion": 1,
-  "revision": 8,
+  "revision": 9,
   "approved": true,
-  "updatedAt": "2026-12-25T13:27:49Z",
+  "updatedAt": "2026-12-27T21:10:44Z",
   "environments": {
     "ThunderBlaze": {
       "enabled": true,
       "approvedBy": "Thunder-Blaze",
-      "approvedAt": "2026-12-25T13:27:49Z",
+      "approvedAt": "2026-12-27T21:10:44Z",
       "remoteExecutionAllowed": false,
       "roles": {
         "coordinator": {
-          "provider": "claudeAgent",
-          "model": "claude-opus-5-6",
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
           "options": {
-            "effort": "high"
+            "reasoningEffort": "high"
           }
         },
         "developer": [
           {
-            "provider": "claudeAgent",
-            "model": "claude-opus-5-6",
+            "provider": "codex",
+            "model": "gpt-6.3-astra",
             "options": {
-              "effort": "high"
-            }
-          },
-          {
-            "provider": "antigravity",
-            "model": "gemini-helium",
-            "options": {
-              "thought_level": "high"
+              "reasoningEffort": "high"
             }
           }
         ],
         "reviewer": [
           {
-            "provider": "claudeAgent",
-            "model": "claude-opus-5-6",
+            "provider": "codex",
+            "model": "gpt-6.3-astra",
             "options": {
-              "effort": "high"
+              "reasoningEffort": "high"
             }
           }
         ]
