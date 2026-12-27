@@ -1899,17 +1899,18 @@
     "BUS-04": {
       "id": "BUS-04",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_fcd9Dpz4mM3cjUukVr7WGQhi",
       "runId": "run_e595f1c78fe398c3",
       "resources": [
         "crates/au-engine/tests/bus/intents.rs"
       ],
       "claimedAt": "2026-12-27T01:10:24Z",
-      "updatedAt": "2026-12-27T01:10:24Z",
-      "featureId": "LIBRARY-04"
+      "updatedAt": "2026-12-27T01:16:55Z",
+      "featureId": "LIBRARY-04",
+      "releasedAt": "2026-12-27T01:16:55Z",
+      "releaseReason": "Library and lobby batch verified and integrated"
     }
   },
   "events": [
@@ -4087,6 +4088,15 @@
       "resources": [
         "crates/au-engine/tests/bus/intents.rs"
       ]
+    },
+    {
+      "at": "2026-12-27T01:16:55Z",
+      "type": "release",
+      "kind": "task",
+      "id": "BUS-04",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Library and lobby batch verified and integrated"
     }
   ]
 }
