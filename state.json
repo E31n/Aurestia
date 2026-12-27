@@ -2969,18 +2969,52 @@
       "updatedAt": "2026-12-27T23:36:15Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "THEME-97A-2": {
+      "id": "THEME-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_XCZPAVOcGKFHc4wDX7Lk7H04",
+      "runId": "run_576015b32d71e440",
+      "resources": [
+        "ui/au-ui-kit/src/controls/buttons.rs",
+        "ui/au-ui-kit/src/controls/slider.rs",
+        "ui/au-ui-kit/src/controls/range_marks.rs",
+        "ui/au-ui-kit/src/lib.rs",
+        "ui/au-ui-kit/src/loading.rs",
+        "ui/au-ui-kit/src/track_list/cells.rs",
+        "ui/au-ui-player/tests/queue.rs",
+        "ui/au-ui-shell/src/mini/previews.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/src/settings/mod.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/src/settings/view/rows.rs",
+        "ui/au-ui-shell/src/settings/about.rs",
+        "ui/au-ui-shell/src/palette/view.rs",
+        "ui/au-ui-shell/src/sources/view.rs",
+        "ui/au-ui-shell/src/sources/form.rs",
+        "ui/au-ui-shell/src/onboarding/mod.rs",
+        "ui/au-ui-home/src/blocks/button.rs",
+        "ui/au-ui-home/src/customise/card.rs",
+        "ui/au-ui-home/src/editor/paint.rs",
+        "ui/au-ui-home/src/editor/sheet.rs",
+        "ui/au-ui-home/src/editor/bar.rs",
+        "ui/au-ui-library/src/artists/page.rs",
+        "ui/au-ui-library/src/playlists/rows.rs",
+        "ui/au-ui-library/src/stats/share.rs",
+        "ui/au-ui-player/src/sound/graph.rs",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-27T23:47:17Z",
+      "updatedAt": "2026-12-27T23:47:17Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T20:26:41Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "RELEASE-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Release batch merged and tagged"
-    },
     {
       "at": "2026-12-26T20:38:49Z",
       "type": "claim",
@@ -5388,6 +5422,45 @@
       "resources": [
         "ui/au-ui-player/src/queue/",
         "ui/au-ui-player/i18n/en/queue.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-27T23:47:17Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "THEME-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_576015b32d71e440",
+      "resources": [
+        "ui/au-ui-kit/src/controls/buttons.rs",
+        "ui/au-ui-kit/src/controls/slider.rs",
+        "ui/au-ui-kit/src/controls/range_marks.rs",
+        "ui/au-ui-kit/src/lib.rs",
+        "ui/au-ui-kit/src/loading.rs",
+        "ui/au-ui-kit/src/track_list/cells.rs",
+        "ui/au-ui-player/tests/queue.rs",
+        "ui/au-ui-shell/src/mini/previews.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/src/settings/mod.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/src/settings/view/rows.rs",
+        "ui/au-ui-shell/src/settings/about.rs",
+        "ui/au-ui-shell/src/palette/view.rs",
+        "ui/au-ui-shell/src/sources/view.rs",
+        "ui/au-ui-shell/src/sources/form.rs",
+        "ui/au-ui-shell/src/onboarding/mod.rs",
+        "ui/au-ui-home/src/blocks/button.rs",
+        "ui/au-ui-home/src/customise/card.rs",
+        "ui/au-ui-home/src/editor/paint.rs",
+        "ui/au-ui-home/src/editor/sheet.rs",
+        "ui/au-ui-home/src/editor/bar.rs",
+        "ui/au-ui-library/src/artists/page.rs",
+        "ui/au-ui-library/src/playlists/rows.rs",
+        "ui/au-ui-library/src/stats/share.rs",
+        "ui/au-ui-player/src/sound/graph.rs",
+        "CHANGELOG.md"
       ]
     }
   ]
