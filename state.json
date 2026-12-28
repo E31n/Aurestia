@@ -3600,19 +3600,39 @@
       "updatedAt": "2026-12-28T08:34:23Z",
       "featureId": "MEM-97A7",
       "registryRevision": 9
+    },
+    "TRAY-97A7": {
+      "id": "TRAY-97A7",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_uhTN-2pvL0slAlMNFPYqbjmY",
+      "runId": "run_42114ce1da088ba0",
+      "resources": [
+        "ui/au-ui-home/src/stage/",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-shell/src/window/",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/src/grid/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/nav.rs",
+        "crates/au-platform/src/tray/",
+        "crates/au-platform/Cargo.toml",
+        "CHANGELOG.md",
+        "ui/au-ui-kit/src/drawing.rs",
+        "ui/au-ui-kit/src/registry.rs",
+        "ui/au-ui-shell/Cargo.toml"
+      ],
+      "claimedAt": "2026-12-28T08:34:30Z",
+      "updatedAt": "2026-12-28T08:34:30Z",
+      "featureId": "MEM-97A7",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:17:17Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "LIBRARY-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_3f174118c1e740be",
-      "resources": []
-    },
     {
       "at": "2026-12-27T00:17:44Z",
       "type": "claim",
@@ -6109,6 +6129,32 @@
       "runId": "run_6275322f2e1875ff",
       "resources": [
         "ui/au-ui-home/src/spine/"
+      ]
+    },
+    {
+      "at": "2026-12-28T08:34:30Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "TRAY-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_42114ce1da088ba0",
+      "resources": [
+        "ui/au-ui-home/src/stage/",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-shell/src/window/",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/src/grid/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/nav.rs",
+        "crates/au-platform/src/tray/",
+        "crates/au-platform/Cargo.toml",
+        "CHANGELOG.md",
+        "ui/au-ui-kit/src/drawing.rs",
+        "ui/au-ui-kit/src/registry.rs",
+        "ui/au-ui-shell/Cargo.toml"
       ]
     }
   ]
