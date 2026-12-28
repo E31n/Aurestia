@@ -58,7 +58,7 @@ impl Render for Launch {
                 .flex_col()
                 .flex_shrink_0()
                 .overflow_hidden()
-                .rounded(px(6.))
+                .rounded(px(5.))
                 .border_1()
                 .border_color(tokens.border)
                 .bg(tokens.surface)
@@ -89,7 +89,12 @@ impl Render for Launch {
                         .child(Icon::new(play).with_size(px(10.)))
                         .child(Icon::new(IconName::SkipNext).with_size(px(8.))),
                 )
-                .child(div().w(px(if tiny { 48. } else { 64. })).h(px(1.)).bg(tokens.accent));
+                .child(
+                    div()
+                        .w(px(if tiny { 48. } else { 64. }))
+                        .h(px(1.))
+                        .bg(tokens.accent_fill()),
+                );
             previews = previews.child(
                 div()
                     .flex()
@@ -107,10 +112,11 @@ impl Render for Launch {
             .test_support()
             .relative()
             .size(side)
-            .rounded(px(8.))
+            .rounded(px(5.))
             .overflow_hidden()
-            .child(cover(art, side))
-            .child(super::bar::artwork_shade())
+            .bg(tokens.background)
+            .child(cover(art, side).round(px(5.)))
+            .child(super::bar::artwork_shade(&tokens, 5.))
             .child(
                 div()
                     .absolute()
@@ -120,21 +126,15 @@ impl Render for Launch {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().w(px(86.)).h(px(5.)).rounded_full().bg(gpui_kit::white()))
-                    .child(
-                        div()
-                            .w(px(54.))
-                            .h(px(3.))
-                            .rounded_full()
-                            .bg(gpui_kit::white().opacity(0.65)),
-                    )
+                    .child(div().w(px(86.)).h(px(5.)).rounded_full().bg(tokens.ink))
+                    .child(div().w(px(54.)).h(px(3.)).rounded_full().bg(tokens.ink_muted))
                     .child(
                         div()
                             .mt_1()
                             .w_full()
                             .h(px(2.))
-                            .bg(gpui_kit::white().opacity(0.25))
-                            .child(div().w(px(48.)).h_full().bg(tokens.accent)),
+                            .bg(tokens.ink.opacity(0.22))
+                            .child(div().w(px(48.)).h_full().bg(tokens.accent_fill())),
                     ),
             );
         previews.child(div().flex().flex_col().items_center().gap_1().child(card).child(

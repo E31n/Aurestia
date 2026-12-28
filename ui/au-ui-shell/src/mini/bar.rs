@@ -6,7 +6,7 @@ use au_contracts::engine::{HomeIntent, Intent, PlayStatus, PlaybackIntent};
 use au_contracts::home::Action;
 use au_ui_kit::controls::{IconSized as _, icon_button};
 use au_ui_kit::cover::cover;
-use au_ui_kit::loading::loading_button;
+use au_ui_kit::loading::{buffering_button, loading_button};
 use au_ui_kit::{IconName, Playhead, Tokens, UiCx, follow, t};
 use gpui_kit::{
     Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render,
@@ -15,12 +15,16 @@ use gpui_kit::{
 
 use super::{Style, place::ART_SIDE, remember};
 use crate::player_bar::format_time;
-use gpui_kit::{MouseDownEvent, black, linear_color_stop, linear_gradient, white};
+use gpui_kit::{MouseDownEvent, linear_color_stop, linear_gradient};
+
+const CORNER: f32 = 10.;
 
 pub struct Mini {
     ui: UiCx,
     tiny: bool,
     artwork: bool,
+    #[cfg(target_os = "macos")]
+    pointer_inside: bool,
     playhead: Playhead,
     _bounds: Subscription,
     moved: Option<Point<Pixels>>,
@@ -36,7 +40,15 @@ impl Mini {
     pub(super) fn with_style(ui: UiCx, style: Style, window: &mut Window, cx: &mut Context<Self>) -> Self {
         follow(&ui.engine.slices().playback, cx, |_, _, _| {});
         follow(&ui.engine.slices().theme, cx, |_, _, _| {});
-        let bounds = cx.observe_window_bounds(window, |bar, window, cx| {
+        let mut geometry = (window.bounds().size, window.scale_factor());
+        let bounds = cx.observe_window_bounds(window, move |bar, window, cx| {
+            let next = (window.bounds().size, window.scale_factor());
+            if geometry != next {
+                geometry = next;
+                if let Some(frame) = cx.try_global::<super::PopupFrame>() {
+                    (frame.0)(window);
+                }
+            }
             let origin = window.bounds().origin;
             if bar.moved == Some(origin) {
                 return;
@@ -52,12 +64,20 @@ impl Mini {
             ui,
             tiny: style == Style::Tiny,
             artwork: style == Style::Artwork,
+            #[cfg(target_os = "macos")]
+            pointer_inside: false,
             playhead: Playhead::default(),
             _bounds: bounds,
             moved: None,
             _save: None,
             tick: None,
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn leave_artwork(&mut self, _: &gpui_kit::MouseExitEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.pointer_inside = false;
+        cx.notify();
     }
 
     fn flush(&mut self) {
@@ -140,17 +160,24 @@ impl Mini {
             .children(commands.into_iter().map(move |(id, icon, label, intent)| {
                 if let Some((tokens, still)) = loading
                     && id == "mini-play"
+                    && !playing
                 {
                     return loading_button(id, t!("shell.loading-song"), side, side * 0.5, &tokens, still);
                 }
                 let engine = self.ui.engine.clone();
                 let glyph = if id == "mini-play" { 20.0 } else { 16.0 };
-                icon_button(id, icon, label)
+                let button = icon_button(id, icon, label)
                     .sized(px(side), px(glyph))
                     .on_click(move |_, _, _| {
                         engine.dispatch(Intent::Playback(intent.clone()));
-                    })
-                    .into_any_element()
+                    });
+                if let Some((tokens, still)) = loading
+                    && id == "mini-play"
+                {
+                    buffering_button("mini-play-ring", button, side, tokens.accent, still)
+                } else {
+                    button.into_any_element()
+                }
             }))
     }
 }
@@ -160,7 +187,7 @@ impl Render for Mini {
         let tokens = *Tokens::get(cx);
         let song = self.ui.engine.slices().playback.borrow().clone();
         let playing = matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering);
-        let loading = (song.status == PlayStatus::Loading).then(|| {
+        let loading = matches!(song.status, PlayStatus::Loading | PlayStatus::Buffering).then(|| {
             (
                 tokens,
                 !window.is_visible()
@@ -199,8 +226,8 @@ impl Render for Mini {
             }));
         }
         if self.artwork {
-            let shade = white().opacity(0.78);
-            let accent = gpui_kit::rgb(0x70ded1);
+            let shade = tokens.ink_muted;
+            let accent = tokens.accent_fill();
             let timeline = div()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .flex()
@@ -217,7 +244,7 @@ impl Render for Mini {
                             .w_full()
                             .h(px(3.0))
                             .rounded_full()
-                            .bg(white().opacity(0.25))
+                            .bg(tokens.ink.opacity(0.22))
                             .child(div().h_full().rounded_full().w(relative(progress)).bg(accent)),
                         song.play,
                         cx,
@@ -231,24 +258,34 @@ impl Render for Mini {
                 } else {
                     format_time(song.duration_ms)
                 }));
+            // An occluding button masks the cover's hitbox. Observe the whole window
+            // so moving from the cover onto a button never hides its own target.
+            #[cfg(not(target_os = "macos"))]
+            let hovered = window.is_window_hovered();
+            // On macOS is_window_hovered reports activation, even after mouse exit.
+            #[cfg(target_os = "macos")]
+            let hovered = self.pointer_inside;
+            let show_controls = hovered || (window.is_window_active() && window.last_input_was_keyboard());
             let controls = div()
                 .occlude()
                 .absolute()
                 .top(px(10.))
                 .right(px(10.))
-                .rounded_full()
-                .bg(tokens.surface.opacity(0.94))
-                .invisible()
-                .group_hover("mini-artwork", |style| style.visible())
+                .p(px(3.))
+                .rounded(px(8.))
+                .bg(tokens.surface.opacity(0.96))
+                .text_color(tokens.ink)
                 .child(self.controls(playing, loading));
-            return div()
-                .group("mini-artwork")
+            #[cfg(target_os = "macos")]
+            let controls = controls.on_mouse_exit(cx.listener(Self::leave_artwork));
+            let card = div()
                 .relative()
                 .size_full()
+                .rounded(px(CORNER))
                 .overflow_hidden()
-                .bg(tokens.surface)
-                .child(cover(track.and_then(|track| track.cover), px(ART_SIDE)).round(px(0.)))
-                .child(artwork_shade())
+                .bg(tokens.background)
+                .child(cover(track.and_then(|track| track.cover), px(ART_SIDE)).round(px(CORNER)))
+                .child(artwork_shade(&tokens, CORNER))
                 .child(
                     div()
                         .absolute()
@@ -257,7 +294,7 @@ impl Render for Mini {
                         .flex_col()
                         .justify_end()
                         .p(px(18.0))
-                        .text_color(white())
+                        .text_color(tokens.ink)
                         .window_control_area(WindowControlArea::Drag)
                         .on_mouse_down(MouseButton::Left, cx.listener(Self::open_on_double_click))
                         .child(
@@ -278,8 +315,17 @@ impl Render for Mini {
                         )
                         .child(timeline),
                 )
-                .child(controls)
-                .into_any_element();
+                .children(show_controls.then_some(controls));
+            #[cfg(target_os = "macos")]
+            let card = card
+                .on_mouse_move(cx.listener(|bar, _, _, cx| {
+                    if !bar.pointer_inside {
+                        bar.pointer_inside = true;
+                        cx.notify();
+                    }
+                }))
+                .on_mouse_exit(cx.listener(Self::leave_artwork));
+            return card.into_any_element();
         }
         let art = px(if self.tiny { 36.0 } else { 60.0 });
         let padding = px(if self.tiny { 8.0 } else { 12.0 });
@@ -325,9 +371,10 @@ impl Render for Mini {
             .flex()
             .flex_col()
             .size_full()
+            .rounded(px(CORNER))
             .bg(tokens.surface)
             .border_1()
-            .border_color(tokens.sheet_edge)
+            .border_color(tokens.border)
             .text_color(tokens.ink)
             .overflow_hidden()
             .child(
@@ -348,7 +395,7 @@ impl Render for Mini {
                         .w_full()
                         .h(px(2.0))
                         .bg(tokens.surface_raised)
-                        .child(div().h_full().w(relative(progress)).bg(tokens.accent)),
+                        .child(div().h_full().w(relative(progress)).bg(tokens.accent_fill())),
                     song.play,
                     cx,
                 )
@@ -361,11 +408,11 @@ impl Render for Mini {
     }
 }
 
-pub(super) fn artwork_shade() -> impl IntoElement {
-    div().absolute().inset_0().bg(linear_gradient(
+pub(super) fn artwork_shade(tokens: &Tokens, radius: f32) -> impl IntoElement + use<> {
+    div().absolute().inset_0().rounded(px(radius)).bg(linear_gradient(
         180.0,
-        linear_color_stop(black().opacity(0.0), 0.28),
-        linear_color_stop(black().opacity(0.92), 1.0),
+        linear_color_stop(tokens.background.opacity(0.), 0.22),
+        linear_color_stop(tokens.background, 0.74),
     ))
 }
 

@@ -154,26 +154,51 @@ fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
     Some(icon)
 }
 
-/// Suppress the system's large floating-window shadow on the mini player only.
+/// Keep the mini player shadow-free and clip the window itself to its rounded face.
 #[cfg(windows)]
 pub fn quiet_popup_frame(window: &impl HasWindowHandle) {
     use raw_window_handle::RawWindowHandle;
-    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::Graphics::Dwm::{DWMNCRP_DISABLED, DWMWA_NCRENDERING_POLICY, DwmSetWindowAttribute};
+    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
 
     if let Ok(handle) = window.window_handle()
         && let RawWindowHandle::Win32(raw) = handle.as_raw()
     {
+        let hwnd = HWND(raw.hwnd.get() as *mut _);
         let policy = DWMNCRP_DISABLED;
         // SAFETY: the borrowed HWND and the correctly sized, read-only policy are live for this call.
         let _ = unsafe {
             DwmSetWindowAttribute(
-                HWND(raw.hwnd.get() as *mut _),
+                hwnd,
                 DWMWA_NCRENDERING_POLICY,
                 std::ptr::from_ref(&policy).cast(),
                 std::mem::size_of_val(&policy) as u32,
             )
         };
+        // A popup with non-client rendering disabled has no system corners.
+        // Match the 10 logical pixel radius on each monitor. The region bounds
+        // are relative to the window, including its non-client area.
+        let mut rect = RECT::default();
+        // SAFETY: hwnd stays borrowed throughout. Windows takes ownership of
+        // the new region on success only. On failure it is ours to release.
+        unsafe {
+            if GetWindowRect(hwnd, &mut rect).is_err() {
+                return;
+            }
+            let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
+            if w <= 0 || h <= 0 {
+                return;
+            }
+            let dpi = GetDpiForWindow(hwnd);
+            let diameter = ((20 * if dpi == 0 { 96 } else { dpi } + 48) / 96) as i32;
+            let region = CreateRoundRectRgn(0, 0, w + 1, h + 1, diameter, diameter);
+            if !region.is_invalid() && SetWindowRgn(hwnd, Some(region), true) == 0 {
+                let _ = DeleteObject(region.into());
+            }
+        }
     }
 }
 
