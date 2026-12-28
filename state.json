@@ -3321,10 +3321,9 @@
     "VIZ-97A-4": {
       "id": "VIZ-97A-4",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_I8J8m7xgTKSlyM9dDHcMj0ge",
       "runId": "run_2edb1ce3df6ffe7f",
       "resources": [
         "ui/au-ui-player/src/visualizer/",
@@ -3333,9 +3332,11 @@
         "ui/au-ui-kit/src/sung_line/"
       ],
       "claimedAt": "2026-12-28T06:59:20Z",
-      "updatedAt": "2026-12-28T06:59:20Z",
+      "updatedAt": "2026-12-28T07:31:20Z",
       "featureId": "UI-97A-4",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:31:20Z",
+      "releaseReason": "Integrated into develop"
     },
     "SHELL-97A-4": {
       "id": "SHELL-97A-4",
@@ -3403,20 +3404,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:58:22Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "WAVE-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_2096f5ee9804e895",
-      "resources": [
-        "crates/au-engine/src/handlers/discovery/analysis.rs",
-        "crates/au-engine/tests/analysis.rs",
-        "crates/au-analysis/src/jobs/measure.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:58:37Z",
       "type": "claim",
@@ -5835,6 +5822,15 @@
       "type": "release",
       "kind": "task",
       "id": "SHELL-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:31:20Z",
+      "type": "release",
+      "kind": "task",
+      "id": "VIZ-97A-4",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
