@@ -434,6 +434,39 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T00:58:04Z",
       "releaseReason": "Integrated into develop"
+    },
+    "UI-97A-4": {
+      "id": "UI-97A-4",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_Zyi_o3khgAvSNdDO8rSjIV8N",
+      "runId": "run_bfc529508eaa0d47",
+      "resources": [
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/tests/visualizer.rs",
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-kit/src/sung_line/",
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-shell/src/nav/mod.rs",
+        "ui/au-ui-shell/src/window/title_bar.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "CHANGELOG.md",
+        "crates/au-engine/src/handlers/theme/",
+        "crates/au-engine/tests/theme.rs",
+        "crates/au-net/src/images/covers/mod.rs",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/tests/backdrop.rs"
+      ],
+      "claimedAt": "2026-12-28T06:59:13Z",
+      "updatedAt": "2026-12-28T06:59:13Z",
+      "registryRevision": 9
     }
   },
   "tasks": {
@@ -3288,16 +3321,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T22:56:34Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "UI-REFINE-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_1d10908b4650d755",
-      "resources": []
-    },
-    {
       "at": "2026-12-26T22:56:41Z",
       "type": "claim",
       "kind": "task",
@@ -5734,6 +5757,36 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T06:59:13Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "UI-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_bfc529508eaa0d47",
+      "resources": [
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/tests/visualizer.rs",
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-kit/src/sung_line/",
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-shell/src/nav/mod.rs",
+        "ui/au-ui-shell/src/window/title_bar.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "CHANGELOG.md",
+        "crates/au-engine/src/handlers/theme/",
+        "crates/au-engine/tests/theme.rs",
+        "crates/au-net/src/images/covers/mod.rs",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/tests/backdrop.rs"
+      ]
     }
   ]
 }
