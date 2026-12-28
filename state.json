@@ -3101,10 +3101,9 @@
     "INTERACTIONS-97A-2": {
       "id": "INTERACTIONS-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_8_e0pKClhimXeN5yXvemfuGD",
       "runId": "run_0dbb8585895316ce",
       "resources": [
         "ui/au-ui-kit/src/track_list/selection.rs",
@@ -3120,9 +3119,11 @@
         "crates/au-platform/src/tray/mod.rs"
       ],
       "claimedAt": "2026-12-28T00:03:08Z",
-      "updatedAt": "2026-12-28T00:03:08Z",
+      "updatedAt": "2026-12-28T00:35:36Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:36Z",
+      "releaseReason": "Integrated into develop"
     },
     "POPUP-97A-2": {
       "id": "POPUP-97A-2",
@@ -3201,22 +3202,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:05:24Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "MOTION-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_d2abfd9aebcb33c1",
-      "resources": [
-        "ui/au-ui-shell/src/window/",
-        "ui/au-ui-shell/src/nav/",
-        "ui/au-ui-shell/src/player_bar/",
-        "ui/au-ui-kit/src/motion.rs",
-        "ui/au-ui-shell/tests/motion.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:07:34Z",
       "type": "claim",
@@ -5656,6 +5641,15 @@
       "type": "release",
       "kind": "task",
       "id": "HINTS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:36Z",
+      "type": "release",
+      "kind": "task",
+      "id": "INTERACTIONS-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
