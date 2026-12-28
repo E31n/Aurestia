@@ -3475,10 +3475,9 @@
     "LIBWARN-97A-5": {
       "id": "LIBWARN-97A-5",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_couxdgXlgvgRMjE0JY-NCP8Z",
       "runId": "run_e1655f08c86e32e8",
       "resources": [
         "crates/au-engine/src/spine/cx.rs",
@@ -3486,21 +3485,14 @@
         "apps/desktop/i18n/en/desktop.ftl"
       ],
       "claimedAt": "2026-12-28T07:36:19Z",
-      "updatedAt": "2026-12-28T07:36:19Z",
+      "updatedAt": "2026-12-28T07:45:21Z",
       "featureId": "UI-97A-5",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:45:21Z",
+      "releaseReason": "Integrated into develop"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T23:36:24Z",
-      "type": "release",
-      "kind": "task",
-      "id": "LOBBY-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "UI refinement integrated and verified"
-    },
     {
       "at": "2026-12-26T23:36:31Z",
       "type": "release",
@@ -5944,6 +5936,15 @@
         "crates/au-engine/src/spine/notices.en.ftl",
         "apps/desktop/i18n/en/desktop.ftl"
       ]
+    },
+    {
+      "at": "2026-12-28T07:45:21Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LIBWARN-97A-5",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
     }
   ]
 }
