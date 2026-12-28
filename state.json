@@ -3386,39 +3386,22 @@
     "LOOKUP-97A-4": {
       "id": "LOOKUP-97A-4",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_2dB6KJqWfBiMzg6Ao8JxIRuw",
       "runId": "run_8f3ca7f0f8336f0b",
       "resources": [
         "crates/au-engine/src/handlers/covers/mod.rs"
       ],
       "claimedAt": "2026-12-28T07:02:45Z",
-      "updatedAt": "2026-12-28T07:02:45Z",
+      "updatedAt": "2026-12-28T07:31:07Z",
       "featureId": "UI-97A-4",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:31:07Z",
+      "releaseReason": "Integrated into develop"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:58:05Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "LOBBY-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_75eb10c7995890b7",
-      "resources": [
-        "ui/au-ui-home/src/editor/bar.rs",
-        "ui/au-ui-home/src/editor/mod.rs",
-        "ui/au-ui-home/src/editor/sheet.rs",
-        "ui/au-ui-home/src/editor/keys.rs",
-        "ui/au-ui-home/src/stage/",
-        "ui/au-ui-home/tests/editor.rs",
-        "ui/au-ui-home/src/pickers/"
-      ]
-    },
     {
       "at": "2026-12-26T22:58:14Z",
       "type": "claim",
@@ -5847,6 +5830,15 @@
       "type": "release",
       "kind": "task",
       "id": "COVER-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:31:07Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LOOKUP-97A-4",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
