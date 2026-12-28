@@ -3588,18 +3588,19 @@
     "RENDER-97A7": {
       "id": "RENDER-97A7",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_w5X0Mf1yVcZV4sE5Ls5646hd",
       "runId": "run_6275322f2e1875ff",
       "resources": [
         "ui/au-ui-home/src/spine/"
       ],
       "claimedAt": "2026-12-28T08:34:23Z",
-      "updatedAt": "2026-12-28T08:34:23Z",
+      "updatedAt": "2026-12-28T09:08:11Z",
       "featureId": "MEM-97A7",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T09:08:11Z",
+      "releaseReason": "PC-only tray optimization complete"
     },
     "TRAY-97A7": {
       "id": "TRAY-97A7",
@@ -3689,21 +3690,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:18:13Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "NAV-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_d135275610208a0f",
-      "resources": [
-        "ui/au-ui-shell/src/nav/",
-        "ui/au-ui-shell/src/window/sidebar.rs",
-        "ui/au-ui-shell/tests/shell.rs",
-        "ui/au-ui-shell/i18n/en/shell.ftl"
-      ]
-    },
     {
       "at": "2026-12-27T00:18:20Z",
       "type": "claim",
@@ -6205,6 +6191,15 @@
         "crates/au-contracts/src/engine/settings.rs",
         "ui/au-ui-shell/src/mini/mod.rs"
       ]
+    },
+    {
+      "at": "2026-12-28T09:08:11Z",
+      "type": "release",
+      "kind": "task",
+      "id": "RENDER-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "PC-only tray optimization complete"
     }
   ]
 }
