@@ -229,6 +229,11 @@ fn appearance() -> SettingsPage {
                 Control::Key(SettingKey::AppLanguage),
             ),
             row(
+            row(
+                "settings.appearance.sidebar-details-label",
+                "settings.appearance.sidebar-details-help",
+                Control::Key(SettingKey::Ui(super::SIDEBAR_DETAILS.into())),
+            ),
                 "settings.appearance.font-label",
                 "settings.appearance.font-help",
                 Control::Custom(super::fonts::picker),

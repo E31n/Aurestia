@@ -9,7 +9,7 @@ use au_ui_kit::backdrop::{FrostLevel, frosted};
 use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, Selectable as _, icon_button, navigation_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::playlist::Artwork;
-use au_ui_kit::{IconName, Tokens, UiCx, follow, t, type_size};
+use au_ui_kit::{IconName, Tokens, UiCx, follow, follow_when, t, type_size};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
@@ -267,6 +267,12 @@ impl Shelf {
             }
         });
         follow(&slices.sources, cx, |_: &mut Self, _, _| {});
+        follow_when(
+            &slices.settings,
+            cx,
+            |a, b| crate::settings::sidebar_details(a) != crate::settings::sidebar_details(b),
+            |_: &mut Self, _, _| {},
+        );
         let revision = slices.library.borrow().revision;
         let mut shelf = Self {
             ui,
@@ -338,6 +344,14 @@ impl Shelf {
         let tokens = *Tokens::get(cx);
         let selected = self.ui.nav.current(cx) == to;
         let (title, below) = words;
+        let detail_id = if to.kind == RouteKind::Playlist {
+            "shell-playlist-detail"
+        } else {
+            "shell-album-detail"
+        };
+        let detail_id = (detail_id, to.id.unwrap_or_default() as u64);
+        let show_detail =
+            !below.is_empty() && crate::settings::sidebar_details(&self.ui.engine.slices().settings.borrow());
         let side = px(if icons_only { 36.0 } else { 34.0 });
         let picture = match picture {
             Picture::Playlist(list) => self.artwork.picture(list, side),
@@ -406,14 +420,16 @@ impl Shelf {
                                     .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
                                     .child(title),
                             )
-                            .child(
+                            .children(show_detail.then(|| {
                                 div()
+                                    .id(detail_id)
+                                    .test_support()
                                     .w_full()
                                     .truncate()
                                     .text_size(type_size(11.5))
                                     .text_color(tokens.ink_muted)
-                                    .child(below),
-                            ),
+                                    .child(below)
+                            })),
                     ),
             )
             .into_any_element()

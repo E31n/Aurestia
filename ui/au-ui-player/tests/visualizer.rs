@@ -250,8 +250,16 @@ fn seeking_while_paused_updates_the_lyric_overlay(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn fullscreen_hides_pointer_and_controls(cx: &mut TestAppContext) {
-    let view = open(cx);
+fn fullscreen_hides_pointer_and_controls_with_windowed_watermark_disabled(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(BTreeMap::from([(
+            SettingKey::Ui("visualizer".into()),
+            json!({ "watermark": false }),
+        )])),
+        logins: Vec::new(),
+    });
+    let (_, view) = open_with(cx, None, engine);
     view.simulate_keystrokes("f");
     draw(view);
     assert!(view.update(|window, _| window.is_fullscreen()));
@@ -661,7 +669,16 @@ fn fullscreen_reserves_enabled_rows_and_centers_playback_independently(cx: &mut 
         let transport = window.find("visualizer-transport").bounds();
         let tools = window.find("visualizer-controls").bounds();
         assert_eq!(transport.center().x, px(750.));
-        assert!(tools.right() <= transport.left());
+        assert!(tools.left() >= transport.right() + px(12.));
+        assert!(tools.right() <= px(1500.));
+    });
+    view.simulate_resize(gpui_kit::size(px(900.), px(600.)));
+    draw(view);
+    view.update(|window, _| {
+        let transport = window.find("visualizer-transport").bounds();
+        let tools = window.find("visualizer-controls").bounds();
+        assert_eq!(transport.center().x, px(450.));
+        assert!(tools.bottom() <= transport.top());
     });
 }
 

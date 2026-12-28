@@ -35,7 +35,7 @@ impl Layout {
         let pill_height = if short { 42.0 } else { 50.0 };
         let spacing = pill_height + if short { 4.0 } else { 8.0 };
         // Center playback independently of the visualizer tools. Only put the
-        // tools beside it when they fit completely in the left-hand gutter.
+        // tools beside it when they fit completely in the right-hand gutter.
         let pill_width = (width * 0.96).min(420.0);
         let beside = full && width >= 3.0 * pill_width + 2.0 * (margin + 12.0);
         let tools_offset = if beside { 2.0 * (pill_width + 12.0) } else { 0.0 };

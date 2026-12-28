@@ -402,6 +402,7 @@ fn player_is_simple(cx: &mut TestAppContext) {
         "now-playing-repeat-slot",
         "now-playing-like-slot",
         "now-playing-volume",
+        "now-playing-visualiser",
         "now-playing-lyrics-slot",
         "now-playing-queue-slot",
         "now-playing-more-slot",
@@ -412,7 +413,6 @@ fn player_is_simple(cx: &mut TestAppContext) {
     for hidden in [
         "now-playing-layout",
         "now-playing-nerds",
-        "now-playing-visualiser",
         "now-playing-bookmark",
         "now-playing-lyrics",
         "now-playing-queue",
@@ -1063,9 +1063,9 @@ fn customise_saves_both_utility_switches_and_artwork_choices(cx: &mut TestAppCon
     assert_eq!(value["coverSmall"], true);
     assert_eq!(value["background"], "plain");
     assert_eq!(value["showQuality"], true);
-    assert_eq!(value["showVisualiser"], true);
+    assert_eq!(value["showVisualiser"], false);
     assert!(present(view, "now-playing-nerds"));
-    assert!(present(view, "now-playing-visualiser"));
+    assert!(!present(view, "now-playing-visualiser"));
 }
 
 #[gpui_kit::test]

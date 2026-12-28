@@ -176,6 +176,8 @@ appearance-font-size-help = Adjust interface text on this device. The default is
 appearance-font-size-value = { $size } px
 appearance-language-label = Language
 appearance-language-help = The language of the app. More will follow.
+appearance-sidebar-details-label = Show sidebar details
+appearance-sidebar-details-help = Show song counts under playlists and artists under recently played albums.
 
 scrobble-listenbrainz-label = ListenBrainz
 scrobble-listenbrainz-help = Connect your account with a ListenBrainz token.

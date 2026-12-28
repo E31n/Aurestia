@@ -1312,6 +1312,18 @@ fn the_sidebar_holds_playlists_and_what_was_played(cx: &mut TestAppContext) {
     }
     let shown = tree_nodes(cx); // no two texts may have one name
     assert!(labelled(&shown, "Recently played albums"));
+    assert!(present(cx, ("shell-playlist-detail", 1_u64)));
+    assert!(present(cx, ("shell-album-detail", 7_u64)));
+    session.engine.set_settings(SettingsSlice {
+        values: Arc::new(BTreeMap::from([(
+            SettingKey::Ui("sidebar.details".into()),
+            json!(false),
+        )])),
+        ..Default::default()
+    });
+    frame(cx);
+    assert!(!present(cx, ("shell-playlist-detail", 1_u64)));
+    assert!(!present(cx, ("shell-album-detail", 7_u64)));
     let newer = top_of(bounds_of(cx, ("shell-playlist", 2_u64)));
     assert!(
         newer < top_of(bounds_of(cx, ("shell-playlist", 1_u64))),

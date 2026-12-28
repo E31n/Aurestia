@@ -91,7 +91,7 @@ impl Hidden {
 }
 
 /// What the page remembers under [`SETTING`]. Missing parts take their calm defaults.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Config {
     pub(super) panel: Panel,
@@ -104,6 +104,21 @@ pub(super) struct Config {
     pub(super) cover_small: bool,
     pub(super) background: BackgroundMode,
     pub(super) seek_look: SeekStyle,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            panel: Panel::default(),
+            layout: None,
+            hidden: BTreeSet::new(),
+            show_quality: false,
+            show_visualiser: true,
+            cover_small: false,
+            background: BackgroundMode::default(),
+            seek_look: SeekStyle::default(),
+        }
+    }
 }
 
 impl Config {

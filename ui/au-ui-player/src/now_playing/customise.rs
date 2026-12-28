@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use au_ui_kit::controls::{ButtonVariants, SeekLook, button, switch_only};
+use au_ui_kit::controls::{ButtonVariants, SeekLook, Selectable as _, button, switch_only};
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogFooter;
@@ -222,6 +222,7 @@ impl Panel {
             let tile = Button::new((id, index))
                 .ghost()
                 .accessibility_label(label.clone())
+                .selected(active)
                 .toggled(active)
                 .w_full()
                 .h(px(78.0))

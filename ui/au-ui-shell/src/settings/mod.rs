@@ -2,6 +2,12 @@
 
 use au_ui_kit::GRADIENT_SETTING as VISUAL_GRADIENT;
 
+pub(crate) const SIDEBAR_DETAILS: &str = "sidebar.details";
+
+pub(crate) fn sidebar_details(settings: &au_contracts::engine::SettingsSlice) -> bool {
+    settings.ui::<bool>(SIDEBAR_DETAILS).unwrap_or(true)
+}
+
 mod about;
 mod cache;
 mod choices;

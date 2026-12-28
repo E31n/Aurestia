@@ -7,6 +7,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Added
 
 - Slow streams show download progress and resume when the whole song is ready. The desktop player uses the selected playback cache.
+- Hide playlist counts and album artists in Settings under Appearance. The Visualiser shortcut now appears by default in Now Playing.
 - Choose RAM or disk for streamed songs in desktop Downloads and storage settings. The playback cache follows the previous, current and next songs within the cache limit. Offline downloads stay on disk.
 - Contributors can compare the system allocator and mimalloc on Windows and Linux during library imports, page reads and audio processing. The benchmark runs separately from the player.
 
@@ -16,6 +17,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Selected styles in Customise keep their highlight when hovered.
+- Fullscreen visualizer tools sit to the right of centered playback controls on wide screens. They stack above playback when space is tight.
 - Desktop updates distinguish a repository with only pre-releases from a connection or access problem. Open the releases page from About to install a preview manually.
 - Japanese romanization keeps ASCII punctuation in place without pronouncing it or shifting furigana. Kana-only lyrics also retain particle readings next to punctuation.
 - Android playback handles empty audio buffers without failing every song. Media3 uses authenticated, seekable streams and reports connection, sign-in, permission and output errors separately. Source failures keep the current queue entry available for retry, including when a server returns an error document instead of audio.

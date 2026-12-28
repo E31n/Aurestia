@@ -46,6 +46,8 @@ Open the queue beside Now Playing. Played tracks, the current song, explicit req
 - **Mixes** collects recent plays, additions and recommendations. The Statistics view summarizes listening history. Enable library analysis when you want features based on tempo, musical key or similarity. A first analysis can consume CPU and takes time on a large collection.
 - A **smart playlist** stores rules. For example, match a genre, require four stars or more, sort by least played and limit the result to 30 tracks. Preview the matches before saving. Tempo and key rules omit tracks whose values are unknown.
 
+In **Settings → Appearance**, turn off **Show sidebar details** to hide playlist song counts and album artists. Now Playing shows the Visualiser shortcut by default. Change it under **More → Customise**.
+
 ## Lyrics, bookmarks and practice
 
 Aurestia looks for lyrics in embedded tags, a neighbouring LRC file, the music server and, when enabled, LRCLIB. A sidecar for `Butterflies.mp3` should be named `Butterflies.lrc`. You can also search for another version or paste your own text.

@@ -859,6 +859,9 @@ fn logins(cx: &mut TestAppContext) {
             LoginStatus {
                 service: LoginService::ListenBrainz,
                 state: LoginState::On { name: "luna".into() },
+    click(cx, "settings-search");
+    cx.simulate_input("language");
+    frame(cx);
             },
             LoginStatus {
                 service: LoginService::LastFm,
@@ -867,6 +870,7 @@ fn logins(cx: &mut TestAppContext) {
                 },
             },
         ],
+    click(cx, "settings-search-clear");
     );
     frame(cx);
     let shown = tree_nodes(cx);

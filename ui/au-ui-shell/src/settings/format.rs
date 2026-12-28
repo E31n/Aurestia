@@ -13,19 +13,29 @@ use serde_json::Value;
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
 
+/// Shared defaults for open boolean settings. Resetting restores the same
+/// value shown by the switch and the modified-settings filter.
+pub(super) fn toggle_default(key: &SettingKey) -> Option<bool> {
+    let SettingKey::Ui(name) = key else { return None };
+    match name.as_str() {
+        SettingsSlice::LIGHTWEIGHT_TRAY | super::SIDEBAR_DETAILS => Some(true),
+        au_ui_kit::cover::MEMORY_SETTING | SettingsSlice::SONG_MEMORY => Some(false),
+        _ => None,
+    }
+}
+
 /// What the setting is now. A missing or invalid value reads as the default.
 pub(super) fn effective(key: &SettingKey, settings: &SettingsSlice) -> Value {
     if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
         return au_ui_kit::backdrop::blur_percent(settings).into();
     }
-    if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING) {
-        return au_ui_kit::cover::keep_in_memory(settings).into();
-    }
-    if matches!(key, SettingKey::Ui(name) if name == SettingsSlice::SONG_MEMORY) {
-        return settings.songs_in_memory().into();
-    }
-    if matches!(key, SettingKey::Ui(name) if name == SettingsSlice::LIGHTWEIGHT_TRAY) {
-        return settings.lightweight_tray().into();
+    if let Some(default) = toggle_default(key) {
+        return settings
+            .values
+            .get(key)
+            .and_then(Value::as_bool)
+            .unwrap_or(default)
+            .into();
     }
     settings
         .values
@@ -43,14 +53,8 @@ pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
     if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
         return au_ui_kit::backdrop::blur_percent(settings) != au_ui_kit::backdrop::DEFAULT_BLUR;
     }
-    if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING) {
-        return au_ui_kit::cover::keep_in_memory(settings);
-    }
-    if matches!(key, SettingKey::Ui(name) if name == SettingsSlice::LIGHTWEIGHT_TRAY) {
-        return !settings.lightweight_tray();
-    }
-    if matches!(key, SettingKey::Ui(name) if name == SettingsSlice::SONG_MEMORY) {
-        return settings.songs_in_memory();
+    if let Some(default) = toggle_default(key) {
+        return effective(key, settings).as_bool() != Some(default);
     }
     if Category::from_key(key).is_some() || matches!(key, SettingKey::Ui(name) if name == super::VISUAL_GRADIENT) {
         return effective(key, settings).as_bool() == Some(false);
@@ -207,13 +211,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
                 t!("visualizer.single-colour")
             }
         }
-        SettingKey::Ui(name)
-            if name == au_ui_kit::cover::MEMORY_SETTING
-                || name == SettingsSlice::LIGHTWEIGHT_TRAY
-                || name == SettingsSlice::SONG_MEMORY =>
-        {
-            bool_label(value.as_bool().unwrap_or(false))
-        }
+        key if toggle_default(key).is_some() => bool_label(value.as_bool().unwrap_or(false)),
         SettingKey::Ui(_) => t!("settings.ui-value"),
         _ => t!("settings.value-unknown"),
     }
