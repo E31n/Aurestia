@@ -3360,27 +3360,30 @@
       "updatedAt": "2026-12-28T06:59:26Z",
       "featureId": "UI-97A-4",
       "registryRevision": 9
+    },
+    "COVER-97A-4": {
+      "id": "COVER-97A-4",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_fZ2XcOccKt9stmzp9g_Y_GVu",
+      "runId": "run_56a48712daf9a90d",
+      "resources": [
+        "crates/au-engine/src/handlers/theme/",
+        "crates/au-engine/tests/theme.rs",
+        "crates/au-net/src/images/covers/mod.rs",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/tests/backdrop.rs"
+      ],
+      "claimedAt": "2026-12-28T06:59:33Z",
+      "updatedAt": "2026-12-28T06:59:33Z",
+      "featureId": "UI-97A-4",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:57:00Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SOUND-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_e0f8295abb796d6e",
-      "resources": [
-        "ui/au-ui-player/src/sound/",
-        "ui/au-ui-player/tests/sound.rs",
-        "ui/au-ui-shell/src/settings/view/rows.rs",
-        "ui/au-ui-shell/src/settings/composites.rs",
-        "ui/au-ui-kit/src/controls/slider.rs",
-        "ui/au-ui-shell/tests/settings.rs",
-        "ui/au-ui-player/i18n/en/sound.ftl"
-      ]
-    },
     {
       "at": "2026-12-26T22:57:16Z",
       "type": "claim",
@@ -5835,6 +5838,23 @@
         "ui/au-ui-shell/tests/shell.rs",
         "ui/au-ui-shell/tests/settings.rs",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "at": "2026-12-28T06:59:33Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "COVER-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_56a48712daf9a90d",
+      "resources": [
+        "crates/au-engine/src/handlers/theme/",
+        "crates/au-engine/tests/theme.rs",
+        "crates/au-net/src/images/covers/mod.rs",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/tests/backdrop.rs"
       ]
     }
   ]
