@@ -409,10 +409,9 @@
     "UI-97A-3": {
       "id": "UI-97A-3",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_iS2FuDh4GjuB0Xz4PM4HLQ2t",
       "runId": "run_09ebef9c08f64801",
       "resources": [
         "ui/au-ui-shell/src/mini/",
@@ -431,8 +430,10 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-28T00:42:24Z",
-      "updatedAt": "2026-12-28T00:42:24Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-28T00:58:04Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:58:04Z",
+      "releaseReason": "Integrated into develop"
     }
   },
   "tasks": {
@@ -3287,15 +3288,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T22:38:35Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "UI-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
-    {
       "at": "2026-12-26T22:56:34Z",
       "type": "claim",
       "kind": "feature",
@@ -5730,6 +5722,15 @@
       "type": "release",
       "kind": "task",
       "id": "WIDGET-97A-3",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:58:04Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "UI-97A-3",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
