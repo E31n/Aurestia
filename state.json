@@ -3636,19 +3636,20 @@
     "PICTURES-97A7": {
       "id": "PICTURES-97A7",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_nr0BIHhzZeyVBHcknq8y78np",
       "runId": "run_a214081ed89bec73",
       "resources": [
         "ui/au-ui-kit/src/picture.rs",
         "ui/au-ui-kit/src/lib.rs"
       ],
       "claimedAt": "2026-12-28T08:35:25Z",
-      "updatedAt": "2026-12-28T08:35:25Z",
+      "updatedAt": "2026-12-28T09:08:38Z",
       "featureId": "MEM-97A7",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T09:08:38Z",
+      "releaseReason": "PC-only tray optimization complete"
     },
     "EDITSAFE-97A7": {
       "id": "EDITSAFE-97A7",
@@ -3691,24 +3692,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:18:52Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ART-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_65ec5618d2fef428",
-      "resources": [
-        "ui/au-ui-home/src/editor/sheet.rs",
-        "ui/au-ui-home/src/editor/mod.rs",
-        "ui/au-ui-home/src/editor/bar.rs",
-        "ui/au-ui-home/src/editor/keys.rs",
-        "ui/au-ui-home/src/editor/chip.rs",
-        "ui/au-ui-home/tests/art.rs",
-        "ui/au-ui-home/tests/editor.rs"
-      ]
-    },
     {
       "at": "2026-12-27T00:18:59Z",
       "type": "claim",
@@ -6191,6 +6174,15 @@
       "type": "release",
       "kind": "task",
       "id": "TRAY-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "PC-only tray optimization complete"
+    },
+    {
+      "at": "2026-12-28T09:08:38Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PICTURES-97A7",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "PC-only tray optimization complete"
