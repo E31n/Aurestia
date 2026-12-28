@@ -2901,10 +2901,9 @@
     "SCENE-97A-2": {
       "id": "SCENE-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_h-YSEtvrzR0DFS8gl7RwuI_x",
       "runId": "run_e57062720f6ccae3",
       "resources": [
         "ui/au-ui-player/src/visualizer/",
@@ -2912,9 +2911,11 @@
         "ui/au-ui-kit/src/visualizer/"
       ],
       "claimedAt": "2026-12-27T23:35:56Z",
-      "updatedAt": "2026-12-27T23:35:56Z",
+      "updatedAt": "2026-12-28T00:36:22Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:36:22Z",
+      "releaseReason": "Integrated into develop"
     },
     "RAIL-97A-2": {
       "id": "RAIL-97A-2",
@@ -3208,15 +3209,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:37:35Z",
-      "type": "release",
-      "kind": "task",
-      "id": "POLISH-INTEGRATION-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T22:37:41Z",
       "type": "release",
@@ -5618,6 +5610,15 @@
       "type": "release",
       "kind": "task",
       "id": "ROWS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:36:22Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SCENE-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
