@@ -3965,18 +3965,26 @@
       "updatedAt": "2026-12-28T11:15:01Z",
       "featureId": "ANDROID-A8",
       "registryRevision": 9
+    },
+    "PARITY-A8": {
+      "id": "PARITY-A8",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_s6eAIACsvL_qrWNgr_6sBwOj",
+      "runId": "run_e664bfbb1688cd85",
+      "resources": [
+        "android/design/src/main/res/values/strings.xml",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Scaffold.kt"
+      ],
+      "claimedAt": "2026-12-28T11:43:07Z",
+      "updatedAt": "2026-12-28T11:43:07Z",
+      "featureId": "ANDROID-A8",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:17:23Z",
-      "type": "release",
-      "kind": "task",
-      "id": "PREVIEW-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:17:31Z",
       "type": "release",
@@ -6558,6 +6566,19 @@
         "android/app/src/main/AndroidManifest.xml",
         "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/AudioBackend.kt",
         "crates/au-engine/src/spine/notices.en.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-28T11:43:07Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PARITY-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e664bfbb1688cd85",
+      "resources": [
+        "android/design/src/main/res/values/strings.xml",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Scaffold.kt"
       ]
     }
   ]
