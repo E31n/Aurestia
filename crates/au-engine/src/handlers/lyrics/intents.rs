@@ -1,11 +1,8 @@
 //! Carries out what screens ask about lyrics.
 
-use std::sync::Arc;
-
-use au_contracts::engine::{LyricsIntent, SettingKey};
+use au_contracts::engine::{LyricsIntent, SettingKey, SettingsIntent};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::lyrics::{LyricLayers, LyricsOrigin, LyricsState};
-use au_store::settings::SettingsRepo;
 
 use super::{Message, Shared, current, lookup};
 use crate::spine::{EngineCx, unfilled};
@@ -20,7 +17,7 @@ pub(super) async fn handle(cx: &EngineCx, intent: LyricsIntent) -> Result<(), Co
         LyricsIntent::Select { key } => select(cx, &shared, &key).await,
         LyricsIntent::SetText { body } => set_text(cx, &shared, &body).await,
         LyricsIntent::SetOffset { ms } => set_offset(cx, &shared, ms).await,
-        LyricsIntent::SetLayers { layers } => set_layers(cx, &shared, layers).await,
+        LyricsIntent::SetLayers { layers } => set_layers(cx, layers).await,
         LyricsIntent::Translate => {
             if let Some((play, track)) = current(cx)
                 && cx.slices.lyrics.get().track == Some(track.id)
@@ -125,16 +122,18 @@ async fn set_offset(cx: &EngineCx, shared: &Shared, ms: i32) -> Result<(), CoreE
     Ok(())
 }
 
-async fn set_layers(cx: &EngineCx, shared: &Shared, layers: LyricLayers) -> Result<(), CoreError> {
-    let repo = SettingsRepo::new(shared.db.clone());
+async fn set_layers(cx: &EngineCx, layers: LyricLayers) -> Result<(), CoreError> {
     let value = serde_json::to_value(layers).map_err(|error| CoreError::new(ErrorCode::Internal, error.to_string()))?;
-    repo.set(SettingKey::LyricsLayers, value).await?;
-    let stored = repo.get(SettingKey::LyricsLayers).await?;
-    cx.slices.settings.update(|settings| {
-        let mut values = (*settings.values).clone();
-        values.insert(SettingKey::LyricsLayers, stored);
-        settings.values = Arc::new(values);
-    });
+    crate::handlers::settings::handle(
+        cx,
+        SettingsIntent::Set {
+            key: SettingKey::LyricsLayers,
+            value,
+        },
+    )
+    .await?;
+    // A one-song translation may be visible even if the preference was already off.
+    let layers = cx.slices.settings.get().lyrics_layers();
     cx.slices.lyrics.update(|slice| slice.layers = layers);
     Ok(())
 }

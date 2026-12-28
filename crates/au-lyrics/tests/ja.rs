@@ -277,7 +277,33 @@ fn song_text_gets_its_readings() {
     let fixture = test_japanese();
     let j = &fixture.japanese;
 
+    let mut kana = line("わたしは");
+    au_lyrics::ja::annotate_kana(&mut kana);
+    assert_eq!(kana.romanized.as_deref(), Some("watashi wa"));
+    let mut leaf = line("葉");
+    leaf.ruby.push(au_contracts::lyrics::Ruby {
+        from: 0,
+        to: 3,
+        reading: "は".into(),
+    });
+    au_lyrics::ja::annotate_kana(&mut leaf);
+    assert_eq!(leaf.romanized.as_deref(), Some("ha"));
+    leaf.romanized = None;
+    j.annotate_line(&mut leaf);
+    assert_eq!(leaf.romanized.as_deref(), Some("ha"));
+    let mut supplied = line("彼方 東京");
+    supplied.ruby.push(au_contracts::lyrics::Ruby {
+        from: 0,
+        to: 6,
+        reading: "あちら".into(),
+    });
+    j.annotate_line(&mut supplied);
+    assert_eq!(supplied.romanized.as_deref(), Some("achira tōkyō"));
+    assert_eq!(supplied.ruby[0].reading, "あちら");
+    assert_eq!(supplied.ruby[1].from, 7);
+
     let mut song = doc(None, vec![line("本を食べる"), line("oh yeah"), line("東京")]);
+    song.lines[0].romanized = Some("  ".into());
     song.lines[2].romanized = Some("from the file".to_owned());
     j.annotate(&mut song);
     assert_eq!(song.lines[0].romanized.as_deref(), Some("hon o taberu"));

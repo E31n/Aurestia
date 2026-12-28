@@ -705,6 +705,49 @@ fn manual_scroll_pauses_following(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn dictionary_prompt_tracks_the_layer_and_replacement_document(cx: &mut TestAppContext) {
+    use au_ui_kit::sung_line::JapaneseDictionaryPrompt;
+    use gpui_kit::{InteractiveElement as _, IntoElement as _, TestSupportExt as _, div};
+
+    cx.update(|cx| {
+        cx.set_global(JapaneseDictionaryPrompt(|_| {
+            Some(div().id("dictionary-prompt").test_support().into_any_element())
+        }));
+    });
+    let engine = FakeEngine::new();
+    engine.set_playback(playback(PlayStatus::Paused, 1_000));
+    let raw = au_lyrics::lrc::parse_lrc("[00:01]木の駅");
+    let mut slice = LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Ready,
+        doc: Some(Arc::new(raw.clone())),
+        ..LyricsSlice::default()
+    };
+    engine.set_lyrics(slice.clone());
+    prepare_cover(&engine);
+    let (_, view) = open(cx, engine.clone(), true);
+    assert!(!present(view, "dictionary-prompt"));
+    slice.layers.romanized = true;
+    engine.set_lyrics(slice.clone());
+    frame(view);
+    assert!(present(view, "dictionary-prompt"));
+    let mut annotated = raw.clone();
+    annotated.lines[0].romanized = Some("ki no eki".into());
+    slice.doc = Some(Arc::new(annotated));
+    engine.set_lyrics(slice.clone());
+    frame(view);
+    assert!(!present(view, "dictionary-prompt"));
+    slice.doc = Some(Arc::new(raw));
+    engine.set_lyrics(slice.clone());
+    frame(view);
+    assert!(present(view, "dictionary-prompt"));
+    slice.doc = Some(invented_long_english_doc());
+    engine.set_lyrics(slice);
+    frame(view);
+    assert!(!present(view, "dictionary-prompt"));
+}
+
+#[gpui_kit::test]
 fn layers_can_be_switched(cx: &mut TestAppContext) {
     let doc = invented_japanese_doc();
     let layers = AvailableLayers::of(&doc);

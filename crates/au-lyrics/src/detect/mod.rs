@@ -49,7 +49,15 @@ fn tagged(lang: &str) -> Option<Lang> {
 /// Tags resolve ambiguous Han. Without a tag, count lines, ignoring other scripts.
 /// On ties favor explicit kana or Hangul over the default Han reading.
 pub fn detect(doc: &LyricsDoc) -> Vec<Lang> {
-    let mut lines: Vec<_> = doc.lines.iter().map(|line| language(&line.text)).collect();
+    let mut lines: Vec<_> = doc
+        .lines
+        .iter()
+        .map(|line| match language(&line.text) {
+            // Kanji-only text can still carry explicit Japanese pronunciation.
+            Lang::Zh if line.ruby.iter().any(|ruby| language(&ruby.reading) == Lang::Ja) => Lang::Ja,
+            lang => lang,
+        })
+        .collect();
     let song = doc.lang.as_deref().and_then(tagged).unwrap_or_else(|| {
         let count = |lang| lines.iter().filter(|&&candidate| candidate == lang).count();
         let ja = count(Lang::Ja);
@@ -71,6 +79,15 @@ pub fn detect(doc: &LyricsDoc) -> Vec<Lang> {
     lines
 }
 
+/// Use the same per-line decision as annotation, including untagged LRC and
+/// Han-only lines in a Japanese song. Another line may already have a reading.
+pub fn needs_japanese_reading(doc: &LyricsDoc) -> bool {
+    detect(doc)
+        .into_iter()
+        .zip(&doc.lines)
+        .any(|(lang, line)| lang == Lang::Ja && line.romanized.as_deref().is_none_or(|value| value.trim().is_empty()))
+}
+
 /// Japanese may need ruby even when a romanization was supplied. Its dictionary
 /// is optional and only the caller knows how to load it.
 pub fn annotate(doc: &mut LyricsDoc, mut japanese: impl FnMut(&mut LyricLine)) {
@@ -79,7 +96,7 @@ pub fn annotate(doc: &mut LyricsDoc, mut japanese: impl FnMut(&mut LyricLine)) {
             japanese(line);
             continue;
         }
-        if line.romanized.as_deref().is_some_and(|value| !value.is_empty()) {
+        if line.romanized.as_deref().is_some_and(|value| !value.trim().is_empty()) {
             continue;
         }
         let reading = match lang {

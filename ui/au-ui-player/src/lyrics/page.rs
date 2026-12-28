@@ -10,7 +10,7 @@ use au_ui_kit::controls::{
     ButtonVariants as _, Disableable as _, IconSized as _, Sizable as _, button, empty_state, icon_button, skeleton,
 };
 use au_ui_kit::motion::Category;
-use au_ui_kit::sung_line::{SungLook, sung_line};
+use au_ui_kit::sung_line::{JapaneseDictionaryPrompt, SungLook, sung_line};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::{
     AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
@@ -117,7 +117,14 @@ impl Render for LyricsView {
             root = root.bg(tokens.background).child(veil());
         }
 
+        let prompt = if slice.state == LyricsState::Ready && slice.layers.romanized && self.missing_japanese {
+            cx.try_global::<JapaneseDictionaryPrompt>()
+                .and_then(|prompt| (prompt.0)(cx))
+        } else {
+            None
+        };
         root.child(self.render_header(slice.as_ref(), playback.as_ref(), &tokens, standalone, layout_width))
+            .children(prompt)
             .children(self.tuning.then(|| self.tuning_bar(&tokens, cx)))
             .child(div().relative().flex_1().min_h_0().min_w_0().child(content))
             .children(self.practice.clone().map(|practice| {
@@ -184,7 +191,7 @@ impl LyricsView {
                     })
             }))
             .child(practise)
-            .child(menu::menu_button(self.weak.clone(), slice, tokens));
+            .child(menu::menu_button(self.weak.clone(), tokens));
 
         if !standalone {
             return div()

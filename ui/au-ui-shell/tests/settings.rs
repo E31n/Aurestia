@@ -1167,4 +1167,85 @@ fn dictionaries_require_use_and_allow_offline_errors_to_be_dismissed(cx: &mut Te
     assert!(element(view, "dictionary-dismiss").is_some());
     click(view, "dictionary-dismiss");
     assert!(element(view, "dictionary-dismiss").is_none());
+    click(view, "dictionary-1-install-use");
+    assert_eq!(selected.get(), None, "a failed installation must not activate");
+    assert!(element(view, "dictionary-dismiss").is_some());
+}
+
+#[gpui_kit::test]
+fn only_an_explicit_install_and_use_activates_the_dictionary(cx: &mut TestAppContext) {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use au_contracts::library::DictionaryAction;
+
+    let state = Rc::new(Cell::new(([false; 2], None)));
+    cx.update(|cx| {
+        let status = state.clone();
+        let request = state.clone();
+        au_ui_shell::settings::dictionaries::init(
+            true,
+            move || status.get(),
+            move |i, action| {
+                let (mut installed, mut selected) = request.get();
+                match action {
+                    DictionaryAction::Install => installed[i] = true,
+                    DictionaryAction::Use => {
+                        assert!(installed[i]);
+                        selected = Some(i);
+                    }
+                    _ => panic!("unexpected action"),
+                }
+                request.set((installed, selected));
+                Box::pin(async { Ok(()) })
+            },
+            cx,
+        );
+    });
+    let view = open(cx, FakeEngine::new());
+    click(view, "settings-page-lyrics");
+    assert_eq!(state.get(), ([false; 2], None));
+    click(view, "dictionary-1-Install");
+    assert_eq!(state.get(), ([false, true], None));
+    click(view, "dictionary-0-install-use");
+    assert_eq!(state.get(), ([true; 2], Some(0)));
+    assert!(element(view, "dictionary-0-TurnOff").is_some());
+    assert!(element(view, "dictionary-1-Use").is_some());
+}
+
+#[gpui_kit::test]
+fn cancelling_install_and_use_ignores_late_success(cx: &mut TestAppContext) {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use au_contracts::library::DictionaryAction;
+
+    let installed = Rc::new(Cell::new(false));
+    let (finish, pending) = tokio::sync::oneshot::channel::<Result<(), ErrorCode>>();
+    cx.update(|cx| {
+        let status = installed.clone();
+        let pending = Cell::new(Some(pending));
+        au_ui_shell::settings::dictionaries::init(
+            false,
+            move || ([status.get(), false], None),
+            move |_, action| match action {
+                DictionaryAction::Install => {
+                    let pending = pending.take().expect("one install");
+                    Box::pin(async move { pending.await.expect("install finished") })
+                }
+                DictionaryAction::Cancel => Box::pin(async { Ok(()) }),
+                _ => panic!("cancelled install must not activate"),
+            },
+            cx,
+        );
+    });
+    let view = open(cx, FakeEngine::new());
+    click(view, "settings-page-lyrics");
+    click(view, "dictionary-0-install-use");
+    assert!(element(view, "settings-dictionary-progress").is_some());
+    click(view, "dictionary-0-Cancel");
+    installed.set(true);
+    finish.send(Ok(())).expect("deliver the late result");
+    frame(view);
+    assert!(element(view, "dictionary-0-Use").is_some());
 }

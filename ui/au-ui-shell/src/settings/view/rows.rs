@@ -40,6 +40,7 @@ impl SettingsView {
                     || matches!(
                         row.label,
                         "sound.equalizer"
+                            | "settings.dictionary-label"
                             | "settings.about.version-label"
                             | "settings.about.licences-label"
                             | "settings.shortcuts.row-label"
@@ -177,7 +178,7 @@ impl SettingsView {
                                     .justify_center()
                                     .size(px(if filtering { 32. } else { 40. }))
                                     .rounded(px(12.))
-                                    .bg(tokens.accent_soft)
+                                    .bg(tokens.accent_soft_fill())
                                     .text_color(tokens.accent_soft_ink)
                                     .child(icon(section.page.icon).with_size(px(if filtering { 18. } else { 22. }))),
                             )

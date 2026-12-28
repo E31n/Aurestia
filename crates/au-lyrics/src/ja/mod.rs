@@ -2,10 +2,12 @@
 
 // Reading exceptions adapted from sympHH (Ichi-Kawaii, GPL-3.0-only). See NOTICE.md.
 mod align;
+mod annotate;
 mod dict;
 mod kana;
 
 pub use align::{RubySpan, align_reading};
+pub use annotate::annotate_kana;
 pub use dict::{DictSource, DictionaryFiles};
 pub use kana::{kana_to_romaji, particle_romaji, romanize_kana, to_search};
 
@@ -13,7 +15,7 @@ use std::borrow::Cow;
 
 use au_contracts::error::CoreError;
 use au_contracts::library::Readings;
-use au_contracts::lyrics::{LyricLine, LyricsDoc, Ruby};
+use au_contracts::lyrics::{LyricsDoc, Ruby};
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
 
@@ -93,16 +95,6 @@ impl Japanese {
     /// Plain lower-case ASCII for search, with single spaces.
     pub fn reading_for_search(&self, text: &str) -> String {
         to_search(&self.romaji(text))
-    }
-
-    /// Add whichever readings are missing from a line identified as Japanese.
-    pub fn annotate_line(&self, line: &mut LyricLine) {
-        if line.ruby.is_empty() {
-            line.ruby = self.ruby(&line.text);
-        }
-        if line.romanized.as_deref().is_none_or(str::is_empty) {
-            line.romanized = Some(self.romaji(&line.text));
-        }
     }
 
     fn tokens(&self, line: &str) -> Vec<TokenInfo> {
@@ -280,6 +272,9 @@ fn people(number: &str, counter: &str) -> Option<&'static str> {
 
 fn token_romaji(surface: &str, reading: &str, pos: &str) -> String {
     if !is_known_reading(surface, reading) {
+        if surface.chars().any(is_kana) && !surface.chars().any(is_kanji) {
+            return romanize_kana(surface, is_particle(pos));
+        }
         return surface.to_owned();
     }
     if is_particle(pos)

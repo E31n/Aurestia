@@ -566,6 +566,15 @@ async fn readings_only_when_shown() {
     let restarted = kit.engine(&[provider]);
     settle(&kit).await;
     assert_eq!(lyrics(&restarted).layers, chosen);
+    dispatch(
+        &kit,
+        &restarted,
+        Intent::Settings(SettingsIntent::Reset {
+            key: SettingKey::LyricsLayers,
+        }),
+    )
+    .await;
+    assert_eq!(lyrics(&restarted).layers, LyricLayers::default());
 }
 
 #[tokio::test]

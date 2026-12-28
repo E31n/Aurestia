@@ -13,6 +13,7 @@ use au_contracts::engine::{Intent, LyricsIntent, LyricsSlice};
 use au_contracts::ids::TrackId;
 use au_contracts::lyrics::LyricsDoc;
 use au_contracts::nav::RouteKind;
+use au_lyrics::detect::needs_japanese_reading;
 use au_lyrics::timing::Timing;
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{Playhead, Registry, UiCx, follow};
@@ -38,6 +39,7 @@ pub struct LyricsView {
     pub(super) playhead: Playhead,
     pub(super) timing: Option<Timing>,
     doc_ptr: Option<Arc<LyricsDoc>>,
+    missing_japanese: bool,
     track: Option<TrackId>,
     manual_search: bool,
     offset_ms: i32,
@@ -84,6 +86,7 @@ impl LyricsView {
                 playhead: Playhead::default(),
                 timing,
                 doc_ptr: initial_lyrics.doc.clone(),
+                missing_japanese: initial_lyrics.doc.as_deref().is_some_and(needs_japanese_reading),
                 track: initial_lyrics.track,
                 manual_search: false,
                 offset_ms: initial_lyrics.offset_ms,
@@ -202,6 +205,11 @@ impl LyricsView {
             return;
         }
         self.track = slice.track;
+        if doc_changed {
+            // A dictionary switch republishes the current song with a new document.
+            // Detect scripts once per document, never on the playback tick.
+            self.missing_japanese = slice.doc.as_deref().is_some_and(needs_japanese_reading);
+        }
         self.doc_ptr = slice.doc.clone();
         self.offset_ms = slice.offset_ms;
         self.timing = slice.doc.as_ref().map(|doc| Timing::new(doc.clone(), slice.offset_ms));

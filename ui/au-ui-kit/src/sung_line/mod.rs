@@ -5,7 +5,7 @@ mod draw;
 mod fill;
 
 use au_contracts::lyrics::{Cursor, LyricLine};
-use gpui_kit::{AnyElement, Hsla, Pixels};
+use gpui_kit::{AnyElement, App, Global, Hsla, Pixels};
 
 use crate::Registry;
 
@@ -13,6 +13,11 @@ pub use self::breaks::{Unit, is_rtl, units, wrap_rows};
 pub use self::fill::{Fill, shares};
 
 pub fn register(_: &mut Registry) {}
+
+/// The desktop shell supplies its dictionary controls to the lyrics view.
+/// Other platforms and builds with a bundled reader need no install prompt.
+pub struct JapaneseDictionaryPrompt(pub fn(&App) -> Option<AnyElement>);
+impl Global for JapaneseDictionaryPrompt {}
 
 /// How a sung line looks.
 #[derive(Clone, Copy, Debug, PartialEq)]

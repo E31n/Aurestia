@@ -64,6 +64,7 @@ pub struct Dictionaries {
     rt: Arc<dyn Runtime>,
     engine: OnceLock<EngineCx>,
     ipadic: Option<Pack>,
+    local_ipadic: bool,
     reader: Arc<Embedded>,
     state: Mutex<State>,
     serial: tokio::sync::Mutex<()>,
@@ -104,13 +105,18 @@ impl Dictionaries {
                 active = None;
             }
         }
+        let ipadic = packs.ipadic();
+        // A button advertised as a local install must never fall back to a download
+        // if a removable drive or distribution archive disappears after startup.
+        let local_ipadic = ipadic.as_ref().is_some_and(|pack| pack.local.is_file());
         Arc::new(Self {
             root,
             net,
             rt,
             reader,
             engine: OnceLock::new(),
-            ipadic: packs.ipadic(),
+            ipadic,
+            local_ipadic,
             state: Mutex::new(State {
                 installed,
                 active,
@@ -188,7 +194,7 @@ impl Dictionaries {
     }
 
     pub fn local_ipadic(&self) -> bool {
-        self.ipadic.as_ref().is_some_and(|p| p.local.is_file())
+        self.local_ipadic
     }
 
     async fn stage(
@@ -201,7 +207,7 @@ impl Dictionaries {
         let pack = self.ipadic.as_ref().filter(|_| index == 0);
         let (limit, hash) = pack.map_or_else(|| (pin.bytes, pin.hash.to_owned()), |p| (p.bytes, p.hash.clone()));
         let root = self.root.clone();
-        let bytes = if let Some(local) = pack.filter(|p| p.local.is_file()) {
+        let bytes = if let Some(local) = pack.filter(|p| self.local_ipadic || p.local.is_file()) {
             let path = local.local.clone();
             tokio::task::spawn_blocking(move || super::packs::read_limited(&path, limit))
                 .await

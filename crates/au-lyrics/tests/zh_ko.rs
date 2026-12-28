@@ -64,6 +64,19 @@ fn han_only_line_follows_the_song() {
 }
 
 #[test]
+fn japanese_reading_prompt_follows_detection_and_individual_lines() {
+    use au_lyrics::detect::needs_japanese_reading;
+
+    let mut doc = parse_lrc("[00:01]木の駅\n[00:02]石橋\n[00:03]Hello");
+    doc.lines[0].romanized = Some("ki no eki".into());
+    assert!(needs_japanese_reading(&doc));
+    doc.lines[1].romanized = Some("ishibashi".into());
+    assert!(!needs_japanese_reading(&doc));
+    assert!(!needs_japanese_reading(&parse_lrc("石橋\n신라\nHello")));
+    assert!(needs_japanese_reading(&parse_lrc("[lang:ja-JP]\n石橋")));
+}
+
+#[test]
 fn annotation_preserves_supplied_lines_and_other_scripts() {
     let mut doc = parse_lrc("[lang:zh]\n音乐\n같이\n木の駅\nHello\n快乐");
     doc.lines[0].romanized = Some(String::new());

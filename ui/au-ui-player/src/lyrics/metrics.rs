@@ -19,7 +19,7 @@ impl AvailableLayers {
             romanized: doc
                 .lines
                 .iter()
-                .any(|line| line.romanized.as_deref().is_some_and(|text| !text.is_empty())),
+                .any(|line| line.romanized.as_deref().is_some_and(|text| !text.trim().is_empty())),
             translation: doc
                 .lines
                 .iter()

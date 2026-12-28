@@ -1,6 +1,6 @@
 //! The compact Lyrics options menu: layers, source choices, timing offset, search, paste and refetch.
 
-use au_contracts::engine::{Intent, LyricsIntent, LyricsSlice, SettingKey, SettingsIntent};
+use au_contracts::engine::{Intent, LyricsIntent, SettingKey, SettingsIntent};
 use au_contracts::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, SyncLevel};
 use au_ui_kit::controls::{
     DropdownMenu as _, IconSized as _, PopupMenu, icon_button, menu_choice, menu_item, popup_menu,
@@ -16,23 +16,26 @@ use super::metrics::{
 };
 
 /// Small quiet menu button that opens the lyrics options dropdown.
-pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tokens: &Tokens) -> AnyElement {
-    let doc = slice.doc.clone();
-    let choices = slice.choices.clone();
-    let layers = slice.layers;
-
-    let translating = slice.translating;
-    let track = slice.track;
+pub(super) fn menu_button(weak: WeakEntity<LyricsView>, tokens: &Tokens) -> AnyElement {
     icon_button("lyrics-menu", IconName::MenuDots, t!("lyrics.menu"))
         .sized(px(32.0), px(18.0))
         .rounded(px(999.0))
         .text_color(tokens.ink_muted)
         .dropdown_menu(move |menu, window, cx| {
             let mut menu = popup_menu(menu, window);
-            if doc.as_deref().is_some_and(|doc| !AvailableLayers::of(doc).translation)
-                && let Some(view) = weak.upgrade()
+            // Settings and dictionary changes may have arrived since the header was drawn.
+            let Some(view) = weak.upgrade() else { return menu };
+            let engine = view.read(cx).ui.engine.clone();
+            let slice = engine.slices().lyrics.borrow().clone();
+            let settings = engine.slices().settings.borrow().clone();
+            if slice
+                .doc
+                .as_deref()
+                .is_some_and(|doc| !AvailableLayers::of(doc).translation)
             {
-                let target = view.read(cx).ui.engine.slices().settings.borrow().lyrics_translate_to();
+                let track = slice.track;
+                let translating = slice.translating;
+                let target = settings.lyrics_translate_to();
                 let label = if translating {
                     t!("lyrics.translating")
                 } else {
@@ -58,15 +61,19 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, slice: &LyricsSlice, tok
                     });
                 }));
             }
-            let size = weak
-                .upgrade()
-                .map(|view| size_percent(&view.read(cx).ui.engine.slices().settings.borrow()))
-                .unwrap_or(100);
+            let size = size_percent(&settings);
             let select = weak.clone();
             let sizes = PopupMenu::build(window, cx, move |submenu, window, _| {
                 size_menu(popup_menu(submenu, window), select.clone(), size)
             });
-            build_menu(menu, weak.clone(), doc.as_deref(), &choices, layers, sizes)
+            build_menu(
+                menu,
+                weak.clone(),
+                slice.doc.as_deref(),
+                &slice.choices,
+                slice.layers,
+                sizes,
+            )
         })
         .into_any_element()
 }

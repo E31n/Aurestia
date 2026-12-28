@@ -9,6 +9,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Press Play on an empty queue to start random library playback. Autoplay skips tracks already in the queue and is on by default. Turn it off in the queue or Playback settings. Empty extra queues can be removed.
 - Preview an interface font size from 8 to 24 px. Font and language selectors align, the settings sidebar has its own background and storage settings show playback cache usage.
 - Choose Gradient or Single colour in the visualizer or Settings → Appearance. Both controls update playback bars, waveforms, buttons, sliders and selection highlights together. My colour starts with the wiki’s light or dark accent.
+- For kanji readings, download and activate a dictionary directly from Lyrics. Settings shows each dictionary’s size, status, progress and available actions.
 - Compare all 18 visualizer styles in the [README gallery](README.md#see-the-sound) and open any preview at full size.
 - Set a playlist image, use the first song or build an automatic four-cover grid. Right-click playlists in the expanded or collapsed sidebar for playlist actions.
 - Choose an artwork mini player with a full-cover layout, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.
@@ -24,7 +25,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 - Recover missing end times and seek controls from track and container timing, including WebM and MP4. Finite HTTP duration estimates stay provisional, and skipping to a preloaded track retains its measured length.
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it.
-- Romanization stays available in the lyrics menu and shares the Settings preference. Manual lookups show progress and distinguish unsuccessful searches.
+- Romanization follows the same preference in Lyrics and Settings. Japanese lyrics retain supplied readings and can show kana in Latin letters offline. Manual lookups show progress and distinguish unsuccessful searches.
 - Floating mini players use a lighter frame on Windows.
 - Right-clicking the current cover, title or artist opens song actions. Long menu labels use a middle ellipsis and checkmarks stay clear of the scrollbar.
 

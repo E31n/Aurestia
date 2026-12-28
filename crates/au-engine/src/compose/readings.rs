@@ -67,11 +67,13 @@ impl Readings for Embedded {
 
     fn annotate(&self, doc: &mut LyricsDoc) {
         #[cfg(feature = "ja")]
-        let selected = self.japanese();
+        let mut selected = None;
         #[cfg(feature = "ja")]
         detect::annotate(doc, |line| {
-            if let Some(japanese) = &selected {
+            if let Some(japanese) = selected.get_or_insert_with(|| self.japanese()) {
                 japanese.annotate_line(line);
+            } else {
+                au_lyrics::ja::annotate_kana(line);
             }
         });
         #[cfg(not(feature = "ja"))]
@@ -84,6 +86,38 @@ mod tests {
     use au_lyrics::lrc::parse_lrc;
 
     use super::*;
+
+    #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
+    #[test]
+    fn untagged_lrc_without_a_dictionary_uses_only_known_readings() {
+        use au_contracts::lyrics::Ruby;
+
+        let mut doc = parse_lrc("[00:01]ネコ\n[00:02]木のねこ\n[00:03]石のねこ\n[00:04]あお\n[00:05]Hello");
+        doc.lines[1].ruby.push(Ruby {
+            from: 0,
+            to: 3,
+            reading: "き".into(),
+        });
+        doc.lines[2].romanized = Some("  ".into());
+        doc.lines[3].romanized = Some("supplied".into());
+        Embedded::default().annotate(&mut doc);
+        assert_eq!(doc.lines[0].romanized.as_deref(), Some("neko"));
+        assert_eq!(doc.lines[1].romanized.as_deref(), Some("kinoneko"));
+        assert!(detect::needs_japanese_reading(&doc));
+        assert_eq!(doc.lines[3].romanized.as_deref(), Some("supplied"));
+        assert!(doc.lines[4].romanized.is_none());
+        doc.lines[2].romanized = Some("ishi no neko".into());
+        assert!(!detect::needs_japanese_reading(&doc));
+
+        let mut kanji = parse_lrc("木");
+        kanji.lines[0].ruby = doc.lines[1].ruby.clone();
+        Embedded::default().annotate(&mut kanji);
+        assert_eq!(kanji.lines[0].romanized.as_deref(), Some("ki"));
+        kanji.lines[0].romanized = None;
+        kanji.lines[0].ruby[0].to = 1;
+        Embedded::default().annotate(&mut kanji);
+        assert!(kanji.lines[0].romanized.is_none(), "invalid byte range");
+    }
 
     #[test]
     fn desktop_reads_chinese_and_korean_without_loading_japanese() {
