@@ -3857,10 +3857,9 @@
     "SOURCES-A8": {
       "id": "SOURCES-A8",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_juEeMqy5edq6rM6xto-LH6hg",
       "runId": "run_ee742825c3d0b076",
       "resources": [
         "android/feature-settings/",
@@ -3869,9 +3868,11 @@
         "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/MusicFoldersTest.kt"
       ],
       "claimedAt": "2026-12-28T11:12:35Z",
-      "updatedAt": "2026-12-28T11:12:35Z",
+      "updatedAt": "2026-12-28T11:57:43Z",
       "featureId": "ANDROID-A8",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T11:57:43Z",
+      "releaseReason": "Android repairs tested locally and QA build delivered"
     },
     "PLAY-A8": {
       "id": "PLAY-A8",
@@ -4002,15 +4003,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:17:38Z",
-      "type": "release",
-      "kind": "task",
-      "id": "NAV-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:17:45Z",
       "type": "release",
@@ -6601,6 +6593,15 @@
         "crates/au-engine/src/handlers/sources/edit.rs",
         "crates/au-engine/src/handlers/sources/notices.en.ftl"
       ]
+    },
+    {
+      "at": "2026-12-28T11:57:43Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SOURCES-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Android repairs tested locally and QA build delivered"
     }
   ]
 }
