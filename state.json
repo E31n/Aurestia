@@ -3434,10 +3434,9 @@
     "LOBBY-97A-5": {
       "id": "LOBBY-97A-5",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_016VI7kYP7lRflnrHGKs95Ch",
       "runId": "run_723535d377ec7f90",
       "resources": [
         "ui/au-ui-home/src/blocks/pages.rs",
@@ -3447,9 +3446,11 @@
         "ui/au-ui-home/src/tile.rs"
       ],
       "claimedAt": "2026-12-28T07:36:06Z",
-      "updatedAt": "2026-12-28T07:36:06Z",
+      "updatedAt": "2026-12-28T07:45:28Z",
       "featureId": "UI-97A-5",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:45:28Z",
+      "releaseReason": "Integrated into develop"
     },
     "TRAY-97A-5": {
       "id": "TRAY-97A-5",
@@ -3493,15 +3494,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T23:36:31Z",
-      "type": "release",
-      "kind": "task",
-      "id": "WAVE-DEFAULT-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "UI refinement integrated and verified"
-    },
     {
       "at": "2026-12-26T23:36:38Z",
       "type": "release",
@@ -5942,6 +5934,15 @@
       "type": "release",
       "kind": "task",
       "id": "LIBWARN-97A-5",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:45:28Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LOBBY-97A-5",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
