@@ -2960,19 +2960,20 @@
     "ROWS-97A-2": {
       "id": "ROWS-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_i_jEjKa-BiAipusmr1-ELKlc",
       "runId": "run_af30512657eace67",
       "resources": [
         "ui/au-ui-player/src/queue/",
         "ui/au-ui-player/i18n/en/queue.ftl"
       ],
       "claimedAt": "2026-12-27T23:36:15Z",
-      "updatedAt": "2026-12-27T23:36:15Z",
+      "updatedAt": "2026-12-28T00:36:15Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:36:15Z",
+      "releaseReason": "Integrated into develop"
     },
     "THEME-97A-2": {
       "id": "THEME-97A-2",
@@ -3207,19 +3208,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:26:09Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "POLISH-BASELINE-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_f95753f0fc535395",
-      "resources": [
-        "ui/au-ui-home/tests/shots/blocks/",
-        "ui/au-ui-library/tests/shots/smart/"
-      ]
-    },
     {
       "at": "2026-12-26T22:37:35Z",
       "type": "release",
@@ -5621,6 +5609,15 @@
       "type": "release",
       "kind": "task",
       "id": "ROWMENU-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:36:15Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ROWS-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
