@@ -101,6 +101,13 @@ impl Crossfade {
         }
     }
 
+    pub(super) fn audible_token(&self, run: Run) -> PlayToken {
+        match self.active {
+            Some(join) if join.from == run.track.token && run.first >= join.middle() => join.to,
+            _ => run.track.token,
+        }
+    }
+
     /// The clock needs the incoming run's own source position, including what played before Advanced.
     pub(super) fn block(&mut self, run: Run) -> (Run, u64, &mut [f32]) {
         let Some(join) = self.active.as_mut().filter(|join| join.from == run.track.token) else {
@@ -238,6 +245,9 @@ impl Pipeline {
                     return 0;
                 }
             } else if !input.data.end || head.finish() {
+                if input.data.blocked {
+                    self.clock.underrun(input.track.token, self.info.sample_rate_hz);
+                }
                 return 0;
             }
         }

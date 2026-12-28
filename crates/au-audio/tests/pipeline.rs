@@ -476,6 +476,108 @@ fn a_late_stream_waits_and_goes_on() {
     matches_pcm(&out[resume..end], &want[cut..]);
 }
 
+// Give the decoder half a second, then another quarter second, then the rest.
+// Keep the sender alive like a download that has delivered its final bytes.
+fn two_stream_gaps(first_refill_ms: u64) -> (Rig, watch::Sender<Arrived>) {
+    let file = wav(&vec![0.25; 72_000], 48_000, 1);
+    let len = file.len() as u64;
+    let through = |frames: u64| Arrived {
+        parts: std::iter::once(0..44 + 2 * frames).collect(),
+        len: Some(len),
+        duration_ms: None,
+        stored: None,
+    };
+    let (tx, rx) = watch::channel(through(24_000));
+    let bytes = Memory {
+        file: file.into(),
+        arrived: Some(rx),
+    };
+    let rig = Rig::with(|rt, sink| RustAudio::new(rt, sink, Arc::new(bytes)));
+    let mut item = song(1);
+    item.source = StreamSource::Blob { key: "gaps".into() };
+    item.format.codec = Codec::Wav;
+    rig.audio.load(item, 0, true);
+    let waiting = |events: Vec<AudioEvent>| {
+        events
+            .into_iter()
+            .filter_map(|e| match e {
+                AudioEvent::Waiting { on, .. } => Some(on),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(waiting(rig.after(first_refill_ms)), [true]);
+    tx.send(through(36_000)).expect("first refill");
+    assert_eq!(waiting(rig.after(600)), [false, true]);
+    tx.send(through(72_000)).expect("last refill");
+    (rig, tx)
+}
+
+#[test]
+fn a_second_quick_underrun_holds_the_song_for_five_device_seconds() {
+    let (rig, _tx) = two_stream_gaps(600);
+    let before = rig.device.recorded();
+    let cut = before.iter().rposition(|&s| s != 0.0).expect("second burst") + 1;
+    let mut positions = Vec::new();
+    for event in rig.after(4_000) {
+        match event {
+            AudioEvent::Position { ms, heard_ms, .. } => positions.push((ms, heard_ms)),
+            AudioEvent::Waiting { .. } | AudioEvent::Ended { .. } => panic!("early transition {event:?}"),
+            _ => {}
+        }
+    }
+    assert!(positions.len() > 1 && positions.iter().all(|&p| p == positions[0]));
+    let later = rig.after(2_500);
+    assert!(later.contains(&AudioEvent::Waiting {
+        token: PlayToken(1),
+        on: false
+    }));
+    assert!(later.contains(&AudioEvent::Ended {
+        token: PlayToken(1),
+        heard_ms: 1_500
+    }));
+    let out = rig.device.recorded();
+    assert_eq!(out[cut..].iter().position(|&s| s != 0.0), Some(5 * 48_000));
+    assert_eq!(out.iter().filter(|&&s| s != 0.0).count(), 72_000);
+}
+
+#[test]
+fn distant_underruns_resume_as_soon_as_the_data_arrives() {
+    let (rig, _tx) = two_stream_gaps(1_600);
+    assert!(rig.after(300).contains(&AudioEvent::Waiting {
+        token: PlayToken(1),
+        on: false
+    }));
+}
+
+#[test]
+fn seeking_during_recovery_plays_the_new_position_promptly() {
+    let (rig, _tx) = two_stream_gaps(600);
+    rig.after(300);
+    let before = rig.device.recorded().len();
+    rig.audio.seek(PlayToken(1), 1_000, 1);
+    let events = rig.after(100);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, AudioEvent::Position { seq: 1, ms: 1_000, .. }))
+    );
+    assert!(rig.device.recorded()[before..].iter().any(|&s| s > 0.1));
+}
+
+#[test]
+fn pause_during_recovery_does_not_fade_in_the_held_audio() {
+    let (rig, _tx) = two_stream_gaps(600);
+    rig.after(300);
+    let before = rig.device.recorded().len();
+    rig.audio.pause();
+    assert!(rig.after(300).contains(&AudioEvent::Paused { token: PlayToken(1) }));
+    assert!(rig.device.recorded()[before..].iter().all(|&s| s == 0.0));
+    rig.audio.play();
+    rig.after(100);
+    assert!(rig.device.recorded()[before..].iter().any(|&s| s > 0.1));
+}
+
 #[test]
 fn press_play_after_a_lost_output() {
     let rig = Rig::new();

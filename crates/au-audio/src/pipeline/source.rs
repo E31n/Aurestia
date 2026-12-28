@@ -20,6 +20,7 @@ pub(crate) struct Batch {
     pub(super) packets: VecDeque<Packet>,
     pub(super) frames: usize,
     pub(super) end: bool,
+    pub(super) blocked: bool,
 }
 
 /// A new decoder over the same bytes, for one that cannot go back: that of an MP3 of which not everything was here.
@@ -131,6 +132,7 @@ impl Source {
             }
         }
         batch.end = self.end;
+        batch.blocked = self.blocked;
         Ok(batch)
     }
 

@@ -60,6 +60,10 @@ pub(super) struct Clock {
     ahead: u64,
     at: u64,
     silence: Option<Silence>,
+    // The producer can already be on the next song while the listener's cursor is still behind.
+    written_token: Option<PlayToken>,
+    last_underrun: Option<u64>,
+    resume_at: u64,
     pub waiting: bool,
     tap_from: Option<u64>,
 }
@@ -88,9 +92,36 @@ impl Clock {
     }
 
     pub fn music(&mut self, run: Run, lead_in: u64) {
+        if self.written_token != Some(run.track.token) {
+            self.written_token = Some(run.track.token);
+            self.last_underrun = None;
+            self.resume_at = 0;
+        }
         self.silence = None;
         self.marks.push_back((self.given, What::Music(run, lead_in)));
         self.given += run.len as u64;
+    }
+
+    /// Only a music-to-wait transition counts. Device frames measure the gap the listener
+    /// hears, even when the producer fills several blocks in one turn or playback is sped up.
+    pub fn underrun(&mut self, token: PlayToken, rate: u32) {
+        if self.silence.is_some() || self.written_token != Some(token) {
+            return;
+        }
+        let second = u64::from(rate);
+        if self.last_underrun.is_some_and(|at| self.given - at <= second) {
+            self.resume_at = self.given + 5 * second;
+            self.last_underrun = None;
+        } else {
+            self.last_underrun = Some(self.given);
+        }
+    }
+
+    pub fn recovery_frames(&self, token: PlayToken, limit: usize) -> usize {
+        if self.written_token != Some(token) {
+            return 0;
+        }
+        self.resume_at.saturating_sub(self.given).min(limit as u64) as usize
     }
 
     pub fn silence(&mut self, why: Silence, frames: usize) {

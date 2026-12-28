@@ -154,7 +154,7 @@ impl Pipeline {
     }
 
     pub fn pause_mode(&self) -> Mode {
-        if self.settings.fade_on_pause {
+        if self.settings.fade_on_pause && !self.clock.waiting {
             Mode::Fade
         } else {
             Mode::Idle
@@ -287,6 +287,7 @@ impl Pipeline {
             }
             input.data.frames += batch.frames;
             input.data.end = batch.end;
+            input.data.blocked = batch.blocked;
             input.data.packets.append(&mut batch.packets);
         }
     }

@@ -130,7 +130,7 @@ impl Farewell {
 
 impl Pipeline {
     pub fn clear(&mut self, info: StreamInfo, skip: bool) {
-        let enabled = skip && self.settings.crossfade_on_skip && self.settings.crossfade_ms > 0;
+        let enabled = skip && !self.clock.waiting && self.settings.crossfade_on_skip && self.settings.crossfade_ms > 0;
         let farewell = enabled.then(|| {
             self.capture().unwrap_or_else(|| {
                 // The song that is left never began. The one before it goes on fading.

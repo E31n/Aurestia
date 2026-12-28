@@ -71,6 +71,9 @@ impl Pipeline {
                     return Err(Silence::Waiting);
                 }
             } else if !input.data.end {
+                if input.data.blocked {
+                    self.clock.underrun(token, self.info.sample_rate_hz);
+                }
                 return Err(Silence::Waiting);
             } else if self.separate_streams(token) {
                 if self.gate.finish() && self.stretch.finish() {
@@ -121,33 +124,14 @@ impl Pipeline {
             let n = match result {
                 Ok(()) if replay > 0 => replay,
                 Ok(()) => {
-                    let Some((input, mut run)) = self.stretch.front() else {
-                        break;
-                    };
-                    let mut n = run.len.min(limit);
-                    if matches!(self.mode, Mode::Fade) {
-                        n = n.min(self.fade_left);
-                    }
-                    self.scratch[..n * 2].copy_from_slice(&input[..n * 2]);
-                    n = self.prepare_mix(run, n);
-                    if n == 0 {
-                        // Incoming lookahead may still be waiting for a network packet.
-                        self.without_music(limit);
-                        self.clock.silence(Silence::Waiting, limit);
-                        limit
-                    } else {
-                        self.stretch.consume(n);
-                        self.mix(n, run.take(n));
-                        n
-                    }
+                    let Some(n) = self.music_block(limit) else { break };
+                    n
                 }
                 Err(why) => {
                     if matches!(self.mode, Mode::Fade) {
                         self.mode = Mode::Idle;
                     }
-                    self.without_music(limit);
-                    self.clock.silence(why, limit);
-                    limit
+                    self.silent_block(why, limit)
                 }
             };
             if replay == 0 {
@@ -170,12 +154,36 @@ impl Pipeline {
         if jump { Place::Now } else { Place::Next }
     }
 
-    fn without_music(&mut self, n: usize) {
+    fn music_block(&mut self, limit: usize) -> Option<usize> {
+        let (input, mut run) = self.stretch.front()?;
+        // Pump first so true EOF can still end playback. Leave the first recovered run
+        // queued until the wait expires, even if that happens partway through this block.
+        let hold = self.clock.recovery_frames(self.crossfade.audible_token(run), limit);
+        if hold > 0 {
+            return Some(self.silent_block(Silence::Waiting, hold));
+        }
+        let mut n = run.len.min(limit);
+        if matches!(self.mode, Mode::Fade) {
+            n = n.min(self.fade_left);
+        }
+        self.scratch[..n * 2].copy_from_slice(&input[..n * 2]);
+        n = self.prepare_mix(run, n);
+        if n == 0 {
+            // Incoming lookahead may still be waiting for a network packet.
+            return Some(self.silent_block(Silence::Waiting, limit));
+        }
+        self.stretch.consume(n);
+        self.mix(n, run.take(n));
+        Some(n)
+    }
+
+    fn silent_block(&mut self, why: Silence, n: usize) -> usize {
         let samples = &mut self.scratch[..2 * n];
         let start = self.clock.given;
+        self.clock.silence(why, n);
         if self.ambient.is_empty() && self.ambient_tail == 0 && !self.farewell.audible(start) {
             self.sounds.silence(samples);
-            return;
+            return n;
         }
         // The device and the layers keep running, but neither the song nor its clock advances.
         samples.fill(0.0);
@@ -190,6 +198,7 @@ impl Pipeline {
                 self.sounds.mix(block);
             },
         );
+        n
     }
 
     fn mix(&mut self, n: usize, run: Run) {
