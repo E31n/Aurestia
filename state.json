@@ -3189,10 +3189,9 @@
     "ROWMENU-97A-2": {
       "id": "ROWMENU-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_A9yXDFNJSoH-LD1KWh4YF43p",
       "runId": "run_742d6555e6294f95",
       "resources": [
         "ui/au-ui-library/src/playlists/row_menu.rs",
@@ -3200,24 +3199,14 @@
         "ui/au-ui-library/src/playlists/detail.rs"
       ],
       "claimedAt": "2026-12-28T00:19:42Z",
-      "updatedAt": "2026-12-28T00:19:42Z",
+      "updatedAt": "2026-12-28T00:36:09Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:36:09Z",
+      "releaseReason": "Integrated into develop"
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:13:06Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "POPUP-SHOTS-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_f81a19795eaa7e85",
-      "resources": [
-        "ui/au-ui-kit/tests/menus.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:26:09Z",
       "type": "claim",
@@ -5623,6 +5612,15 @@
       "type": "release",
       "kind": "task",
       "id": "ROMAJI-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:36:09Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ROWMENU-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
