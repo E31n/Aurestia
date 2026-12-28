@@ -46,13 +46,98 @@ Aurestia checks embedded lyrics, a neighbouring LRC file and your server before 
 
 ## See the sound
 
-| Burst · *Idol* | Mirror · *Models* |
-| --- | --- |
-| [![Pink frequency bars radiating from the cover of Idol](docs/screenshots/burst.webp)](docs/screenshots/burst.webp) | [![Blue and violet mirrored bars responding to Models](docs/screenshots/mirror.webp)](docs/screenshots/mirror.webp) |
+Choose from **18 visualizer styles**. Each can pick up colors from the album cover. Select any preview to see it at full size.
 
-Pick from **18 visualizers**. Wrap the cover in Halo, watch the last few beats ripple through Ridges, or turn your lobby into an LED meter. You can also switch to a [spectrogram or ASCII display](docs/SCREENSHOTS.md#visualizers). The palette can follow the cover as the track changes. Open the track information overlay to inspect the codec, bitrate, sample rate and playback source.
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/ring.webp"><img src="docs/screenshots/visualizers/ring.webp" alt="A pink spectrum wrapped around the cover of Idol" width="100%"></a><br>
+      <strong>Ring</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/spokes.webp"><img src="docs/screenshots/visualizers/spokes.webp" alt="Violet spokes radiating from the cover of Models" width="100%"></a><br>
+      <strong>Spokes</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/halo.webp"><img src="docs/screenshots/visualizers/halo.webp" alt="Overlapping mint outlines circling the cover of Butterflies" width="100%"></a><br>
+      <strong>Halo</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/bars.webp"><img src="docs/screenshots/visualizers/bars.webp" alt="Vertical frequency bars with peak markers" width="100%"></a><br>
+      <strong>Bars</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/line.webp"><img src="docs/screenshots/visualizers/line.webp" alt="A single pink line tracing frequency peaks" width="100%"></a><br>
+      <strong>Line</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/fill.webp"><img src="docs/screenshots/visualizers/fill.webp" alt="A lavender spectrum with a shaded area below the line" width="100%"></a><br>
+      <strong>Fill</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/wave.webp"><img src="docs/screenshots/visualizers/wave.webp" alt="A waveform with two fading echoes" width="100%"></a><br>
+      <strong>Wave</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/ridges.webp"><img src="docs/screenshots/visualizers/ridges.webp" alt="Rows of golden contours showing recent beats" width="100%"></a><br>
+      <strong>Ridges</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/matrix.webp"><img src="docs/screenshots/visualizers/matrix.webp" alt="A mint dot grid mirrored across the center" width="100%"></a><br>
+      <strong>Dots</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/led.webp"><img src="docs/screenshots/visualizers/led.webp" alt="A pink spectrum of illuminated meter segments" width="100%"></a><br>
+      <strong>LED</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/ascii.webp"><img src="docs/screenshots/visualizers/ascii.webp" alt="Columns of symbols rising with the music" width="100%"></a><br>
+      <strong>ASCII bars</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/ascii-line.webp"><img src="docs/screenshots/visualizers/ascii-line.webp" alt="A spectrum traced in slashes and dashes" width="100%"></a><br>
+      <strong>ASCII line</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/burst.webp"><img src="docs/screenshots/visualizers/burst.webp" alt="Radial bars and peak markers around the album artwork" width="100%"></a><br>
+      <strong>Burst</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/mirror.webp"><img src="docs/screenshots/visualizers/mirror.webp" alt="Frequency bars reflected above and below a central line" width="100%"></a><br>
+      <strong>Mirror</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/spectrogram.webp"><img src="docs/screenshots/visualizers/spectrogram.webp" alt="Bands of pink and violet showing frequency intensity over time" width="100%"></a><br>
+      <strong>Spectrogram</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/dots.webp"><img src="docs/screenshots/visualizers/dots.webp" alt="Golden particles suspended above a dotted baseline" width="100%"></a><br>
+      <strong>Floating dots</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/strings.webp"><img src="docs/screenshots/visualizers/strings.webp" alt="Five gently bending strings in shades of violet" width="100%"></a><br>
+      <strong>Strings</strong>
+    </td>
+    <td align="center" width="33%">
+      <a href="docs/screenshots/visualizers/text-wave.webp"><img src="docs/screenshots/visualizers/text-wave.webp" alt="Pink punctuation marks forming a wave" width="100%"></a><br>
+      <strong>Text wave</strong>
+    </td>
+  </tr>
+</table>
 
-Use **←** and **→** to change styles, **F** for fullscreen, **L** for lyrics, **I** for track information and **O** for options.
+Press **S** to browse live previews or **←** and **→** to cycle through styles. Use **F** for fullscreen, **L** for lyrics, **I** for track details and **O** for options. Each style remembers its own settings.
+
+[Customize the visualizer](docs/FEATURES.md#sound-and-visuals) · [Preview tracks and credits](docs/SCREENSHOTS.md#recreating-these-setups)
 
 ## Keep your place across listening sessions
 

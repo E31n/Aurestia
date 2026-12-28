@@ -65,7 +65,9 @@ Here, *Models* is playing. *Butterflies* was requested with **Play next**. When 
 | --- | --- |
 | [![ASCII spectrum made of plus signs and dashes](screenshots/ascii.webp)](screenshots/ascii.webp) | [![Spectrogram with bands of blue and violet](screenshots/spectrogram.webp)](screenshots/spectrogram.webp) |
 
-[All 12 styles and keyboard shortcuts](FEATURES.md#sound-and-visuals)
+[Preview all 18 styles](../README.md#see-the-sound) · [Visualizer settings and shortcuts](FEATURES.md#sound-and-visuals)
+
+The README gallery uses still frames rendered offscreen with Aurestia’s spectrum analyzer, visualizer styles and cover-derived colors. The [tracks below](#recreating-these-setups) supply the audio and artwork.
 
 ## Smart playlists
 
