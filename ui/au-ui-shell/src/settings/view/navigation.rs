@@ -20,11 +20,8 @@ impl SettingsView {
             .surface
             .blend(tokens.ink.opacity(0.035))
             .blend(tokens.accent.opacity(0.045));
-        let edge = if tokens.lined() {
-            tokens.border
-        } else {
-            tokens.ink.opacity(0.09)
-        };
+        let edge = tokens.border;
+        let inset = ground.blend(gpui_kit::black().opacity(if ground.l < 0.5 { 0.30 } else { 0.065 }));
         let pages = div().id("settings-pages").flex().gap_1().min_h_0();
         let mut pages = if narrow {
             // Leave the scrollbar its own strip below the 42 px category buttons.
@@ -68,7 +65,13 @@ impl SettingsView {
                 view.scroll.set_offset(Default::default());
                 cx.notify();
             }));
-        pages = pages.child(if narrow { modified } else { modified.w_full() });
+        let modified = if narrow { modified } else { modified.w_full() };
+        pages = pages.child(navigation_button(
+            "settings-modified-highlight",
+            modified,
+            self.modified,
+            &tokens,
+        ));
         for (i, page) in self.pages.iter().enumerate() {
             if !narrow && (i == 0 || page.id == "shortcuts") {
                 pages = pages.child(div().mx_2().my_2().h(px(1.)).flex_shrink_0().bg(edge));
@@ -142,6 +145,7 @@ impl SettingsView {
                                 .text_color(tokens.ink_muted),
                         )
                         .id("settings-search")
+                        .bg(inset)
                         .w_full()
                         .large()
                         .h(px(40.)),

@@ -87,9 +87,11 @@ impl RenderOnce for Field {
         }
         let typing = !self.quiet && self.state.focus_handle(cx).is_focused(window);
         let line = if typing { tokens.focus } else { tokens.border };
-        self.input
-            .focus_bordered(false)
-            .bg(tokens.pressable(0.07))
-            .border_color(line)
+        let mut input = self.input.focus_bordered(false).border_color(line);
+        // A host can provide its own tint, e.g. a search field inset into a sidebar.
+        if input.style().background.is_none() {
+            input = input.bg(tokens.pressable(0.07));
+        }
+        input
     }
 }

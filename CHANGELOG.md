@@ -27,7 +27,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it.
 - Romanization follows the same preference in Lyrics and Settings. Japanese lyrics retain supplied readings and can show kana in Latin letters offline. Manual lookups show progress and distinguish unsuccessful searches.
 - Floating mini players use a lighter frame on Windows.
-- Right-clicking the current cover, title or artist opens song actions. Long menu labels use a middle ellipsis and checkmarks stay clear of the scrollbar.
+- Right-clicking the current cover, title or artist opens song actions. Long menu labels fit the available width with a middle ellipsis, preserving playlist source names. Checkmarks stay clear of the scrollbar.
+- Expanded sidebar icons and labels line up on the left. Selecting a page no longer flashes between hover and accent colours. Settings search has a darker fill and sidebar dividers disappear at zero contrast.
 
 ## [0.0.2] - 2026-12-28
 

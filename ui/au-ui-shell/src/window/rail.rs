@@ -54,15 +54,21 @@ pub(super) fn draw(
         rail = rail.bg(tokens.surface);
     }
     // In a short window the destinations scroll independently of the shelf.
-    let mut places = div()
+    let places = div()
         .id("shell-places")
         .w_full()
         .min_h_0()
         .overflow_y_scroll()
         .flex()
         .flex_col()
-        .items_center()
         .gap_1();
+    // Stretch the animated hitbox as well as its button. A centred wrapper
+    // otherwise sizes itself to the label and moves the icons from row to row.
+    let mut places = if icons_only {
+        places.items_center()
+    } else {
+        places.items_stretch()
+    };
     for index in 0..nav::RAIL.len() {
         places = places.child(place(ui, index, route, width, tokens));
     }
@@ -105,15 +111,18 @@ fn place(ui: &UiCx, index: usize, route: &Route, width: f32, tokens: &Tokens) ->
         // A label of its own would be centred, and the icons would not stand in one line.
         let content = div()
             .w_full()
+            .min_w_0()
             .flex()
+            .justify_start()
             .items_center()
             .gap_3()
             .px_1()
             .text_color(fg)
-            .child(Icon::new(icon).with_size(px(18.0)))
+            .child(Icon::new(icon).with_size(px(18.0)).flex_shrink_0())
             .child(
                 div()
                     .opacity(((width - 150.0) / 70.0).clamp(0.0, 1.0))
+                    .flex_1()
                     .min_w_0()
                     .truncate()
                     .text_base()
@@ -128,6 +137,7 @@ fn place(ui: &UiCx, index: usize, route: &Route, width: f32, tokens: &Tokens) ->
             .ghost()
             .accessibility_label(label)
             .child(content)
+            .justify_start()
             .w_full()
             .h(px(36.0))
     };
@@ -359,7 +369,7 @@ impl Shelf {
             .aria_selected(selected)
             .on_click(move |_, _, cx| nav.go(to.clone(), cx));
         if selected {
-            row = row.bg(tokens.accent_soft);
+            row = row.bg(tokens.accent_soft_fill());
         }
         if icons_only {
             return row

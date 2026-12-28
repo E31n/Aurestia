@@ -125,22 +125,25 @@ impl RenderOnce for NavigationButton {
             )
             .0
             .clamp(0.0, 1.0);
-        let bg = mix(self.tokens.hover.opacity(hover), self.tokens.accent_soft, selected);
-        // A native ghost button would paint its full hover color over the first spring frame.
-        let style = ButtonCustomVariant::new(cx)
-            .foreground(if self.selected {
-                self.tokens.accent_soft_ink
-            } else {
-                self.tokens.ink_muted
-            })
-            .hover(bg)
-            .active(self.tokens.accent_soft);
+        let base = self.tokens.hover.opacity(hover);
+        // Paint the whole transition on one layer. If the button paints a
+        // pressed accent first, release jumps back to hover before the spring
+        // can catch up, especially when the destination takes a frame to draw.
+        let style = ButtonCustomVariant::new(cx).foreground(if self.selected {
+            self.tokens.accent_soft_ink
+        } else {
+            self.tokens.ink_muted
+        });
         // Buttons with tooltips already own the single native hover listener.
         div()
             .id(ElementId::NamedChild(self.id.into(), "motion-hitbox".into()))
             .flex()
+            .min_w_0()
+            .flex_shrink_0()
+            .rounded(px(10.))
+            .bg(self.tokens.soft_over(base, selected))
             .on_hover(update)
-            .child(self.button.custom(style).bg(bg))
+            .child(self.button.custom(style).bg(self.tokens.hover.opacity(0.)))
     }
 }
 
@@ -260,6 +263,9 @@ impl RenderOnce for IconToggle {
         let mut button = icon_button(self.id.clone(), self.icon, self.label)
             .toggled(self.on)
             .text_color(colour);
+        if tokens.gradient_enabled() && amount > 0. {
+            button = button.bg(tokens.accent_fill().opacity(0.12 * amount));
+        }
         if let Some(press) = self.press {
             button = button.on_click(move |event, window, cx| press(event, window, cx));
         }
@@ -310,7 +316,7 @@ impl RenderOnce for Chip {
             .outline()
             .rounded(px(999.0))
             .toggled(self.on)
-            .bg(mix(tokens.surface_raised, tokens.accent_soft, amount));
+            .bg(tokens.soft_over(tokens.surface_raised, amount));
         if self.on {
             button = button
                 .border_color(if tokens.lined() {

@@ -4,8 +4,8 @@ use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::component::sheet::Sheet;
 use gpui_kit::component::{Icon, Placement, Sizable as _, WindowExt};
 use gpui_kit::{
-    AnimationExt as _, App, Div, Entity, IntoElement, ParentElement as _, SharedString, SpringPlayback, Styled as _,
-    Window, div, px,
+    AnimationExt as _, App, Div, Entity, IntoElement, ParentElement as _, Pixels, SharedString, SpringPlayback,
+    Styled as _, TruncateFrom, Window, div, px,
 };
 
 use crate::icons::IconName;
@@ -54,7 +54,7 @@ pub fn sheet(
 /// Allow even a short list to scroll when the window is shorter than its rows.
 pub fn popup_menu(menu: PopupMenu, window: &Window) -> PopupMenu {
     let viewport = window.viewport_size();
-    let width = (viewport.width - px(24.)).clamp(px(1.), px(320.));
+    let width = menu_width(window);
     menu.min_w(width.min(px(224.)))
         .max_w(width)
         // Use the available height before adding a scroll thumb on long menus.
@@ -79,14 +79,36 @@ pub(super) fn reveal_choice(row: Div, category: Category, window: &Window, cx: &
     })
 }
 
+fn menu_width(window: &Window) -> Pixels {
+    (window.viewport_size().width - px(24.)).clamp(px(1.), px(320.))
+}
+
+// Custom items are measured with an unconstrained width before the popup
+// clamps its container. Fit the actual text as well, keeping source suffixes.
+fn fitted_label(label: SharedString, native_size: bool, window: &Window, cx: &App) -> (SharedString, Pixels) {
+    let rem = window.rem_size();
+    // Menu and row padding plus the icon gap scale with rem. The icon (18),
+    // inner text padding (12) and scrollbar clearance (14) are fixed pixels.
+    let width = (menu_width(window) - rem * 1.75 - px(44.)).max(px(1.));
+    let size = if native_size { rem * 0.875 } else { px(14.) };
+    let style = window.text_style();
+    let mut wrapper = cx.text_system().line_wrapper(style.font(), size);
+    let run = style.to_run(label.len());
+    let visible = wrapper.truncate_line(label, width, "…", &[run], TruncateFrom::Middle).0;
+    (visible, width)
+}
+
 fn menu_label(label: SharedString, native_size: bool) -> PopupMenuItem {
     let name = label.clone();
     PopupMenuItem::element(move |window, cx| {
+        let (visible, width) = fitted_label(label.clone(), native_size, window, cx);
         let row = if native_size { div() } else { div().text_size(px(14.)) };
         let row = row
             .min_w_0()
             .flex_1()
             .min_h(px(38.))
+            .max_w(width + px(12.))
+            .overflow_hidden()
             .flex()
             .items_center()
             .px(px(6.))
@@ -97,8 +119,9 @@ fn menu_label(label: SharedString, native_size: bool) -> PopupMenuItem {
                     .min_w_0()
                     .overflow_hidden()
                     .whitespace_nowrap()
+                    .max_w(width)
                     .text_ellipsis_middle()
-                    .child(label.clone()),
+                    .child(visible),
             );
         reveal_choice(row, Category::Menus, window, cx)
     })

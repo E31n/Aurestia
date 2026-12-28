@@ -1214,6 +1214,12 @@ fn the_sidebar_opens_and_closes(cx: &mut TestAppContext) {
     frame(cx);
     assert!((width_of(bounds_of(cx, "shell-rail")) - 220.0).abs() < 1.0);
     assert!((settled(cx) - 220.0).abs() < 1.0);
+    let first = bounds_of(cx, ("shell-nav", 0_usize));
+    assert!(width_of(first) > 180.0, "the full row is clickable");
+    for i in 1..9usize {
+        let item = bounds_of(cx, ("shell-nav", i));
+        assert_eq!((item.left(), item.right()), (first.left(), first.right()));
+    }
     cx.simulate_resize(Size {
         width: px(900.0),
         height: px(800.0),
@@ -1224,6 +1230,9 @@ fn the_sidebar_opens_and_closes(cx: &mut TestAppContext) {
     frame(cx);
     press(cx, "Close the sidebar");
     assert!((settled(cx) - 56.0).abs() < 1.0);
+    let icon = bounds_of(cx, ("shell-nav", 0_usize));
+    assert!((icon.center().x - bounds_of(cx, "shell-rail").center().x).abs() <= px(1.));
+    assert!(width_of(icon) < 56.);
 }
 
 #[gpui_kit::test]
