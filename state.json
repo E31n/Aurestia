@@ -746,10 +746,9 @@
     "FINISH-ANDROID": {
       "id": "FINISH-ANDROID",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_UQivg6FoqoCRM5o-uNv6b0kH",
       "runId": "run_6129683b9a7aba85",
       "resources": [
         "android/home-stage/",
@@ -759,8 +758,10 @@
         "android/app/build.gradle.kts"
       ],
       "claimedAt": "2026-12-26T03:10:13Z",
-      "updatedAt": "2026-12-26T03:10:13Z",
-      "featureId": "PLATFORM-FINISH"
+      "updatedAt": "2026-12-28T09:22:04Z",
+      "featureId": "PLATFORM-FINISH",
+      "releasedAt": "2026-12-28T09:22:04Z",
+      "releaseReason": "Android stage already integrated into critical before v0.0.2, version bump needed"
     },
     "FINISH-LOBBY-COMMAND": {
       "id": "FINISH-LOBBY-COMMAND",
@@ -3698,21 +3699,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T00:20:55Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "EXTRA-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_a2bff68de317a525",
-      "resources": [
-        "ui/au-ui-shell/src/window/shell.rs",
-        "ui/au-ui-shell/src/window/rail.rs",
-        "crates/au-library/src/offline/",
-        "crates/au-library/tests/offline.rs"
-      ]
-    },
-    {
       "at": "2026-12-27T00:21:30Z",
       "type": "claim",
       "kind": "task",
@@ -6154,6 +6140,15 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Already integrated into critical before v0.0.2, superseded by v0.0.3"
+    },
+    {
+      "at": "2026-12-28T09:22:04Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FINISH-ANDROID",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Android stage already integrated into critical before v0.0.2, version bump needed"
     }
   ]
 }
