@@ -2979,10 +2979,9 @@
     "THEME-97A-2": {
       "id": "THEME-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_XCZPAVOcGKFHc4wDX7Lk7H04",
       "runId": "run_576015b32d71e440",
       "resources": [
         "ui/au-ui-kit/src/controls/buttons.rs",
@@ -3015,9 +3014,11 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-27T23:47:17Z",
-      "updatedAt": "2026-12-27T23:47:17Z",
+      "updatedAt": "2026-12-28T00:36:28Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:36:28Z",
+      "releaseReason": "Integrated into develop"
     },
     "FILLS-97A-2": {
       "id": "FILLS-97A-2",
@@ -3209,15 +3210,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:37:41Z",
-      "type": "release",
-      "kind": "task",
-      "id": "MENU-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T22:37:48Z",
       "type": "release",
@@ -5619,6 +5611,15 @@
       "type": "release",
       "kind": "task",
       "id": "SCENE-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:36:28Z",
+      "type": "release",
+      "kind": "task",
+      "id": "THEME-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
