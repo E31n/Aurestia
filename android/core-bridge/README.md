@@ -7,18 +7,28 @@ Use contractJson when serializing a contract. After changes to au-contracts run
 
 ## Local music
 
-In onCreate register `val pick = registerMusicFolderPicker(core, lifecycleScope) { result -> … }` and invoke `pick()` from the add-folder button. If using a Compose OpenDocumentTree launcher instead, on a non-null result,
-call `core.importMusicFolder(applicationContext, uri)` from a coroutine while the read grant is valid.
-It returns the number of files imported. Handle IOException, SecurityException and cancellation.
-Explain the storage cost before launching the picker.
+Use the system document picker and explain that import stores private copies before opening
+it. Pass a non-null `OpenDocumentTree` result to `core.importMusicFolder(applicationContext, uri)`.
+For Downloads, volume roots or individual tracks, pass a nonempty `OpenMultipleDocuments`
+result to `core.importMusicFiles(applicationContext, uris, localizedSourceName)`. Call either
+from a coroutine while the temporary grant is valid. In an activity, the folder shortcut is
+`val pick = registerMusicFolderPicker(core, lifecycleScope) { result -> … }` during onCreate.
 
-The local provider opens native paths for tags, artwork, scanning and playback. A document tree
-only grants access via ContentResolver. Import streams each supported audio file to private
-noBackupFilesDir/music, preserves subdirectories and atomically replaces a completed copy.
-This needs enough free space for the copies and one replacement. No broad storage permission
-or persistent folder grant is used. The original files are never changed. Pick the same folder
-again to update files and request another scan. Removing originals or detaching the library
-source leaves imported copies in app storage. Clearing app data removes them.
+The native provider reads only directories under `noBackupFilesDir/music`. No broad storage
+permission or persistent URI grant is needed. The originals are untouched. Reimporting a tree
+replaces its snapshot, including subdirectories. Individual file picks accumulate in one
+source, keyed by document URI so equal display names can coexist. Picking the same document
+again replaces its copy. Removing a source leaves its files in app storage until app data
+is cleared or that snapshot is replaced.
+
+Each selection is staged separately. Allow room for all new bytes alongside the previous
+copies and 64 MiB free. A batch may contain up to 10,000 audio files and 4 GiB. Tree traversal
+also limits entries and depth. Cancelling during the copy discards staging. Once registration
+starts, the bridge finishes the swap or restores the previous snapshot on failure. A new or
+re-enabled source must appear in the source list within 15 seconds. An existing enabled
+source gets a full rescan. The returned count measures copied files, not indexed tracks.
+Zero means no supported files. Handle `MusicImportException`, other I/O or provider errors
+and security failures, and propagate coroutine cancellation.
 
 ## Building
 

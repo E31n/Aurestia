@@ -229,7 +229,12 @@ impl Player {
                     opened: None,
                 });
             }
-            Err(Lost::Versions(Some(error))) if error.code == ErrorCode::Timeout => self.ahead.slow = Some(entry),
+            Err(Lost::Versions(Some(error)))
+                if error.code == ErrorCode::Timeout
+                    || (cfg!(target_os = "android") && super::super::find::source_failure(&error)) =>
+            {
+                self.ahead.slow = Some(entry)
+            }
             // The song before it plays on and notices nothing, and nobody counts this as a failure.
             Err(lost) => {
                 let key = match lost {
@@ -273,6 +278,10 @@ impl Player {
         let version = ready.found.version.id;
         tracing::debug!(version = version.0, code = ?error.code, "the next song failed: {}", error.message);
         self.out.push(Effect::Preload(None));
+        if cfg!(target_os = "android") && super::super::find::source_failure(error) {
+            self.ahead.slow = Some(ready.entry);
+            return;
+        }
         let mut tried = ready.tried;
         if !ready.found.has_expired(self.around.unix_ms) {
             tried.push(version);

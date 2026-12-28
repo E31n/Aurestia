@@ -15,12 +15,10 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.MediaSource
 import dev.aurestia.bridge.*
 import java.io.File
 import kotlin.math.pow
@@ -48,12 +46,14 @@ private class Deck(val item: PlayItem, start: Int) {
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class ExoAudioBackend(
     context: Context,
-    private val firstPlay: () -> Unit = {},
-    private val startSession: () -> Unit = {
-        context.applicationContext.startService(ServiceIntent(context.applicationContext, AurestiaPlaybackService::class.java))
+    firstPlay: () -> Unit = {},
+    startSession: () -> Unit = {
+        val app = context.applicationContext
+        checkNotNull(app.startService(ServiceIntent(app, AurestiaPlaybackService::class.java)))
     },
 ) : AudioBackend {
     private val app = context.applicationContext
+    internal val session = PlaybackSession(firstPlay, startSession)
     private val main = Handler(Looper.getMainLooper())
     private val manager = app.getSystemService(AudioManager::class.java)!!
     private val tap = SampleTap()
@@ -63,7 +63,7 @@ class ExoAudioBackend(
 
     private val attributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
-    internal val player = ExoPlayer.Builder(app, Renderers(app, tap))
+    internal val player = ExoPlayer.Builder(app, Renderers(app, tap).setEnableDecoderFallback(true))
         .setLooper(main.looper)
         .setAudioAttributes(attributes, true)
         .setHandleAudioBecomingNoisy(true)
@@ -76,6 +76,9 @@ class ExoAudioBackend(
 
     private var deck: Deck? = null
     private var next: PlayItem? = null
+    private var rejectedPreload: java.io.IOException? = null
+    private var dsp = DspSettings()
+    private var sameAlbum = false
     private var loop: Span? = null
     private var output: String? = null
     private var events: (AudioEvent) -> Unit = {}
@@ -85,24 +88,27 @@ class ExoAudioBackend(
 
     private fun post(block: () -> Unit) { main.post { if (!released) block() } }
 
-    private fun failed(token: Long) = events(AudioEvent.Failed(token,
-        CoreError(ErrorCode.MediaUnplayable, "media", false, null)))
-
-    private fun source(item: PlayItem): MediaSource {
-        val http = DefaultHttpDataSource.Factory()
-        val uri = when (val stream = item.source) {
-            is StreamSource.File -> Uri.fromFile(File(stream.path))
-            is StreamSource.Http -> {
-                http.setDefaultRequestProperties(stream.headers.associate { it.name to it.value.value })
-                Uri.parse(stream.url.value)
+    private fun fail(current: Deck, error: CoreError) {
+        if (deck !== current) return
+        deck = null
+        next = null
+        main.removeCallbacks(tick)
+        events(AudioEvent.Failed(current.token, error))
+        post {
+            if (deck == null) {
+                player.pause()
+                player.stop()
+                player.clearMediaItems()
             }
-            is StreamSource.Blob -> error("browser stream")
         }
-        val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(item.trim.startMs.toLong())
-        item.trim.endMs?.let { clip.setEndPositionMs(it.toLong()) }
-        val media = MediaItem.Builder().setMediaId(item.token.toString()).setUri(uri)
-            .setClippingConfiguration(clip.build()).build()
-        return DefaultMediaSourceFactory(DefaultDataSource.Factory(app, http)).createMediaSource(media)
+    }
+
+    private fun begin(current: Deck): Boolean = try {
+        session.begin()
+        true
+    } catch (_: RuntimeException) {
+        fail(current, sharedError(ErrorCode.DeviceUnavailable, "playback service unavailable"))
+        false
     }
 
     private val listener = object : Player.Listener {
@@ -111,12 +117,13 @@ class ExoAudioBackend(
             when (playbackState) {
                 Player.STATE_READY -> {
                     loaded(current)
-                    events(AudioEvent.Waiting(current.token, false))
+                    events(AudioEvent.Waiting(current.token, player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE))
                 }
                 Player.STATE_BUFFERING -> events(AudioEvent.Waiting(current.token, true))
                 Player.STATE_ENDED -> {
                     position(current)
                     deck = null
+                    next = null
                     events(AudioEvent.Ended(current.token, current.heard.total))
                     main.removeCallbacks(tick)
                 }
@@ -147,7 +154,8 @@ class ExoAudioBackend(
 
         override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
             val current = deck ?: return
-            events(AudioEvent.Waiting(current.token, playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE))
+            events(AudioEvent.Waiting(current.token, player.playbackState == Player.STATE_BUFFERING ||
+                playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE))
         }
 
         override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -159,6 +167,8 @@ class ExoAudioBackend(
                 if (newPosition.mediaItem?.mediaId != successor.token.toString()) return
                 val advanced = Deck(successor, 0)
                 deck = advanced
+                sameAlbum = successor.album != null && successor.album == current.item.album
+                tap.update(dsp, successor.gain, sameAlbum)
                 next = null
                 loop = null
                 events(AudioEvent.Advanced(current.token, successor.token, current.heard.total))
@@ -178,9 +188,34 @@ class ExoAudioBackend(
 
         override fun onPlayerError(error: PlaybackException) {
             val current = deck ?: return
-            deck = null
-            main.removeCallbacks(tick)
-            failed(current.token)
+            val rejected = rejectedPreload
+            if (rejected != null && generateSequence<Throwable>(error) { it.cause }.take(12).any { it === rejected }) {
+                rejectedPreload = null
+                post { if (deck === current) player.prepare() }
+                return
+            }
+            val problem = playbackError(error)
+            val upcoming = next
+            val period = (error as? ExoPlaybackException)?.mediaPeriodId
+            val timeline = player.currentTimeline
+            val index = period?.let { timeline.getIndexOfPeriod(it.periodUid) } ?: C.INDEX_UNSET
+            val window = if (index >= 0) timeline.getPeriod(index, Timeline.Period()).windowIndex else C.INDEX_UNSET
+            if (upcoming != null && window > player.currentMediaItemIndex &&
+                player.getMediaItemAt(window).mediaId == upcoming.token.toString()) {
+                // Media3 goes idle after a fatal load. Remove only the bad successor, then
+                // resume the current period from its retained position after this callback.
+                next = null
+                post {
+                    if (deck !== current) return@post
+                    if (window < player.mediaItemCount && player.getMediaItemAt(window).mediaId == upcoming.token.toString()) {
+                        player.removeMediaItem(window)
+                    }
+                    events(AudioEvent.Failed(upcoming.token, problem))
+                    player.prepare()
+                }
+            } else {
+                fail(current, problem)
+            }
         }
     }
 
@@ -217,11 +252,6 @@ class ExoAudioBackend(
         schedule()
     }
 
-    private fun begin() {
-        firstPlay()
-        startSession()
-    }
-
     override fun start(events: (AudioEvent) -> Unit) = post {
         this.events = events
         player.addListener(listener)
@@ -229,47 +259,68 @@ class ExoAudioBackend(
     }
 
     override fun load(item: PlayItem, startMs: Int, autoplay: Boolean) = post {
+        val previousAlbum = deck?.item?.album
+        rejectedPreload = null
         deck = null
         next = null
         loop = null
         player.stop()
+        player.pause()
         main.removeCallbacks(tick)
+        val current = Deck(item, startMs)
+        deck = current
+        sameAlbum = item.album != null && item.album == previousAlbum
+        tap.update(dsp, item.gain, sameAlbum)
         try {
-            player.setMediaSource(source(item), startMs.toLong())
+            val source = playbackSource(app, item)
+            if (autoplay && !begin(current)) return@post
+            player.setMediaSource(source, startMs.toLong())
             player.playWhenReady = autoplay
-            deck = Deck(item, startMs)
-            if (autoplay) begin()
             player.prepare()
-        } catch (_: RuntimeException) {
-            deck = null
-            failed(item.token)
+        } catch (error: Exception) {
+            fail(current, playbackError(error))
         }
     }
 
     override fun preloadNext(item: PlayItem?) = post {
-        if (deck == null) return@post
+        if (deck == null || next == item || item?.token == deck?.token) return@post
         val index = player.currentMediaItemIndex + 1
         if (index < player.mediaItemCount) player.removeMediaItems(index, player.mediaItemCount)
         next = item
         if (item != null) {
-            try { player.addMediaSource(source(item)) }
-            catch (_: RuntimeException) {
+            try {
+                val source = playbackSource(app, item)
+                source.addEventListener(main, PreloadListener { failure ->
+                    if (released || next !== item || deck == null) return@PreloadListener
+                    val position = player.currentMediaItemIndex + 1
+                    if (position >= player.mediaItemCount || player.getMediaItemAt(position).mediaId != item.token.toString()) {
+                        return@PreloadListener
+                    }
+                    rejectedPreload = failure
+                    next = null
+                    player.removeMediaItem(position)
+                    events(AudioEvent.Failed(item.token, playbackError(failure)))
+                })
+                player.addMediaSource(source)
+            } catch (error: Exception) {
                 next = null
-                failed(item.token)
+                events(AudioEvent.Failed(item.token, playbackError(error)))
             }
         }
     }
 
     override fun play() = post {
-        if (deck != null) {
-            try { begin(); player.play() }
-            catch (_: IllegalStateException) { deck?.let { failed(it.token) } }
+        val current = deck ?: return@post
+        if (begin(current)) {
+            try { player.play() }
+            catch (error: RuntimeException) { fail(current, playbackError(error)) }
         }
     }
     override fun pause() = post { player.pause() }
     override fun stop() = post {
         deck = null
         next = null
+        rejectedPreload = null
         main.removeCallbacks(tick)
         player.stop()
         player.clearMediaItems()
@@ -288,6 +339,8 @@ class ExoAudioBackend(
         schedule()
     }
     override fun setDsp(settings: DspSettings) = post {
+        dsp = settings
+        tap.update(settings, deck?.item?.gain, sameAlbum)
         player.volume = if (settings.muted) 0f else settings.volume.pow(3)
         player.playbackParameters = PlaybackParameters(settings.speed, 2f.pow(settings.pitchSemitones / 12f))
         player.skipSilenceEnabled = settings.skipSilence

@@ -22,7 +22,13 @@ class ShellTest {
         assertNotNull(screens()[RouteKind.Queue])
         assertNotNull(screens()[RouteKind.Search])
         core.requests.value = listOf(Waiting(1, UiRequest.Open(RouteKind.WidgetBuilder.route())))
-        ui.onNodeWithText("Not here yet").assertIsDisplayed()
+        ui.onNodeWithText("Lobby widgets").assertIsDisplayed()
+        assertNotNull(screens()[RouteKind.Customise])
+        var opened: Route? = null
+        val edit = UiRequest.Command("home.loosen", listOf(Permission.Do("app")))
+        assertNull(runCommand(core, edit) { opened = it })
+        assertEquals(RouteKind.Customise, opened?.kind)
+        assertEquals(R.string.shell_command_refused, runCommand(core, edit.copy(grants = emptyList())) {})
         assertTrue(core.requests.value.isEmpty())
     }
 

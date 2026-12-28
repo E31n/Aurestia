@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
@@ -198,7 +199,10 @@ internal fun Weather(home: HomeSlice, motion: Boolean) {
 }
 
 @Composable
-internal fun ArtLayer(core: CoreClient, home: HomeSlice, foreground: Boolean, motion: Boolean, shift: State<Offset>) {
+internal fun ArtLayer(
+    core: CoreClient, home: HomeSlice, foreground: Boolean, motion: Boolean, shift: State<Offset>,
+    framed: Boolean = false,
+) {
     val hero = if (foreground) home.doc.hero ?: return else null
     val scene = home.doc.scene
     val base = if (foreground) home.hero else home.scene
@@ -250,13 +254,27 @@ internal fun ArtLayer(core: CoreClient, home: HomeSlice, foreground: Boolean, mo
     }
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
         val fill = scene.fit == Fit.Cover
-        val h = (if (hero != null) maxHeight * hero.height else {
+        val record = hero != null && art !is ArtState.Ready && cover == null
+        val portrait = maxHeight > maxWidth
+        val h = (if (record) {
+            if (framed) minOf(maxWidth, maxHeight) * .78f else minOf(maxWidth * .56f, maxHeight * .32f)
+        } else if (hero != null) maxHeight * hero.height else {
             val byWidth = maxWidth / ratio.coerceAtLeast(.01f)
             (if (fill) maxOf(byWidth, maxHeight) else minOf(byWidth, maxHeight)) * scene.scale
         }).coerceIn(1.dp, 4096.dp)
         val w = (h * ratio.coerceIn(.05f, 20f)).coerceIn(1.dp, 4096.dp)
-        val x = if (hero != null) maxWidth * hero.anchor.x - w / 2 else (maxWidth - w) * scene.focal.x
-        val y = if (hero != null) maxHeight * hero.anchor.y - h else (maxHeight - h) * scene.focal.y
+        val x = when {
+            hero == null -> (maxWidth - w) * scene.focal.x
+            framed -> (maxWidth - w) / 2
+            record && portrait -> maxWidth * .61f - w / 2
+            else -> maxWidth * hero.anchor.x - w / 2
+        }
+        val y = when {
+            hero == null -> (maxHeight - h) * scene.focal.y
+            record && framed -> (maxHeight - h) / 2
+            record -> maxHeight * (if (portrait) .29f else .42f) - h / 2
+            else -> maxHeight * hero.anchor.y - h
+        }
         val gestures = reactions.filter { it.`when` in listOf(Trigger.Tap, Trigger.Double, Trigger.Hold) }
         val touch = if (gestures.isNotEmpty()) {
             val label = stringResource(if (foreground) R.string.stage_character else R.string.stage_background)
@@ -289,7 +307,7 @@ internal fun ArtLayer(core: CoreClient, home: HomeSlice, foreground: Boolean, mo
                 )
             }
         } else Modifier
-        Box(Modifier.absoluteOffset(x, y).wrapContentSize(Alignment.TopStart, unbounded = true)
+        Box(Modifier.absoluteOffset(x, y).wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
             .size(w, h).graphicsLayer {
                 val drift = shift.value * (size.minDimension * parallax)
                 val breath = (idle?.value ?: 0f) * home.doc.motion.idle
@@ -297,35 +315,13 @@ internal fun ArtLayer(core: CoreClient, home: HomeSlice, foreground: Boolean, mo
                 translationX = drift.x + if (response?.gesture == Gesture.Shake) 9.dp.toPx() * sin(reactionMotion.value * 12.566f) else 0f
                 translationY = drift.y - if (response?.gesture == Gesture.Hop) 16.dp.toPx() * wave else 0f
                 rotationZ = if (hero?.idle == Idle.Sway) breath * 1.6f else 0f
-                scaleX = if (hero?.flip == true) -1f else 1f
+                scaleX = if (hero?.flip == true && !record) -1f else 1f
                 scaleY = 1f + breath * .009f - if (response?.gesture == Gesture.Nod) wave * .05f else 0f
             }.then(touch).then(if (hero == null && scene.blur > 0f) Modifier.blur(scene.blur.coerceAtMost(64f).dp) else Modifier)) {
             Picture(art, Fit.Cover, Modifier.fillMaxSize(), motion, 2048) {
                 if (hero == null) SceneFallback(core, cover)
                 else if (cover != null) Cover(core, cover, Modifier.fillMaxSize(), px = 1024)
-            }
-        }
-        if (hero != null && art !is ArtState.Ready && ref !is ArtRef.Cover) {
-            val portrait = maxHeight > maxWidth
-            val side = minOf(maxWidth * .56f, maxHeight * .32f)
-            val centerX = maxWidth * if (portrait) .61f else .32f
-            val centerY = maxHeight * if (portrait) .29f else .42f
-            val colors = Tokens.colors
-            Box(Modifier.absoluteOffset(centerX - side / 2, centerY - side / 2).size(side)
-                .graphicsLayer {
-                    translationX = shift.value.x * parallax * size.width
-                    translationY = shift.value.y * parallax * size.height
-                }.shadow(16.dp, CircleShape).clip(CircleShape), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(Color(0xFF171721))
-                    for (i in 19..48) drawCircle(Color.White.copy(alpha = .10f), size.width * i / 100, style = Stroke(1f))
-                    val glint = Color.White.copy(alpha = .22f)
-                    drawCircle(Brush.sweepGradient(listOf(Color.Transparent, glint, Color.Transparent, glint, Color.Transparent)))
-                    drawCircle(colors.accent, size.width * .19f)
-                }
-                if (playback.track?.cover != null) Cover(core, playback.track?.cover,
-                    Modifier.fillMaxSize(.38f).clip(CircleShape))
-                else AppIcon("aurestia-star", modifier = Modifier.fillMaxSize(.2f), tint = colors.accentInk)
+                else if (record) Record(core, playback.track?.cover)
             }
         }
         if (hero == null) {
@@ -337,5 +333,21 @@ internal fun ArtLayer(core: CoreClient, home: HomeSlice, foreground: Boolean, mo
                 Text(it, Modifier.padding(16.dp), maxLines = 4)
             }
         }
+    }
+}
+
+@Composable
+private fun Record(core: CoreClient, cover: CoverId?) {
+    val colors = Tokens.colors
+    Box(Modifier.fillMaxSize().shadow(16.dp, CircleShape).clip(CircleShape), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(Color(0xFF171721))
+            for (i in 19..48) drawCircle(Color.White.copy(alpha = .10f), size.width * i / 100, style = Stroke(1f))
+            val glint = Color.White.copy(alpha = .22f)
+            drawCircle(Brush.sweepGradient(listOf(Color.Transparent, glint, Color.Transparent, glint, Color.Transparent)))
+            drawCircle(colors.accent, size.width * .19f)
+        }
+        if (cover != null) Cover(core, cover, Modifier.fillMaxSize(.38f).clip(CircleShape))
+        else AppIcon("aurestia-star", modifier = Modifier.fillMaxSize(.2f), tint = colors.accentInk)
     }
 }

@@ -9,4 +9,5 @@ android {
 dependencies {
     implementation(project(":home-stage"))
     implementation(project(":live"))
+    testImplementation(libs.junit)
 }

@@ -19,6 +19,8 @@ const CHECK_MS: u64 = 5_000;
 /// After that nobody waits for it any more. Music that begins by itself in the middle of the night is worse than none.
 const PATIENCE_MS: u64 = 15 * 60_000;
 
+use super::super::find::{preferred_error, source_failure};
+
 impl Player {
     /// The backend cannot go on with what it plays.
     pub(super) fn load_failed(&mut self, error: CoreError) {
@@ -43,7 +45,7 @@ impl Player {
         // An address that has grown old is no failure. The version is as good as before.
         if !expired {
             play.tried.push(version);
-            play.error = Some(error);
+            play.error = preferred_error(play.error.take(), Some(error), cfg!(target_os = "android"));
         }
         self.find();
     }
@@ -59,7 +61,7 @@ impl Player {
                 self.songs.put_missing(play.track);
                 ("playback.gone", error)
             }
-            Lost::Versions(error) => match error.or_else(|| play.error.take()) {
+            Lost::Versions(error) => match preferred_error(play.error.take(), error, cfg!(target_os = "android")) {
                 Some(error) => ("playback.skipped", error),
                 None => (
                     "playback.nobody-has",
@@ -72,6 +74,14 @@ impl Player {
             play.tried.clear();
             play.error = None;
             return self.cut_off();
+        }
+        // Media3 has already tried alternate versions. Keep the selected entry
+        // on a source-wide failure and let Play retry it with fresh credentials.
+        if cfg!(target_os = "android") && source_failure(&error) {
+            self.drop_ahead();
+            self.end_play(Over::Stopped);
+            self.out.push(Effect::Report(error.clone()));
+            return self.enter(|_| Stage::Failed(error));
         }
         self.give_up(key, error);
     }
@@ -220,5 +230,38 @@ impl Player {
         let mut notice = notice(NoticeLevel::Warning, key);
         notice.args.insert("title".into(), title.unwrap_or_default());
         notice
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_alternate_does_not_hide_a_login_failure() {
+        let auth = CoreError::new(ErrorCode::Unauthorized, "login");
+        let gone = CoreError::new(ErrorCode::NotFound, "gone");
+        assert_eq!(
+            preferred_error(Some(auth.clone()), Some(gone.clone()), true),
+            Some(auth.clone())
+        );
+        assert_eq!(preferred_error(Some(auth), Some(gone.clone()), false), Some(gone));
+    }
+
+    #[test]
+    fn a_phone_should_preserve_the_queue_on_source_failures() {
+        for code in [
+            ErrorCode::Unauthorized,
+            ErrorCode::PermissionDenied,
+            ErrorCode::Offline,
+            ErrorCode::Timeout,
+            ErrorCode::Certificate { sha256: String::new() },
+            ErrorCode::RateLimited { retry_after_ms: None },
+        ] {
+            assert!(source_failure(&CoreError::new(code, "source")));
+        }
+        for code in [ErrorCode::NotFound, ErrorCode::MediaUnplayable, ErrorCode::Corrupt] {
+            assert!(!source_failure(&CoreError::new(code, "track")));
+        }
     }
 }

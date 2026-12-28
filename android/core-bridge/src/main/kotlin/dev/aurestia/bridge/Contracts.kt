@@ -149,6 +149,11 @@ sealed interface AudioEvent {
     data class OutputLost(
         val device: String,
     ) : AudioEvent
+    @Serializable @SerialName("durationHint")
+    data class DurationHint(
+        val token: PlayToken,
+        val durationMs: Int,
+    ) : AudioEvent
 }
 
 @Serializable
@@ -468,6 +473,18 @@ sealed interface LibraryIntent {
 }
 
 @Serializable
+sealed interface PlaylistCover {
+    @Serializable @SerialName("automatic")
+    data object Automatic : PlaylistCover
+    @Serializable @SerialName("first")
+    data object First : PlaylistCover
+    @Serializable @SerialName("file")
+    data class File(
+        val path: String,
+    ) : PlaylistCover
+}
+
+@Serializable
 sealed interface PlaylistIntent {
     @Serializable @SerialName("create")
     data class Create(
@@ -479,6 +496,11 @@ sealed interface PlaylistIntent {
     data class Rename(
         val id: PlaylistId,
         val name: String,
+    ) : PlaylistIntent
+    @Serializable @SerialName("setCover")
+    data class SetCover(
+        val id: PlaylistId,
+        val choice: PlaylistCover,
     ) : PlaylistIntent
     @Serializable @SerialName("delete")
     data class Delete(
@@ -1285,6 +1307,10 @@ sealed interface Query {
     data object Playlists : Query
     @Serializable @SerialName("playlistSources")
     data object PlaylistSources : Query
+    @Serializable @SerialName("playlistArtwork")
+    data class PlaylistArtwork(
+        val ids: kotlin.collections.List<PlaylistId>,
+    ) : Query
     @Serializable @SerialName("playlistItems")
     data class PlaylistItems(
         val id: PlaylistId,
@@ -1383,6 +1409,15 @@ sealed interface Query {
 }
 
 @Serializable
+data class PlaylistArtwork(
+    val id: PlaylistId,
+    val custom: CoverId?,
+    val firstOnly: Boolean,
+    val tracks: kotlin.collections.List<CoverId?>,
+    val readOnly: Boolean,
+)
+
+@Serializable
 sealed interface QueryResult {
     @Serializable @SerialName("sourceHealth")
     data class SourceHealth(
@@ -1415,6 +1450,10 @@ sealed interface QueryResult {
     @Serializable @SerialName("playlistSources")
     data class PlaylistSources(
         val value: kotlin.collections.List<PlaylistSourceEntry>,
+    ) : QueryResult
+    @Serializable @SerialName("playlistArtwork")
+    data class PlaylistArtwork(
+        val value: kotlin.collections.List<dev.aurestia.bridge.PlaylistArtwork>,
     ) : QueryResult
     @Serializable @SerialName("folder")
     data class Folder(
@@ -2837,6 +2876,15 @@ data class Outgoing(
     val item: String,
     val field: StateField,
 )
+
+@Serializable
+enum class DictionaryAction {
+    @SerialName("install") Install,
+    @SerialName("use") Use,
+    @SerialName("remove") Remove,
+    @SerialName("turnOff") TurnOff,
+    @SerialName("cancel") Cancel,
+}
 
 @Serializable
 data class LyricsDoc(

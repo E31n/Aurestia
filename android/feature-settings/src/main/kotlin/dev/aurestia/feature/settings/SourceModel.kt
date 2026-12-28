@@ -1,19 +1,9 @@
 package dev.aurestia.feature.settings
 
 import dev.aurestia.bridge.*
-import kotlinx.serialization.json.*
-
-internal fun folder(path: String) = SourceConfig(
-    0, SourceKind.Local, path.substringAfterLast('/'), true, 0, null, null,
-    buildJsonObject {
-        putJsonArray("roots") {
-            addJsonObject {
-                put("id", "root")
-                put("path", path)
-            }
-        }
-    },
-)
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
 
 internal fun problem(code: ErrorCode) = when (code) {
     ErrorCode.Unauthorized, ErrorCode.PermissionDenied -> R.string.pref_wrong_password
@@ -37,7 +27,33 @@ internal fun server(
         existing?.priority ?: 0, url, user, options)
 }
 
-internal fun CoreClient.saveSource(config: SourceConfig, secret: Secret? = null) {
-    val action = if (config.id == 0L) SourceIntent.Add(config, secret) else SourceIntent.Update(config, secret)
-    dispatch(Intent.Source(action))
+/** Dispatch queues a command. Only a matching published source confirms that the core accepted it. */
+internal suspend fun CoreClient.saveSource(config: SourceConfig, secret: Secret?): Boolean {
+    if (config.baseUrl?.startsWith("https://") != true) return false
+    val before = sources.value.sources.associateBy { it.config.id }
+    val add = config.id == 0L
+    if (!add && before[config.id] == null) return false
+    if (!add && before[config.id]?.config == config && secret == null) return true
+    val lastNotice = notices.value.maxOfOrNull { it.id } ?: 0L
+    dispatch(Intent.Source(if (add) SourceIntent.Add(config, secret) else SourceIntent.Update(config, secret)))
+    // A credential-only edit can leave the status identical. Wait for the
+    // post-commit notification instead of racing the queued edit with a probe.
+    if (!add && secret != null) {
+        return withTimeoutOrNull(15_000) {
+            notices.first { list -> list.any {
+                it.id > lastNotice && it.value.key == "sources.credentials-saved" &&
+                    it.value.args["id"] == config.id.toString()
+            } }
+        } != null
+    }
+    return withTimeoutOrNull(15_000) {
+        sources.first { slice ->
+            slice.sources.any { status ->
+                val saved = status.config
+                val matchesId = if (add) saved.id !in before && saved.id > 0 else saved.id == config.id
+                matchesId && status != before[saved.id] && saved.kind == config.kind && saved.name == config.name &&
+                    saved.username == config.username && saved.baseUrl?.let(::serverAddress) == config.baseUrl
+            }
+        }
+    } != null
 }

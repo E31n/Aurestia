@@ -59,6 +59,7 @@ class Core(context: Context, audio: AudioBackend, private val platform: Platform
     private val scope = CoroutineScope(owner + Dispatchers.Default)
     private val player = SpeakerAdapter(audio)
     private val native = runBlocking(Dispatchers.IO) {
+        recoverMusicImports(java.io.File(context.noBackupFilesDir, "music"))
         Verifier.initialize(context.applicationContext)
         crossing { openCore(platform, player, platform.network(), platform.battery()) }
     }

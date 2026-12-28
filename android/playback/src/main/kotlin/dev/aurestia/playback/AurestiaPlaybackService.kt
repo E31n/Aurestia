@@ -26,6 +26,23 @@ interface PlaybackHost {
 
 internal const val PAUSE_TIMEOUT = 10 * 60 * 1000L
 
+/** Main-thread guard covers both a pending startService call and an existing session.
+ * A service started by a media button can also be the first one here. */
+internal class PlaybackSession(private val prompt: () -> Unit, private val start: () -> Unit) {
+    var active = false
+
+    fun begin() {
+        if (active) return
+        try {
+            prompt()
+        } catch (_: RuntimeException) {
+            // A missing Activity or notification permission cannot prevent media playback.
+        }
+        start()
+        active = true
+    }
+}
+
 internal class PauseTimer(stop: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val timeout = Runnable { stop() }
@@ -142,6 +159,7 @@ class AurestiaPlaybackService : MediaSessionService() {
         }
         session = builder.build()
         addSession(session)
+        backend.session.active = true
         backend.player.addListener(listener)
         schedule()
         scope.launch {
@@ -163,6 +181,7 @@ class AurestiaPlaybackService : MediaSessionService() {
         session.takeIf { controllerInfo.isTrusted || controllerInfo.packageName == packageName }
 
     override fun onDestroy() {
+        host.backend.session.active = false
         timer.paused(false)
         scope.cancel()
         host.backend.player.removeListener(listener)

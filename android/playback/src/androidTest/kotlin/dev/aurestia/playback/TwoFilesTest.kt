@@ -28,6 +28,60 @@ class TwoFilesTest {
             ReplayGain(null, null, null, null), Trim(0, null), 1000, 1, null)
     }
 
+    // Only the test APK permits a cleartext loopback connection. Exercise
+    // Media3's complete stream -> extractor -> PCM -> playback event path.
+    @Test fun authenticated_extensionless_stream_reaches_the_output() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext
+        val template = fixture(app, 42)
+        val file = File((template.source as StreamSource.File).path)
+        val bytes = try { file.readBytes() } finally { file.delete() }
+        val loopback = java.net.InetAddress.getByName("127.0.0.1")
+        java.net.ServerSocket(0, 1, loopback).use { server ->
+            server.soTimeout = 12000
+            val served = java.util.concurrent.FutureTask {
+                server.accept().use { client ->
+                    client.soTimeout = 5000
+                    val reader = client.getInputStream().bufferedReader()
+                    val request = generateSequence { reader.readLine() }.takeWhile { it.isNotBlank() }.toList()
+                    val authorized = request.any { it.equals("Authorization: Bearer test-only", true) }
+                    val response = if (authorized) {
+                        "HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                    } else "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n"
+                    client.getOutputStream().use { out ->
+                        out.write(response.toByteArray())
+                        if (authorized) out.write(bytes)
+                    }
+                    authorized
+                }
+            }
+            Thread(served, "fixture-server").start()
+            val stream = StreamSource.Http(Private("http://127.0.0.1:${server.localPort}/stream"),
+                listOf(Header("Authorization", Private("Bearer test-only"))), false, bytes.size.toLong(), null, template.format)
+            val received = CopyOnWriteArrayList<AudioEvent>()
+            val ended = CountDownLatch(1)
+            lateinit var backend: ExoAudioBackend
+            instrumentation.runOnMainSync {
+                backend = ExoAudioBackend(app, startSession = {})
+                backend.start {
+                    received += it
+                    if (it is AudioEvent.Failed || it is AudioEvent.Ended) ended.countDown()
+                }
+                backend.load(template.copy(source = stream), 0, true)
+            }
+            try {
+                assertTrue(ended.await(15, TimeUnit.SECONDS))
+                assertTrue(received.filterIsInstance<AudioEvent.Failed>().toString(), received.none { it is AudioEvent.Failed })
+                assertTrue(served.get(2, TimeUnit.SECONDS))
+                assertTrue(received.any { it is AudioEvent.Started })
+                assertEquals(42L, received.filterIsInstance<AudioEvent.Ended>().single().token)
+            } finally {
+                backend.close()
+                instrumentation.waitForIdleSync()
+            }
+        }
+    }
+
     @Test fun short_sounds() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext
@@ -85,6 +139,37 @@ class TwoFilesTest {
             backend.close()
             instrumentation.waitForIdleSync()
             for (item in listOf(first, second)) File((item.source as StreamSource.File).path).delete()
+        }
+    }
+
+    @Test fun failed_preload_and_repeated_play_leave_current_file_running() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext
+        val current = fixture(app, 21)
+        val bad = current.copy(token = 22, source = StreamSource.Blob("browser-only"))
+        val received = CopyOnWriteArrayList<AudioEvent>()
+        val ended = CountDownLatch(1)
+        var starts = 0
+        lateinit var backend: ExoAudioBackend
+        instrumentation.runOnMainSync {
+            backend = ExoAudioBackend(app, startSession = { starts++ })
+            backend.start {
+                received += it
+                if (it is AudioEvent.Ended || it is AudioEvent.Failed && it.token == current.token) ended.countDown()
+            }
+            backend.load(current, 0, true)
+            backend.play()
+            backend.preloadNext(bad)
+        }
+        try {
+            assertTrue(ended.await(15, TimeUnit.SECONDS))
+            assertEquals(1, starts)
+            assertEquals(bad.token, received.filterIsInstance<AudioEvent.Failed>().single().token)
+            assertEquals(current.token, received.filterIsInstance<AudioEvent.Ended>().single().token)
+        } finally {
+            backend.close()
+            instrumentation.waitForIdleSync()
+            File((current.source as StreamSource.File).path).delete()
         }
     }
 }

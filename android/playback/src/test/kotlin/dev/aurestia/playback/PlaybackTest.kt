@@ -26,6 +26,37 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackTest {
+    @Test fun one_service_start_per_lifetime_and_prompt_failure_is_optional() {
+        var starts = 0
+        val session = PlaybackSession({ error("notification unavailable") }, { starts++ })
+        session.begin()
+        session.begin()
+        assertEquals(1, starts)
+        session.active = false
+        session.begin()
+        assertEquals(2, starts)
+    }
+
+    @Test fun pcm_gain_mono_and_balance_are_applied_before_tapping() {
+        val tap = SampleTap()
+        tap.configure(AudioProcessor.AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
+        tap.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        tap.update(DspSettings(balance = 1f, mono = true), ReplayGain(-6.0206f, null, null, null), false)
+        val input = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+            .putShort(16384).putShort(0).apply { flip() }
+        var value = 0f
+        tap.listener = SampleListener { mono, _, _ -> value = mono[0] }
+        tap.queueInput(input)
+        val output = tap.output.order(ByteOrder.nativeOrder())
+        assertEquals(0, output.short.toInt())
+        assertEquals(4096, output.short.toInt())
+        assertEquals(0.0625f, value, 0.0001f)
+        tap.update(DspSettings(gainMode = GainMode.Off), null, false)
+        tap.listener = SampleListener { _, _, _ -> error("visualizer failed") }
+        tap.queueInput(input.apply { rewind() })
+        assertEquals(16384, tap.output.order(ByteOrder.nativeOrder()).short.toInt())
+    }
+
     @Test fun contract_suite() {
         val clock = Heard(1000)
         clock.sample(1320, true)
@@ -77,14 +108,14 @@ class PlaybackTest {
             player.setMediaSource(FakeMediaSource())
             player.prepare()
             player.play()
-            main.idle()
-            val focus = manager.lastAudioFocusRequest.listener
-            // The player handles the focus on its own thread and reports back to this one.
+            // Both the initial request and subsequent changes cross the playback thread.
             fun until(done: () -> Boolean) {
                 val end = System.nanoTime() + 5_000_000_000
                 while (!done() && System.nanoTime() < end) { main.idle(); Thread.sleep(5) }
                 assertTrue(done())
             }
+            until { manager.lastAudioFocusRequest?.listener != null }
+            val focus = checkNotNull(manager.lastAudioFocusRequest?.listener)
             focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
             until { player.playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE }
             focus.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
@@ -99,6 +130,21 @@ class PlaybackTest {
             backend.close()
             main.idle()
         }
+    }
+
+    @Test fun empty_pipeline_polls_leave_the_next_audio_block_intact() {
+        val processor = SampleTap()
+        processor.configure(AudioProcessor.AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        processor.queueInput(AudioProcessor.EMPTY_BUFFER)
+        assertFalse(processor.output.hasRemaining())
+        val input = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
+            .putShort(1234).putShort(-1234).apply { flip() }
+        processor.queueInput(input)
+        processor.queueInput(AudioProcessor.EMPTY_BUFFER)
+        val output = processor.output.order(ByteOrder.nativeOrder())
+        assertEquals(1234, output.short.toInt())
+        assertEquals(-1234, output.short.toInt())
     }
 
     @Test fun tap_delivers_samples() {

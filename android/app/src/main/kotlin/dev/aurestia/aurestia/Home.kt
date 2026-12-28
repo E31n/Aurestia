@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +26,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.aurestia.home.blocks.Blocks
 import dev.aurestia.home.stage.LobbyStage
 import dev.aurestia.home.stage.visibleTiles
+import dev.aurestia.home.stage.preferSpacious
+import androidx.compose.foundation.shape.RoundedCornerShape
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.feature.player.*
@@ -93,8 +96,9 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
         val usable = remember(layout, home.doc.schema) {
             home.doc.schema == 1 && layout.visibleTiles().isNotEmpty()
         }
-        val tight = scale > 1.25f || maxWidth < 350.dp || (portrait && maxHeight < 610.dp) ||
-            (!portrait && maxHeight < 450.dp)
+        val barHeight = if (wide) 56f else 124f
+        val tight = preferSpacious(layout, portrait, maxWidth.value,
+            (maxHeight.value - barHeight).coerceAtLeast(1f), scale)
         var spacious by rememberSaveable(home.doc.id, portrait, tight) { mutableStateOf(tight) }
         var options by remember { mutableStateOf(false) }
         val menu: @Composable () -> Unit = {
@@ -107,6 +111,11 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
                         leadingIcon = { AppIcon("history") }, onClick = {
                             options = false
                             open(RouteKind.Recent.route())
+                        })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.lobby_customise)) },
+                        leadingIcon = { AppIcon("tuning-3") }, onClick = {
+                            options = false
+                            open(RouteKind.Customise.route())
                         })
                     if (usable && !simple) {
                         if (!hidden) DropdownMenuItem(
@@ -167,7 +176,15 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
                 }
                 LobbyStage(core, home, portrait, spacious, hidden, active,
                     Modifier.fillMaxWidth().weight(1f)) { context, frame -> Blocks(context, frame) }
-                if (!wide) LobbyTransport(core, open, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
+                if (!wide) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = Tokens.colors.accentSoft,
+                    ) {
+                        LobbyTransport(core, open, Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp))
+                    }
+                }
             }
         }
     }
@@ -188,19 +205,20 @@ private fun LobbyTransport(core: CoreClient, open: (Route) -> Unit, modifier: Mo
                 Text(stringResource(if (empty) R.string.shell_add else R.string.shell_nav_library),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (!empty) PlayButton(core, false, large = false)
         } else {
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button,
                 onClickLabel = stringResource(R.string.shell_page_player)) { open(RouteKind.Player.route()) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Cover(core, track.cover, Modifier.size(40.dp))
+                Cover(core, track.cover, Modifier.size(42.dp).clip(RoundedCornerShape(9.dp)))
                 Column(Modifier.weight(1f)) {
                     Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Tokens.type.titleSmall)
                     if (LocalDensity.current.fontScale < 1.4f) Text(track.artists.joinToString { it.name },
                         color = Tokens.colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = Tokens.type.bodySmall)
                 }
             }
-            LikeButton(core, track)
-            PlayButton(core, playback.status == PlayStatus.Playing, large = false)
+            if (LocalConfiguration.current.screenWidthDp >= 360) LikeButton(core, track)
+            PlayButton(core, playback.status in listOf(PlayStatus.Playing, PlayStatus.Buffering, PlayStatus.Loading), large = false)
             IconButton({ core.control(PlaybackIntent.Next) }) { AppIcon("skip-next", stringResource(R.string.lobby_next)) }
         }
     }

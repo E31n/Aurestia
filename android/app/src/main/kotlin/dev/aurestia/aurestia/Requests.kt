@@ -22,7 +22,7 @@ internal fun routeForLink(uri: Uri): Route? {
 
 internal fun runCommand(core: CoreClient, request: UiRequest.Command, open: (Route) -> Unit): Int? {
     val area = when (request.id) {
-        "play-pause", "next", "previous", "home.hideTiles" -> "app"
+        "play-pause", "next", "previous", "home.hideTiles", "home.loosen" -> "app"
         "like-song" -> "library"
         "lobby", "search", "mute" -> null
         else -> return R.string.shell_command_unknown
@@ -32,6 +32,7 @@ internal fun runCommand(core: CoreClient, request: UiRequest.Command, open: (Rou
     when (request.id) {
         // The visible lobby observes this request and owns the temporary visibility state.
         "home.hideTiles" -> Unit
+        "home.loosen" -> open(RouteKind.Customise.route())
         "lobby" -> open(RouteKind.Home.route())
         "search" -> open(RouteKind.Search.route())
         "play-pause" -> core.dispatch(Intent.Playback(PlaybackIntent.Toggle))

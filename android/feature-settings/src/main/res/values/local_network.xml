@@ -1,0 +1,8 @@
+<resources>
+    <string name="lan_title">Connect to local music servers</string>
+    <string name="lan_reason">Allow local network access so Aurestia can reach your music server on this network.</string>
+    <string name="lan_grant">Allow local network access</string>
+    <string name="lan_denied">Local network access is off. Enable it in Android app permissions, then retry your server.</string>
+    <string name="lan_settings">App permissions</string>
+    <string name="lan_later">Later</string>
+</resources>

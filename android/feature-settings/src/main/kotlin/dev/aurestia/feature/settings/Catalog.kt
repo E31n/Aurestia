@@ -19,8 +19,7 @@ internal val sections = mapOf(
     Section.Playback to listOf(
         Preference("playback.quality.wifi", R.string.pref_wifi, "original"),
         Preference("playback.quality.metered", R.string.pref_metered, "kbps192"),
-        Preference("playback.autoplay", R.string.pref_autoplay, false),
-        Preference("playback.automix", R.string.pref_automix, false),
+        Preference("playback.autoplay", R.string.pref_autoplay, true),
         Preference("playback.seek_step", R.string.pref_seek, 5),
         Preference("shuffle.rules", R.string.pref_shuffle, null),
         Preference("library.analysis", R.string.pref_analysis, false),

@@ -1,0 +1,16 @@
+<resources>
+    <string name="lobby_customise">Customize Lobby</string>
+    <string name="lobby_manage_tiles">Lobby widgets</string>
+    <string name="lobby_style">Appearance</string>
+    <string name="lobby_layouts">Presets</string>
+    <string name="lobby_portrait">Portrait</string>
+    <string name="lobby_landscape">Landscape</string>
+    <string name="lobby_undo">Undo</string>
+    <string name="lobby_redo">Redo</string>
+    <string name="lobby_add">Add a widget</string>
+    <string name="lobby_on_screen">Show on this layout</string>
+    <string name="lobby_locked">Locked</string>
+    <string name="lobby_edit_copy">Your first edit creates a personal copy of this preset.</string>
+    <string name="lobby_move_up">Move up</string>
+    <string name="lobby_move_down">Move down</string>
+</resources>

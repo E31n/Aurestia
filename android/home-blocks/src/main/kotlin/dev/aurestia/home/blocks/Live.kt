@@ -8,8 +8,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +27,37 @@ import java.util.Calendar
 import java.util.Date
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+
+internal val batteryIcons = setOf("battery-low", "battery-half", "battery-full", "battery-charge")
+
+@Composable
+internal fun BatteryIcon(name: String, modifier: Modifier, tint: Color) {
+    Canvas(modifier) {
+        val u = size.minDimension / 24f
+        val x = center.x - 11 * u
+        val y = center.y - 6 * u
+        drawRoundRect(tint, Offset(x + u, y), Size(18 * u, 12 * u), CornerRadius(2 * u), style = Stroke(2 * u))
+        drawRect(tint, Offset(x + 21 * u, y + 4 * u), Size(2 * u, 4 * u))
+        if (name == "battery-charge") {
+            drawPath(Path().apply {
+                moveTo(x + 12 * u, y + u)
+                lineTo(x + 5 * u, y + 7 * u)
+                lineTo(x + 10 * u, y + 7 * u)
+                lineTo(x + 8 * u, y + 11 * u)
+                lineTo(x + 15 * u, y + 5 * u)
+                lineTo(x + 10 * u, y + 5 * u)
+                close()
+            }, tint)
+        } else {
+            val level = when (name) {
+                "battery-low" -> 3
+                "battery-half" -> 7
+                else -> 14
+            }
+            drawRect(tint, Offset(x + 3 * u, y + 2 * u), Size(level * u, 8 * u))
+        }
+    }
+}
 
 @Composable
 internal fun TileContext.meter(live: Live): State<Float> {

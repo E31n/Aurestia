@@ -1,5 +1,6 @@
 package dev.aurestia.feature.settings
 
+import dev.aurestia.bridge.SourceKind
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -18,9 +19,12 @@ class SetupTest {
         assertNull(serverAddress("file://$host"))
     }
 
-    @Test fun only_real_local_folders() {
-        assertEquals("/root/Music/Jazz", localPath("primary:Music/Jazz", "/root"))
-        assertNull(localPath("cloud:Music", "/root"))
-        assertNull(localPath("primary:../other", "/root"))
+    @Test fun normalized_https_and_saved_identity() {
+        val host = "music" + ".invalid"
+        val config = server(SourceKind.Subsonic, "Library", "HTTPS://${host.uppercase()}:443/rest/", "user", null)!!
+        assertEquals("https://$host", config.baseUrl)
+        val saved = config.copy(id = 8, priority = 3, enabled = false)
+        assertEquals(saved, server(saved.kind, saved.name, host, "user", saved))
+        assertNull(serverAddress("$host:0"))
     }
 }

@@ -6,6 +6,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.testing.FakeCore
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +50,7 @@ class SettingsTest {
     }
 
     @Test fun sources() {
-        val config = folder("/Music")
+        val config = SourceConfig(4, SourceKind.Local, "Music", true, 0, null, null, kotlinx.serialization.json.JsonNull)
         core.sources.value = SourcesSlice(listOf(SourceStatus(config, SourceState.Idle, 2, null, 1)), emptyList(), null)
         show(RouteKind.Sources.route())
         ui.onNodeWithText("Music").assertIsDisplayed()
@@ -65,28 +69,115 @@ class SettingsTest {
         tap("Navidrome or Subsonic")
         tap("Plugin address")
         ui.onNodeWithText("Address").performTextInput(host)
-        ui.mainClock.advanceTimeBy(800)
+        ui.onNodeWithText("Test connection").performScrollTo().performClick()
         ui.onNodeWithText("Save").performScrollTo().performClick()
         val added = (core.intents.single() as Intent.Source).value as SourceIntent.Add
         assertEquals(SourceKind.HttpPlugin, added.config.kind)
         assertEquals("https://$host", added.config.baseUrl)
         assertNull(added.secret)
+        ui.onNodeWithText("Saving source…").assertExists()
+        core.sources.value = SourcesSlice(listOf(SourceStatus(added.config.copy(id = 22), SourceState.Idle, 0, null, 1)),
+            emptyList(), null)
+        ui.onNodeWithText("Saving source…").assertDoesNotExist()
+        ui.onNodeWithText("Local collection").assertExists()
     }
 
-    @Test fun music_permission_denied() {
+    @Test fun only_an_explicit_test_sends_the_current_password() {
+        val tested = mutableListOf<Secret?>()
+        core.answer = { query ->
+            tested += (query as Query.TestSource).secret
+            QueryResult.SourceHealth(Health(0, "Music", null, 2, null))
+        }
+        show(RouteKind.Onboarding.route())
+        tap("On my server")
+        ui.onNodeWithText("Address").performTextInput("music" + ".invalid")
+        ui.onNodeWithText("Username").performTextInput("listener")
+        ui.onNodeWithText("Password").performTextInput("part")
+        ui.mainClock.advanceTimeBy(1500)
+        assertTrue(tested.isEmpty())
+        ui.onNodeWithText("Password").performTextInput("two")
+        ui.onNodeWithText("Test connection").performScrollTo().performClick()
+        ui.onNodeWithText("Save").assertExists()
+        assertEquals(listOf(Secret("parttwo")), tested)
+        ui.onNodeWithText("Password").performTextReplacement("changed")
+        ui.mainClock.advanceTimeBy(1500)
+        ui.onNodeWithText("Save").assertDoesNotExist()
+        assertEquals(1, tested.size)
+    }
+
+    @Test fun unchanged_disabled_server_waits_for_credential_commit() = runTest {
+        val saved = server(SourceKind.Jellyfin, "Music", "music.invalid", "listener", null)!!.copy(id = 7, enabled = false)
+        core.sources.value = SourcesSlice(listOf(SourceStatus(saved, SourceState.Idle, 0, null, 1)), emptyList(), null)
+        fun ack(sequence: Long, id: String) = Waiting(sequence,
+            Notice(NoticeLevel.Success, "sources.credentials-saved", mapOf("id" to id), null))
+        core.notices.value = listOf(ack(1, "7"))
+        val saving = async(start = CoroutineStart.UNDISPATCHED) { core.saveSource(saved, Secret("updated")) }
+        core.notices.value = listOf(ack(2, "9"))
+        yield()
+        assertFalse(saving.isCompleted)
+        core.notices.value = listOf(ack(3, "7"))
+        assertTrue(saving.await())
+    }
+
+    @Test fun editing_waits_for_the_correct_source_and_times_out_on_rejection() = runTest {
+        val saved = server(SourceKind.Jellyfin, "First", "music" + ".invalid", "user", null)!!.copy(id = 5)
+        val edited = saved.copy(name = "Updated")
+        fun row(config: SourceConfig) = SourceStatus(config, SourceState.Idle, 0, null, 1)
+        core.sources.value = SourcesSlice(listOf(row(saved)), emptyList(), null)
+        val pending = async(start = CoroutineStart.UNDISPATCHED) { core.saveSource(edited, null) }
+        assertEquals(Intent.Source(SourceIntent.Update(edited, null)), core.intents.single())
+        core.sources.value = SourcesSlice(listOf(row(saved), row(edited.copy(id = 9))), emptyList(), null)
+        yield()
+        assertFalse(pending.isCompleted)
+        core.sources.value = SourcesSlice(listOf(row(edited)), emptyList(), null)
+        assertTrue(pending.await())
+        assertFalse(core.saveSource(saved, null))
+    }
+
+    @Test fun restored_edit_targets_the_original_source_and_drops_the_secret() {
+        val config = server(SourceKind.Subsonic, "Tunes", "music" + ".invalid", "listener", null)!!.copy(id = 44)
+        core.sources.value = SourcesSlice(listOf(SourceStatus(config, SourceState.Idle, 0, null, 1)), emptyList(), null)
+        val visible = androidx.compose.runtime.mutableStateOf(true)
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                if (visible.value) holder.SaveableStateProvider("sources") { Sources(core) {} }
+            }
+        }
+        tap("Edit")
+        ui.onNodeWithText("Password").performTextInput("unsaved")
+        ui.runOnIdle { visible.value = false }
+        ui.waitForIdle()
+        ui.runOnIdle { visible.value = true }
+        ui.onNodeWithText("Edit").assertExists()
+        ui.onNodeWithText("On this phone").assertDoesNotExist()
+        core.answer = { q ->
+            assertEquals(Query.TestSource(config, null), q)
+            QueryResult.SourceHealth(Health(0, "Tunes", null, 2, null))
+        }
+        ui.onNodeWithText("Test connection").performScrollTo().performClick()
+        ui.onNodeWithText("Save").assertExists()
+        core.sources.value = SourcesSlice(emptyList(), emptyList(), null)
+        ui.onNodeWithText("This source is unavailable.", substring = true).assertExists()
+        ui.onNodeWithText("Save").assertDoesNotExist()
+    }
+
+    @Test fun phone_setup_offers_tree_and_multiple_files_without_storage_permission() {
         show(RouteKind.Onboarding.route())
         tap("On this phone")
-        tap("Allow music access")
-        val activity = ui.activity
-        ui.runOnIdle {
-            val shadow = org.robolectric.Shadows.shadowOf(activity as android.app.Activity)
-            val request = shadow.lastRequestedPermission
-            activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions,
-                intArrayOf(android.content.pm.PackageManager.PERMISSION_DENIED))
-        }
-        ui.onNodeWithText("Music access is off.", substring = true).assertIsDisplayed()
-        ui.onNodeWithText("Choose a folder").assertIsDisplayed()
-        ui.onNodeWithText("Import a folder").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("app storage", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Import a folder").assertIsDisplayed()
+        ui.onNodeWithText("Import files").performScrollTo().performClick()
+        val intent = org.robolectric.Shadows.shadowOf(ui.activity as android.app.Activity).nextStartedActivity
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT, intent.action)
+        assertTrue(intent.getBooleanExtra(android.content.Intent.EXTRA_ALLOW_MULTIPLE, false))
+    }
+
+    @Test fun import_problems_are_actionable() {
+        assertEquals(R.string.pref_copy_permission, importError(SecurityException()))
+        assertEquals(R.string.pref_copy_storage, importError(MusicImportException(ImportProblem.Storage)))
+        assertEquals(R.string.pref_copy_source, importError(MusicImportException(ImportProblem.Source)))
+        assertEquals(R.string.pref_copy_limit, importError(MusicImportException(ImportProblem.Limit)))
     }
 
     @Test fun connection_problems_are_named() {
@@ -98,7 +189,8 @@ class SettingsTest {
 
     @Test fun every_setting_key_appears_once() {
         val keys = sections.values.flatten().map { it.key }.filterNot { it.startsWith("ui.") }
-        val ignored = setOf("dotted.name", "desktop.close_action", "downloads.folder", "discord.presence", "playback.dsp")
+        // The Android sink has no automatic mix transition. Do not present a no-op switch.
+        val ignored = setOf("playback.automix", "dotted.name", "desktop.close_action", "downloads.folder", "discord.presence", "playback.dsp")
         val expected = SettingKey::class.java.declaredFields.filter { it.type == String::class.java &&
             java.lang.reflect.Modifier.isStatic(it.modifiers) }.map {
             it.isAccessible = true

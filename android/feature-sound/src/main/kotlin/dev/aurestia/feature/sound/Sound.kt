@@ -16,7 +16,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -157,11 +156,6 @@ internal fun SoundScreen(core: CoreClient, back: () -> Unit, ambient: () -> Unit
         } else item { Text(stringResource(R.string.snd_enable)) }
         item { Headphones(core) }
         item {
-            Level(stringResource(R.string.snd_fade), dsp.crossfadeMs / 1000f, 0f..12f, R.string.snd_seconds) {
-                core.send(PlaybackIntent.SetCrossfade((it * 1000).roundToInt()))
-            }
-            Toggle(R.string.snd_next, dsp.crossfadeOnSkip) { core.send(PlaybackIntent.SetCrossfadeOnSkip(it)) }
-            Toggle(R.string.snd_pause, dsp.fadeOnPause) { core.send(PlaybackIntent.SetFadeOnPause(it)) }
             Level(stringResource(R.string.snd_speed), dsp.speed, 0.5f..2f, R.string.snd_rate) {
                 core.send(PlaybackIntent.SetSpeed(it))
             }

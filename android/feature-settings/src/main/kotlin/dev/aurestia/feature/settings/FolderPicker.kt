@@ -1,9 +1,6 @@
 package dev.aurestia.feature.settings
 
-import android.Manifest
-import android.os.Build
-import android.os.Environment
-import android.provider.DocumentsContract
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -14,76 +11,85 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.CoreClient
+import dev.aurestia.bridge.ImportProblem
+import dev.aurestia.bridge.MusicImportException
+import dev.aurestia.bridge.importMusicFiles
 import dev.aurestia.bridge.importMusicFolder
-import java.io.File
+import dev.aurestia.bridge.musicFolderStart
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+
+internal fun importError(failure: Exception): Int = when (failure) {
+    is ActivityNotFoundException -> R.string.pref_picker_missing
+    is SecurityException -> R.string.pref_copy_permission
+    is MusicImportException -> when (failure.problem) {
+        ImportProblem.Limit -> R.string.pref_copy_limit
+        ImportProblem.Storage -> R.string.pref_copy_storage
+        ImportProblem.Read -> R.string.pref_copy_fail
+        ImportProblem.Source -> R.string.pref_copy_source
+    }
+    else -> R.string.pref_copy_fail
+}
 
 @Composable
 internal fun FolderPicker(core: CoreClient, done: () -> Unit) {
-    val context = LocalContext.current
+    val app = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    var copying by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    val copy = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) scope.launch {
-            copying = true
-            failed = false
+    val filesName = stringResource(R.string.pref_selected_files)
+    var copying by remember { mutableStateOf<Job?>(null) }
+    var error by remember { mutableStateOf<Int?>(null) }
+
+    fun start(load: suspend () -> Int) {
+        if (copying != null) return
+        error = null
+        copying = scope.launch {
             try {
-                if (core.importMusicFolder(context, uri) > 0) done() else failed = true
-            } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { failed = true }
-            finally { copying = false }
+                if (load() > 0) done() else error = R.string.pref_copy_empty
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = importError(failure)
+            } finally {
+                copying = null
+            }
         }
     }
-    var denied by remember { mutableStateOf(false) }
-    var unavailable by remember { mutableStateOf(false) }
-    var path by remember { mutableStateOf<String?>(null) }
+
+    fun pick(launch: () -> Unit) {
+        error = null
+        try {
+            launch()
+        } catch (failure: ActivityNotFoundException) {
+            error = importError(failure)
+        } catch (failure: SecurityException) {
+            error = importError(failure)
+        }
+    }
+
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        val selected = if (uri.authority == "com.android.externalstorage.documents") {
-            localPath(DocumentsContract.getTreeDocumentId(uri), Environment.getExternalStorageDirectory().path)
-        } else null
-        unavailable = selected == null
-        path = selected
+        if (uri != null) start { core.importMusicFolder(app, uri) }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        denied = !allowed
-        if (allowed) tree.launch(null)
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) start { core.importMusicFiles(app, uris, filesName) }
     }
-    LaunchedEffect(path) {
-        val chosen = path ?: return@LaunchedEffect
-        val readable = withContext(Dispatchers.IO) { File(chosen).let { it.isDirectory && it.canRead() } }
-        path = null
-        if (readable) {
-            core.saveSource(folder(chosen))
-            done()
-        } else unavailable = true
-    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (copying) {
+        if (copying != null) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(stringResource(R.string.pref_copy_help))
+            Text(stringResource(R.string.pref_copy_progress))
+            Action(R.string.pref_cancel) { copying?.cancel() }
             return@Column
         }
-        Text(stringResource(R.string.pref_audio_reason))
-        if (denied) Text(stringResource(R.string.pref_denied))
-        if (unavailable) Text(stringResource(R.string.pref_folder_error), color = MaterialTheme.colorScheme.error)
-        Button({
-            permission.launch(if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
-                else Manifest.permission.READ_EXTERNAL_STORAGE)
-        }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.pref_allow))
-        }
-        TextButton({ tree.launch(null) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.pref_pick))
-        }
         Text(stringResource(R.string.pref_copy_help))
-        if (failed) Text(stringResource(R.string.pref_copy_fail), color = MaterialTheme.colorScheme.error)
-        TextButton({ copy.launch(null) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+        val button = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        Button({ pick { tree.launch(musicFolderStart()) } }, button) {
             Text(stringResource(R.string.pref_copy))
+        }
+        Text(stringResource(R.string.pref_files_help))
+        FilledTonalButton({ pick { files.launch(arrayOf("audio/*", "application/ogg", "application/octet-stream")) } }, button) {
+            Text(stringResource(R.string.pref_files))
         }
     }
 }

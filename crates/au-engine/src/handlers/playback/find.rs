@@ -73,6 +73,34 @@ impl Found {
     }
 }
 
+/// These failures apply to a whole source or the phone's connection. A bad
+/// recording (including 404) still uses the bounded per-track skip policy.
+pub(super) fn source_failure(error: &CoreError) -> bool {
+    matches!(
+        error.code,
+        ErrorCode::Offline
+            | ErrorCode::Timeout
+            | ErrorCode::Unauthorized
+            | ErrorCode::PermissionDenied
+            | ErrorCode::Certificate { .. }
+            | ErrorCode::RateLimited { .. }
+            | ErrorCode::StorageFull
+            | ErrorCode::BlockedByBrowser
+    )
+}
+
+pub(super) fn preferred_error(
+    previous: Option<CoreError>,
+    next: Option<CoreError>,
+    android: bool,
+) -> Option<CoreError> {
+    if android && previous.as_ref().is_some_and(source_failure) && !next.as_ref().is_some_and(source_failure) {
+        previous
+    } else {
+        next.or(previous)
+    }
+}
+
 /// Takes one version after the other until one has an address. `known` hears of the song as soon as the library has
 /// told about it: a slow source must not keep the title from the screen.
 pub async fn find(cx: &EngineCx, search: Search, known: impl Fn(&Track)) -> Result<Found, Lost> {
@@ -111,9 +139,20 @@ pub async fn find(cx: &EngineCx, search: Search, known: impl Fn(&Track)) -> Resu
             }
             Err(error) => {
                 tracing::debug!(version = version.id.0, code = ?error.code, "no address: {}", error.message);
-                last_error = Some(error);
+                last_error = preferred_error(last_error, Some(error), cfg!(target_os = "android"));
             }
         }
+    }
+    // Filtered server versions still explain why a missing local copy
+    // cannot be replaced. Preserve stronger source errors from other versions.
+    if cfg!(target_os = "android")
+        && !last_error.as_ref().is_some_and(source_failure)
+        && left.versions.iter().any(|v| {
+            v.availability == au_contracts::model::Availability::Online
+                && (env.network == au_contracts::platform::Network::Offline || env.offline_sources.contains(&v.source))
+        })
+    {
+        last_error = Some(CoreError::new(ErrorCode::Offline, "source offline"));
     }
     Err(Lost::Versions(last_error))
 }

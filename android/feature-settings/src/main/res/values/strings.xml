@@ -1,9 +1,4 @@
 <resources>
-    <string name="pref_audio_reason">Aurestia needs access to music to read songs in the folders you choose.</string>
-    <string name="pref_denied">Music access is off. You can still choose a folder the app can read.</string>
-    <string name="pref_folder_error">Choose a folder on this phone or allow music access first.</string>
-    <string name="pref_allow">Allow music access</string>
-    <string name="pref_pick">Choose a folder</string>
     <string name="pref_settings">Settings</string>
     <string name="pref_sources">Sources</string>
     <string name="pref_playback">Playback</string>
@@ -138,8 +133,23 @@
     <string name="pref_disabled">Disabled</string>
     <string name="pref_no_licences">Licences are unavailable in this build.</string>
     <string name="pref_copy">Import a folder</string>
-    <string name="pref_copy_help">Import copies songs into app storage. Keep this page open until it finishes.</string>
-    <string name="pref_copy_fail">No songs imported. Check free space or choose another folder.</string>
+    <string name="pref_copy_help">Aurestia copies music into private app storage and leaves your originals untouched. Allow space for the copies. Importing the same folder again replaces its previous copy.</string>
+    <string name="pref_files_help">If Android says “Can’t use this folder”, open a subfolder or choose individual audio files below.</string>
+    <string name="pref_files">Import files</string>
+    <string name="pref_selected_files">Selected files</string>
+    <string name="pref_copy_progress">Importing music… Keep this page open until the import finishes.</string>
+    <string name="pref_picker_missing">Enable the system Files app, then try again.</string>
+    <string name="pref_copy_fail">Could not read or copy this selection. Check available space and try files stored on this device.</string>
+    <string name="pref_copy_permission">Access expired or was denied. Choose the folder or files again and allow access.</string>
+    <string name="pref_copy_empty">No supported music found. Choose audio files such as MP3, FLAC, M4A or Opus.</string>
+    <string name="pref_copy_limit">This selection is too large. Choose a smaller folder or up to 10,000 files totalling at most 4 GiB.</string>
+    <string name="pref_copy_storage">Free up space for the new copies plus 64 MiB, or import fewer files.</string>
+    <string name="pref_copy_source">Could not confirm the music source. Check Sources and try importing again.</string>
+    <string name="pref_test_server">Test connection</string>
+    <string name="pref_saving">Saving source…</string>
+    <string name="pref_save_failed">Could not confirm the save. Check Sources before trying again.</string>
+    <string name="pref_source_missing">This source is unavailable. Go back and reopen it from Sources.</string>
+    <string name="pref_keep_password">Leave the password blank to use the saved login.</string>
     <string name="pref_ok">Up to date</string>
     <string name="pref_error">Check the source and try again.</string>
     <string name="pref_notice">Solar icons by 480 Design · CC BY 4.0\nInter font · SIL Open Font License 1.1</string>

@@ -48,31 +48,47 @@ fun LobbyStage(
     BoxWithConstraints(modifier.clipToBounds().semantics { isTraversalGroup = true }) {
         val width = maxWidth.value
         val height = maxHeight.value
-        val unit = if (portrait) minOf(width / 90, height / 160) else minOf(width / 160, height / 90)
+        val unit = projectionUnit(portrait, width, height)
+        if (unit <= 0f) return@BoxWithConstraints
+        val reflow = if (spacious && !hidden && active) {
+            spaciousLayout(portrait, width, height, doc.hero?.anchor?.x ?: doc.scene.focal.x, density.fontScale)
+        } else null
         val frosted = tiles.any { (_, tile) ->
             val look = home.skin.looks[tile.style.variant] ?: home.skin.looks[Variant.Tile]
             tile.style.frosted ?: look?.frosted ?: false
         }
-        FrostedSurface(frosted && !hidden) { source, glass ->
+        FrostedSurface(frosted && !hidden && active) { source, glass ->
             Box(Modifier.fillMaxSize().then(source)) {
                 Backdrop()
                 ArtLayer(core, home, false, motion, shift)
-                if (heroIndex == 0 || spacious || hidden) ArtLayer(core, home, true, motion, shift)
+                if (reflow != null) {
+                    Box(Modifier.frame(reflow.artwork)) {
+                        ArtLayer(core, home, true, motion, shift, framed = true)
+                    }
+                } else if (heroIndex == 0 || hidden || !active) {
+                    ArtLayer(core, home, true, motion, shift)
+                }
             }
             if (hidden || !active) return@FrostedSurface
-            if (spacious) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(300.dp), modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(tiles, key = { it.value.id }) { (index, tile) ->
-                        val info = installed[tile.widget]
-                        val u = 8f * density.fontScale.coerceIn(1f, 1.5f)
-                        val h = ((info?.default?.h ?: tile.rect.h).coerceIn(9f, 38f) * u).dp
-                        StageTile(core, home, tile, info, index, u, glass, motion,
-                            Modifier.fillMaxWidth().height(h), blocks)
+            if (reflow != null) {
+                key(doc.id, portrait) {
+                    val scroll = rememberLazyGridState()
+                    val ordered = remember(tiles) { spaciousOrder(tiles) }
+                    LazyVerticalGrid(
+                        state = scroll,
+                        columns = GridCells.Fixed(reflow.columns), modifier = Modifier.frame(reflow.grid).clipToBounds(),
+                        contentPadding = PaddingValues(reflow.inset.dp),
+                        horizontalArrangement = Arrangement.spacedBy(reflow.gap.dp),
+                        verticalArrangement = Arrangement.spacedBy(reflow.gap.dp),
+                    ) {
+                        itemsIndexed(ordered, key = { _, tile -> tile.id }) { index, tile ->
+                            val info = installed[tile.widget]
+                            val card = spaciousCard(tile, info?.default?.h, reflow.cellWidth, density.fontScale)
+                            // A moving sheet would resample the source on every scroll frame.
+                            val sheet = if (scroll.isScrollInProgress) Modifier.background(Tokens.colors.sheetStrong) else glass
+                            StageTile(core, home, tile, info, index, card.unit, sheet, motion,
+                                Modifier.fillMaxWidth().height(card.height.dp), blocks)
+                        }
                     }
                 }
             } else {
@@ -81,14 +97,15 @@ fun LobbyStage(
                 }
                 val placed = remember(layout, portrait, width, height) { project(layout, portrait, width, height) }
                 for ((tile, index, r) in placed) key(tile.id) {
-                    StageTile(core, home, tile, installed[tile.widget], index, unit.coerceAtLeast(8f), glass, motion,
-                        Modifier.zIndex(index.toFloat()).absoluteOffset(r.x.dp, r.y.dp)
-                            .size(r.w.dp, r.h.dp), blocks)
+                    StageTile(core, home, tile, installed[tile.widget], index, unit, glass, motion,
+                        Modifier.zIndex(index.toFloat()).frame(r), blocks)
                 }
             }
         }
     }
 }
+
+private fun Modifier.frame(r: Rect) = absoluteOffset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp)
 
 @Composable
 private fun StageTile(
@@ -140,9 +157,10 @@ private fun StageTile(
                 context.color(border.color), context.shape) else Modifier).then(actions)) {
             if (context.emblemPicture == null) Picture(picture, Fit.Cover, Modifier.fillMaxSize(), motion)
             for (ornament in decorations) if (!ornament.outside) OrnamentView(context, ornament)
-            Box(Modifier.fillMaxSize().padding(minOf(pad, w / 4, h / 4))) {
-                val width = round(w.value / unit * 10) / 10
-                val height = round(h.value / unit * 10) / 10
+            val inset = minOf(pad, w / 4, h / 4)
+            Box(Modifier.fillMaxSize().padding(inset)) {
+                val width = round((w - inset * 2).value / unit * 10) / 10
+                val height = round((h - inset * 2).value / unit * 10) / 10
                 if (width > 0 && height > 0) {
                     val direction = LocalLayoutDirection.current
                     val mirror = style.mirror ?: look.mirror

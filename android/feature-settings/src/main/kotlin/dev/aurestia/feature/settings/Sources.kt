@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SecretField(label: Int, value: String, change: (String) -> Unit) {
@@ -32,65 +32,112 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
     val kinds = listOf(SourceKind.Subsonic, SourceKind.Jellyfin, SourceKind.HttpPlugin)
     val labels = listOf(stringResource(R.string.pref_navidrome), stringResource(R.string.pref_jellyfin),
         stringResource(R.string.pref_plugin))
-    var kind by remember { mutableStateOf(existing?.kind ?: SourceKind.Subsonic) }
-    if (existing == null) Dropdown(labels, kinds.indexOf(kind)) { kind = kinds[it] }
+    var kind by rememberSaveable { mutableStateOf(existing?.kind ?: SourceKind.Subsonic) }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var saveFailed by remember { mutableStateOf(false) }
+    if (saving) {
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Text(stringResource(R.string.pref_saving))
+    }
+    if (saveFailed) Text(stringResource(R.string.pref_save_failed), color = Tokens.colors.danger)
+    if (!saving && existing == null) Dropdown(labels, kinds.indexOf(kind)) { kind = kinds[it] }
     key(kind) {
-        var address by remember { mutableStateOf(existing?.baseUrl.orEmpty()) }
-        var username by remember { mutableStateOf(existing?.username.orEmpty()) }
+        var address by rememberSaveable { mutableStateOf(existing?.baseUrl.orEmpty()) }
+        var username by rememberSaveable { mutableStateOf(existing?.username.orEmpty()) }
         var password by remember { mutableStateOf("") }
-        var name by remember { mutableStateOf(existing?.name.orEmpty()) }
-        val config = server(kind, name, address, username, existing)
-        val insecure = config != null && config.baseUrl?.startsWith("https://", ignoreCase = true) != true
-        val plugin = kind == SourceKind.HttpPlugin
-        Field(address, { address = it; password = "" }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(stringResource(R.string.pref_address)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-        if (address.isNotBlank() && config == null) Text(stringResource(R.string.pref_bad_address), color = Tokens.colors.danger)
-        if (insecure) Text(stringResource(R.string.pref_insecure), color = Tokens.colors.danger)
-        if (!plugin) Field(username, { username = it }, Modifier.fillMaxWidth(),
-            singleLine = true, label = { Text(stringResource(R.string.pref_username)) })
-        SecretField(if (plugin) R.string.pref_plugin_nick else R.string.pref_password, password) { password = it }
-        Field(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(stringResource(R.string.pref_name_optional)) })
-        val needsPassword = password.isEmpty() &&
-            (existing == null || existing.baseUrl != config?.baseUrl || existing.username != config?.username)
-        val complete = !insecure && (plugin || username.isNotBlank() && !needsPassword)
-        if (config != null && complete) {
-            val secret = password.takeUnless { it.isEmpty() }?.let { Secret(it) }
-            CheckedServer(core, config, secret, labels[kinds.indexOf(kind)]) { password = ""; done() }
+        var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
+        fun save(tested: SourceConfig, secret: Secret?) {
+            if (saving) return
+            saving = true
+            saveFailed = false
+            scope.launch {
+                try {
+                    if (core.saveSource(tested, secret)) {
+                        password = ""
+                        done()
+                    } else saveFailed = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    saveFailed = true
+                } finally {
+                    saving = false
+                }
+            }
+        }
+
+        if (!saving) {
+            val config = server(kind, name, address, username, existing)
+            val insecure = config != null && config.baseUrl?.startsWith("https://") != true
+            val plugin = kind == SourceKind.HttpPlugin
+            Field(address, { address = it; password = "" }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(stringResource(R.string.pref_address)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            if (address.isNotBlank() && config == null) Text(stringResource(R.string.pref_bad_address), color = Tokens.colors.danger)
+            if (insecure) Text(stringResource(R.string.pref_insecure), color = Tokens.colors.danger)
+            if (!plugin) Field(username, { username = it }, Modifier.fillMaxWidth(),
+                singleLine = true, label = { Text(stringResource(R.string.pref_username)) })
+            SecretField(if (plugin) R.string.pref_plugin_nick else R.string.pref_password, password) { password = it }
+            val sameAccount = existing != null && existing.baseUrl == config?.baseUrl && existing.username == config?.username
+            if (!plugin && sameAccount && password.isEmpty()) Text(stringResource(R.string.pref_keep_password))
+            Field(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text(stringResource(R.string.pref_name_optional)) })
+            val complete = plugin || username.isNotBlank() && (password.isNotEmpty() || sameAccount)
+            if (config == null || insecure || !complete) {
+                Button({}, Modifier.fillMaxWidth(), enabled = false) { Text(stringResource(R.string.pref_test_server)) }
+            } else {
+                val secret = password.takeIf { it.isNotEmpty() }?.let { Secret(it) }
+                LocalNetworkAccess(config.baseUrl) {
+                    key(config, secret) {
+                        CheckedServer(core, config, secret, labels[kinds.indexOf(kind)]) { save(it, secret) }
+                    }
+                }
+            }
         }
     }
 }
 
-/** Tries the server and offers to save it once it answers. */
+/** The caller keys this subtree by the exact credentials and configuration being tested. */
 @Composable
-private fun CheckedServer(core: CoreClient, config: SourceConfig, secret: Secret?, kindName: String, saved: () -> Unit) {
-    var retry by remember { mutableIntStateOf(0) }
-    var health by remember(config, secret, retry) { mutableStateOf<Health?>(null) }
-    var error by remember(config, secret, retry) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(config, secret, retry) {
-        delay(500)
-        try {
-            health = (core.query(Query.TestSource(config, secret)) as QueryResult.SourceHealth).value
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (failure: CoreException) { error = problem(failure.code) }
-        catch (_: Exception) { error = R.string.pref_failed }
-    }
+private fun CheckedServer(core: CoreClient, config: SourceConfig, secret: Secret?, kindName: String, save: (SourceConfig) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var testing by remember { mutableStateOf(false) }
+    var health by remember { mutableStateOf<Health?>(null) }
+    var error by remember { mutableStateOf<Int?>(null) }
     val tested = health
-    val issue = error
+    val button = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    error?.let {
+        Text(stringResource(it), color = Tokens.colors.danger)
+        if (it == R.string.pref_network) NetworkAccessAfterFailure(config.baseUrl)
+    }
     when {
-        issue != null -> {
-            Text(stringResource(issue), color = Tokens.colors.danger)
-            Action(R.string.pref_retry) { retry++ }
-        }
-        tested == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        testing -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        tested == null -> Button({
+            if (!testing) {
+                testing = true
+                error = null
+                scope.launch {
+                    try {
+                        health = (core.query(Query.TestSource(config, secret)) as QueryResult.SourceHealth).value
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: CoreException) {
+                        error = problem(failure.code)
+                    } catch (_: Exception) {
+                        error = R.string.pref_failed
+                    } finally {
+                        testing = false
+                    }
+                }
+            }
+        }, button) { Text(stringResource(if (error == null) R.string.pref_test_server else R.string.pref_retry)) }
         else -> {
             val fallback = tested.serverName.ifBlank { kindName }
             Text(stringResource(R.string.pref_ready_named, fallback), color = Tokens.colors.positive)
             tested.warning?.let { Text(it, color = Tokens.colors.warning) }
-            Button({
-                core.saveSource(config.copy(name = config.name.ifBlank { fallback }), secret)
-                saved()
-            }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.pref_save)) }
+            Button({ save(config.copy(name = config.name.ifBlank { fallback })) }, button) {
+                Text(stringResource(R.string.pref_save))
+            }
         }
     }
 }
@@ -116,6 +163,9 @@ private fun SourceRow(core: CoreClient, status: SourceStatus, edit: () -> Unit) 
         }
         Text(stringResource(R.string.pref_source_status, stringResource(R.string.pref_count, status.tracks), note),
             color = Tokens.colors.inkMuted)
+        if (config.enabled && config.baseUrl != null && (state is SourceState.Offline || state is SourceState.Failed)) {
+            NetworkAccessAfterFailure(config.baseUrl)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state is SourceState.Syncing) Action(R.string.pref_stop) { send(SourceIntent.CancelScan(id)) }
             else Action(R.string.pref_rescan, config.enabled) { send(SourceIntent.Rescan(id, false)) }
@@ -132,14 +182,19 @@ private fun SourceRow(core: CoreClient, status: SourceStatus, edit: () -> Unit) 
 internal fun Sources(core: CoreClient, back: () -> Unit) {
     val sources by core.sources.collectAsState()
     var adding by rememberSaveable { mutableStateOf(false) }
-    var existing by remember { mutableStateOf<SourceConfig?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val existing = sources.sources.firstOrNull { it.config.id == editingId }?.config
     var phone by rememberSaveable { mutableStateOf(false) }
-    val close = { adding = false; existing = null; phone = false }
+    val close = { adding = false; editingId = null; phone = false }
     BackHandler(adding, close)
     Column(Modifier.fillMaxSize()) {
         if (adding) {
-            PageHeader(stringResource(if (existing == null) R.string.pref_add else R.string.pref_edit), close)
+            PageHeader(stringResource(if (editingId == null) R.string.pref_add else R.string.pref_edit), close)
             FormBody {
+                if (editingId != null && existing == null) {
+                    Text(stringResource(R.string.pref_source_missing), color = Tokens.colors.danger)
+                    return@FormBody
+                }
                 if (existing == null) Segmented(listOf(stringResource(R.string.pref_phone), stringResource(R.string.pref_server)),
                     if (phone) 0 else 1) { phone = it == 0 }
                 if (phone) FolderPicker(core, close) else ServerForm(core, existing, close)
@@ -149,7 +204,7 @@ internal fun Sources(core: CoreClient, back: () -> Unit) {
             LazyColumn(Modifier.weight(1f)) {
                 if (sources.sources.isEmpty()) item { Text(stringResource(R.string.pref_empty), Modifier.padding(24.dp)) }
                 items(sources.sources, key = { it.config.id }) { source ->
-                    SourceRow(core, source) { existing = source.config; adding = true }
+                    SourceRow(core, source) { editingId = source.config.id; adding = true }
                 }
             }
             Button({ adding = true }, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp)) {
@@ -204,7 +259,7 @@ internal fun Onboarding(core: CoreClient, finish: () -> Unit) {
                         if (home.skins.isNotEmpty()) {
                             Text(stringResource(R.string.pref_theme))
                             Dropdown(home.skins.map { it.name }, home.skins.indexOfFirst { it.id == home.skin.id }.coerceAtLeast(0)) {
-                                core.dispatch(Intent.Home(HomeIntent.SaveSkin(home.skins[it])))
+                                core.dispatch(Intent.Home(HomeIntent.Edit(EditOp.SetSkin(home.doc.skin.copy(id = home.skins[it].id)))))
                             }
                         }
                         Button(finish, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.pref_done)) }

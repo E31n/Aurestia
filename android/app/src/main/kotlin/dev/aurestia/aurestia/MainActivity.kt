@@ -7,6 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import dev.aurestia.feature.settings.SavedServerAccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -33,8 +43,39 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         pending = if (savedInstanceState == null) incoming(intent)
             else savedInstanceState.getString("pending")?.let(Uri::parse)
-        val core = (application as? ScreenHost)?.client ?: (application as AurestiaApplication).core
         setContent {
+            var client by remember { mutableStateOf((application as? ScreenHost)?.client) }
+            var failed by remember { mutableStateOf(false) }
+            var attempt by remember { mutableIntStateOf(0) }
+            val core = client
+            if (core == null) {
+                LaunchedEffect(attempt) {
+                    try {
+                        val app = application as AurestiaApplication
+                        // Media3 belongs to the main looper. Database setup and
+                        // the initial UniFFI snapshots can then run off it.
+                        app.backend
+                        client = withContext(Dispatchers.IO) { app.core }
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        failed = true
+                    }
+                }
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+                        if (failed) {
+                            Text(stringResource(R.string.shell_open_failed))
+                            Button(onClick = { failed = false; attempt++ }) { Text(stringResource(R.string.shell_retry_open)) }
+                        } else {
+                            CircularProgressIndicator()
+                            Text(stringResource(R.string.shell_opening))
+                        }
+                    }
+                }
+                return@setContent
+            }
             val theme by core.theme.collectAsStateWithLifecycle()
             val registry = remember { screens() }
             AurestiaTheme(theme) {
@@ -45,6 +86,7 @@ class MainActivity : ComponentActivity() {
                     controller.isAppearanceLightStatusBars = light
                     controller.isAppearanceLightNavigationBars = light
                 }
+                SavedServerAccess(core)
                 val uri = pending
                 LiveAudio(application as? AurestiaApplication) {
                     AppScaffold(core, registry, uri?.let(::routeForLink)) { pending = null }
@@ -73,6 +115,8 @@ class MainActivity : ComponentActivity() {
 
 internal fun screens() = ScreenRegistry().also { registry ->
     registry.register(RouteKind.Home) { core, _, open, _ -> Lobby(core, open) }
+    registry.register(RouteKind.Customise) { core, _, open, back -> LobbyOptions(core, false, open, back) }
+    registry.register(RouteKind.WidgetBuilder) { core, _, open, back -> LobbyOptions(core, true, open, back) }
     registerLibrary(registry)
     registerSound(registry)
     registerSettings(registry)

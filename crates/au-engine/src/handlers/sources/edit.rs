@@ -194,6 +194,13 @@ async fn update(
     if warn {
         cx.notice(notice(NoticeLevel::Warning, config::WARNING));
     }
+    if cfg!(target_os = "android") && secret.is_some() {
+        // A credential-only update can publish the very same SourceStatus.
+        // Acknowledge only after both vault and repository writes succeeded.
+        let mut saved = notice(NoticeLevel::Success, "sources.credentials-saved");
+        saved.args.insert("id".into(), id.0.to_string());
+        cx.notice(saved);
+    }
     if same && secret.is_some() {
         worker.secret_changed(id);
     } else {
