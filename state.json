@@ -865,17 +865,18 @@
     "FINISH-LOBBY-COMMAND": {
       "id": "FINISH-LOBBY-COMMAND",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_UNHbivR8dsV-pFRlf_E8ClTP",
       "runId": "run_2727bd9cdd103e02",
       "resources": [
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Requests.kt"
       ],
       "claimedAt": "2026-12-26T03:32:44Z",
-      "updatedAt": "2026-12-26T03:32:44Z",
-      "featureId": "PLATFORM-FINISH"
+      "updatedAt": "2026-12-28T11:14:50Z",
+      "featureId": "PLATFORM-FINISH",
+      "releasedAt": "2026-12-28T11:14:50Z",
+      "releaseReason": "Merged prior to v0.0.3, Superseded by Android repair work"
     },
     "MOTION-LIFECYCLE": {
       "id": "MOTION-LIFECYCLE",
@@ -3944,15 +3945,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T01:17:09Z",
-      "type": "release",
-      "kind": "task",
-      "id": "SONGS-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
-    {
       "at": "2026-12-27T01:17:16Z",
       "type": "release",
       "kind": "task",
@@ -6523,6 +6515,15 @@
         "crates/au-ffi/src/",
         "CHANGELOG.md"
       ]
+    },
+    {
+      "at": "2026-12-28T11:14:50Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FINISH-LOBBY-COMMAND",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged prior to v0.0.3, Superseded by Android repair work"
     }
   ]
 }
