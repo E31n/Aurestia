@@ -537,6 +537,30 @@ fn presets_zoom_as_one() {
 }
 
 #[gpui_kit::test]
+fn tray_releases_tiles_and_restores_them_once(cx: &mut TestAppContext) {
+    let engine = engine(fixture(pair()));
+    let (_, view) = open(cx, engine.clone());
+    let counts = || {
+        engine
+            .intents()
+            .into_iter()
+            .fold((0, 0), |(mounts, unmounts), intent| match intent {
+                Intent::Widget(WidgetIntent::Mount { .. }) => (mounts + 1, unmounts),
+                Intent::Widget(WidgetIntent::Unmount { .. }) => (mounts, unmounts + 1),
+                _ => (mounts, unmounts),
+            })
+    };
+    let (initial, _) = counts();
+    assert!(initial >= 2);
+    view.simulate_visibility_change(WindowVisibility::Hidden);
+    paint(view);
+    assert_eq!(counts(), (initial, initial));
+    view.simulate_visibility_change(WindowVisibility::Visible);
+    paint(view);
+    assert_eq!(counts(), (initial * 2, initial));
+}
+
+#[gpui_kit::test]
 fn one_pixel_resize_does_not_remount_widgets(cx: &mut TestAppContext) {
     let engine = engine(fixture(pair()));
     let (_, view) = open(cx, engine.clone());

@@ -26,6 +26,13 @@ use crate::theme::Tokens;
 
 pub fn register(_: &mut Registry) {}
 
+/// Give back decoded pictures after the main window has let go of its frame.
+/// A visible mini player can still own either kind of image.
+pub fn trim_idle(cx: &mut App) {
+    cache::trim::<CacheKey>(cx, 0);
+    cache::trim::<turn::Turn>(cx, 0);
+}
+
 /// A cover of `size` px. A cache hit is drawn at once; a new one fades in from the placeholder.
 pub fn cover(id: Option<CoverId>, size: Pixels) -> Cover {
     Cover {

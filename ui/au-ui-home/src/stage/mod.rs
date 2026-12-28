@@ -180,8 +180,15 @@ impl Stage {
             }
         });
         let events = vec![
-            cx.observe_window_visibility(window, |stage, _, _, cx| {
+            cx.observe_window_visibility(window, |stage, visibility, _, cx| {
                 stage.scene.suspend();
+                if !visibility.is_visible() {
+                    // Release the decoded wallpaper, character, frost and old transition
+                    // images. Keep the editor and its unsaved settings across a tray visit.
+                    stage.scene.release(cx);
+                    stage.unmount_tiles();
+                    stage.frames.borrow_mut().clear();
+                }
                 stage.invalidate();
                 cx.notify();
             }),
@@ -251,6 +258,10 @@ impl Stage {
 
     fn unmount(&mut self) {
         self.editor.close(&self.ui);
+        self.unmount_tiles();
+    }
+
+    fn unmount_tiles(&mut self) {
         for (instance, _) in self.tiles.drain() {
             self.ui
                 .engine
@@ -355,8 +366,11 @@ impl Stage {
     }
 
     fn draw(&mut self, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        let home = self.ui.engine.slices().home.borrow().clone();
         let visible = window.is_visible();
+        if !visible {
+            return div().size_full().into_any_element();
+        }
+        let home = self.ui.engine.slices().home.borrow().clone();
         let active = self.ui.nav.current(cx).kind == RouteKind::Home;
         let zoom = Zoomed::now(cx);
         let mut layout_changed = false;

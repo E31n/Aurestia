@@ -18,7 +18,7 @@ enum Source {
 }
 
 #[derive(Clone, PartialEq, Eq, Hash)]
-struct Turn {
+pub(super) struct Turn {
     source: Source,
     width: u32,
     height: u32,

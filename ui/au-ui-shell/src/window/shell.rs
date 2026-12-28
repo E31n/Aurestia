@@ -148,8 +148,29 @@ impl Shell {
         self._bounds = Some(cx.observe_window_bounds(window, |shell, window, cx| {
             shell.place_changed(window, cx);
         }));
-        self._visibility = Some(cx.observe_window_visibility(window, |_, visibility, _window, cx| {
-            set_theme_paused(!visibility.is_visible(), cx);
+        self._visibility = Some(cx.observe_window_visibility(window, |shell, visibility, window, cx| {
+            let hidden = !visibility.is_visible();
+            set_theme_paused(hidden, cx);
+            if hidden {
+                shell.player_bar = None;
+                shell.shelf = None;
+                backdrop::release(window, cx);
+                // Hidden windows receive no further platform frames. Replace the
+                // last painted tree once, without presenting it, after the other
+                // visibility observers have released their resources.
+                window.defer(cx, |window, cx| {
+                    if !window.is_visible() {
+                        window.refresh();
+                        window.draw(cx).clear(cx);
+                        window.defer(cx, |window, cx| {
+                            if !window.is_visible() {
+                                au_ui_kit::cover::trim_idle(cx);
+                            }
+                        });
+                    }
+                });
+            }
+            cx.notify();
         }));
         set_theme_paused(!window.is_visible(), cx);
         self._appearance = Some(cx.observe_window_appearance(window, |shell, window, _cx| {
@@ -355,6 +376,9 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.start(window, cx);
+        if !window.is_visible() {
+            return div().size_full();
+        }
         backdrop::sync(window, cx);
         let tokens = *Tokens::get(cx);
         let route = self.ui.nav.current(cx);

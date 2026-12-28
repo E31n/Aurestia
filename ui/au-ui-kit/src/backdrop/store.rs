@@ -105,13 +105,10 @@ fn same_attempt(previous: (u64, bool), play: u64, playing: bool) -> bool {
 /// Drains any replaced images via `cx.drop_image`. Safe to call on every frame: does nothing when nothing changed,
 /// including during a 400 ms colour transition.
 pub fn sync(window: &mut Window, cx: &mut App) {
-    let retired = {
-        let store = cx.default_global::<Store>();
-        std::mem::take(&mut store.retired)
-    };
-    for old in retired {
-        cx.drop_image(old, Some(&mut *window));
+    if !window.is_visible() {
+        return;
     }
+    drain_retired(Some(&mut *window), cx);
 
     let wanted = theme::backdrop_cover(cx);
     let goal = *theme::goal(cx);
@@ -212,6 +209,18 @@ pub fn sync(window: &mut Window, cx: &mut App) {
         });
     });
     cx.default_global::<Store>()._task = Some(task);
+}
+
+/// Cancel pending work and unload both versions. Clearing the key lets the
+/// same track request its artwork again when the window returns.
+pub fn release(window: &mut Window, cx: &mut App) {
+    let store = cx.default_global::<Store>();
+    store._task = None;
+    store.for_key = None;
+    store.failed_play = None;
+    store.retired.extend(store.image.take());
+    store.retired.extend(store.detailed.take());
+    drain_retired(Some(window), cx);
 }
 
 /// Drops any retired images outside a render pass (used by tests checking release behaviour).

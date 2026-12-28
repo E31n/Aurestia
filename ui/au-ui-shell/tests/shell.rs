@@ -327,6 +327,21 @@ fn opens_registered_view_and_falls_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn hiding_retires_the_player_bar_and_restores_the_route(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, view) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    assert!(present(view, "shell-player-bar"));
+    view.simulate_visibility_change(gpui_kit::WindowVisibility::Hidden);
+    view.run_until_parked();
+    assert!(!present(view, "shell-player-bar"));
+    view.simulate_visibility_change(gpui_kit::WindowVisibility::Visible);
+    frame(view);
+    assert_eq!(current(&session, view).kind, RouteKind::Tracks);
+    assert!(present(view, "shell-player-bar"));
+}
+
+#[gpui_kit::test]
 fn player_bar_reflects_slice(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);

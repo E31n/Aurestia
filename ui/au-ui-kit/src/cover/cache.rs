@@ -72,8 +72,12 @@ pub(super) fn leave<K: Key>(image: Option<Arc<RenderImage>>, cx: &mut App) {
 }
 
 fn fit<K: Key>(cx: &mut App) {
+    trim::<K>(cx, K::LIMIT);
+}
+
+pub(super) fn trim<K: Key>(cx: &mut App, budget: usize) {
     // Where one is still on screen, its texture stays until it is not: see tests/textures.rs.
-    for old in cx.default_global::<ImageCache<K>>().surplus() {
+    for old in cx.default_global::<ImageCache<K>>().surplus(budget) {
         cx.drop_image(old, None);
     }
 }
@@ -108,16 +112,16 @@ impl<K: Key> ImageCache<K> {
         image
     }
 
-    fn surplus(&mut self) -> Vec<Arc<RenderImage>> {
+    fn surplus(&mut self, budget: usize) -> Vec<Arc<RenderImage>> {
         let idle = |entry: &&Entry| Arc::strong_count(&entry.image) == 1;
         let mut used: usize = self.entries.values().filter(idle).map(|entry| entry.bytes).sum();
-        if used <= K::LIMIT {
+        if used <= budget {
             return Vec::new();
         }
         let mut gone = Vec::new();
         let oldest: Vec<_> = self.order.iter().map(|(tick, key)| (*tick, key.clone())).collect();
         for (tick, key) in oldest {
-            if used <= K::LIMIT {
+            if used <= budget {
                 break;
             }
             if self.entries.get(&key).as_ref().is_some_and(idle)
@@ -156,6 +160,20 @@ mod tests {
             id: CoverId(id),
             px: 512,
         }
+    }
+
+    #[gpui_kit::test]
+    fn tray_trim_keeps_the_mini_player_cover(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let live = insert(cx, key(1), picture());
+            insert(cx, key(2), picture());
+            trim::<CacheKey>(cx, 0);
+            assert!(get(cx, &key(2)).is_none());
+            assert!(get(cx, &key(1)).is_some_and(|image| Arc::ptr_eq(&image, &live)));
+            drop(live);
+            trim::<CacheKey>(cx, 0);
+            assert!(get(cx, &key(1)).is_none());
+        });
     }
 
     #[gpui_kit::test]
