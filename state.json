@@ -3949,10 +3949,9 @@
     "HOST-A8": {
       "id": "HOST-A8",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_TdbmMcI1kbIfHqiLmnzXmodG",
       "runId": "run_5c03bc7dc3a195c9",
       "resources": [
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
@@ -3966,9 +3965,11 @@
         "crates/au-engine/src/spine/notices.en.ftl"
       ],
       "claimedAt": "2026-12-28T11:15:01Z",
-      "updatedAt": "2026-12-28T11:15:01Z",
+      "updatedAt": "2026-12-28T11:58:11Z",
       "featureId": "ANDROID-A8",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T11:58:11Z",
+      "releaseReason": "Android repairs tested locally and QA build delivered"
     },
     "PARITY-A8": {
       "id": "PARITY-A8",
@@ -4006,15 +4007,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:18:06Z",
-      "type": "release",
-      "kind": "task",
-      "id": "META-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:18:13Z",
       "type": "release",
@@ -6602,6 +6594,15 @@
       "type": "release",
       "kind": "task",
       "id": "CORE-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Android repairs tested locally and QA build delivered"
+    },
+    {
+      "at": "2026-12-28T11:58:11Z",
+      "type": "release",
+      "kind": "task",
+      "id": "HOST-A8",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Android repairs tested locally and QA build delivered"
