@@ -368,10 +368,9 @@
     "UI-97A-2": {
       "id": "UI-97A-2",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_l_i6M7Wr-BmLMXvFJSmBGEDl",
       "runId": "run_bc47124983c4d2e7",
       "resources": [
         "crates/au-engine/src/handlers/playback/",
@@ -402,8 +401,10 @@
         "ui/au-ui-player/i18n/en/queue.ftl"
       ],
       "claimedAt": "2026-12-27T23:35:37Z",
-      "updatedAt": "2026-12-27T23:35:37Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-28T00:36:41Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:36:41Z",
+      "releaseReason": "Integrated into develop"
     }
   },
   "tasks": {
@@ -3212,15 +3213,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T22:37:55Z",
-      "type": "release",
-      "kind": "task",
-      "id": "POPUP-LIB-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
-    {
       "at": "2026-12-26T22:38:02Z",
       "type": "release",
       "kind": "task",
@@ -5621,6 +5613,15 @@
       "type": "release",
       "kind": "task",
       "id": "TRACKS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:36:41Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "UI-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
