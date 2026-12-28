@@ -28,6 +28,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Windows release builds of the desktop player open without a console window. Debug builds and the standalone relay keep their terminal.
 - Animated Lobby characters use smaller graphics buffers and upload textures in batches while keeping the original resolution.
 - Album backgrounds reuse identical textures and skip unnecessary image buffers, especially with blur turned off.
 - When the library cannot open, the desktop now points to version compatibility, free space and folder access instead of describing a missing feature.

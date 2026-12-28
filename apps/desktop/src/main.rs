@@ -1,5 +1,7 @@
 //! Aurestia for Windows, Linux and macOS.
 
+#![cfg_attr(all(windows, not(debug_assertions), not(test)), windows_subsystem = "windows")]
+
 #[cfg(test)]
 mod cold_start;
 mod logs;
