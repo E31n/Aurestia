@@ -1386,10 +1386,9 @@
     "PROMO-01": {
       "id": "PROMO-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_K9X3WD2vGYtIut8Yz4QYSuh_",
       "runId": "run_d5f73a7a813a2041",
       "resources": [
         "docs/",
@@ -1402,8 +1401,10 @@
         "Cargo.lock"
       ],
       "claimedAt": "2026-12-26T20:39:33Z",
-      "updatedAt": "2026-12-26T20:39:33Z",
-      "featureId": "SHOWCASE-01"
+      "updatedAt": "2026-12-28T09:20:48Z",
+      "featureId": "SHOWCASE-01",
+      "releasedAt": "2026-12-28T09:20:48Z",
+      "releaseReason": "Already integrated into critical before v0.0.2, superseded by v0.0.3"
     },
     "SCENES-01": {
       "id": "SCENES-01",
@@ -3696,19 +3697,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:20:01Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "HUD-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_7f60b3b9bb588d31",
-      "resources": [
-        "assets/widgets/hud-status/widget.json",
-        "crates/au-widgets/tests/builtin_live.rs"
-      ]
-    },
     {
       "at": "2026-12-27T00:20:55Z",
       "type": "claim",
@@ -6154,6 +6142,15 @@
       "type": "release",
       "kind": "task",
       "id": "SINGLE-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Already integrated into critical before v0.0.2, superseded by v0.0.3"
+    },
+    {
+      "at": "2026-12-28T09:20:48Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PROMO-01",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Already integrated into critical before v0.0.2, superseded by v0.0.3"
