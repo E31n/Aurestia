@@ -303,6 +303,43 @@ impl Visualizer {
                 })),
             ),
         );
+        let visibility = v_flex()
+            .w_full()
+            .flex_shrink_0()
+            .py_1()
+            .child(
+                h_flex().w_full().h(px(34.0)).child(
+                    switch(
+                        "visualizer-watermark-toggle",
+                        t!("visualizer.watermark"),
+                        self.prefs.watermark,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.prefs.watermark = *on;
+                        view.save();
+                        cx.notify();
+                    })),
+                ),
+            )
+            .child(
+                div()
+                    .text_color(tokens.ink_muted)
+                    .child(text!(t!("visualizer.fullscreen-options"))),
+            )
+            .child(
+                h_flex().w_full().h(px(34.0)).child(
+                    switch(
+                        "visualizer-keep-playback",
+                        t!("visualizer.keep-playback"),
+                        self.prefs.keep_playback,
+                    )
+                    .on_change(cx.listener(|view, on: &bool, _, cx| {
+                        view.prefs.keep_playback = *on;
+                        view.save();
+                        cx.notify();
+                    })),
+                ),
+            );
         Some(
             div()
                 .id("visualizer-options-panel")
@@ -358,6 +395,7 @@ impl Visualizer {
                                 .pr(px(8.0))
                                 .overflow_y_scroll()
                                 .track_scroll(&options.scroll)
+                                .child(visibility)
                                 .child(rows),
                         )
                         .vertical_scrollbar(&options.scroll),

@@ -147,6 +147,7 @@ impl Kind {
             kind: self,
             look,
             rotate: false,
+            center_baseline: false,
             gradient: None,
         }
     }
@@ -158,11 +159,18 @@ pub struct Looked {
     kind: Kind,
     look: SpectrumLook,
     rotate: bool,
+    center_baseline: bool,
     // Unset for widgets, which keep the palette supplied by their own skin.
     gradient: Option<bool>,
 }
 
 impl Looked {
+    /// Keep the resting edge of one-sided styles on the horizontal midline.
+    pub fn center_baseline(mut self, on: bool) -> Self {
+        self.center_baseline = on;
+        self
+    }
+
     /// Slowly spins styles around the cover while audio is playing.
     pub fn rotate(mut self, rotate: bool) -> Self {
         self.rotate = rotate;

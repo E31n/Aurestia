@@ -4,21 +4,19 @@ use std::collections::BTreeMap;
 
 use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent, SettingsSlice};
 use au_contracts::widget::SpectrumLook;
-use au_ui_kit::UiCx;
 use au_ui_kit::visualizer::Kind;
+use au_ui_kit::{GRADIENT_SETTING, UiCx};
 use serde::{Deserialize, Serialize};
 
 pub(super) const KEY: &str = "visualizer";
 
-const GRADIENT: &str = "visualizer.gradient";
-
 pub(super) fn gradient(settings: &SettingsSlice) -> bool {
-    settings.ui::<bool>(GRADIENT).unwrap_or(true)
+    settings.ui::<bool>(GRADIENT_SETTING).unwrap_or(true)
 }
 
 pub(super) fn save_gradient(engine: &dyn EngineApi, enabled: bool) {
     engine.dispatch(Intent::Settings(SettingsIntent::Set {
-        key: SettingKey::Ui(GRADIENT.into()),
+        key: SettingKey::Ui(GRADIENT_SETTING.into()),
         value: enabled.into(),
     }));
 }
@@ -100,6 +98,8 @@ pub(super) struct Prefs {
     pub(super) info: bool,
     pub(super) lyrics: bool,
     pub(super) blurred_background: bool,
+    pub(super) watermark: bool,
+    pub(super) keep_playback: bool,
     sensitivity: Sensitivity,
     density: Density,
     /// By the name of the style.
@@ -161,6 +161,8 @@ impl Default for Prefs {
             info: true,
             lyrics: true,
             blurred_background: true,
+            watermark: false,
+            keep_playback: false,
             sensitivity: Sensitivity::default(),
             density: Density::default(),
             setups: BTreeMap::new(),

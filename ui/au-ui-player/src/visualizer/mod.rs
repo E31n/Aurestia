@@ -6,6 +6,7 @@ mod options;
 mod overlay;
 mod prefs;
 mod stage;
+mod transport;
 
 use std::time::Duration;
 
@@ -35,6 +36,7 @@ pub fn register(reg: &mut Registry) {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct PlaybackKey {
+    play: u64,
     cover: Option<CoverId>,
     track: Option<TrackId>,
     version: Option<VersionId>,
@@ -49,6 +51,7 @@ struct PlaybackKey {
 impl PlaybackKey {
     fn from_slice(slice: &au_contracts::engine::PlaybackSlice) -> Self {
         Self {
+            play: slice.play,
             cover: slice.track.as_ref().and_then(|t| t.cover),
             track: slice.track.as_ref().map(|t| t.id),
             version: slice.version,
@@ -73,6 +76,7 @@ struct Visualizer {
     selected_choice: gpui_kit::FocusHandle,
     choices_scroll: gpui_kit::ScrollHandle,
     options: Option<Options>,
+    seek: Option<transport::Seek>,
     /// A slider is still being moved.
     unsaved: bool,
     hidden: bool,
@@ -122,6 +126,18 @@ impl Visualizer {
                     "s" => view.toggle_chooser(window, cx),
                     "escape" if view.options.is_some() => view.toggle_options(window, cx),
                     "o" => view.toggle_options(window, cx),
+                    "tab" => {
+                        view.reveal(window, cx);
+                        return false;
+                    }
+                    "left" | "right"
+                        if view
+                            .seek
+                            .as_ref()
+                            .is_some_and(|seek| seek.focus.contains_focused(window, cx)) =>
+                    {
+                        return false;
+                    }
                     _ if inside => return false,
                     "left" => view.step(false, window, cx),
                     "right" => view.step(true, window, cx),
@@ -160,7 +176,9 @@ impl Visualizer {
                     .as_ref()
                     .zip(current.track.as_ref())
                     .is_some_and(|(a, b)| a.title != b.title || a.artists != b.artists || a.album != b.album);
-                if next == previous && !tags_changed {
+                let position_changed =
+                    current.position_ms != snapshot.position_ms || current.seek_sequence != snapshot.seek_sequence;
+                if next == previous && !tags_changed && !position_changed {
                     continue;
                 }
                 snapshot = current;
@@ -187,7 +205,12 @@ impl Visualizer {
                     }
                     let lyrics_moved =
                         view.prefs.lyrics && (next.still_position != old.still_position || next.track != old.track);
-                    if window.is_visible() && (info_moved || lyrics_moved || next.status != old.status) {
+                    let transport_moved = window.is_fullscreen()
+                        && (!view.hidden || view.prefs.keep_playback)
+                        && (position_changed || next.play != old.play);
+                    if window.is_visible()
+                        && (info_moved || lyrics_moved || transport_moved || next.status != old.status)
+                    {
                         cx.notify();
                     }
                 });
@@ -210,8 +233,20 @@ impl Visualizer {
         follow_when(
             settings,
             cx,
-            |before, after| prefs::gradient(before) != prefs::gradient(after),
+            |before, after| prefs::gradient(before) != prefs::gradient(after) || before.autoplay() != after.autoplay(),
             |view: &mut Self, settings, _| view.gradient = prefs::gradient(&settings),
+        );
+        follow_when(
+            &ui.engine.slices().queue,
+            cx,
+            |old, new| (old.count == 0) != (new.count == 0),
+            |_, _, _| {},
+        );
+        follow_when(
+            &ui.engine.slices().library,
+            cx,
+            |old, new| (old.tracks == 0) != (new.tracks == 0),
+            |_, _, _| {},
         );
         let mut view = Self {
             details: overlay::Details::read(&ui),
@@ -224,6 +259,7 @@ impl Visualizer {
             selected_choice: cx.focus_handle(),
             choices_scroll: gpui_kit::ScrollHandle::new(),
             options: None,
+            seek: None,
             unsaved: false,
             hidden: false,
             dimming: false,
@@ -332,7 +368,7 @@ impl Visualizer {
     }
 
     fn reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !window.is_fullscreen() || !window.is_visible() {
+        if !(window.is_fullscreen() || self.prefs.watermark) || !window.is_visible() {
             return;
         }
         self.last_input_ms = self.ui.engine.mono_ms();
@@ -342,7 +378,7 @@ impl Visualizer {
             self.timeout = None;
             cx.notify();
         }
-        if self.options.is_some() || self.choosing {
+        if self.options.is_some() || self.choosing || self.seek.as_ref().is_some_and(|seek| seek.dragging) {
             self.hidden = false;
             self.timeout = None;
             return;
@@ -368,25 +404,27 @@ impl Visualizer {
                 remaining = IDLE.saturating_sub(Duration::from_millis(now.saturating_sub(latest)));
             };
             let _ = view.update_in(cx, |view, window, cx| {
-                if window.is_fullscreen() {
+                if window.is_fullscreen() || view.prefs.watermark {
                     view.dimming = true;
                     cx.notify();
                 }
             });
             hide.await;
             let _ = cx.update(|window, cx| {
-                if !window.is_fullscreen() || !window.is_visible() {
+                if !window.is_visible() {
                     return;
                 }
+                let full = window.is_fullscreen();
                 let hide = view.update(cx, |view, cx| {
-                    if view.ui.nav.current(cx).kind != RouteKind::Visualizer {
+                    if (!full && !view.prefs.watermark) || view.ui.nav.current(cx).kind != RouteKind::Visualizer {
                         return false;
                     }
                     view.hidden = true;
                     cx.notify();
                     true
                 });
-                if matches!(hide, Ok(true))
+                if full
+                    && matches!(hide, Ok(true))
                     && !window.has_focused_input(cx)
                     && cx.active_window().is_none_or(|active| active == window.window_handle())
                 {

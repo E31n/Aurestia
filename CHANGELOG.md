@@ -14,12 +14,13 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Compare all 18 visualizer styles in the [README gallery](README.md#see-the-sound) and open any preview at full size.
 - Set a playlist image, use the first song or build an automatic four-cover grid. Right-click playlists in the expanded or collapsed sidebar for playlist actions.
 - Choose an artwork mini player with a full-cover layout, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.
+- Show an optional Aurestia watermark when the visualizer is idle. In fullscreen, play, pause, skip and seek from the visualizer and choose whether playback controls stay visible.
 - Open Settings from the titlebar. Packaged desktop builds show update status there and offer Restart to update when a verified download is ready.
 
 ### Changed
 
 - After two streaming stalls within one second, playback waits five seconds for the stream to refill. A single stall resumes as soon as audio is ready. Pausing, seeking or changing tracks cancels the wait.
-- The visualizer uses a lighter album blur, spans the stage and stays in place through lyric gaps. Styles and cover art transition smoothly, and live previews share audio analysis.
+- The visualizer uses a lighter album blur and spans the stage. With lyrics enabled, the visualization stays centered before, during and between lines. Styles and cover art transition smoothly, and live previews share audio analysis.
 - Hover over the current song to highlight its cover, details and heart together. The playback bar slides out for the lobby and Now Playing and returns on navigation.
 
 ### Fixed

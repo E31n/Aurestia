@@ -13,7 +13,7 @@ use gpui_kit::{
 use super::Visualizer;
 
 impl Visualizer {
-    pub(super) fn controls(&self, full: bool, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn controls(&self, full: bool, compact: bool, height: f32, cx: &Context<Self>) -> AnyElement {
         let tokens = Tokens::get(cx);
         let label = style_label(self.style);
         let (icon, action) = if full {
@@ -97,8 +97,8 @@ impl Visualizer {
             );
         let styles = h_flex()
             .flex_1()
-            .min_w(px(208.0))
-            .child(previous)
+            .min_w_0()
+            .children((!compact).then_some(previous))
             .child(
                 div()
                     .id("visualizer-choose")
@@ -107,7 +107,7 @@ impl Visualizer {
                     .min_w_0()
                     .child(choose),
             )
-            .child(next);
+            .children((!compact).then_some(next));
         let tools = h_flex()
             .flex_shrink_0()
             .gap(px(4.0))
@@ -121,12 +121,11 @@ impl Visualizer {
             .test_support()
             .flex()
             .flex_shrink_0()
-            .flex_wrap()
+            .h(px(height))
             .justify_center()
             .items_center()
             .gap(px(6.0))
             .px(px(8.0))
-            .py(px(6.0))
             .bg(tokens.sheet_strong)
             .border_1()
             .border_color(tokens.sheet_edge)

@@ -1,13 +1,13 @@
 //! Borderless song info and active synced lyric overlays over the visualiser stage.
 
-use au_contracts::lyrics::SyncLevel;
+use au_contracts::lyrics::{Cursor, LyricLine, SyncLevel};
 use au_lyrics::timing::Timing;
 use au_ui_kit::motion::{Category, Preset, Reveal};
 use au_ui_kit::sung_line::{SungLook, fitted_line, longest_line_em};
 use au_ui_kit::{Tokens, UiCx};
 use gpui_kit::{
-    AnyElement, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, Styled as _,
-    TestSupportExt as _, div, linear_color_stop, linear_gradient, px, text,
+    AnyElement, AvailableSpace, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
+    SharedString, Styled as _, TestSupportExt as _, div, linear_color_stop, linear_gradient, px, size, text,
 };
 
 use crate::nerds;
@@ -194,6 +194,56 @@ pub(super) struct LyricWidth {
     em: f32,
     line: Option<u32>,
     reveal: Reveal,
+    fit: Option<(f32, f32, bool, SungLook)>,
+}
+
+impl LyricWidth {
+    // Measure the same wrapped rows that will be painted, only once per line
+    // and geometry. Keep the normal row spacing even on short windows.
+    fn fit_line(
+        &mut self,
+        line: &LyricLine,
+        mut look: SungLook,
+        width: f32,
+        height: f32,
+        window: &mut gpui_kit::Window,
+        cx: &mut gpui_kit::App,
+    ) -> SungLook {
+        let romanized = look.romanized;
+        if let Some((w, h, roman, saved)) = self.fit
+            && (w, h, roman) == (width, height, romanized)
+        {
+            return SungLook {
+                active: look.active,
+                idle: look.idle,
+                ..saved
+            };
+        }
+        let available = size(AvailableSpace::Definite(px(width.max(1.0))), AvailableSpace::MaxContent);
+        let mut measure = |look: &SungLook| {
+            fitted_line(line, Cursor::default(), look, self.em)
+                .layout_as_root(available, window, cx)
+                .height
+                .as_f32()
+        };
+        let tall = measure(&look);
+        if tall > height {
+            look.size = px((look.size.as_f32() * height / tall).max(14.0));
+            if look.romanized && measure(&look) > height {
+                look.romanized = false;
+            }
+            if measure(&look) > height {
+                look.translation = false;
+                if measure(&look) > height {
+                    look.reading = false;
+                    look.max_lines = Some(if height >= 38.0 { 2 } else { 1 });
+                    look.size = px(14.0);
+                }
+            }
+        }
+        self.fit = Some((width, height, romanized, look));
+        look
+    }
 }
 
 /// Active synced lyric line centred above the control pill, with reading or translation if present.
@@ -230,6 +280,7 @@ pub(super) fn lyric(
     }
     if changed || metrics.line != now.line {
         metrics.line = now.line;
+        metrics.fit = None;
         metrics.reveal.advance();
     }
     let motion = Category::Visualizer.enabled(cx) && Category::Lyrics.enabled(cx);
@@ -253,6 +304,16 @@ pub(super) fn lyric(
         translation: true,
         max_lines: Some(2),
     };
+    let padding = 16.0 + 12.0 * layout.scale;
+    let travel_px = (layout.lyric_height - 20.0).clamp(0.0, 12.0) * 0.5;
+    let look = metrics.fit_line(
+        line,
+        look,
+        layout.width - 2.0 * padding,
+        layout.lyric_height - 2.0 * travel_px,
+        window,
+        cx,
+    );
 
     Some(
         div()
@@ -260,10 +321,10 @@ pub(super) fn lyric(
             .test_support()
             .w_full()
             .flex_shrink_0()
-            .px(px(16.0 + 12.0 * layout.scale))
+            .px(px(padding))
             .opacity(1.0 - 0.60 * travel)
             .relative()
-            .top(px(6.0 * travel))
+            .top(px(travel_px * travel))
             .flex()
             .justify_center()
             .child(

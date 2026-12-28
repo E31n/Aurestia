@@ -54,9 +54,31 @@ impl Style for Looked {
     ) {
         let w = f32::from(bounds.size.width);
         let h = f32::from(bounds.size.height);
+        // Each one-sided drawing has its own inset at the foot. Leave the
+        // full canvas mask in place for strokes, tips and echoes at the axis.
+        let mut origin = bounds.origin;
+        let h = if self.center_baseline {
+            let half = h * 0.5;
+            let height = match self.kind {
+                Kind::Bars => half / 0.92,
+                Kind::Line | Kind::Fill => (half + 3.0).min(half / 0.85),
+                Kind::Ascii => half / 0.95,
+                Kind::Dots => half / 0.80,
+                Kind::TextWave => half / 0.86,
+                Kind::Led => half / 0.96,
+                Kind::AsciiLine => half / 0.87,
+                _ => h,
+            };
+            if self.look.flip {
+                origin.y += px(h - height);
+            }
+            height
+        } else {
+            h
+        };
         let plot = Plot {
             frame,
-            origin: bounds.origin,
+            origin,
             w,
             h,
             count: usize::from(bars.clamp(1, 128)).min(((w / 3.0) as usize).max(1)),
@@ -206,7 +228,7 @@ impl Plot<'_> {
         let baseline = if mirror { 0.5 } else { 0.92 } * self.h;
         let range = if mirror { 0.41 } else { 0.81 } * self.h * self.length();
         let rest = (self.h * 0.015).max(1.5);
-        let highest = baseline - if self.look.tips { cap + tip } else { 0.0 };
+        let highest = (baseline - if self.look.tips { cap + tip } else { 0.0 }).max(rest);
         for i in 0..self.count {
             let x = (i as f32 + (1.0 - share) * 0.5) * step;
             let height = (rest + range * self.column(self.frame.bars(), i, self.count)).min(highest);

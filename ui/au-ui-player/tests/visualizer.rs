@@ -606,3 +606,77 @@ fn spectrum_stays_fixed_as_lyric_layers_and_gaps_change(cx: &mut TestAppContext)
     assert!(!shown(view, "visualizer-lyric"));
     assert_eq!(picture(view), stable);
 }
+
+#[gpui_kit::test]
+fn fullscreen_uses_the_same_center_before_during_and_after_synced_lyrics(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, Some("line"), FakeEngine::new());
+    view.simulate_resize(gpui_kit::size(px(720.0), px(360.0)));
+    view.simulate_keystrokes("f");
+    engine.set_playback(sample_playback());
+    draw(view);
+    let picture = |view: &mut VisualTestContext| view.update(|window, _| window.find("visualizer-picture").bounds());
+    let before = picture(view);
+    assert_eq!(before.center().y, px(180.0));
+    assert!(before.size.height > px(0.0));
+    engine.set_lyrics(sample_lyrics(SyncLevel::Line));
+    draw(view);
+    assert_eq!(picture(view), before);
+    view.update(|window, _| {
+        let lyric = window.find("visualizer-lyric").bounds();
+        assert!(lyric.top() >= before.bottom());
+        assert!(lyric.bottom() <= window.find("visualizer-transport").bounds().top());
+    });
+    engine.set_lyrics(LyricsSlice::default());
+    view.executor().advance_clock(Duration::from_secs(3));
+    draw(view);
+    assert_eq!(picture(view), before);
+    assert!(!shown(view, "visualizer-transport"));
+}
+
+#[gpui_kit::test]
+fn fullscreen_keeps_requested_playback_and_watermark_while_idle(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, None, FakeEngine::new());
+    engine.set_playback(sample_playback());
+    view.simulate_keystrokes("f o");
+    draw(view);
+    for id in ["visualizer-watermark-toggle", "visualizer-keep-playback"] {
+        view.update(|window, cx| window.click(id, cx));
+        draw(view);
+    }
+    assert!(engine.intents().iter().any(|intent| matches!(intent,
+        Intent::Settings(SettingsIntent::Set { key: SettingKey::Ui(key), value })
+            if key == "visualizer" && value["watermark"] == true && value["keepPlayback"] == true
+    )));
+    view.simulate_keystrokes("escape");
+    view.simulate_resize(gpui_kit::size(px(320.0), px(480.0)));
+    draw(view);
+    view.executor().advance_clock(Duration::from_secs(3));
+    draw(view);
+    assert!(!shown(view, "visualizer-controls"));
+    view.update(|window, cx| {
+        let mark = window.find("visualizer-watermark").bounds();
+        let controls = window.find("visualizer-transport").bounds();
+        assert!(mark.bottom() <= controls.top());
+        window.click("visualizer-play", cx);
+    });
+    assert!(
+        engine
+            .intents()
+            .iter()
+            .any(|intent| matches!(intent, Intent::Playback(au_contracts::engine::PlaybackIntent::Toggle)))
+    );
+    view.simulate_keystrokes("escape");
+    draw(view);
+    assert!(!shown(view, "visualizer-transport"));
+    assert!(!shown(view, "visualizer-watermark"));
+    view.executor().advance_clock(Duration::from_secs(3));
+    draw(view);
+    assert!(
+        shown(view, "visualizer-watermark"),
+        "also available in the windowed visualizer"
+    );
+    view.simulate_keystrokes("o");
+    draw(view);
+    assert!(shown(view, "visualizer-options-panel"));
+    assert!(!shown(view, "visualizer-watermark"));
+}
