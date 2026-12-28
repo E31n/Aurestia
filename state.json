@@ -527,6 +527,36 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T08:07:38Z",
       "releaseReason": "Local desktop build delivered"
+    },
+    "MEM-97A7": {
+      "id": "MEM-97A7",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_9B5qUM904yrBGkeKWBNoOZSZ",
+      "runId": "run_4c270a4ee09dfd81",
+      "resources": [
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/src/stage/",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-shell/src/window/",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/src/grid/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/nav.rs",
+        "crates/au-platform/src/tray/",
+        "crates/au-platform/Cargo.toml",
+        "CHANGELOG.md",
+        "ui/au-ui-kit/src/drawing.rs",
+        "ui/au-ui-kit/src/registry.rs",
+        "ui/au-ui-shell/Cargo.toml"
+      ],
+      "claimedAt": "2026-12-28T08:34:17Z",
+      "updatedAt": "2026-12-28T08:34:17Z",
+      "registryRevision": 9
     }
   },
   "tasks": {
@@ -3558,15 +3588,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T23:37:17Z",
-      "type": "release",
-      "kind": "task",
-      "id": "WAVE-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "UI refinement integrated and verified"
-    },
-    {
       "at": "2026-12-26T23:37:23Z",
       "type": "release",
       "kind": "feature",
@@ -6043,6 +6064,33 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Local desktop build delivered"
+    },
+    {
+      "at": "2026-12-28T08:34:17Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "MEM-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4c270a4ee09dfd81",
+      "resources": [
+        "ui/au-ui-home/src/spine/",
+        "ui/au-ui-home/src/stage/",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-shell/src/window/",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/src/grid/",
+        "ui/au-ui-kit/src/track_list/",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/nav.rs",
+        "crates/au-platform/src/tray/",
+        "crates/au-platform/Cargo.toml",
+        "CHANGELOG.md",
+        "ui/au-ui-kit/src/drawing.rs",
+        "ui/au-ui-kit/src/registry.rs",
+        "ui/au-ui-shell/Cargo.toml"
+      ]
     }
   ]
 }
