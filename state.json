@@ -3129,10 +3129,9 @@
     "POPUP-97A-2": {
       "id": "POPUP-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_XJNqsL7lfgY2t5I23N6OJcLb",
       "runId": "run_0e59f1d88e35165c",
       "resources": [
         "crates/au-platform/Cargo.toml",
@@ -3141,9 +3140,11 @@
         "ui/au-ui-kit/src/controls/choices.rs"
       ],
       "claimedAt": "2026-12-28T00:06:52Z",
-      "updatedAt": "2026-12-28T00:06:52Z",
+      "updatedAt": "2026-12-28T00:35:49Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:49Z",
+      "releaseReason": "Integrated into develop"
     },
     "HINTS-97A-2": {
       "id": "HINTS-97A-2",
@@ -3203,22 +3204,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:08:12Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "MENU-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_863e8ee4d699be96",
-      "resources": [
-        "ui/au-ui-library/src/albums/tools.rs",
-        "ui/au-ui-library/src/smart/choices.rs",
-        "ui/au-ui-library/src/tracks/filter.rs",
-        "ui/au-ui-player/src/lyrics/menu.rs",
-        "ui/au-ui-player/src/practice/mod.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:09:21Z",
       "type": "claim",
@@ -5640,6 +5625,15 @@
       "type": "release",
       "kind": "task",
       "id": "PALETTE-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:49Z",
+      "type": "release",
+      "kind": "task",
+      "id": "POPUP-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
