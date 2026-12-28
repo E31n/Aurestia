@@ -1,0 +1,28 @@
+---
+title: Aurestia v0.0.3
+description: Third pre-release, downloads and library upgrade instructions.
+---
+
+Install this prerelease manually. **Back up your profile before opening v0.0.3.** This version upgrades the library database for playlist artwork. To return to v0.0.2, restore the backup you made before the upgrade.
+
+## What's new
+
+- The Windows desktop player opens without a terminal. The standalone relay still uses one.
+- Close the window to release Lobby artwork and widgets while music keeps playing. For a smaller Windows memory footprint, enable **Settings → Playback → Lightweight tray mode**. After 30 seconds in the tray, Windows can reclaim resident pages. Reopening the window may take longer.
+- Covers stay cached on disk. You can keep recent covers in memory for faster scrolling or clear the playback cache from Downloads.
+- Give playlists a custom cover or a four-cover grid. Use Play Next or Remove on queue rows, and start random playback from an empty queue.
+- Choose a floating Artwork mini player, adjust album blur and switch between single and gradient colours. The visualizer reserves space for lyrics during instrumental breaks and offers fullscreen playback controls.
+- Romanization stays in sync between Lyrics and Settings. Install a Japanese dictionary from Lyrics or Settings for kanji readings.
+- Right-click selects the song under the pointer. The Lobby carousel stops at the first and last card when you scroll manually.
+
+## Downloads
+
+[Download v0.0.3 and SHA256SUMS on GitHub](https://github.com/E31n/Aurestia/releases/tag/v0.0.3)
+
+Compare the downloaded file with its entry in SHA256SUMS. See the [installation guide](https://github.com/E31n/Aurestia/blob/v0.0.3/docs/INSTALL.md) and [changelog](https://github.com/E31n/Aurestia/blob/v0.0.3/CHANGELOG.md).
+
+## Known limitations
+
+- Windows builds have no Authenticode publisher signature. The macOS bundles use ad hoc signatures and are not notarized.
+- Linux builds include a D-Bus dependency affected by [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724). An unexpected message header can interrupt D-Bus communication.
+- Desktop, Android and web features differ. Casting, handoff and listening rooms remain experimental.

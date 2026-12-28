@@ -8,7 +8,9 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 Choose a file listed under **Assets** on the [GitHub Releases](https://github.com/E31n/Aurestia/releases) page for your operating system. Source code archives contain the project source, not a runnable application.
 
 <Aside type="caution" title="Early build notice">
-Aurestia v0.0.2 is a pre-release. Keep a backup of any existing profile before testing it. Windows executables have no Authenticode signature, and macOS builds are ad hoc signed without Apple Developer ID notarization.
+**Back up your profile before opening v0.0.3.** This version upgrades the library database for playlist artwork. To return to v0.0.2, restore the backup you made before the upgrade.
+
+Aurestia v0.0.3 is a pre-release. Windows executables have no Authenticode signature, and macOS builds are ad hoc signed without Apple Developer ID notarization.
 </Aside>
 
 ## Verify your download
@@ -18,17 +20,17 @@ Compare the SHA-256 hash of your downloaded archive against the matching line of
 <Tabs>
   <TabItem label="Windows (PowerShell)">
 ```powershell
-Get-FileHash .\aurestia-0.0.2-windows-x86_64-setup.exe -Algorithm SHA256
+Get-FileHash .\aurestia-0.0.3-windows-x86_64-setup.exe -Algorithm SHA256
 ```
   </TabItem>
   <TabItem label="Linux">
 ```sh
-sha256sum aurestia-0.0.2-linux-x86_64.tar.gz
+sha256sum aurestia-0.0.3-linux-x86_64.tar.gz
 ```
   </TabItem>
   <TabItem label="macOS">
 ```sh
-shasum -a 256 aurestia-0.0.2-macos-arm64.tar.gz
+shasum -a 256 aurestia-0.0.3-macos-arm64.tar.gz
 ```
   </TabItem>
 </Tabs>

@@ -7,5 +7,5 @@ contact_links:
     url: https://github.com/E31n/Aurestia/blob/HEAD/docs/FEATURES.md
     about: Review what is supported on desktop, Android, and web in the current release.
   - name: Release notes
-    url: https://github.com/E31n/Aurestia/blob/HEAD/docs/releases/v0.0.2.md
+    url: https://github.com/E31n/Aurestia/blob/HEAD/docs/releases/v0.0.3.md
     about: Known limitations, packaging notes, and what to check before reporting an issue.

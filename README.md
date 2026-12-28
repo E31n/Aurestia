@@ -6,13 +6,13 @@
 
 **One library for your files and music servers. A home screen you can build yourself.**
 
-[![Version 0.0.2 preview](https://img.shields.io/badge/preview-0.0.2-318477?style=flat-square)](docs/releases/v0.0.2.md)
+[![Version 0.0.3 preview](https://img.shields.io/badge/preview-0.0.3-318477?style=flat-square)](docs/releases/v0.0.3.md)
 [![Platforms](https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-46516a?style=flat-square)](docs/INSTALL.md)
 [![Clients](https://img.shields.io/badge/clients-Android%20%C2%B7%20Web-356e7e?style=flat-square)](docs/INSTALL.md#android)
 [![GPL](https://img.shields.io/badge/license-GPL--3.0--only-694e80?style=flat-square)](LICENSE)
 [![Support ThunderBlaze on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20ThunderBlaze-ff5e5b?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/thunderblaze)
 
-[Download](https://github.com/E31n/Aurestia/releases/tag/v0.0.2) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
+[Download](https://github.com/E31n/Aurestia/releases/tag/v0.0.3) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
 
 </div>
 
@@ -181,7 +181,7 @@ ListenBrainz and Last.fm scrobbling are separate opt-ins. **Offline only** disab
 
 ## Build and contribute
 
-The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.0.2 release notes](docs/releases/v0.0.2.md) for packaging details.
+The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.0.3 release notes](docs/releases/v0.0.3.md) for packaging details.
 
 On Windows, run these in the same PowerShell session with Visual Studio C++ tools and Rust installed.
 

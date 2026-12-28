@@ -4,6 +4,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+## [0.0.3] - 2026-12-28
+
 ### Added
 
 - Windows users can enable Lightweight tray mode in Playback settings. After 30 seconds in the tray, Aurestia asks Windows once to reduce resident memory. Restoring the window may take longer.

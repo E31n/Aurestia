@@ -18,9 +18,9 @@ gh workflow run release.yml --ref develop -f tag=verify -f target=android
 3. Create a lightweight tag. Dispatch from `critical`. Preparation rejects a version mismatch or a tag pointing at a different commit.
 
 ```powershell
-git tag v0.0.2
-git push origin refs/tags/v0.0.2
-gh workflow run release.yml --ref critical -f tag=v0.0.2 -f target=all
+git tag v0.0.3
+git push origin refs/tags/v0.0.3
+gh workflow run release.yml --ref critical -f tag=v0.0.3 -f target=all
 gh run list --workflow release.yml --limit 1
 ```
 
@@ -67,7 +67,7 @@ Use a new output directory outside the checkout. Download only artifacts from a 
 ```powershell
 gh run download 123456 --dir ../artifacts
 New-Item -ItemType Directory -Path ../release
-Get-ChildItem ../artifacts -Recurse -File -Filter 'aurestia-0.0.2-*' | Copy-Item -Destination ../release
+Get-ChildItem ../artifacts -Recurse -File -Filter 'aurestia-0.0.3-*' | Copy-Item -Destination ../release
 & ./tools/enter.ps1
 & ./packaging/sign-android.ps1 -Directory ../release
 python tools/release.py publish windows-x86_64-setup windows-x86_64-portable windows-x86_64-relay linux-x86_64 macos-arm64 macos-x86_64 web android --out ../release --commit (git rev-parse HEAD) --prerelease

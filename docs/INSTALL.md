@@ -2,20 +2,22 @@
 
 [Downloads](https://github.com/E31n/Aurestia/releases) · [First steps](FEATURES.md) · [Screenshots](SCREENSHOTS.md)
 
-Choose a file listed under **Assets** for your operating system. Source code archives contain the project, not a runnable application. The first release is an early build. Keep a backup of any existing profile before testing it.
+Choose a file listed under **Assets** for your operating system. Source code archives contain the project, not a runnable application.
+
+**Back up your profile before opening v0.0.3.** This version upgrades the library database for playlist artwork. To return to v0.0.2, restore the backup you made before the upgrade.
 
 ## Check a download
 
 Compare the SHA-256 hash with the matching line of `SHA256SUMS` from the same release. A checksum detects an incomplete or different download.
 
 ```powershell
-Get-FileHash .\aurestia-0.0.2-windows-x86_64-setup.exe -Algorithm SHA256
+Get-FileHash .\aurestia-0.0.3-windows-x86_64-setup.exe -Algorithm SHA256
 ```
 
 ```sh
-sha256sum aurestia-0.0.2-linux-x86_64.tar.gz
+sha256sum aurestia-0.0.3-linux-x86_64.tar.gz
 # On macOS
-shasum -a 256 aurestia-0.0.2-macos-arm64.tar.gz
+shasum -a 256 aurestia-0.0.3-macos-arm64.tar.gz
 ```
 
 ## Desktop updates
