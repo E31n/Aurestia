@@ -3172,10 +3172,9 @@
     "TRACKS-97A-2": {
       "id": "TRACKS-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_kkg_VVBm1-HPC1o72Q8twUWA",
       "runId": "run_bd9159eb8835ce6e",
       "resources": [
         "ui/au-ui-library/src/folders/rows.rs",
@@ -3185,9 +3184,11 @@
         "ui/au-ui-library/tests/playlists.rs"
       ],
       "claimedAt": "2026-12-28T00:12:21Z",
-      "updatedAt": "2026-12-28T00:12:21Z",
+      "updatedAt": "2026-12-28T00:36:34Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:36:34Z",
+      "releaseReason": "Integrated into develop"
     },
     "ROWMENU-97A-2": {
       "id": "ROWMENU-97A-2",
@@ -3210,15 +3211,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:37:48Z",
-      "type": "release",
-      "kind": "task",
-      "id": "POPUP-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T22:37:55Z",
       "type": "release",
@@ -5620,6 +5612,15 @@
       "type": "release",
       "kind": "task",
       "id": "THEME-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:36:34Z",
+      "type": "release",
+      "kind": "task",
+      "id": "TRACKS-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
