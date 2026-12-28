@@ -18,10 +18,61 @@ pub(super) struct Pages {
     focus: Option<FocusHandle>,
     scroll: Option<ScrollHandle>,
     hovered: bool,
-    moved: bool,
+    wheel: Wheel,
     timer: Option<Task<()>>,
     outgoing: Option<usize>,
     fade: Phase,
+}
+
+/// A wheel notch can arrive in pieces. A trackpad can send a long tail of
+/// momentum events with no explicit start or end on Windows.
+#[derive(Default)]
+struct Wheel {
+    last: Option<u64>,
+    distance: f32,
+    moved: bool,
+}
+
+impl Wheel {
+    fn step(&mut self, event: &ScrollEvent, now: u64) -> Option<isize> {
+        let touch = event.source == ScrollSource::Touch;
+        if event.touch_phase == TouchPhase::Started
+            || (!touch && self.last.is_none_or(|last| now.saturating_sub(last) >= 200))
+        {
+            *self = Self::default();
+        }
+        if matches!(event.touch_phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+            return None;
+        }
+        let delta = event.delta.pixel_delta(px(16.));
+        let d = f32::from(if delta.x.abs() > delta.y.abs() {
+            delta.x
+        } else {
+            delta.y
+        });
+        if d == 0. {
+            return None;
+        }
+        self.last = Some(now);
+        if d * self.distance < 0. {
+            // Reversing a notched wheel is intentional. A small trackpad
+            // bounce at the end of a gesture should not undo a page turn.
+            if !event.delta.precise() && !touch {
+                self.moved = false;
+            }
+            self.distance = 0.;
+        }
+        if self.moved {
+            return None;
+        }
+        self.distance += d;
+        let threshold = if event.delta.precise() { 40. } else { 16. };
+        if self.distance.abs() < threshold {
+            return None;
+        }
+        self.moved = true;
+        Some(if self.distance < 0. { 1 } else { -1 })
+    }
 }
 
 impl Part {
@@ -29,9 +80,11 @@ impl Part {
         let count = self.data.children.len();
         if count != 0 {
             let page = self.data.page.get() as isize;
-            let next = (page + delta).rem_euclid(count as isize) as usize;
-            if next != page as usize
-                && self.data.style.animate
+            let next = (page + delta).clamp(0, count as isize - 1) as usize;
+            if next == page as usize {
+                return;
+            }
+            if self.data.style.animate
                 && let Some(old) = self.data.children.get(page as usize)
                 && matches!(old.node.common.enter, Enter::Fade | Enter::Slide)
                 && matches!(&old.node.block, Block::Row { children, .. } | Block::Column { children, .. }
@@ -81,18 +134,8 @@ impl Part {
     }
 
     fn wheel(&mut self, e: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if e.touch_phase == TouchPhase::Started {
-            self.pages.moved = false;
-        }
-        let delta = e.delta.pixel_delta(px(16.));
-        let d = if delta.x.abs() > delta.y.abs() {
-            delta.x
-        } else {
-            delta.y
-        };
-        if d != px(0.) && (e.source != ScrollSource::Touch || !self.pages.moved) {
-            self.pages.moved = true;
-            self.move_page(if d < px(0.) { 1 } else { -1 }, cx);
+        if let Some(step) = self.pages.wheel.step(e, self.ui.engine.mono_ms()) {
+            self.move_page(step, cx);
         }
         cx.stop_propagation();
     }
@@ -133,7 +176,16 @@ impl Part {
                 let delay = Duration::from_secs_f32(every_s.clamp(0.1, 3600.));
                 self.pages.timer = Some(cx.spawn(async move |part, cx| {
                     cx.background_executor().timer(delay).await;
-                    let _ = part.update(cx, |part, cx| part.move_page(1, cx));
+                    let _ = part.update(cx, |part, cx| {
+                        // Only automatic rotation loops from the last card to the first.
+                        let page = part.data.page.get();
+                        let step = if page + 1 >= part.data.children.len() {
+                            -(page as isize)
+                        } else {
+                            1
+                        };
+                        part.move_page(step, cx);
+                    });
                 }));
             }
         } else {

@@ -448,7 +448,10 @@ impl Stage {
                 },
                 cx,
             );
-            layers.character = Some(group.children(button));
+            // The art lives in the group. This separate keyboard/accessibility
+            // target must never paint its rectangular focus ring over the art.
+            // The editor draws its own selection handles.
+            layers.character = Some(group.children(button.map(|target| target.opacity(0.))));
         }
         self.area = Some(area.clone());
         let welcome = !self.editor.loose && area.tiles.is_empty() && home.doc.id.is_empty() && home.doc.hero.is_none();

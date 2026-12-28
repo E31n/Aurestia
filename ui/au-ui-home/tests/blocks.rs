@@ -455,6 +455,30 @@ fn scroll_and_carousel(cx: &mut TestAppContext) {
             });
             paint(view);
             assert_eq!(page(view), step + 1);
+            if index != 1 {
+                continue;
+            }
+            view.simulate_event(ScrollEvent {
+                position: at,
+                source,
+                touch_phase: TouchPhase::Moved,
+                delta: ScrollDelta::Pixels(point(px(0.), px(-160.))),
+                ..ScrollEvent::default()
+            });
+            paint(view);
+            assert_eq!(page(view), step + 1, "momentum must not advance again");
+        }
+        if index == 1 {
+            for (dy, expected) in [(-80., 2), (80., 1), (80., 0), (80., 0)] {
+                view.simulate_event(ScrollEvent {
+                    position: at,
+                    touch_phase: TouchPhase::Started,
+                    delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                    ..ScrollEvent::default()
+                });
+                paint(view);
+                assert_eq!(page(view), expected);
+            }
         }
         view.simulate_click(at, Modifiers::none());
         view.simulate_keystrokes("home");

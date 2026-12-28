@@ -26,6 +26,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Lobby carousels advance one card per scroll gesture and stop at either end. Automatic rotation still loops. Pressing Space no longer outlines the character outside the editor.
+
 - Retry missing artwork when a song starts, including while Lyrics is open and when the first lookup failed during buffering. Recovered artwork updates the cover, backdrop and automatic accent without changing a custom colour.
 - Recover missing end times and seek controls from track and container timing, including WebM and MP4. Finite HTTP duration estimates stay provisional, and skipping to a preloaded track retains its measured length.
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it. Right-click selects the target song and keeps an existing group when you click inside it. Playlist actions apply to the selected songs together.
