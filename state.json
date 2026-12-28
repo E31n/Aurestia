@@ -531,10 +531,9 @@
     "MEM-97A7": {
       "id": "MEM-97A7",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_9B5qUM904yrBGkeKWBNoOZSZ",
       "runId": "run_4c270a4ee09dfd81",
       "resources": [
         "ui/au-ui-home/src/spine/",
@@ -555,8 +554,10 @@
         "ui/au-ui-shell/Cargo.toml"
       ],
       "claimedAt": "2026-12-28T08:34:17Z",
-      "updatedAt": "2026-12-28T08:34:17Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-28T09:09:13Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T09:09:13Z",
+      "releaseReason": "PC-only tray optimization complete"
     }
   },
   "tasks": {
@@ -3695,27 +3696,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T00:19:15Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SET-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_32529a6c3114acbb",
-      "resources": [
-        "ui/au-ui-shell/src/settings/pages.rs",
-        "ui/au-ui-shell/src/settings/mod.rs",
-        "ui/au-ui-shell/src/settings/info.rs",
-        "ui/au-ui-shell/src/settings/view.rs",
-        "ui/au-ui-shell/src/settings/view/rows.rs",
-        "ui/au-ui-shell/src/settings/about.rs",
-        "ui/au-ui-shell/src/settings/licences.txt",
-        "ui/au-ui-shell/tests/settings.rs",
-        "ui/au-ui-shell/i18n/en/settings.ftl",
-        "ui/au-ui-shell/src/settings/controls.rs"
-      ]
-    },
-    {
       "at": "2026-12-27T00:19:23Z",
       "type": "claim",
       "kind": "task",
@@ -6170,6 +6150,15 @@
       "type": "release",
       "kind": "task",
       "id": "LIGHT-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "PC-only tray optimization complete"
+    },
+    {
+      "at": "2026-12-28T09:09:13Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "MEM-97A7",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "PC-only tray optimization complete"
