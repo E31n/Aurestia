@@ -3146,19 +3146,20 @@
     "HINTS-97A-2": {
       "id": "HINTS-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Ts9FIZFGVazb3tSiCfKTQEhF",
       "runId": "run_d1267d42cf68b370",
       "resources": [
         "crates/au-contracts/src/audio.rs",
         "crates/au-contracts/tests/golden/audio.json"
       ],
       "claimedAt": "2026-12-28T00:10:47Z",
-      "updatedAt": "2026-12-28T00:10:47Z",
+      "updatedAt": "2026-12-28T00:35:30Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:30Z",
+      "releaseReason": "Integrated into develop"
     },
     "TRACKS-97A-2": {
       "id": "TRACKS-97A-2",
@@ -3200,22 +3201,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:05:15Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SET-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_5008b17a28eb2d4b",
-      "resources": [
-        "ui/au-ui-shell/src/settings/",
-        "ui/au-ui-shell/tests/settings.rs",
-        "ui/au-ui-kit/src/controls/",
-        "ui/au-ui-shell/i18n/",
-        "ui/au-ui-kit/tests/controls.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:05:24Z",
       "type": "claim",
@@ -5662,6 +5647,15 @@
       "type": "release",
       "kind": "task",
       "id": "FILLS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:30Z",
+      "type": "release",
+      "kind": "task",
+      "id": "HINTS-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
