@@ -3241,10 +3241,9 @@
     "WIDGET-97A-3": {
       "id": "WIDGET-97A-3",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_5XikbT44eng6-_7vdaDjdXER",
       "runId": "run_43150fbe42f124c9",
       "resources": [
         "ui/au-ui-shell/src/mini/",
@@ -3256,9 +3255,11 @@
         "ui/au-ui-kit/src/cover/mod.rs"
       ],
       "claimedAt": "2026-12-28T00:42:30Z",
-      "updatedAt": "2026-12-28T00:42:30Z",
+      "updatedAt": "2026-12-28T00:57:57Z",
       "featureId": "UI-97A-3",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:57:57Z",
+      "releaseReason": "Integrated into develop"
     },
     "NAV-97A-3": {
       "id": "NAV-97A-3",
@@ -3285,15 +3286,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:38:28Z",
-      "type": "release",
-      "kind": "task",
-      "id": "SET-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T22:38:35Z",
       "type": "release",
@@ -5729,6 +5721,15 @@
       "type": "release",
       "kind": "task",
       "id": "NAV-97A-3",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:57:57Z",
+      "type": "release",
+      "kind": "task",
+      "id": "WIDGET-97A-3",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
