@@ -3647,25 +3647,25 @@
       "updatedAt": "2026-12-28T08:35:25Z",
       "featureId": "MEM-97A7",
       "registryRevision": 9
+    },
+    "EDITSAFE-97A7": {
+      "id": "EDITSAFE-97A7",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_8eEyRq8gKweM_J1dz3vAWfvv",
+      "runId": "run_64334c647174408f",
+      "resources": [
+        "ui/au-ui-home/src/editor/mod.rs"
+      ],
+      "claimedAt": "2026-12-28T08:41:33Z",
+      "updatedAt": "2026-12-28T08:41:33Z",
+      "featureId": "MEM-97A7",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:17:51Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PLAYLISTS-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_606c84599cec525d",
-      "resources": [
-        "ui/au-ui-library/src/playlists/",
-        "ui/au-ui-library/tests/playlists.rs",
-        "ui/au-ui-library/i18n/en/playlists.ftl",
-        "ui/au-ui-kit/src/track_list/menu.rs",
-        "ui/au-ui-kit/i18n/en/kit.ftl"
-      ]
-    },
     {
       "at": "2026-12-27T00:18:00Z",
       "type": "claim",
@@ -6163,6 +6163,18 @@
       "resources": [
         "ui/au-ui-kit/src/picture.rs",
         "ui/au-ui-kit/src/lib.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T08:41:33Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "EDITSAFE-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_64334c647174408f",
+      "resources": [
+        "ui/au-ui-home/src/editor/mod.rs"
       ]
     }
   ]
