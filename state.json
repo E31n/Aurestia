@@ -3941,18 +3941,33 @@
       "updatedAt": "2026-12-28T11:12:55Z",
       "featureId": "ANDROID-A8",
       "registryRevision": 9
+    },
+    "HOST-A8": {
+      "id": "HOST-A8",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_TdbmMcI1kbIfHqiLmnzXmodG",
+      "runId": "run_5c03bc7dc3a195c9",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Requests.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Customise.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/AppScaffold.kt",
+        "android/core-bridge/src/main/AndroidManifest.xml",
+        "android/feature-sound/",
+        "android/app/src/main/AndroidManifest.xml",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/AudioBackend.kt",
+        "crates/au-engine/src/spine/notices.en.ftl"
+      ],
+      "claimedAt": "2026-12-28T11:15:01Z",
+      "updatedAt": "2026-12-28T11:15:01Z",
+      "featureId": "ANDROID-A8",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:17:16Z",
-      "type": "release",
-      "kind": "task",
-      "id": "PLAYLISTS-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:17:23Z",
       "type": "release",
@@ -6524,6 +6539,26 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged prior to v0.0.3, Superseded by Android repair work"
+    },
+    {
+      "at": "2026-12-28T11:15:01Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "HOST-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_5c03bc7dc3a195c9",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Requests.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Customise.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/AppScaffold.kt",
+        "android/core-bridge/src/main/AndroidManifest.xml",
+        "android/feature-sound/",
+        "android/app/src/main/AndroidManifest.xml",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/AudioBackend.kt",
+        "crates/au-engine/src/spine/notices.en.ftl"
+      ]
     }
   ]
 }
