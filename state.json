@@ -3035,18 +3035,19 @@
     "ACCENTS-97A-2": {
       "id": "ACCENTS-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_z_i6MI7t5PkdpfWuzKvcScr-",
       "runId": "run_31a801db071560e1",
       "resources": [
         "ui/au-ui-kit/src/theme/accents.rs"
       ],
       "claimedAt": "2026-12-27T23:49:53Z",
-      "updatedAt": "2026-12-27T23:49:53Z",
+      "updatedAt": "2026-12-28T00:34:57Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:34:57Z",
+      "releaseReason": "Integrated into develop"
     },
     "DETAILS-97A-2": {
       "id": "DETAILS-97A-2",
@@ -3195,15 +3196,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T21:52:29Z",
-      "type": "release",
-      "kind": "task",
-      "id": "BUILD-PATHS-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T21:52:36Z",
       "type": "release",
@@ -5668,6 +5660,15 @@
         "ui/au-ui-library/src/playlists/mod.rs",
         "ui/au-ui-library/src/playlists/detail.rs"
       ]
+    },
+    {
+      "at": "2026-12-28T00:34:57Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ACCENTS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
     }
   ]
 }
