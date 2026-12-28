@@ -3092,23 +3092,35 @@
       "updatedAt": "2026-12-27T23:58:53Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "INTERACTIONS-97A-2": {
+      "id": "INTERACTIONS-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_8_e0pKClhimXeN5yXvemfuGD",
+      "runId": "run_0dbb8585895316ce",
+      "resources": [
+        "ui/au-ui-kit/src/track_list/selection.rs",
+        "ui/au-ui-kit/src/track_list/delegate.rs",
+        "ui/au-ui-kit/src/track_list/mod.rs",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-kit/tests/menus.rs",
+        "ui/au-ui-shell/src/settings/choices.rs",
+        "ui/au-ui-shell/src/mini/place.rs",
+        "ui/au-ui-shell/src/mini/mod.rs",
+        "ui/au-ui-shell/src/mini/desktop.rs",
+        "ui/au-ui-shell/tests/mini.rs",
+        "crates/au-platform/src/tray/mod.rs"
+      ],
+      "claimedAt": "2026-12-28T00:03:08Z",
+      "updatedAt": "2026-12-28T00:03:08Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T21:16:49Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SINGLE-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_570904d0032fa1f4",
-      "resources": [
-        "apps/desktop/src/",
-        "apps/desktop/tests/",
-        "crates/au-platform/src/instance/"
-      ]
-    },
     {
       "at": "2026-12-26T21:19:07Z",
       "type": "claim",
@@ -5553,6 +5565,28 @@
         "crates/au-audio/tests/pipeline.rs",
         "crates/au-engine/tests/playback/others.rs",
         "ui/au-ui-player/tests/visualizer.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T00:03:08Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "INTERACTIONS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_0dbb8585895316ce",
+      "resources": [
+        "ui/au-ui-kit/src/track_list/selection.rs",
+        "ui/au-ui-kit/src/track_list/delegate.rs",
+        "ui/au-ui-kit/src/track_list/mod.rs",
+        "ui/au-ui-kit/tests/lists.rs",
+        "ui/au-ui-kit/tests/menus.rs",
+        "ui/au-ui-shell/src/settings/choices.rs",
+        "ui/au-ui-shell/src/mini/place.rs",
+        "ui/au-ui-shell/src/mini/mod.rs",
+        "ui/au-ui-shell/src/mini/desktop.rs",
+        "ui/au-ui-shell/tests/mini.rs",
+        "crates/au-platform/src/tray/mod.rs"
       ]
     }
   ]
