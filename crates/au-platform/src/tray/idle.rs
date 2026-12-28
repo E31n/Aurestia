@@ -17,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{IsWindow, IsWindowVisible};
 static PENDING: Mutex<Option<mpsc::Sender<()>>> = Mutex::new(None);
 const QUIET: Duration = Duration::from_secs(7);
 
-static LIGHTWEIGHT: AtomicBool = AtomicBool::new(false);
+static LIGHTWEIGHT: AtomicBool = AtomicBool::new(true);
 const TRIM_AFTER: Duration = Duration::from_secs(30);
 
 pub(super) fn configure(enabled: bool) {

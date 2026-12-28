@@ -142,11 +142,11 @@ settings! {
 }
 
 impl SettingsSlice {
-    /// Opt in to a single Windows working-set trim after a sustained tray stay.
+    /// Allow a single Windows working-set trim after a sustained tray stay.
     pub const LIGHTWEIGHT_TRAY: &'static str = "tray.lightweight";
 
     pub fn lightweight_tray(&self) -> bool {
-        self.ui::<bool>(Self::LIGHTWEIGHT_TRAY).unwrap_or(false)
+        self.ui::<bool>(Self::LIGHTWEIGHT_TRAY).unwrap_or(true)
     }
 
     /// One of the open `ui.` settings. `None` when nothing was kept, or something else than a `T`.

@@ -669,10 +669,7 @@ fn fullscreen_reserves_enabled_rows_and_centers_playback_independently(cx: &mut 
 fn idle_visuals_leave_the_mark_clear_without_lyrics_or_transport(cx: &mut TestAppContext) {
     let (engine, view) = open_with(cx, Some("line"), FakeEngine::new());
     engine.set_playback(sample_playback());
-    view.simulate_keystrokes("f l o");
-    draw(view);
-    view.update(|window, cx| window.click("visualizer-watermark-toggle", cx));
-    view.simulate_keystrokes("escape");
+    view.simulate_keystrokes("f l");
     draw(view);
     view.executor().advance_clock(Duration::from_secs(3));
     draw(view);
@@ -689,6 +686,12 @@ fn fullscreen_keeps_requested_playback_and_watermark_while_idle(cx: &mut TestApp
     engine.set_playback(sample_playback());
     view.simulate_keystrokes("f o");
     draw(view);
+    view.update(|window, cx| window.click("visualizer-watermark-toggle", cx));
+    draw(view);
+    assert!(engine.intents().iter().any(|intent| matches!(intent,
+        Intent::Settings(SettingsIntent::Set { key: SettingKey::Ui(key), value })
+            if key == "visualizer" && value["watermark"] == false
+    )));
     for id in ["visualizer-watermark-toggle", "visualizer-keep-playback"] {
         view.update(|window, cx| window.click(id, cx));
         draw(view);

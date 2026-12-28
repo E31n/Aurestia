@@ -161,7 +161,7 @@ impl Default for Prefs {
             info: true,
             lyrics: true,
             blurred_background: true,
-            watermark: false,
+            watermark: true,
             keep_playback: false,
             sensitivity: Sensitivity::default(),
             density: Density::default(),

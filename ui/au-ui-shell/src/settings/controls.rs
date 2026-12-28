@@ -299,7 +299,8 @@ impl KeyControl {
         // and lets the system decide, just like resetting this row.
         let master = self.key == SettingKey::ThemeReduceMotion;
         let category = Category::from_key(&self.key).is_some();
-        let opt_in = matches!(&self.key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING || name == SettingsSlice::LIGHTWEIGHT_TRAY);
+        let opt_in = matches!(&self.key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING);
+        let tray = matches!(&self.key, SettingKey::Ui(name) if name == SettingsSlice::LIGHTWEIGHT_TRAY);
         let stored = current.as_bool().unwrap_or(category);
         let on = if master { !stored } else { stored };
         let engine = self.ui.engine.clone();
@@ -309,7 +310,7 @@ impl KeyControl {
             .on_change(move |next: &bool, _, _| {
                 let key = key.clone();
                 engine.dispatch(Intent::Settings(
-                    if ((master || category) && *next) || (opt_in && !*next) {
+                    if ((master || category || tray) && *next) || (opt_in && !*next) {
                         SettingsIntent::Reset { key }
                     } else {
                         SettingsIntent::Set {

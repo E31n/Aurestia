@@ -44,7 +44,7 @@ pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
         return au_ui_kit::cover::keep_in_memory(settings);
     }
     if matches!(key, SettingKey::Ui(name) if name == SettingsSlice::LIGHTWEIGHT_TRAY) {
-        return settings.lightweight_tray();
+        return !settings.lightweight_tray();
     }
     if Category::from_key(key).is_some() || matches!(key, SettingKey::Ui(name) if name == super::VISUAL_GRADIENT) {
         return effective(key, settings).as_bool() == Some(false);
