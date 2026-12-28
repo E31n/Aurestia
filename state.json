@@ -472,10 +472,9 @@
     "UI-97A-5": {
       "id": "UI-97A-5",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_0Ti2BYbREWe0ls0WGGYfvgRm",
       "runId": "run_ac2322111b506d05",
       "resources": [
         "ui/au-ui-home/src/blocks/pages.rs",
@@ -494,8 +493,10 @@
         "apps/desktop/i18n/en/desktop.ftl"
       ],
       "claimedAt": "2026-12-28T07:35:59Z",
-      "updatedAt": "2026-12-28T07:35:59Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-28T07:45:41Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:45:41Z",
+      "releaseReason": "Integrated into develop"
     }
   },
   "tasks": {
@@ -3496,15 +3497,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T23:36:44Z",
-      "type": "release",
-      "kind": "task",
-      "id": "SOUND-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "UI refinement integrated and verified"
-    },
-    {
       "at": "2026-12-26T23:36:51Z",
       "type": "release",
       "kind": "task",
@@ -5944,6 +5936,15 @@
       "type": "release",
       "kind": "task",
       "id": "TRAY-97A-5",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:45:41Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "UI-97A-5",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
