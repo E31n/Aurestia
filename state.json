@@ -438,10 +438,9 @@
     "UI-97A-4": {
       "id": "UI-97A-4",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_Zyi_o3khgAvSNdDO8rSjIV8N",
       "runId": "run_bfc529508eaa0d47",
       "resources": [
         "ui/au-ui-player/src/visualizer/",
@@ -465,8 +464,10 @@
         "ui/au-ui-kit/tests/backdrop.rs"
       ],
       "claimedAt": "2026-12-28T06:59:13Z",
-      "updatedAt": "2026-12-28T06:59:13Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-28T07:31:26Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:31:26Z",
+      "releaseReason": "Integrated into develop"
     }
   },
   "tasks": {
@@ -3405,21 +3406,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T22:58:37Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "KEYS-MINI-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_a45c09b2464ec9bc",
-      "resources": [
-        "ui/au-ui-shell/src/mini/",
-        "ui/au-ui-shell/i18n/en/mini.ftl",
-        "ui/au-ui-shell/tests/mini.rs",
-        "ui/au-ui-shell/src/palette/"
-      ]
-    },
-    {
       "at": "2026-12-26T23:01:22Z",
       "type": "claim",
       "kind": "task",
@@ -5831,6 +5817,15 @@
       "type": "release",
       "kind": "task",
       "id": "VIZ-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:31:26Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "UI-97A-4",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
