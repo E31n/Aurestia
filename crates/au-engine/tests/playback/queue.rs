@@ -28,6 +28,28 @@ fn songs(page: &QueuePage) -> Vec<i64> {
 }
 
 #[test]
+fn bookmark_loads_at_saved_time_and_seeks_in_place_on_the_current_song() {
+    let world = World::new();
+    world.play([1, 2, 3]);
+    world.asked();
+    let bookmark = |id, ms| QueueIntent::Play {
+        what: tracks([id]),
+        start: Start::Bookmark { ms },
+        shuffle: None,
+    };
+    world.change(bookmark(1, 12_345));
+    assert_eq!(world.stands(), (PlayStatus::Playing, 1, 12_345));
+    assert_eq!(world.next(), [2, 3]);
+    world.asked();
+
+    world.change(bookmark(2, 47_025));
+    assert_eq!(world.stands(), (PlayStatus::Playing, 2, 47_025));
+    assert!(world.asked().iter().any(|call| call == "load 2a at 47025"));
+    world.wait(1_000);
+    assert_eq!(world.position(), 48_025);
+}
+
+#[test]
 fn a_measured_preload_updates_every_queue_occurrence_without_moving_it() {
     let world = World::new();
     world.shelf.edit(2, |track| track.duration_ms = 0);

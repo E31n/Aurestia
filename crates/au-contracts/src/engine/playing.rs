@@ -196,6 +196,8 @@ pub enum Start {
     Place { index: u32 },
     /// Right also when the list has changed meanwhile.
     Song { id: TrackId },
+    /// Open a single bookmarked song at this position, or seek in place if it is current.
+    Bookmark { ms: u32 },
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

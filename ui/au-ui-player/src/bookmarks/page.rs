@@ -47,13 +47,6 @@ pub(super) struct Form {
     pub(super) end_ms: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(super) struct PendingSeek {
-    pub(super) track: TrackId,
-    pub(super) ms: u32,
-    pub(super) after_play: u64,
-}
-
 pub(super) struct BookmarksView {
     pub(super) ui: UiCx,
     pub(super) filter: Filter,
@@ -66,7 +59,6 @@ pub(super) struct BookmarksView {
     pub(super) last_removed: Option<Bookmark>,
     pub(super) label_input: Entity<InputState>,
     pub(super) note_input: Entity<InputState>,
-    pub(super) pending_seek: Option<PendingSeek>,
     pub(super) _task: Option<Task<()>>,
     pub(super) _input: Subscription,
 }
@@ -97,7 +89,6 @@ impl BookmarksView {
             last_removed: None,
             label_input,
             note_input,
-            pending_seek: None,
             _task: None,
             _input: events,
         };
@@ -134,18 +125,6 @@ impl BookmarksView {
             if !known {
                 self.titles.insert(track.id, track.title.clone());
                 changed = true;
-            }
-        }
-        if let Some(pending) = self.pending_seek
-            && slice.play != pending.after_play
-        {
-            self.pending_seek = None;
-            if slice.track.as_ref().is_some_and(|track| track.id == pending.track) {
-                self.ui.engine.dispatch(Intent::Playback(PlaybackIntent::SeekTo {
-                    ms: pending.ms,
-                    play: slice.play,
-                    sequence: 0,
-                }));
             }
         }
         let next_track = slice.track.as_ref().map(|track| track.id);
@@ -308,14 +287,9 @@ impl BookmarksView {
                 sequence,
             }));
         } else {
-            self.pending_seek = Some(PendingSeek {
-                track: mark.track,
-                ms: mark.start_ms,
-                after_play: slice.play,
-            });
             self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
                 what: PlayTarget::Tracks(vec![mark.track]),
-                start: Start::First,
+                start: Start::Bookmark { ms: mark.start_ms },
                 shuffle: None,
             }));
         }

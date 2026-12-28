@@ -511,6 +511,7 @@ pub(crate) enum Arg {
     Liked,
     List,
     Start,
+    AtSeconds,
     Shuffle,
     QueueItem,
     QueueTo,
@@ -563,6 +564,14 @@ impl Arg {
             Arg::Liked => toggle("liked", "Liked songs", false),
             Arg::List => text("list", "Data list", 120, ""),
             Arg::Start => number("start", "Start at (0 is the first song)", 0.0, 1.0e9, 1.0, Value::Null),
+            Arg::AtSeconds => number(
+                "at",
+                "Bookmark (seconds, single song)",
+                0.0,
+                86_400.0,
+                0.001,
+                Value::Null,
+            ),
             Arg::Shuffle => toggle("shuffle", "Shuffle", false),
             Arg::QueueItem => number("item", "Queue entry", 0.0, f64::from(u32::MAX), 1.0, Value::Null),
             Arg::QueueTo => number("to", "Queue", 1.0, 1.0e15, 1.0, Value::Null),
@@ -673,6 +682,7 @@ const PLAY_ARGS: &[Arg] = &[
     Arg::Liked,
     Arg::List,
     Arg::Start,
+    Arg::AtSeconds,
     Arg::Shuffle,
 ];
 const RELATIVE_ARGS: &[Arg] = &[Arg::ToSeconds, Arg::BySeconds];

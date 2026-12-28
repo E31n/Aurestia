@@ -1237,6 +1237,10 @@ sealed interface Start {
     data class Song(
         val id: TrackId,
     ) : Start
+    @Serializable @SerialName("bookmark")
+    data class Bookmark(
+        val ms: Int,
+    ) : Start
 }
 
 @Serializable

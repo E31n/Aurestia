@@ -68,7 +68,8 @@
      "press": {
       "name": "queue.play",
       "args": {
-       "track": "{item.track}"
+       "track": "{item.track}",
+       "at": "{item.at}"
       }
      },
      "hold": {
@@ -507,10 +508,11 @@
        "press": {
         "name": "queue.play",
         "args": {
-         "track": "{item.track}"
+         "track": "{item.track}",
+         "at": "{item.at}"
         }
        },
-       "label": "Play saved song"
+       "label": "Play from {item.at|time}"
       }
      ]
     },

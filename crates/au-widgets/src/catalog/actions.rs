@@ -22,7 +22,7 @@ use super::{AppData, json_id, source_id};
 
 const TARGET_KEYS: &[&str] = &["track", "album", "artist", "playlist", "folder", "mix", "liked", "list"];
 const PLAY_KEYS: &[&str] = &[
-    "track", "album", "artist", "playlist", "folder", "mix", "liked", "list", "start", "shuffle",
+    "track", "album", "artist", "playlist", "folder", "mix", "liked", "list", "start", "shuffle", "at",
 ];
 
 /// Why an action did nothing.
@@ -171,7 +171,7 @@ pub fn resolve(action: &Action, app: &dyn AppData) -> Result<Resolved, ActionErr
         "queue.play" => {
             check_unknown(args, PLAY_KEYS)?;
             let what = parse_target(args, app)?;
-            let start = parse_start(args)?;
+            let start = parse_start(args, &what)?;
             let shuffle = parse_shuffle(args)?;
             intent(Intent::Queue(QueueIntent::Play { what, start, shuffle }))
         }
@@ -720,7 +720,17 @@ fn list_target(raw: &Value) -> Result<PlayTarget, ActionError> {
     Err(ActionError::InvalidArgument("list"))
 }
 
-fn parse_start(args: &Map<String, Value>) -> Result<Start, ActionError> {
+fn parse_start(args: &Map<String, Value>, what: &PlayTarget) -> Result<Start, ActionError> {
+    if let Some(seconds) = optional_number(args, "at")? {
+        let ms = seconds * 1000.0;
+        if !matches!(what, PlayTarget::Tracks(ids) if ids.len() == 1)
+            || value(args, "start").is_some()
+            || !(0.0..=f64::from(u32::MAX)).contains(&ms)
+        {
+            return Err(ActionError::InvalidArgument("at"));
+        }
+        return Ok(Start::Bookmark { ms: ms.round() as u32 });
+    }
     match value(args, "start") {
         None => Ok(Start::First),
         Some(raw) => Ok(Start::Place {

@@ -386,7 +386,9 @@ fn newest_bookmark_seeks_only_its_own_track() {
     assert_eq!(actions(&mark)[0].args["to"].as_f64(), Some(47.));
     let idle = frame("bookmarks", PHONE, "idle", json!({}));
     assert_eq!(actions(&idle)[0].name, "queue.play");
-    assert_eq!(actions(&idle)[0].args, json!({"track":1}));
+    assert_eq!(actions(&idle)[0].args, json!({"track":1, "at":47.0}));
+    let wide = frame("bookmarks", [20., 26.], "normal", json!({}));
+    assert_eq!(actions(&wide)[0].args, json!({"track":1, "at":47.0}));
 }
 
 #[test]

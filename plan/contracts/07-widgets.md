@@ -92,7 +92,7 @@ Any app feature can be put on a tap, a double tap, a long press or the scroll wh
 |---|---|---|
 | `playback.toggle`, `.play`, `.pause`, `.next`, `.previous`, `.stop` | | `do:playback` |
 | `playback.seek`, `.volume`, `.speed`, `.pitch` | `to` or `by` | `do:playback` |
-| `queue.play`, `queue.playNext`, `queue.add` | one of `track`, `album`, `artist`, `playlist`, `folder`, `mix`, `liked`, `list` (a name from `data`); `start`, `shuffle` | `do:queue` |
+| `queue.play`, `queue.playNext`, `queue.add` | one of `track`, `album`, `artist`, `playlist`, `folder`, `mix`, `liked`, `list` (a name from `data`). Play also accepts `start` and `shuffle`. For a single track, `at` gives a bookmark position in seconds instead of a list index. | `do:queue` |
 | `queue.jump`, `queue.switch`, `queue.shuffle`, `queue.repeat` | `item`: the `id` of an entry in `queue.next`; `to` for the others | `do:queue` |
 | `track.like`, `track.rate`, `track.bookmark`, `playlist.add` | `track` (default: the playing one), `on`, `stars`, `playlist` | `do:library` |
 | `downloads.add`, `sources.rescan` | as `queue.play`; `source` | `do:library` |

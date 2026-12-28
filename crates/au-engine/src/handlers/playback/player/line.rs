@@ -55,6 +55,20 @@ impl Player {
         }
         match intent {
             QueueIntent::Play { what, start, shuffle } => {
+                if let Start::Bookmark { ms } = start {
+                    let PlayTarget::Tracks(ids) = &what else { return };
+                    let [track] = ids.as_slice() else { return };
+                    if self.line.is_empty()
+                        && !self.parking
+                        && self
+                            .play
+                            .as_ref()
+                            .is_some_and(|play| play.track == *track && play.over.is_none())
+                    {
+                        self.seek(ms);
+                        return;
+                    }
+                }
                 let radio = match &what {
                     PlayTarget::Mix(MixKind::SongRadio { seed } | MixKind::VibeRadio { seed }) => Some(*seed),
                     _ => None,
@@ -165,7 +179,17 @@ impl Player {
     fn play_list(&mut self, list: Vec<QueueEntry>, start: Start, shuffle: Option<ShuffleMode>, wish: Option<Wish>) {
         let shuffle = shuffle.unwrap_or(self.entries.shuffle());
         let seed = self.rng().u64(..);
+        let mut start_ms = 0;
         let place = match start {
+            Start::Bookmark { ms } => {
+                let [entry] = list.as_slice() else { return };
+                start_ms = if entry.duration_ms > 0 {
+                    ms.min(entry.duration_ms)
+                } else {
+                    ms
+                };
+                Some(0)
+            }
             Start::Place { index } => Some(index as usize),
             // The list may have changed since the user has seen it, but the song is still the one they meant.
             Start::Song { id } => Some(list.iter().position(|entry| entry.track == id).unwrap_or(0)),
@@ -181,15 +205,15 @@ impl Player {
             self.around.shuffle_rules,
             self.around.unix_ms,
         );
-        self.choose(wish);
+        self.choose(wish, start_ms);
     }
 
     /// Somebody has chosen the song that is the current one now.
-    fn choose(&mut self, wish: Option<Wish>) {
+    fn choose(&mut self, wish: Option<Wish>, start_ms: u32) {
         self.failures = 0;
         self.not_before = 0;
         self.wish = wish.unwrap_or(self.wish);
-        self.take_up(0);
+        self.take_up(start_ms);
     }
 
     /// Whether it plays or not stays as it is, as media keys everywhere do it.
@@ -247,7 +271,7 @@ impl Player {
             QueueIntent::JumpTo { queue, ordinal } if queue == active => {
                 let done = self.entries.jump(ordinal);
                 if done.is_ok() {
-                    self.choose(wish);
+                    self.choose(wish, 0);
                 }
                 done
             }

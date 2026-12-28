@@ -51,7 +51,7 @@ pub enum QueueIntent { Play { what: PlayTarget, start: Start, shuffle: Option<Sh
     Switch { queue: QueueId }, Create { name: String, icon: String }, Rename { queue: QueueId, name: String }, Delete { queue: QueueId } }
 pub enum PlayTarget { Tracks(Vec<TrackId>), Album(AlbumId), Artist(ArtistId), Playlist(PlaylistId), Folder { source: SourceId, path: String }, Liked, Mix(MixKind),
     List { filter: TrackFilter, sort: TrackSort } /* a whole sorted list, without sending its ids */, Remote { source: SourceId, items: Vec<RemoteTrack> } }
-pub enum Start { First, Place { index: u32 }, Song { id: TrackId } /* right also when the list changed meanwhile */ }
+pub enum Start { First, Place { index: u32 }, Song { id: TrackId }, Bookmark { ms: u32 } /* one track, seek in place if current */ }
 pub enum ShuffleMode { Off, Tracks, Albums, Smart }
 pub enum RepeatMode { Off, All, One }
 pub enum MixKind { SongRadio { seed: TrackId }, VibeRadio { seed: TrackId }, ForgottenFavorites, RecentlyAdded, OnThisDay, MostPlayed }

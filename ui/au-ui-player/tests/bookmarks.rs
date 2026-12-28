@@ -254,23 +254,16 @@ fn bookmark_list_and_edit(cx: &mut TestAppContext) {
         engine.intents().last().cloned(),
         Some(Intent::Queue(QueueIntent::Play {
             what: PlayTarget::Tracks(vec![TrackId(2)]),
-            start: Start::First,
+            start: Start::Bookmark { ms: 45_000 },
             shuffle: None,
         })),
-        "a bookmark of another song starts that song first"
+        "the player gets the song and timestamp in one request"
     );
-    engine.set_playback(playback(Some(bravo), 4, 0));
+    let count = engine.intents().len();
+    engine.set_playback(playback(Some(bravo), 4, 45_000));
     frame(cx);
     frame(cx);
-    assert_eq!(
-        engine.intents().last().cloned(),
-        Some(Intent::Playback(PlaybackIntent::SeekTo {
-            ms: 45_000,
-            play: 4,
-            sequence: 0,
-        })),
-        "once the other song starts, the bookmark is sought"
-    );
+    assert_eq!(engine.intents().len(), count, "no late seek from the page");
 
     answer_bookmarks(&engine, Some(TrackId(2)), vec![marks[1].clone()]);
     answer_tracks(&engine, &[TrackId(2)], &[track(2, "Bravo")]);

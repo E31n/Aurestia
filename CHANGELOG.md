@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Lobby bookmarks open the saved song at the exact timestamp. Jumping within the current song keeps the queue intact.
 - Selected styles in Customise keep their highlight when hovered.
 - Fullscreen visualizer tools sit to the right of centered playback controls on wide screens. They stack above playback when space is tight.
 - Desktop updates distinguish a repository with only pre-releases from a connection or access problem. Open the releases page from About to install a preview manually.

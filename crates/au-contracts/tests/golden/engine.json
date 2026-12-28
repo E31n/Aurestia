@@ -92,7 +92,8 @@
 "Start": [
 {"kind":"first"},
 {"index":500,"kind":"place"},
-{"id":6,"kind":"song"}
+{"id":6,"kind":"song"},
+{"kind":"bookmark","ms":47025}
 ],
 "ShuffleMode": [
 "off",

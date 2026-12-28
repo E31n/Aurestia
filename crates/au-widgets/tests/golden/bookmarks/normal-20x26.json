@@ -56,7 +56,7 @@
         "pad": 1.0
       }
     ],
-    "press": "{\"args\":{\"track\":1},\"name\":\"queue.play\"}",
+    "press": "{\"args\":{\"at\":47.0,\"track\":1},\"name\":\"queue.play\"}",
     "hold": "{\"args\":{\"page\":\"bookmarks\"},\"name\":\"app.open\"}",
     "label": "Play from 0:47"
   },

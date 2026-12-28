@@ -1909,6 +1909,30 @@ fn zero_volume_removes_only_the_selected_ambient_sound() {
 }
 
 #[test]
+fn bookmark_seconds_apply_only_to_one_song() {
+    let app = full_app();
+    assert_eq!(
+        resolve(&action("queue.play", json!({"track": 10, "at": 47.025}), None), &app),
+        Ok(queue_intent(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![TrackId(10)]),
+            start: Start::Bookmark { ms: 47_025 },
+            shuffle: None,
+        }))
+    );
+    for args in [
+        json!({"track": 10, "at": -1}),
+        json!({"track": 10, "at": 5, "start": 1}),
+        json!({"track": [1, 2], "at": 5}),
+        json!({"album": 1, "at": 5}),
+    ] {
+        assert_eq!(
+            resolve(&action("queue.play", args, None), &app),
+            Err(ActionError::InvalidArgument("at"))
+        );
+    }
+}
+
+#[test]
 fn every_action_becomes_the_right_intent() {
     let app = full_app();
     let rows = action_rows();
