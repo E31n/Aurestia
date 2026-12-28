@@ -26,7 +26,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
-- Retry missing artwork when a song starts, including while Lyrics is open. Recovered artwork updates the cover, backdrop and automatic accent without changing a custom colour.
+- Retry missing artwork when a song starts, including while Lyrics is open and when the first lookup failed during buffering. Recovered artwork updates the cover, backdrop and automatic accent without changing a custom colour.
 - Recover missing end times and seek controls from track and container timing, including WebM and MP4. Finite HTTP duration estimates stay provisional, and skipping to a preloaded track retains its measured length.
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it. Right-click selects the target song and keeps an existing group when you click inside it. Playlist actions apply to the selected songs together.
 - Romanization follows the same preference in Lyrics and Settings. Japanese lyrics retain supplied readings and can show kana in Latin letters offline. Manual lookups show progress and distinguish unsuccessful searches.

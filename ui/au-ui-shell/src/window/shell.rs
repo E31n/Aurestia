@@ -121,6 +121,17 @@ impl Shell {
             move |_: &mut Self, settings, cx| au_ui_kit::set_gradient(gradient(&settings), cx),
         );
         au_ui_kit::set_gradient(gradient(&settings.borrow()), cx);
+        // A cached palette can stay unchanged when a prefetch becomes audible.
+        // Give failed artwork a chance to recover even on pages without a player.
+        au_ui_kit::follow_when(
+            &self.ui.engine.slices().playback,
+            cx,
+            |old, next| {
+                next.status == au_contracts::engine::PlayStatus::Playing
+                    && (old.play != next.play || old.status != next.status)
+            },
+            |_: &mut Self, _, _| {},
+        );
         // The engine may already have restored a playing cover or the motion preference.
         let theme = self.ui.engine.slices().theme.borrow().clone();
         if theme.reduce_motion || theme.backdrop.is_some() {

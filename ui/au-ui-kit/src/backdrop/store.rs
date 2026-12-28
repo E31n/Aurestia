@@ -27,7 +27,7 @@ struct Store {
     image: Option<Arc<RenderImage>>,
     detailed: Option<Arc<RenderImage>>,
     for_key: Option<Key>,
-    failed_play: Option<u64>,
+    failed_play: Option<(u64, bool)>,
     blurs: u64,
     _task: Option<Task<()>>,
     /// Old images replaced by a newer one. Released via `drop_image` on the next frame.
@@ -95,6 +95,11 @@ pub fn set_image_rgba(cover: CoverId, width: u32, height: u32, rgba: Vec<u8>, cx
     set_image(cover, image, cx);
 }
 
+fn same_attempt(previous: (u64, bool), play: u64, playing: bool) -> bool {
+    // A failed prefetch must not spend the retry reserved for audible playback.
+    previous.0 == play && (previous.1 || !playing)
+}
+
 /// Keeps the shared backdrop aligned with `ThemeSlice.backdrop` and the goal theme colours.
 ///
 /// Drains any replaced images via `cx.drop_image`. Safe to call on every frame: does nothing when nothing changed,
@@ -114,9 +119,16 @@ pub fn sync(window: &mut Window, cx: &mut App) {
 
     if let Some(store) = cx.try_global::<Store>()
         && store.for_key == next_key
-        && store
-            .failed_play
-            .is_none_or(|last| UiCx::shared(cx).is_none_or(|ui| ui.engine.slices().playback.borrow().play == last))
+        && store.failed_play.is_none_or(|last| {
+            UiCx::shared(cx).is_none_or(|ui| {
+                let slice = ui.engine.slices().playback.borrow();
+                same_attempt(
+                    last,
+                    slice.play,
+                    slice.status == au_contracts::engine::PlayStatus::Playing,
+                )
+            })
+        })
     {
         return;
     }
@@ -140,7 +152,10 @@ pub fn sync(window: &mut Window, cx: &mut App) {
         return;
     };
     let engine = ui.engine;
-    let play = engine.slices().playback.borrow().play;
+    let play = {
+        let slice = engine.slices().playback.borrow();
+        (slice.play, slice.status == au_contracts::engine::PlayStatus::Playing)
+    };
     let task = cx.spawn(async move |cx| {
         let mut rendered = None;
         for attempt in 0..2 {
@@ -262,6 +277,15 @@ fn to_render_image(mut rgba: RgbaImage) -> RenderImage {
 
 #[cfg(test)]
 mod blur_tests {
+    #[test]
+    fn loading_does_not_spend_the_playback_retry() {
+        assert!(super::same_attempt((7, false), 7, false));
+        assert!(!super::same_attempt((7, false), 7, true));
+        assert!(super::same_attempt((7, true), 7, false));
+        assert!(super::same_attempt((7, true), 7, true));
+        assert!(!super::same_attempt((7, true), 8, true));
+    }
+
     #[test]
     fn two_thirds_by_default_and_original_at_maximum() {
         assert_eq!(super::radii(super::super::DEFAULT_BLUR), (12, 4));

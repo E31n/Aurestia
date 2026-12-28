@@ -131,7 +131,8 @@ impl RenderOnce for Cover {
             && let Some(ui) = UiCx::shared(cx).cloned()
         {
             let playback = ui.engine.slices().playback.borrow().clone();
-            if playback.track.as_ref().and_then(|t| t.cover) == Some(id)
+            if playback.status == au_contracts::engine::PlayStatus::Playing
+                && playback.track.as_ref().and_then(|t| t.cover) == Some(id)
                 && state.read(cx).retried != Some(playback.play)
             {
                 state.update(cx, |state, cx| {
