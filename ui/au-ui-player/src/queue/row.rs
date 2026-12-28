@@ -123,12 +123,12 @@ impl QueueView {
             .rounded(px(10.0))
             .flex()
             .items_center()
-            .gap_3()
+            .gap_2()
             .role(role)
             .aria_label(label)
             .aria_selected(selected);
         if current {
-            row = row.bg(tokens.accent_soft);
+            row = row.bg(tokens.accent_soft_fill());
         }
         if selected {
             row = row.bg(tokens.selection);
@@ -142,7 +142,7 @@ impl QueueView {
                     .bottom(px(10.0))
                     .w(px(3.0))
                     .rounded(px(2.0))
-                    .bg(tokens.accent),
+                    .bg(tokens.accent_fill()),
             );
         }
         let title_colour = if current { tokens.accent_soft_ink } else { tokens.ink };
@@ -182,7 +182,8 @@ impl QueueView {
                     .text_size(px(12.0))
                     .text_color(tokens.ink_muted)
                     .child(text!(id = ("queue-duration", ordinal), format_time(item.duration_ms))),
-            );
+            )
+            .child(self.song_actions(item, current, &title, cx));
         if active {
             let revision = self.slice.revision;
             row = row

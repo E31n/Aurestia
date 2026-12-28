@@ -42,7 +42,7 @@ impl QueueView {
                     view.select_tab(tab, window, cx);
                 }));
             let control = if active {
-                control.bg(tokens.accent_soft).text_color(tokens.accent_soft_ink)
+                control.bg(tokens.accent_soft_fill()).text_color(tokens.accent_soft_ink)
             } else {
                 control.text_color(tokens.ink_muted)
             };
@@ -183,7 +183,7 @@ impl QueueView {
         if selected {
             row = row.bg(tokens.selection);
         } else if current {
-            row = row.bg(tokens.accent_soft);
+            row = row.bg(tokens.accent_soft_fill());
         } else {
             row = row.hover(|style| style.bg(tokens.hover));
         }

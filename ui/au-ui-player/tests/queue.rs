@@ -296,6 +296,42 @@ fn arrows_skip_section_labels_and_space_plays_the_selection(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn row_actions_move_one_occurrence_or_remove_it_without_jumping(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut all = items(4, ItemOrigin::Context);
+    all[3].track = all[1].track;
+    engine.set_queue(queue_slice(
+        1,
+        1,
+        4,
+        Some(0),
+        Some(all[0].clone()),
+        all[1..].to_vec(),
+        vec![summary(1, "Main queue", "playlist", 4, Some("One"), 0)],
+    ));
+    answer_page(&engine, None, 0, all, 4, 1);
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, ("queue-play-next", 1u32));
+    assert!(engine.intents().is_empty());
+    click_id(cx, ("queue-play-next", 3u32));
+    click_id(cx, ("queue-remove", 2u32));
+    assert_eq!(
+        engine.intents(),
+        vec![
+            Intent::Queue(QueueIntent::Move {
+                queue: QueueId(1),
+                ordinal: 3,
+                before: Some(1)
+            }),
+            Intent::Queue(QueueIntent::Remove {
+                queue: QueueId(1),
+                ordinals: vec![2]
+            }),
+        ]
+    );
+}
+
+#[gpui_kit::test]
 fn drag_reorders(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let all = vec![

@@ -5,6 +5,7 @@ mod groups;
 mod pager;
 mod row;
 mod rows;
+mod song_actions;
 mod switcher;
 mod tabs;
 
