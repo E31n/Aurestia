@@ -363,6 +363,82 @@ fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext
     assert!(labelled(&tree_nodes(cx), t!("settings.playback.automix-label")));
 }
 
+#[cfg(windows)]
+#[gpui_kit::test]
+fn lightweight_tray_defaults_on_and_saves_explicit_off(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let key = SettingKey::Ui(SettingsSlice::LIGHTWEIGHT_TRAY.into());
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-playback");
+    click(cx, "settings-search");
+    cx.simulate_input("Lightweight tray");
+    frame(cx);
+    let id = "switch-ui.tray.lightweight";
+    assert_eq!(checked(cx, id), Some(true));
+    click(cx, id);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!(false)
+        }))
+    );
+    engine.set_settings(settings(&[(key.clone(), json!(false))], Vec::new()));
+    frame(cx);
+    assert_eq!(checked(cx, id), Some(false));
+    click(cx, id);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key }))
+    );
+}
+
+#[gpui_kit::test]
+fn data_saver_requires_a_running_plugin_and_allows_opting_out(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let key = SettingKey::Ui(SettingsSlice::DATA_SAVER.into());
+    let cx = open(cx, engine.clone());
+    let id = "switch-ui.playback.data_saver";
+    assert_eq!(checked(cx, id), Some(false));
+    assert!(disabled(cx, id));
+    engine.set_settings(settings(&[(key.clone(), json!(true))], Vec::new()));
+    frame(cx);
+    assert!(!disabled(cx, id));
+    click(cx, id);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key }))
+    );
+}
+
+#[gpui_kit::test]
+fn sidebar_details_can_be_hidden(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-search");
+    cx.simulate_input("sidebar details");
+    frame(cx);
+    let id = "switch-ui.sidebar.details";
+    assert_eq!(checked(cx, id), Some(true));
+    click(cx, id);
+    let key = SettingKey::Ui("sidebar.details".into());
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!(false),
+        }))
+    );
+    engine.set_settings(settings(&[(key.clone(), json!(false))], Vec::new()));
+    frame(cx);
+    assert_eq!(checked(cx, id), Some(false));
+    click(cx, id);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key }))
+    );
+}
+
 #[gpui_kit::test]
 fn cover_memory_cache_is_opt_in(cx: &mut TestAppContext) {
     memory_cache_toggle(cx, au_ui_kit::cover::MEMORY_SETTING, "switch-ui.covers.keep_in_memory");
@@ -383,6 +459,13 @@ fn memory_cache_toggle(cx: &mut TestAppContext, name: &str, id: &'static str) {
     let key = SettingKey::Ui(name.into());
     let cx = open(cx, engine.clone());
     click(cx, "settings-page-downloads");
+    click(cx, "settings-search");
+    cx.simulate_input(if name == au_ui_kit::cover::MEMORY_SETTING {
+        "recent covers"
+    } else {
+        "streamed songs in memory"
+    });
+    frame(cx);
     assert_eq!(checked(cx, id), Some(false));
     click(cx, id);
     assert_eq!(
@@ -776,6 +859,9 @@ fn a_language_is_chosen_from_a_list(cx: &mut TestAppContext) {
     );
 
     click(cx, "settings-page-appearance");
+    click(cx, "settings-search");
+    cx.simulate_input("language");
+    frame(cx);
     click(cx, "choices-app.language");
     cx.simulate_keystrokes("down enter");
     frame(cx);
@@ -784,6 +870,7 @@ fn a_language_is_chosen_from_a_list(cx: &mut TestAppContext) {
         Some(Intent::Settings(SettingsIntent::Set { key: SettingKey::AppLanguage, value })) if value == "en"
     ));
 
+    click(cx, "settings-search-clear");
     click(cx, "settings-page-downloads");
     assert!(element(cx, "input-downloads.folder").is_none() && element(cx, "choose-folder").is_some());
 }
@@ -859,9 +946,6 @@ fn logins(cx: &mut TestAppContext) {
             LoginStatus {
                 service: LoginService::ListenBrainz,
                 state: LoginState::On { name: "luna".into() },
-    click(cx, "settings-search");
-    cx.simulate_input("language");
-    frame(cx);
             },
             LoginStatus {
                 service: LoginService::LastFm,
@@ -870,7 +954,6 @@ fn logins(cx: &mut TestAppContext) {
                 },
             },
         ],
-    click(cx, "settings-search-clear");
     );
     frame(cx);
     let shown = tree_nodes(cx);
@@ -1007,6 +1090,10 @@ fn desktop_updates_respect_offline_mode_and_private_opt_in(cx: &mut TestAppConte
     report.send_replace(Arc::new(Status::Current));
     frame(cx);
     assert!(labelled(&tree_nodes(cx), t!("settings.update.current")));
+    report.send_replace(Arc::new(Status::NoStableRelease));
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), t!("settings.update.no-stable")));
+    assert!(element(cx, "update-releases").is_some());
     engine.set_settings(settings(&[(SettingKey::PrivacyOfflineOnly, json!(true))], Vec::new()));
     frame(cx);
     assert!(labelled(&tree_nodes(cx), t!("settings.update.offline")));
@@ -1076,6 +1163,20 @@ fn every_setting_appears_once() {
     for category in au_ui_kit::motion::Category::ALL {
         assert_eq!(seen.remove(&category.key()), Some(1), "{category:?}");
     }
+    for name in [
+        au_ui_kit::backdrop::BLUR_SETTING,
+        au_ui_kit::GRADIENT_SETTING,
+        au_ui_kit::cover::MEMORY_SETTING,
+        "sidebar.details",
+        #[cfg(windows)]
+        SettingsSlice::LIGHTWEIGHT_TRAY,
+        #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+        SettingsSlice::SONG_MEMORY,
+        #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+        SettingsSlice::DATA_SAVER,
+    ] {
+        assert_eq!(seen.remove(&SettingKey::Ui(name.into())), Some(1), "{name}");
+    }
     let left_out = |key: &SettingKey| -> Option<&'static str> {
         match key {
             SettingKey::PlaybackDsp => Some("the Sound page (UIX-24) draws its own control"),
@@ -1094,10 +1195,6 @@ fn every_setting_appears_once() {
         if !seen.contains_key(key) {
             assert!(
                 left_out(key).is_some(),
-    report.send_replace(Arc::new(Status::NoStableRelease));
-    frame(cx);
-    assert!(labelled(&tree_nodes(cx), t!("settings.update.no-stable")));
-    assert!(element(cx, "update-releases").is_some());
                 "{key} is neither shown nor left out with a reason"
             );
         }

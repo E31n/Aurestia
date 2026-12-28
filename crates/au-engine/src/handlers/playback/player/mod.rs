@@ -72,6 +72,7 @@ struct Loaded {
     format: AudioFormat,
     /// `None`: a server has made it smaller.
     original: Option<VersionId>,
+    substitute: bool,
     /// The library does not know how long this version is.
     unmeasured: Option<VersionId>,
     measuring: Option<u64>,

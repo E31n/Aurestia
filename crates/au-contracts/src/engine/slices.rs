@@ -190,6 +190,30 @@ pub struct SourcesSlice {
     pub plugin_folder: Option<String>,
 }
 
+impl SourcesSlice {
+    /// Only the running plugin and its own enabled provider may receive song searches.
+    pub fn youtube_music(&self) -> Option<crate::ids::SourceId> {
+        const ID: &str = "youtube-music";
+        if !self
+            .plugins
+            .iter()
+            .any(|p| p.id == ID && p.on && p.state == PluginState::Running)
+        {
+            return None;
+        }
+        self.sources
+            .iter()
+            .find(|source| {
+                let config = &source.config;
+                config.enabled
+                    && config.kind == crate::provider::SourceKind::HttpPlugin
+                    && config.options["plugin"] == ID
+                    && matches!(source.state, SourceState::Idle | SourceState::Syncing { .. })
+            })
+            .map(|source| source.config.id)
+    }
+}
+
 /// A folder in the plugin folder that brings songs: a script in a sandbox, or a program beside the app.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

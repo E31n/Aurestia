@@ -118,6 +118,12 @@ fn playback() -> SettingsPage {
                 "settings.playback.quality-metered-help",
                 Control::Key(SettingKey::PlaybackQualityMetered),
             ),
+            #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+            row(
+                "settings.playback.data-saver-label",
+                "settings.playback.data-saver-help",
+                Control::Key(SettingKey::Ui(au_contracts::engine::SettingsSlice::DATA_SAVER.into())),
+            ),
             row(
                 "settings.playback.autoplay-label",
                 "settings.playback.autoplay-help",
@@ -224,16 +230,16 @@ fn appearance() -> SettingsPage {
                 Control::Key(SettingKey::Ui(super::VISUAL_GRADIENT.into())),
             ),
             row(
+                "settings.appearance.sidebar-details-label",
+                "settings.appearance.sidebar-details-help",
+                Control::Key(SettingKey::Ui(super::SIDEBAR_DETAILS.into())),
+            ),
+            row(
                 "settings.appearance.language-label",
                 "settings.appearance.language-help",
                 Control::Key(SettingKey::AppLanguage),
             ),
             row(
-            row(
-                "settings.appearance.sidebar-details-label",
-                "settings.appearance.sidebar-details-help",
-                Control::Key(SettingKey::Ui(super::SIDEBAR_DETAILS.into())),
-            ),
                 "settings.appearance.font-label",
                 "settings.appearance.font-help",
                 Control::Custom(super::fonts::picker),

@@ -96,6 +96,9 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
     let mut library = cx.slices.library.watch();
     let mut revision = library.borrow_and_update().revision;
     let mut alarm: Option<Alarm> = None;
+    let saver =
+        |settings: &au_contracts::engine::SettingsSlice| settings.data_saver() && !settings.privacy_offline_only();
+    let mut data_saver = saver(&cx.slices.settings.get());
     let mut autoplay = cx.slices.settings.get().autoplay();
     loop {
         let first = tokio::select! {
@@ -103,10 +106,12 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
             () = &mut stopping => break,
             Some(input) = inbox.recv() => input,
             Ok(()) = settings.changed() => {
-                let rules = settings.borrow_and_update().shuffle_rules();
-                if desk.look(|player| player.around.shuffle_rules) == rules {
+                let prefs = settings.borrow_and_update();
+                let next = saver(&prefs);
+                if desk.look(|player| player.around.shuffle_rules) == prefs.shuffle_rules() && data_saver == next {
                     continue;
                 }
+                data_saver = next;
                 Input::LookAgain
             }
             Ok(()) = library.changed() => {

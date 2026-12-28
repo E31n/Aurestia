@@ -160,6 +160,7 @@ impl Player {
         let Some(play) = &self.play else { return };
         let search = Search {
             track: play.track,
+            allow_saver: !self.load().is_some_and(|load| load.found.substitute),
             tried: play.tried.clone(),
             prefer: self.picked.get(&play.track).copied(),
             after: None,
@@ -239,8 +240,9 @@ impl Player {
             token,
             track: found.track.id,
             format: found.format(),
+            substitute: found.substitute,
             original: (!found.transcoded).then_some(found.version.id),
-            unmeasured: (found.track.duration_ms == 0).then_some(found.version.id),
+            unmeasured: (!found.substitute && found.track.duration_ms == 0).then_some(found.version.id),
             measuring: None,
             hint_ms: None,
         });

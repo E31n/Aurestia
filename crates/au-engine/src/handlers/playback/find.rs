@@ -16,6 +16,7 @@ pub struct Search {
     pub track: TrackId,
     /// These versions did not work.
     pub tried: Vec<VersionId>,
+    pub allow_saver: bool,
     /// The one the user has picked.
     pub prefer: Option<VersionId>,
     /// The song before it, when it shall go on from there without a pause.
@@ -27,6 +28,7 @@ pub struct Found {
     pub version: TrackVersion,
     pub source: StreamSource,
     pub transcoded: bool,
+    pub substitute: bool,
     /// How it goes on from the song before it.
     pub mix: Option<MixPlan>,
     found_at: UnixMs,
@@ -46,7 +48,11 @@ impl Found {
             track: self.track.id,
             source: self.source.clone(),
             format: self.format(),
-            gain: self.version.gain,
+            gain: if self.substitute {
+                Default::default()
+            } else {
+                self.version.gain
+            },
             trim: self.track.trim,
             duration_ms: self.track.duration_ms,
             album: self.version.album.as_ref().map(|album| album.id),
@@ -110,11 +116,27 @@ pub async fn find(cx: &EngineCx, search: Search, known: impl Fn(&Track)) -> Resu
     let mut left = track.clone();
     left.versions.retain(|version| !search.tried.contains(&version.id));
     let mut last_error = None;
+    let mut try_saver = search.allow_saver && search.tried.is_empty();
     while let Some(choice) = policy::choose(&left, &env) {
         let Some(place) = left.versions.iter().position(|version| version.id == choice.version) else {
             break;
         };
         let version = left.versions.remove(place);
+        // Match once per play, even when fallback has several source versions.
+        if std::mem::take(&mut try_saver)
+            && let Some(source) = super::saver::resolve(cx, &track).await
+        {
+            return Ok(Found {
+                track,
+                version,
+                source,
+                transcoded: true,
+                substitute: true,
+                // A different master must not use the original beat grid.
+                mix: None,
+                found_at: cx.rt.unix_ms(),
+            });
+        }
         // A copy on this device is what it is, whatever the policy wanted the server to make of it.
         let copy = cx.local(version.id).await;
         let transcoded = choice.transcoded && copy.is_none();
@@ -133,6 +155,7 @@ pub async fn find(cx: &EngineCx, search: Search, known: impl Fn(&Track)) -> Resu
                     version,
                     source,
                     transcoded,
+                    substitute: false,
                     mix,
                     found_at: cx.rt.unix_ms(),
                 });

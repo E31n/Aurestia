@@ -64,6 +64,14 @@ Choose which reading, romanization and translation layers to show independently.
 
 For a difficult passage, set **From here** and **Up to here** in Practice. Adjust speed with `[` and `]` or pitch with `-` and `=`. Stop repeating to leave the loop. Save a trim range if you always want to skip an introduction or outro. Trimming changes playback, leaving the file intact. Bookmarks save a timestamp and a note so you can return later.
 
+## Data Saver and download progress
+
+On desktop, enable the YouTube Music plugin, then turn on **Settings → Playback → Data Saver**. The player sends each song's title and primary artist to the plugin, including for songs you have locally. It compares the title, recording type, artist and duration before requesting a 64 kbps stream. Available bitrates depend on the plugin. The library entry stays the same.
+
+If a match is missing, unavailable or fails to play, Aurestia uses the original source at its usual quality. That can use more data. Offline-only mode prevents plugin lookups. Turning Data Saver off leaves the current song playing and changes the next preload.
+
+If a finite stream arrives too slowly to keep playing, Aurestia shows download progress and waits for the full song. Playback resumes when the song is ready. Streams must have a known size and fit in the selected buffer. This does not add a permanent download.
+
 ## Sound and visuals
 
 Choose an output and adjust the equalizer. Start flat, try a preset or search for your headphones. Compare the adjusted curve with the original, lower the EQ gain if you see a clipping warning, then save the curve. Output-specific settings are useful when switching between speakers and headphones.

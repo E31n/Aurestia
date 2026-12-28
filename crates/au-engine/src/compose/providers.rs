@@ -261,11 +261,8 @@ impl ByteOpener for Sound {
     }
 
     #[cfg(not(target_family = "wasm"))]
-    fn open_song(
-        &self,
-        token: au_contracts::audio::PlayToken,
-        source: StreamSource,
-    ) -> BoxFut<'static, Result<Opened, CoreError>> {
+    fn open_song(&self, item: &au_contracts::audio::PlayItem) -> BoxFut<'static, Result<Opened, CoreError>> {
+        let source = item.source.clone();
         let Some(cache) = self.sources.cache.get() else {
             return self.open(source);
         };
@@ -273,9 +270,9 @@ impl ByteOpener for Sound {
             let result = cache.open(key);
             return Box::pin(async move { result });
         }
-        let mut streams = self.streams(&source);
+        let mut streams = self.streams(&source).duration(item.duration_ms);
         if cache.in_memory() {
-            streams = streams.in_memory(cache.clone(), token);
+            streams = streams.in_memory(cache.clone(), item.token);
         }
         streams.open(source)
     }

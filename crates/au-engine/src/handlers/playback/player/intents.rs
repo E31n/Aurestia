@@ -153,6 +153,7 @@ impl Player {
             track,
             tried: play.tried.clone(),
             prefer: Some(version),
+            allow_saver: false,
             after: None,
         };
         let job = self.ask(Question::Find(search));

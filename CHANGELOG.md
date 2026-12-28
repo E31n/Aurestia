@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Data Saver can request a lower bitrate recording through the YouTube Music plugin. It checks the title, artist and duration and falls back to the original source.
 - Slow streams show download progress and resume when the whole song is ready. The desktop player uses the selected playback cache.
 - Hide playlist counts and album artists in Settings under Appearance. The Visualiser shortcut now appears by default in Now Playing.
 - Choose RAM or disk for streamed songs in desktop Downloads and storage settings. The playback cache follows the previous, current and next songs within the cache limit. Offline downloads stay on disk.

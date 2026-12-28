@@ -163,7 +163,7 @@ impl Player {
         } else if matches!(self.ahead.next, Next::Unknown) {
             match wanted {
                 Some((entry, track)) if self.ahead.passed.len() < MOST_PASSED && self.ahead.slow != Some(entry) => {
-                    self.prepare(entry, track, Vec::new())
+                    self.prepare(entry, track, Vec::new(), true)
                 }
                 None if self.runs_out() && !self.ahead.asked => self.ask_for_more(),
                 _ => {}
@@ -194,11 +194,12 @@ impl Player {
         self.ahead.radio.is_none() && !until.this_song && !until.this_queue && self.entries.next_but(&[]).is_none()
     }
 
-    fn prepare(&mut self, entry: u32, track: TrackId, tried: Vec<VersionId>) {
+    fn prepare(&mut self, entry: u32, track: TrackId, tried: Vec<VersionId>, allow_saver: bool) {
         let current = self.play.as_ref().and_then(|play| self.songs.get(play.track));
         let search = Search {
             track,
             tried: tried.clone(),
+            allow_saver,
             prefer: self.picked.get(&track).copied(),
             after: current.cloned().map(Box::new),
         };
@@ -283,10 +284,10 @@ impl Player {
             return;
         }
         let mut tried = ready.tried;
-        if !ready.found.has_expired(self.around.unix_ms) {
+        if !ready.found.substitute && !ready.found.has_expired(self.around.unix_ms) {
             tried.push(version);
         }
-        self.prepare(ready.entry, ready.found.track.id, tried);
+        self.prepare(ready.entry, ready.found.track.id, tried, false);
     }
 
     pub(super) fn drop_ahead(&mut self) {

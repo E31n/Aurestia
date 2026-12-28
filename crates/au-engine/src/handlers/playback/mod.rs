@@ -18,6 +18,7 @@ mod find;
 mod message;
 mod player;
 mod saved;
+mod saver;
 
 use au_contracts::engine::{PlayStatus, PlaybackIntent, QueueEntry, QueueIntent};
 use au_contracts::error::{CoreError, ErrorCode};

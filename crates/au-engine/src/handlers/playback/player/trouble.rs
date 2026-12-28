@@ -43,7 +43,7 @@ impl Player {
             return self.enter(|_| Stage::Resting);
         }
         // An address that has grown old is no failure. The version is as good as before.
-        if !expired {
+        if !expired && !load.found.substitute {
             play.tried.push(version);
             play.error = preferred_error(play.error.take(), Some(error), cfg!(target_os = "android"));
         }

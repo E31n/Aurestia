@@ -304,6 +304,9 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
     use SettingKey::*;
     Some(match &row.control {
         RowControl::Key(Ui(name)) if name == super::SIDEBAR_DETAILS => "settings.group-interface",
+        RowControl::Key(Ui(name)) if name == au_contracts::engine::SettingsSlice::DATA_SAVER => {
+            "settings.group-streaming"
+        }
         RowControl::Key(PlaybackQualityWifi | PlaybackQualityMetered) => "settings.group-streaming",
         RowControl::Key(PlaybackAutoplay | PlaybackAutomix | PlaybackSeekStep | ShuffleRules) => "settings.group-queue",
         RowControl::Key(LibraryAnalysis | DesktopCloseAction) => "settings.group-library",

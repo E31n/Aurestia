@@ -152,6 +152,7 @@ struct Provider {
     format: AudioFormat,
     cover: Option<Vec<u8>>,
     calls: Mutex<Vec<(String, Option<u32>)>>,
+    search_hits: Vec<RemoteTrack>,
 }
 
 impl Provider {
@@ -162,6 +163,7 @@ impl Provider {
             format,
             cover: None,
             calls: Mutex::new(Vec::new()),
+            search_hits: Vec::new(),
         }
     }
 
@@ -206,6 +208,11 @@ impl MediaProvider for Provider {
 
     fn scan<'a>(&'a self, _: Option<SyncCursor>, _: &'a mut dyn ScanSink) -> BoxFut<'a, Result<SyncCursor, CoreError>> {
         not_used()
+    }
+
+    fn search<'a>(&'a self, query: &'a str, _: u32) -> BoxFut<'a, Result<Vec<RemoteTrack>, CoreError>> {
+        assert_eq!(query, "Alpha Test Artist");
+        Box::pin(async { Ok(self.search_hits.clone()) })
     }
 
     fn resolve<'a>(&'a self, item: &'a str, request: &'a StreamRequest) -> BoxFut<'a, Result<StreamSource, CoreError>> {
@@ -905,6 +912,16 @@ async fn downloaded_or_cached_plays_without_a_request() {
         .await
         .expect("downloaded local path");
 
+    // Isolate the requested songs from the unrelated random autoplay preload.
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::PlaybackAutoplay,
+        value: false.into(),
+    }));
+    let mut settings = engine.slices().settings.clone();
+    tokio::time::timeout(Duration::from_secs(5), settings.wait_for(|s| !s.autoplay()))
+        .await
+        .unwrap()
+        .unwrap();
     // A finished download plays without asking the source.
     let before = loads(&kit.audio);
     engine.dispatch(Intent::Queue(QueueIntent::Play {
@@ -1025,6 +1042,95 @@ async fn clear_playback_cache_keeps_the_playing_file_and_the_configured_limit() 
     );
     assert!(engine.cx(Part::Downloads).local(seeded[1].1).await.is_none());
     engine.shutdown().await;
+}
+
+#[tokio::test]
+async fn data_saver_matches_a_recording_and_falls_back_on_failure() {
+    use au_contracts::engine::{PluginState, PluginStatus, SettingsSlice, SourceState, SourceStatus};
+    for matched in [true, false] {
+        let kit = Kit::new().await;
+        let source = add_source(&kit.db, SourceKind::Subsonic, "Server").await;
+        let seeded = seed(
+            &kit.db,
+            source,
+            vec![song("source", "Alpha", "Test Artist", "Album", 1)],
+        )
+        .await;
+        let original = Arc::new(Provider::new(source, "https://original.example", flac()));
+        let id = SourceId(902);
+        let mut plugin = Provider::new(id, "https://plugin.example", flac());
+        let mut long = song("long", "Alpha", "Test Artist", "Album", 1);
+        long.duration_ms += 20_000;
+        plugin.search_hits = vec![
+            song("live", "Alpha (Live)", "Test Artist", "Album", 1),
+            song("other", "Alpha", "Other Artist", "Album", 1),
+            long,
+        ];
+        if matched {
+            let mut exact = song("match", "ALPHA", "Test Artist", "Album", 1);
+            exact.duration_ms += 900;
+            plugin.search_hits.push(exact);
+        }
+        let plugin = Arc::new(plugin);
+        let engine = kit.engine(vec![original.clone(), plugin.clone()]);
+        engine.ready().await;
+        let cx = engine.cx(Part::Playback);
+        cx.slices.sources.update(|sources| {
+            sources.plugins.push(PluginStatus {
+                id: "youtube-music".into(),
+                name: "YouTube Music".into(),
+                description: String::new(),
+                version: "1".into(),
+                author: String::new(),
+                icon: String::new(),
+                on: true,
+                state: PluginState::Running,
+                page: None,
+                reaches: None,
+                options: Vec::new(),
+            });
+            let mut config = source_config(SourceKind::HttpPlugin, "YouTube Music");
+            config.id = id;
+            config.options = serde_json::json!({"plugin":"youtube-music"});
+            sources.sources.push(SourceStatus {
+                config,
+                state: SourceState::Idle,
+                tracks: 0,
+                last_sync_at: None,
+                capabilities: Capabilities::LIVE_SEARCH,
+            });
+        });
+        engine.dispatch(Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::Ui(SettingsSlice::DATA_SAVER.into()),
+            value: true.into(),
+        }));
+        let mut settings = engine.slices().settings.clone();
+        tokio::time::timeout(Duration::from_secs(5), settings.wait_for(|s| s.data_saver()))
+            .await
+            .unwrap()
+            .unwrap();
+        engine.dispatch(Intent::Queue(QueueIntent::Play {
+            what: PlayTarget::Tracks(vec![seeded[0].0]),
+            start: Start::First,
+            shuffle: None,
+        }));
+        let played = wait_playing_after(&engine, 0, &kit.audio, seeded[0].1).await;
+        assert_eq!(played.track, seeded[0].0);
+        assert_eq!(plugin.total_resolves(), usize::from(matched));
+        if matched {
+            assert_eq!(plugin.calls_for("match"), [Some(64)]);
+            assert_eq!(original.total_resolves(), 0);
+            let before = loads(&kit.audio);
+            kit.audio.emit(AudioEvent::Failed {
+                token: played.token,
+                error: CoreError::new(ErrorCode::Offline, "link failed"),
+            });
+            wait_playing_after(&engine, before, &kit.audio, seeded[0].1).await;
+        }
+        assert_eq!(original.total_resolves(), 1);
+        assert_eq!(plugin.total_resolves(), usize::from(matched));
+        engine.shutdown().await;
+    }
 }
 
 #[tokio::test]

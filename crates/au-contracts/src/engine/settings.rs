@@ -142,6 +142,13 @@ settings! {
 }
 
 impl SettingsSlice {
+    /// Opt in to matching playback through the user's YouTube Music plugin.
+    pub const DATA_SAVER: &'static str = "playback.data_saver";
+
+    pub fn data_saver(&self) -> bool {
+        DESKTOP && self.ui::<bool>(Self::DATA_SAVER).unwrap_or(false)
+    }
+
     /// Retain streamed audio in the desktop player process instead of the playback folder.
     pub const SONG_MEMORY: &'static str = "songs.keep_in_memory";
 

@@ -71,12 +71,22 @@ impl KeyControl {
                 cx,
                 move |a, b| {
                     a.values.get(&watched) != b.values.get(&watched)
-                        || (is_network_key(&watched) && a.privacy_offline_only() != b.privacy_offline_only())
+                        || ((is_network_key(&watched)
+                            || matches!(&watched, SettingKey::Ui(name) if name == SettingsSlice::DATA_SAVER))
+                            && a.privacy_offline_only() != b.privacy_offline_only())
                         || (watched == SettingKey::DiscordPresence
                             && crate::mini::valid_application_id(a) != crate::mini::valid_application_id(b))
                 },
                 |_: &mut Self, _, _| {},
             );
+            if matches!(&key, SettingKey::Ui(name) if name == SettingsSlice::DATA_SAVER) {
+                follow_when(
+                    &ui.engine.slices().sources,
+                    cx,
+                    |a, b| a.youtube_music() != b.youtube_music(),
+                    |_: &mut Self, _, _| {},
+                );
+            }
             if key == SettingKey::CacheLimitBytes {
                 follow_when(
                     &ui.engine.slices().downloads,
@@ -439,7 +449,11 @@ impl Render for KeyControl {
             self.sync(&current, window, cx);
         }
         let label = t!(self.label_key);
-        let blocked = invalid_id || (slice.privacy_offline_only() && is_network_key(&self.key));
+        // Always allow turning this off, even after the plugin has been removed.
+        let unavailable = matches!(&self.key, SettingKey::Ui(name) if name == SettingsSlice::DATA_SAVER)
+            && !slice.data_saver()
+            && (slice.privacy_offline_only() || self.ui.engine.slices().sources.borrow().youtube_music().is_none());
+        let blocked = invalid_id || unavailable || (slice.privacy_offline_only() && is_network_key(&self.key));
         let compact = window.viewport_size().width < px(520.);
         let inner = self.control(&current, &label, blocked, &tokens, compact, cx);
         let control = div()

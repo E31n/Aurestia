@@ -91,6 +91,9 @@ impl Player {
                 let Some(load) = self.loads.iter().find(|load| load.token == token) else {
                     return;
                 };
+                if load.substitute {
+                    return;
+                }
                 self.out.push(Effect::Tell(Event::StreamArrived {
                     track: load.track,
                     format: load.format,
