@@ -3914,10 +3914,9 @@
     "CORE-A8": {
       "id": "CORE-A8",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_iE_M4LpiVl3RGUIxAcmiTNNW",
       "runId": "run_e0427cd30ea71755",
       "resources": [
         "android/core-bridge/generate.py",
@@ -3941,9 +3940,11 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-28T11:12:55Z",
-      "updatedAt": "2026-12-28T11:12:55Z",
+      "updatedAt": "2026-12-28T11:58:04Z",
       "featureId": "ANDROID-A8",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T11:58:04Z",
+      "releaseReason": "Android repairs tested locally and QA build delivered"
     },
     "HOST-A8": {
       "id": "HOST-A8",
@@ -4005,15 +4006,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:17:59Z",
-      "type": "release",
-      "kind": "task",
-      "id": "CACHE-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:18:06Z",
       "type": "release",
@@ -6601,6 +6593,15 @@
       "type": "release",
       "kind": "task",
       "id": "LOBBY-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Android repairs tested locally and QA build delivered"
+    },
+    {
+      "at": "2026-12-28T11:58:04Z",
+      "type": "release",
+      "kind": "task",
+      "id": "CORE-A8",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Android repairs tested locally and QA build delivered"
