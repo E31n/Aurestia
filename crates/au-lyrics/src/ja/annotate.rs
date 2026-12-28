@@ -53,9 +53,10 @@ pub fn annotate_kana(line: &mut LyricLine) {
 
 fn basic_romaji(kana: &str) -> String {
     let mut reading = String::new();
-    for chunk in kana.split_inclusive(char::is_whitespace) {
-        let word = chunk.trim_end();
-        let space = &chunk[word.len()..];
+    let boundary = |ch: char| ch.is_whitespace() || ch.is_ascii_punctuation();
+    for chunk in kana.split_inclusive(boundary) {
+        let word = chunk.trim_end_matches(boundary);
+        let separator = &chunk[word.len()..];
         // Respect explicit word boundaries. Only split an attached particle
         // on unambiguous short pronoun phrases, not the end of arbitrary words.
         let phrase = word.chars().next_back().and_then(|last| {
@@ -76,7 +77,7 @@ fn basic_romaji(kana: &str) -> String {
         } else {
             reading.push_str(&kana_to_romaji(word));
         }
-        reading.push_str(space);
+        reading.push_str(separator);
     }
     reading
 }

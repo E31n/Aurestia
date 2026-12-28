@@ -65,9 +65,7 @@ impl Japanese {
         let tokens = self.tokens(line);
         for (index, token) in tokens.iter().enumerate() {
             if token.byte_start > cursor {
-                let gap = &line[cursor..token.byte_start];
-                out.push_str(gap);
-                last_word_like = gap.chars().next_back().is_some_and(is_word_like);
+                out.push_str(&line[cursor..token.byte_start]);
             }
             let surface: &str = token.surface.as_ref();
             let word_like = surface.chars().any(is_word_like);
@@ -77,7 +75,7 @@ impl Japanese {
                 && !joins(
                     index.checked_sub(1).and_then(|i| tokens.get(i)),
                     token,
-                    tokens.get(index + 1),
+                    tokens.get(index + 1).filter(|next| next.byte_start == token.byte_end),
                 )
             {
                 out.push(' ');
@@ -101,11 +99,16 @@ impl Japanese {
         let mut result = Vec::new();
         let mut start = 0;
         let paired = line.contains("此方");
-        for (at, _) in line.char_indices() {
+        for (at, ch) in line.char_indices() {
             if at < start {
                 continue;
             }
-            if let Some((surface, reading)) = correction(&line[at..], paired) {
+            if ch.is_ascii_punctuation() {
+                // Lindera can read symbols as part of a noun. Leave a gap so romaji
+                // copies the mark verbatim and ruby keeps the original byte offsets.
+                self.segment(&line[start..at], start, &mut result);
+                start = at + ch.len_utf8();
+            } else if let Some((surface, reading)) = correction(&line[at..], paired) {
                 self.segment(&line[start..at], start, &mut result);
                 start = at + surface.len();
                 result.push(TokenInfo {

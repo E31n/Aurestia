@@ -37,6 +37,7 @@ const LEX_CSV: &str = "\
 を,0,0,100,助詞,格助詞,一般,*,*,*,を,ヲ,オ
 送る,0,0,100,動詞,自立,*,*,五段・ラ行,基本形,送る,オクル,オクル
 東京,0,0,100,名詞,固有名詞,地域,一般,*,*,東京,トウキョウ,トーキョー
+東京!,0,0,1,名詞,一般,*,*,*,*,東京!,トウキョウビックリ,トーキョービックリ
 ロック,0,0,100,名詞,一般,*,*,*,*,ロック,ロック,ロック
 一,0,0,100,名詞,数,*,*,*,*,一,イチ,イチ
 二,0,0,100,名詞,数,*,*,*,*,二,ニ,ニ
@@ -153,6 +154,22 @@ fn mixed_line_keeps_latin() {
     );
     assert_eq!(j.romaji(line), "Hello tōkyō 2026 🎵 taberu");
     assert_eq!(j.reading_for_search(line), "hello tokyo 2026 🎵 taberu");
+}
+
+#[test]
+fn ascii_punctuation_stays_out_of_dictionary_words() {
+    // The fixture offers a cheaper compound that would pronounce the exclamation mark.
+    let fixture = test_japanese();
+    let j = &fixture.japanese;
+    let line = "(東京!?)/食べる...";
+    assert_eq!(j.romaji(line), "(tōkyō!?)/taberu...");
+    assert_eq!(j.reading_for_search(line), "(tokyo!?)/taberu...");
+    let ruby = j.ruby(line);
+    let spans: Vec<_> = ruby
+        .iter()
+        .map(|r| (&line[r.from as usize..r.to as usize], r.reading.as_str()))
+        .collect();
+    assert_eq!(spans, [("東京", "とうきょう"), ("食", "た")]);
 }
 
 #[test]
@@ -280,6 +297,9 @@ fn song_text_gets_its_readings() {
     let mut kana = line("わたしは");
     au_lyrics::ja::annotate_kana(&mut kana);
     assert_eq!(kana.romanized.as_deref(), Some("watashi wa"));
+    let mut punctuated = line("(わたしは!?)");
+    au_lyrics::ja::annotate_kana(&mut punctuated);
+    assert_eq!(punctuated.romanized.as_deref(), Some("(watashi wa!?)"));
     let mut leaf = line("葉");
     leaf.ruby.push(au_contracts::lyrics::Ruby {
         from: 0,
