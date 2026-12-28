@@ -37,6 +37,10 @@ pub enum Input {
     },
     LookAgain,
     RefreshSound,
+    ResumeRestored {
+        play: u64,
+        ms: u32,
+    },
     BringBack {
         saved: Box<Saved>,
         plays: bool,

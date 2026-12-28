@@ -85,6 +85,12 @@ impl EngineCx {
         Hold(self.shared.clone())
     }
 
+    /// Unlike the first screen, automatic playback must wait for sources and
+    /// privacy settings even when startup takes longer than two seconds.
+    pub(crate) async fn startup_complete(&self) {
+        until(self.shared.holds.subscribe(), |holds| *holds == 0).await;
+    }
+
     /// Carries out what a domain is asked for, one by one.
     pub(super) fn serve(&self, domain: Domain) {
         let cx = self.clone();

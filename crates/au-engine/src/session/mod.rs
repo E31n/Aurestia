@@ -206,6 +206,29 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold, mut re
     }
     queues::refresh(&cx);
     drop(hold);
+    if !cfg!(any(target_os = "android", target_family = "wasm"))
+        && applied
+        && last_play.status == PlayStatus::Paused
+        && last_play.track.is_some()
+        && last_play.position_ms > 0
+        && (last_play.duration_ms == 0 || last_play.position_ms < last_play.duration_ms)
+    {
+        let owner = cx.clone();
+        let play = last_play.play;
+        let ms = last_play.position_ms;
+        cx.spawn(async move {
+            tokio::select! {
+                biased;
+                () = owner.stopping() => {}
+                () = owner.startup_complete() => {
+                    if !owner.controls_another() {
+                        playback::resume_restored(&owner, play, ms);
+                    }
+                }
+            }
+        })
+        .detach();
+    }
     let mut next_tick = (last_play.status == PlayStatus::Playing).then(|| cx.rt.mono_ms() + EVERY_MS);
     let mut stopping = pin!(cx.stopping());
     loop {

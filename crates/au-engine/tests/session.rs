@@ -422,8 +422,9 @@ fn restores_queue_position_and_modes() {
     let old_queue = world.queue();
     let world = world.restart();
     world.ready();
+    world.rest();
 
-    assert_eq!(world.now().status, PlayStatus::Paused);
+    assert_eq!(world.now().status, PlayStatus::Playing);
     assert_eq!(world.now().dsp, expected_dsp);
     assert!(
         world.position().abs_diff(expected_position) <= 2_000,
@@ -452,13 +453,9 @@ fn restores_queue_position_and_modes() {
             .collect::<Vec<_>>()
     };
     assert_eq!(next(&new_queue), next(&old_queue));
-    assert!(
-        world.audio.calls().iter().all(|call| !matches!(
-            call,
-            AudioCall::Load { .. } | AudioCall::Preload(Some(_)) | AudioCall::Play | AudioCall::Seek { .. }
-        )),
-        "nothing is loaded before somebody wants to hear it"
-    );
+    assert!(world.audio.calls().iter().any(|call| matches!(call, AudioCall::Load { .. })));
+    world.wait(1_000);
+    assert_eq!(world.position(), expected_position + 1_000);
 }
 
 #[test]
@@ -471,8 +468,9 @@ fn crash_loses_at_most_five_seconds() {
     assert_eq!(was, 12_000);
     let world = world.crash();
     world.ready();
+    world.rest();
     let now = world.position();
-    assert_eq!(world.now().status, PlayStatus::Paused);
+    assert_eq!(world.now().status, PlayStatus::Playing);
     assert!(was.abs_diff(now) <= 5_000, "lost {} ms", was.abs_diff(now));
     assert_eq!(world.queue().current.as_ref().map(|item| item.track), Some(TrackId(1)));
 }

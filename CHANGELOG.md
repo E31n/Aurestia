@@ -14,6 +14,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Desktop playback resumes an unfinished song at the saved position after sources and settings load.
 - Activating a Japanese dictionary for the first time enables romanization and hides furigana unless you already chose your lyrics layers.
 - The idle visualizer shows the Aurestia mark by default. Lightweight tray mode also defaults to on for Windows. Both can be turned off.
 

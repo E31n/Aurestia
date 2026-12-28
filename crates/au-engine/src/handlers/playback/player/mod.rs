@@ -152,6 +152,18 @@ impl Player {
                 self.ahead.forget_song();
             }
             Input::RefreshSound => self.apply_profile(),
+            Input::ResumeRestored { play, ms } => {
+                // A user action during startup takes precedence over the saved session.
+                if self.last_play == play
+                    && self.wish == Wish::Pause
+                    && matches!(self.stage(), Some(Stage::Resting))
+                    && self.clock.ms == ms
+                    && self.line.is_empty()
+                    && !self.parking
+                {
+                    self.wish = Wish::Play;
+                }
+            }
             Input::BringBack { mut saved, plays, done } => {
                 self.profiles.apply(self.sound.output(), &mut saved.dsp);
                 self.bring_back(*saved, plays, done);

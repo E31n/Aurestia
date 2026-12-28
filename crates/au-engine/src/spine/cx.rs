@@ -103,7 +103,7 @@ impl EngineCx {
         }
     }
 
-    pub(super) fn controls_another(&self) -> bool {
+    pub(crate) fn controls_another(&self) -> bool {
         self.slices.connect.get().controlling.is_some() && !self.of(Part::Connect).is_off()
     }
 

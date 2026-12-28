@@ -108,6 +108,10 @@ pub async fn bring_back(cx: &EngineCx, saved: Saved, plays: bool) -> Result<(), 
     shown.await.unwrap_or_else(overtaken)
 }
 
+pub(crate) fn resume_restored(cx: &EngineCx, play: u64, ms: u32) {
+    let _ = Desk::of(cx).send(Input::ResumeRestored { play, ms });
+}
+
 /// Apply an edited profile to whichever device is current when the player receives it.
 pub(crate) fn refresh_sound(cx: &EngineCx) -> Result<(), CoreError> {
     Desk::of(cx).send(Input::RefreshSound)
