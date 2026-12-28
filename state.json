@@ -3118,21 +3118,28 @@
       "updatedAt": "2026-12-28T00:03:08Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "POPUP-97A-2": {
+      "id": "POPUP-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_XJNqsL7lfgY2t5I23N6OJcLb",
+      "runId": "run_0e59f1d88e35165c",
+      "resources": [
+        "crates/au-platform/Cargo.toml",
+        "ui/au-ui-shell/src/mini/artwork.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-kit/src/controls/choices.rs"
+      ],
+      "claimedAt": "2026-12-28T00:06:52Z",
+      "updatedAt": "2026-12-28T00:06:52Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T21:19:07Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SINGLE-SID-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_7efde9d332e69672",
-      "resources": [
-        "crates/au-platform/src/paths/win_acl.rs"
-      ]
-    },
     {
       "at": "2026-12-26T21:46:02Z",
       "type": "claim",
@@ -5587,6 +5594,21 @@
         "ui/au-ui-shell/src/mini/desktop.rs",
         "ui/au-ui-shell/tests/mini.rs",
         "crates/au-platform/src/tray/mod.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T00:06:52Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "POPUP-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_0e59f1d88e35165c",
+      "resources": [
+        "crates/au-platform/Cargo.toml",
+        "ui/au-ui-shell/src/mini/artwork.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-kit/src/controls/choices.rs"
       ]
     }
   ]
