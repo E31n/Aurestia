@@ -88,7 +88,38 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     Some(cx.spawn(run(cx.clone(), db, search, events)))
 }
 
-async fn run(cx: EngineCx, db: Db, search: CoverSearch, mut events: mpsc::UnboundedReceiver<Event>) {
+async fn run(cx: EngineCx, db: Db, search: CoverSearch, events: mpsc::UnboundedReceiver<Event>) {
+    // A new play waits at most for the current lookup to release SearchLock,
+    // even during a long initial sweep. Both readers recheck the shared cache.
+    tokio::select! {
+        () = cx.stopping() => {},
+        () = follow_playing(&cx, &db, &search) => {},
+        () = background(cx.clone(), db.clone(), &search, events) => {},
+    }
+}
+
+async fn follow_playing(cx: &EngineCx, db: &Db, search: &CoverSearch) {
+    let mut started = cx.slices.playback.watch();
+    let mut playback = started.clone();
+    let mut settings = cx.slices.settings.watch();
+    let mut checked = None;
+    loop {
+        let slice = started.borrow_and_update().clone();
+        if slice.status == PlayStatus::Playing
+            && let Some(track) = slice.track.as_ref().filter(|track| track.cover.is_none())
+            && checked != Some((slice.play, track.id))
+            && allowed(cx)
+        {
+            checked = Some((slice.play, track.id));
+            sweep(cx, db, search, &mut settings, &mut playback, checked).await;
+        }
+        if started.changed().await.is_err() {
+            return;
+        }
+    }
+}
+
+async fn background(cx: EngineCx, db: Db, search: &CoverSearch, mut events: mpsc::UnboundedReceiver<Event>) {
     let mut settings = cx.slices.settings.watch();
     let mut playback = cx.slices.playback.watch();
     let mut library = cx.slices.library.watch();
@@ -101,7 +132,7 @@ async fn run(cx: EngineCx, db: Db, search: CoverSearch, mut events: mpsc::Unboun
         {
             due = None;
             if allowed(&cx) {
-                let sweeping = sweep(&cx, &db, &search, &mut settings, &mut playback);
+                let sweeping = sweep(&cx, &db, search, &mut settings, &mut playback, None);
                 tokio::select! {
                     biased;
                     () = cx.stopping() => return,
@@ -247,19 +278,25 @@ async fn sweep(
     search: &CoverSearch,
     settings: &mut watch::Receiver<Arc<SettingsSlice>>,
     playback: &mut watch::Receiver<Arc<PlaybackSlice>>,
+    current: Option<(u64, TrackId)>,
 ) {
     let repo = MediaRepo::new(db.clone());
-    let mut missing = match repo.albums_without_cover(cx.rt.unix_ms()).await {
-        Ok(list) => list,
-        Err(error) => {
-            tracing::warn!(code = ?error.code, "missing covers could not be read");
+    let missing = if let Some((_, track)) = current {
+        let Ok(Some((target, true))) = repo.track_cover_target(track).await else {
             return;
-        }
+        };
+        vec![target]
+    } else {
+        let mut list = match repo.albums_without_cover(cx.rt.unix_ms()).await {
+            Ok(list) => list,
+            Err(error) => {
+                tracing::warn!(code = ?error.code, "missing covers could not be read");
+                return;
+            }
+        };
+        prioritize_playing(cx, &mut list);
+        list
     };
-    if missing.is_empty() {
-        return;
-    }
-    prioritize_playing(cx, &mut missing);
     for cover in missing {
         let wanted = wanted_for(&cover);
         let outcome = loop {
@@ -280,6 +317,12 @@ async fn sweep(
                 Some(Cached::Hit(_) | Cached::Miss)
             ) {
                 break None;
+            }
+            if let Some((play, track)) = current {
+                let now = playback.borrow();
+                if now.play != play || !now.track.as_ref().is_some_and(|t| t.id == track && t.cover.is_none()) {
+                    return;
+                }
             }
             let finding = search.find(&wanted);
             tokio::pin!(finding);

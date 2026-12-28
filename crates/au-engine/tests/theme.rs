@@ -345,6 +345,26 @@ fn next_song_is_prepared() {
 }
 
 #[test]
+fn playing_retries_a_failed_queue_prefetch_and_updates_the_accent() {
+    let kit = Kit::new();
+    let id = kit.cover("recover", [80, 190, 50, 255], 0);
+    let image = lock(&kit.store).images.remove("recover").unwrap();
+    let engine = kit.engine();
+    engine.cx(Part::Playback).slices.queue.update(|queue| {
+        queue.next = vec![item(1, Some(id))];
+    });
+    kit.rt.run_until_idle();
+    assert_eq!(kit.calls("recover"), 1);
+    lock(&kit.store).images.insert("recover".into(), image);
+    play(&kit, &engine, Some(track(1, Some(id))));
+    assert_eq!(theme(&engine).backdrop, Some(id));
+    assert_ne!(*theme(&engine).tokens, brand_tokens(ResolvedMode::Dark, 0));
+    assert_eq!(kit.calls("recover"), 2);
+    play(&kit, &engine, Some(track(2, Some(id))));
+    assert_eq!(kit.calls("recover"), 2);
+}
+
+#[test]
 fn late_answer_is_dropped() {
     let kit = Kit::new();
     let slow = kit.cover("slow", [220, 40, 40, 255], 1_000);

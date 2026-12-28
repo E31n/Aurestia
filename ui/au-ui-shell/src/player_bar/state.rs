@@ -1,15 +1,13 @@
-//! State, sliders, tick scheduling, cover loading and layout actions of the player strip.
+//! State, sliders, tick scheduling and layout actions of the player strip.
 
 use std::time::Duration;
 
-use au_contracts::engine::{
-    CoverData, Intent, PlayStatus, PlaybackSlice, Query, QueryResult, SettingKey, SettingsIntent,
-};
-use au_contracts::ids::{CoverId, TrackId};
+use au_contracts::engine::{Intent, PlayStatus, PlaybackSlice, SettingKey, SettingsIntent};
+use au_contracts::ids::TrackId;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
 use au_ui_kit::motion::{Preset, Reveal};
 use au_ui_kit::{Playhead, UiCx, follow};
-use gpui_kit::{Context, Entity, FocusHandle, SharedString, Subscription, Task, Window};
+use gpui_kit::{Context, Entity, FocusHandle, Subscription, Task, Window};
 
 use super::layout::{BarButton, BarLayout, BarStyle, SETTING};
 
@@ -29,9 +27,6 @@ pub struct PlayerBar {
     _subscriptions: Vec<Subscription>,
     shown_track: Option<TrackId>,
     song: Reveal,
-    cover_for: Option<Option<CoverId>>,
-    pub(super) cover_path: Option<SharedString>,
-    _cover_task: Option<Task<()>>,
 }
 
 impl PlayerBar {
@@ -91,9 +86,6 @@ impl PlayerBar {
             _subscriptions: subscriptions,
             shown_track: slice.track.as_ref().map(|track| track.id),
             song: Reveal::default(),
-            cover_for: None,
-            cover_path: None,
-            _cover_task: None,
         }
     }
 
@@ -235,36 +227,6 @@ impl PlayerBar {
             self.song.advance();
         }
         self.song.remaining("shell-song", Preset::Snappy, travel, window, cx)
-    }
-
-    pub(super) fn sync_cover(&mut self, cover: Option<CoverId>, cx: &mut Context<Self>) {
-        if self.cover_for == Some(cover) {
-            return;
-        }
-        self.cover_for = Some(cover);
-        self.cover_path = None;
-        self._cover_task = None;
-        let Some(id) = cover else {
-            return;
-        };
-        let engine = self.ui.engine.clone();
-        let task = cx.spawn(async move |bar, cx| {
-            let query = Query::Cover { id, px: 96 };
-            let answer = engine.query(query).await;
-            let Ok(QueryResult::Cover(cover)) = answer else {
-                return;
-            };
-            let CoverData::Path(path) = cover else {
-                return;
-            };
-            let _ = bar.update(cx, |bar, cx| {
-                if bar.cover_for == Some(Some(id)) {
-                    bar.cover_path = Some(path.into());
-                    cx.notify();
-                }
-            });
-        });
-        self._cover_task = Some(task);
     }
 
     pub(super) fn set_seek_hovered(&mut self, hovered: bool, cx: &mut Context<Self>) {

@@ -13,15 +13,20 @@ pub(super) fn start(
     key: CacheKey,
     ui: UiCx,
     renderer: SvgRenderer,
+    retry: bool,
     window: &mut Window,
     cx: &mut Context<CoverState>,
 ) -> Task<()> {
     cx.spawn_in(window, async move |state, cx| {
-        let Some(image) = fetch(key, &ui, renderer, cx).await else {
-            return;
-        };
+        if retry {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(250))
+                .await;
+        }
+        let image = fetch(key, &ui, renderer, cx).await;
         let _ = state.update(cx, |state, cx| {
-            state.image = Some(image);
+            state.failed = image.is_none();
+            state.image = image;
             cx.notify();
         });
     })

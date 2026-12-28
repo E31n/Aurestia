@@ -8,7 +8,7 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
-    ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, SliderState, icon, icon_button, icon_toggle,
+    ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, SliderState, icon_button, icon_toggle,
     menu_choice, menu_item, moving_icon, popup_menu, slider,
 };
 use au_ui_kit::loading::{buffering_button, loading_button, loading_line};
@@ -92,34 +92,14 @@ pub(super) struct BarView<'a> {
     pub(super) seek_hovered: bool,
     pub(super) edge_focus: &'a gpui_kit::FocusHandle,
     pub(super) page: RouteKind,
-    pub(super) cover_path: Option<&'a SharedString>,
 }
 
 pub(super) fn cover_art(view: &BarView<'_>, size: f32, radius: f32) -> AnyElement {
     // Let the artwork grow inside its button. Neighbouring controls and the
     // target under the pointer keep their final geometry throughout.
     let side = size * (1.0 - 0.14 * view.song_left);
-    let inner: AnyElement = match view.cover_path {
-        Some(path) => div()
-            .flex_shrink_0()
-            .size(px(side))
-            .rounded(px(radius))
-            .overflow_hidden()
-            .child(au_ui_kit::picture(path.clone()).size(px(side)))
-            .into_any_element(),
-        None => div()
-            .flex()
-            .flex_shrink_0()
-            .size(px(side))
-            .items_center()
-            .justify_center()
-            .rounded(px(radius))
-            .bg(view.tokens.surface_raised)
-            .border_1()
-            .border_color(view.tokens.border)
-            .child(icon("music-note").text_color(view.tokens.ink_muted))
-            .into_any_element(),
-    };
+    let inner =
+        au_ui_kit::cover::cover(view.slice.track.as_ref().and_then(|track| track.cover), px(side)).round(px(radius));
     let open_ui = view.ui.clone();
     div()
         .id("shell-open-player")

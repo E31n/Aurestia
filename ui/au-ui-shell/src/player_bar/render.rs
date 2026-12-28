@@ -40,7 +40,6 @@ impl Render for PlayerBar {
         let position = self.position(&slice, now);
         self.sync_sliders(slice.as_ref(), position, window, cx);
         self.schedule_tick(slice.as_ref(), position, now, window, cx);
-        self.sync_cover(slice.track.as_ref().and_then(|track| track.cover), cx);
 
         let width = f32::from(window.viewport_size().width);
         let phone = width < 720.0;
@@ -74,7 +73,6 @@ impl Render for PlayerBar {
             seek_hovered: self.seek_hovered,
             edge_focus: &self.edge_focus,
             page: self.ui.nav.current(cx).kind,
-            cover_path: self.cover_path.as_ref(),
         };
 
         let bg = if self.layout.tint {

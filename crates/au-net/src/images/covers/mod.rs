@@ -97,6 +97,12 @@ impl Covers {
         }
     }
 
+    /// Playback may retry an earlier missing image without dropping downloaded
+    /// data or interfering with ongoing, shared requests for this cover.
+    pub fn retry_missing(&self, id: CoverId) {
+        lock(&self.inner.state).missing.remove(&id.0);
+    }
+
     pub async fn get(&self, id: CoverId, px: u32) -> Result<CoverData, CoreError> {
         let inner = self.inner.clone();
         let bucket = load_bucket(inner.clone(), id, bucket_for(px)).await?;

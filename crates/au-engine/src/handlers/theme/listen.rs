@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::pin::pin;
 use std::sync::Arc;
 
-use au_contracts::engine::{PlaybackSlice, QueueSlice, SettingKey, SettingsSlice, ThemeSlice};
+use au_contracts::engine::{PlayStatus, PlaybackSlice, QueueSlice, SettingKey, SettingsSlice, ThemeSlice};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::Accent;
 use au_contracts::ids::CoverId;
@@ -45,6 +45,7 @@ pub(super) async fn run(
 
     let mut stopping = pin!(cx.stopping());
     loop {
+        let retry = follow.retry_at.map(|at| at.saturating_sub(cx.rt.mono_ms()));
         tokio::select! {
             biased;
             () = &mut stopping => break,
@@ -74,6 +75,12 @@ pub(super) async fn run(
                 follow.on_queue(&cx, &slice);
             }
             Some((id, outcome)) = results.recv() => follow.on_result(&cx, id, outcome),
+            () = cx.rt.sleep_ms(retry.unwrap_or_default()), if retry.is_some() => {
+                follow.retry_at = None;
+                if let Some((_, id)) = follow.played {
+                    follow.request_playing(&cx, id);
+                }
+            }
         }
     }
 }
@@ -141,6 +148,9 @@ struct Follow {
     cache: PaletteCache,
     results: mpsc::UnboundedSender<PaletteOutcome>,
     requesting: BTreeSet<CoverId>,
+    played: Option<(u64, CoverId)>,
+    retry_at: Option<u64>,
+    may_retry: bool,
 }
 
 impl Follow {
@@ -154,23 +164,49 @@ impl Follow {
             cache,
             results,
             requesting: BTreeSet::new(),
+            played: None,
+            retry_at: None,
+            may_retry: false,
         }
     }
 
     fn on_playback(&mut self, cx: &EngineCx, slice: &PlaybackSlice) {
-        let Some(track) = slice.track.as_ref() else {
-            // Nothing playing: keep the last colours, and let no answer for the old song appear later.
+        let cover = slice.track.as_ref().and_then(|track| track.cover);
+        let identity = cover.map(|id| (slice.play, id));
+        if identity != self.played {
+            self.played = None;
+            self.retry_at = None;
+            self.may_retry = false;
+        }
+        if slice.track.is_none() {
             self.want = self.backdrop;
             return;
-        };
-        let desired = track.cover;
-        if self.want == desired {
-            return;
         }
-        self.want = desired;
-        match desired {
-            None => self.apply(cx, None, Palette::default()),
-            Some(id) => self.settle(cx, id),
+        let changed = self.want != cover;
+        self.want = cover;
+        if let Some(id) = cover {
+            if slice.status == PlayStatus::Playing && self.played != identity {
+                self.played = identity;
+                // A cached palette can outlive the larger artwork file. Let
+                // every size retry the original once this song starts.
+                if let Ok(cache) = crate::query::covers::covers(cx) {
+                    cache.retry_missing(id);
+                }
+                // A queued album may have failed before it became audible.
+                // Reuse a valid palette without publishing another transition.
+                if self.backdrop != Some(id) {
+                    if let Some(Some(palette)) = self.cache.get(id) {
+                        self.apply(cx, Some(id), palette);
+                    } else {
+                        self.may_retry = true;
+                        self.request(cx, id);
+                    }
+                }
+            } else if changed {
+                self.settle(cx, id);
+            }
+        } else if changed {
+            self.apply(cx, None, Palette::default());
         }
     }
 
@@ -178,7 +214,7 @@ impl Follow {
         let Some(cover) = slice.next.first().and_then(|item| item.cover) else {
             return;
         };
-        if self.cache.contains(cover) || self.requesting.contains(&cover) {
+        if self.want == Some(cover) || self.cache.contains(cover) || self.requesting.contains(&cover) {
             return;
         }
         self.request(cx, cover);
@@ -199,6 +235,8 @@ impl Follow {
             Ok(palette) => {
                 self.cache.insert(id, Some(palette.clone()));
                 if self.want == Some(id) {
+                    self.retry_at = None;
+                    self.may_retry = false;
                     self.apply(cx, Some(id), palette);
                 }
             }
@@ -209,6 +247,11 @@ impl Follow {
                     self.cache.insert(id, None);
                 }
                 if self.want == Some(id) {
+                    if std::mem::take(&mut self.may_retry)
+                        && !matches!(error.code, ErrorCode::PermissionDenied | ErrorCode::Unsupported)
+                    {
+                        self.retry_at = Some(cx.rt.mono_ms().saturating_add(750));
+                    }
                     self.apply(cx, None, Palette::default());
                 }
             }
@@ -221,6 +264,13 @@ impl Follow {
             Some(None) => self.apply(cx, None, Palette::default()),
             None => self.request(cx, id),
         }
+    }
+
+    fn request_playing(&mut self, cx: &EngineCx, id: CoverId) {
+        if let Ok(cache) = crate::query::covers::covers(cx) {
+            cache.retry_missing(id);
+        }
+        self.request(cx, id);
     }
 
     fn request(&mut self, cx: &EngineCx, id: CoverId) {

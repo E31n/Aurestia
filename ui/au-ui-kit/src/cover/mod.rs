@@ -58,7 +58,10 @@ impl Cover {
     }
 }
 
+#[derive(Default)]
 struct CoverState {
+    failed: bool,
+    retried: Option<u64>,
     image: Option<Arc<RenderImage>>,
     /// Kept so that dropping the element cancels the query and the decode.
     _task: Option<Task<()>>,
@@ -107,21 +110,37 @@ impl RenderOnce for Cover {
             if let Some(image) = &cached {
                 CoverState {
                     image: Some(image.clone()),
-                    _task: None,
+                    ..Default::default()
                 }
             } else if let Some(ui) = UiCx::shared(cx).cloned() {
-                let task = load::start(key, ui, cx.svg_renderer(), window, cx);
+                let task = load::start(key, ui, cx.svg_renderer(), false, window, cx);
                 CoverState {
                     image: None,
                     _task: Some(task),
+                    ..Default::default()
                 }
             } else {
-                CoverState {
-                    image: None,
-                    _task: None,
-                }
+                CoverState::default()
             }
         });
+        // The theme listener publishes the cover only after the provider
+        // has returned real pixels. Retry a stale placeholder once per play.
+        if cached.is_none()
+            && state.read(cx).failed
+            && crate::theme::backdrop_cover(cx) == Some(id)
+            && let Some(ui) = UiCx::shared(cx).cloned()
+        {
+            let playback = ui.engine.slices().playback.borrow().clone();
+            if playback.track.as_ref().and_then(|t| t.cover) == Some(id)
+                && state.read(cx).retried != Some(playback.play)
+            {
+                state.update(cx, |state, cx| {
+                    state.failed = false;
+                    state.retried = Some(playback.play);
+                    state._task = Some(load::start(key, ui, cx.svg_renderer(), true, window, cx));
+                });
+            }
+        }
         // A visible row can still hold its image after eviction from the shared cache.
         let image = cached.or_else(|| state.read(cx).image.clone());
         let target: f32 = if image.is_some() { 1.0 } else { 0.0 };
