@@ -3871,21 +3871,25 @@
       "updatedAt": "2026-12-28T11:12:35Z",
       "featureId": "ANDROID-A8",
       "registryRevision": 9
+    },
+    "PLAY-A8": {
+      "id": "PLAY-A8",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_GfXrQdPcD11Mp3ZPp7SalZdm",
+      "runId": "run_5d147c46affe5a92",
+      "resources": [
+        "android/playback/"
+      ],
+      "claimedAt": "2026-12-28T11:12:41Z",
+      "updatedAt": "2026-12-28T11:12:41Z",
+      "featureId": "ANDROID-A8",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:10:24Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "BUS-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_e595f1c78fe398c3",
-      "resources": [
-        "crates/au-engine/tests/bus/intents.rs"
-      ]
-    },
     {
       "at": "2026-12-27T01:16:55Z",
       "type": "release",
@@ -6426,6 +6430,18 @@
         "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/MusicFolders.kt",
         "android/core-bridge/README.md",
         "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/MusicFoldersTest.kt"
+      ]
+    },
+    {
+      "at": "2026-12-28T11:12:41Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PLAY-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_5d147c46affe5a92",
+      "resources": [
+        "android/playback/"
       ]
     }
   ]
