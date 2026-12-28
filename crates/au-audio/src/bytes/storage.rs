@@ -59,11 +59,14 @@ mod native {
         }
 
         pub fn can_buffer_whole(&self, len: Option<u64>) -> bool {
-            matches!(self, Self::Disk(_)) || len.is_some_and(|n| n <= super::memory::MAX_BYTES)
+            match self {
+                Self::Disk(_) => true,
+                Self::Ram(pages, ..) => len.is_some_and(|n| n <= pages.capacity()),
+            }
         }
 
         pub fn memory(cache: Arc<SongCache>, token: PlayToken) -> (Reader, Self) {
-            let pages = Memory::default();
+            let pages = Memory::bounded(cache.limit());
             (Reader::Ram(pages.clone()), Self::Ram(pages, cache, token))
         }
 
@@ -219,7 +222,7 @@ mod disk {
 }
 
 pub(super) mod memory {
-    use std::collections::VecDeque;
+    use std::collections::BTreeMap;
     use std::io;
     #[cfg(target_family = "wasm")]
     use std::path::Path;
@@ -230,20 +233,23 @@ pub(super) mod memory {
     use super::Arrived;
 
     const PAGE: u64 = 64 * 1024;
-    #[cfg(target_family = "wasm")]
-    const LIMIT: usize = 256; // 16 MiB per stream.
-    #[cfg(not(target_family = "wasm"))]
-    pub(in crate::bytes) const MAX_BYTES: u64 = 128 << 20;
-    #[cfg(not(target_family = "wasm"))]
-    const LIMIT: usize = (MAX_BYTES / PAGE) as usize;
+    const WORKING_SET: u64 = 16 << 20;
 
-    struct Page {
-        start: u64,
-        bytes: Box<[u8]>,
+    // Sparse pages keep a seek near EOF cheap. Lookup remains logarithmic
+    // even for large lossless recordings that exceed the old fixed buffer.
+    type Pages = BTreeMap<u64, Box<[u8]>>;
+
+    #[derive(Clone)]
+    pub(in crate::bytes) struct Memory {
+        pages: Arc<Mutex<Pages>>,
+        capacity: u64,
     }
 
-    #[derive(Clone, Default)]
-    pub(in crate::bytes) struct Memory(Arc<Mutex<VecDeque<Page>>>);
+    impl Default for Memory {
+        fn default() -> Self {
+            Self::bounded(WORKING_SET)
+        }
+    }
 
     #[cfg(target_family = "wasm")]
     pub(in crate::bytes) type Reader = Memory;
@@ -251,6 +257,18 @@ pub(super) mod memory {
     pub(in crate::bytes) type Writer = Memory;
 
     impl Memory {
+        pub fn bounded(limit: u64) -> Self {
+            Self {
+                pages: Arc::default(),
+                capacity: limit.max(WORKING_SET),
+            }
+        }
+
+        #[cfg(not(target_family = "wasm"))]
+        pub fn capacity(&self) -> u64 {
+            self.capacity
+        }
+
         #[cfg(target_family = "wasm")]
         pub fn create(_: &Path) -> Result<(Reader, Writer), CoreError> {
             let pages = Self::default();
@@ -264,32 +282,26 @@ pub(super) mod memory {
             playing: u64,
             parts: &mut Arrived,
         ) -> Result<(), CoreError> {
-            let mut pages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let mut pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
             while !bytes.is_empty() {
                 let start = at / PAGE * PAGE;
                 let offset = (at - start) as usize;
                 let n = bytes.len().min(PAGE as usize - offset);
-                if !pages.iter().any(|p| p.start == start) {
-                    if pages.len() == LIMIT {
-                        // Spare the working set on backwards seeks and during index reads.
-                        let victim = pages
-                            .iter()
-                            .position(|p| p.start.abs_diff(playing) > 4 * 1024 * 1024)
-                            .unwrap_or(0);
-                        if let Some(old) = pages.remove(victim) {
-                            evict(parts, old.start);
-                        }
-                    }
-                    pages.push_back(Page {
-                        start,
-                        bytes: vec![0; PAGE as usize].into_boxed_slice(),
-                    });
+                if !pages.contains_key(&start) && pages.len() as u64 >= self.capacity.div_ceil(PAGE) {
+                    // Keep the decoder's neighborhood and discard a distant extent.
+                    let victim = pages
+                        .keys()
+                        .copied()
+                        .find(|p| p.abs_diff(playing) > 4 * 1024 * 1024)
+                        .or_else(|| pages.keys().next().copied())
+                        .ok_or_else(|| CoreError::new(ErrorCode::Internal, "lost an audio buffer page"))?;
+                    pages.remove(&victim);
+                    evict(parts, victim);
                 }
                 let page = pages
-                    .iter_mut()
-                    .find(|p| p.start == start)
-                    .ok_or_else(|| CoreError::new(ErrorCode::Internal, "lost an audio buffer page"))?;
-                page.bytes[offset..offset + n].copy_from_slice(&bytes[..n]);
+                    .entry(start)
+                    .or_insert_with(|| vec![0; PAGE as usize].into_boxed_slice());
+                page[offset..offset + n].copy_from_slice(&bytes[..n]);
                 parts.insert(at..at + n as u64);
                 at += n as u64;
                 bytes = &bytes[n..];
@@ -306,15 +318,12 @@ pub(super) mod memory {
         pub fn finish(&self, _: &mut Arrived) {}
 
         pub fn read(&mut self, at: u64, out: &mut [u8]) -> io::Result<usize> {
-            let pages = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let pages = self.pages.lock().unwrap_or_else(PoisonError::into_inner);
             let start = at / PAGE * PAGE;
-            let page = pages
-                .iter()
-                .find(|p| p.start == start)
-                .ok_or(io::ErrorKind::WouldBlock)?;
+            let page = pages.get(&start).ok_or(io::ErrorKind::WouldBlock)?;
             let offset = (at - start) as usize;
             let n = out.len().min(PAGE as usize - offset);
-            out[..n].copy_from_slice(&page.bytes[offset..offset + n]);
+            out[..n].copy_from_slice(&page[offset..offset + n]);
             Ok(n)
         }
     }

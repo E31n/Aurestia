@@ -24,6 +24,7 @@ pub struct Streams {
     spill: PathBuf,
     rt: Arc<dyn Runtime>,
     source: SourceId,
+    duration_ms: u32,
     whole: Option<Arc<Hungry>>,
     #[cfg(not(target_family = "wasm"))]
     memory: Option<(Arc<super::SongCache>, au_contracts::audio::PlayToken)>,
@@ -37,6 +38,7 @@ impl Streams {
             spill,
             rt,
             source: SourceId(0),
+            duration_ms: 0,
             whole: None,
             #[cfg(not(target_family = "wasm"))]
             memory: None,
@@ -53,6 +55,12 @@ impl Streams {
     #[cfg(not(target_family = "wasm"))]
     pub fn in_memory(mut self, cache: Arc<super::SongCache>, token: au_contracts::audio::PlayToken) -> Self {
         self.memory = Some((cache, token));
+        self
+    }
+
+    /// Library duration helps compare download speed to the actual file size.
+    pub fn duration(mut self, ms: u32) -> Self {
+        self.duration_ms = ms;
         self
     }
 
@@ -87,6 +95,7 @@ impl ByteOpener for Streams {
         );
         let rt = self.rt.clone();
         let spill = self.spill.clone();
+        let duration_ms = self.duration_ms;
         #[cfg(not(target_family = "wasm"))]
         let memory = self.memory.clone();
         let whole = match &self.whole {
@@ -107,8 +116,9 @@ impl ByteOpener for Streams {
             let (progress, mut arrived) = watch::channel(Arrived::default());
             let (want, wanted) = watch::channel(Want { at: 0, missing: true });
             let failed = Arc::new(OnceLock::new());
-            let download =
-                Download::new(remote, writer, format, rt.clone(), wanted, progress, failed.clone()).whole(whole);
+            let download = Download::new(remote, writer, format, rt.clone(), wanted, progress, failed.clone())
+                .duration(duration_ms)
+                .whole(whole);
             let task = start(&*rt, Box::pin(download.run()));
             // Symphonia's probe interprets an empty initial read as an unknown format.
             // Wait asynchronously for the first publication, never inside Read.

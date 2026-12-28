@@ -386,7 +386,19 @@ impl Seek for Partial {
 
 impl ByteSource for Partial {
     fn len(&self) -> Option<u64> {
-        Some(self.cursor.get_ref().len() as u64)
+        // Match StreamBytes. Advertising a length before the tail arrives
+        // makes the decoder seek to an unavailable footer during probing.
+        let len = self.cursor.get_ref().len() as u64;
+        if let Some(rx) = &self.arrived
+            && !rx
+                .borrow()
+                .parts
+                .iter()
+                .any(|p| p.start <= len.saturating_sub(160) && p.end == len)
+        {
+            return None;
+        }
+        Some(len)
     }
 
     fn is_live(&self) -> bool {
@@ -403,6 +415,7 @@ fn a_late_stream_waits_and_goes_on() {
         len: Some(len),
         duration_ms: Some(9_000),
         stored: Some("incomplete.flac".into()),
+        finishing: false,
     });
     let bytes = Memory {
         file: file.into(),
@@ -439,6 +452,7 @@ fn a_late_stream_waits_and_goes_on() {
         len: Some(len),
         duration_ms: Some(9_000),
         stored: Some("local.flac".into()),
+        finishing: false,
     };
     tx.send(all.clone()).expect("stream still open");
     let mut later = rig.after(300);
@@ -486,6 +500,7 @@ fn two_stream_gaps(first_refill_ms: u64) -> (Rig, watch::Sender<Arrived>) {
         len: Some(len),
         duration_ms: None,
         stored: None,
+        finishing: false,
     };
     let (tx, rx) = watch::channel(through(24_000));
     let bytes = Memory {

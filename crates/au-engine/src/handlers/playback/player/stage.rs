@@ -90,6 +90,7 @@ pub struct Load {
     pub seq: u32,
     pub heard_ms: u32,
     pub buffered: Vec<Span>,
+    pub download_percent: Option<u8>,
 }
 
 pub struct CutOff {
@@ -174,6 +175,7 @@ impl Load {
             seq: 0,
             heard_ms: 0,
             buffered: Vec::new(),
+            download_percent: None,
         }
     }
 

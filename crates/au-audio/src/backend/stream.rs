@@ -27,12 +27,13 @@ pub(super) struct Song {
     buffered_at: Option<u64>,
     hint_sent: bool,
     stored: bool,
+    downloading: bool,
     prepared: bool,
 }
 
 impl Song {
     pub fn new(item: PlayItem, start_ms: u32, open: &dyn ByteOpener) -> Self {
-        let opening = Some(open.open_song(item.token, item.source.clone()));
+        let opening = Some(open.open_song(&item));
         Self {
             item,
             start_ms,
@@ -45,6 +46,7 @@ impl Song {
             buffered_at: None,
             hint_sent: false,
             stored: false,
+            downloading: false,
             prepared: false,
         }
     }
@@ -62,6 +64,7 @@ impl Song {
         self.start_ms = start_ms;
         self.prepared = false;
         self.buffered_at = None;
+        self.downloading = false;
         self.hint_sent = false;
         self.progress = self.arrived.as_ref().map(|rx| rx.borrow().clone()).or(self.progress);
         self
@@ -94,6 +97,9 @@ impl Song {
             return pending().await;
         }
         self.progress = self.arrived.as_mut().map(|rx| rx.borrow_and_update().clone());
+        if self.progress.as_ref().is_some_and(|progress| progress.finishing) {
+            return Ok(());
+        }
         if let Some(source) = &mut self.source {
             source.arrived();
         } else if let Some(header) = self.header.clone() {
@@ -146,6 +152,9 @@ impl Song {
     }
 
     pub fn fill(&mut self, output: &Output, seconds: usize) -> Result<(), CoreError> {
+        if self.arrived.as_ref().is_some_and(|rx| rx.borrow().finishing) {
+            return Ok(());
+        }
         let Some(source) = &mut self.source else { return Ok(()) };
         if !source.end && !source.blocked {
             let token = self.item.token;
@@ -188,12 +197,20 @@ impl Song {
             events.push(AudioEvent::Stored { token, path });
             self.stored = true;
         }
-        if self.buffered_at.is_some_and(|at| now.saturating_sub(at) < 1_000) {
+        if self.downloading == progress.finishing && self.buffered_at.is_some_and(|at| now.saturating_sub(at) < 1_000) {
             return;
         }
         let Some(len) = progress.len.filter(|&len| len > 0) else {
             return;
         };
+        if progress.finishing || self.downloading {
+            self.downloading = progress.finishing;
+            let percent = progress.finishing.then(|| {
+                let bytes: u64 = progress.parts.iter().map(|part| part.end - part.start).sum();
+                (u128::from(bytes) * 100 / u128::from(len)).min(99) as u8
+            });
+            events.push(AudioEvent::DownloadProgress { token, percent });
+        }
         let duration = match self.item.duration_ms {
             0 => progress.duration_ms.unwrap_or(0),
             ms => ms,

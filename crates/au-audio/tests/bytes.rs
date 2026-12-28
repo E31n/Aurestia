@@ -47,6 +47,7 @@ impl Socket {
 enum Link {
     Normal,
     Timed,
+    Slow,
     Stall,
     Sequential,
     Html,
@@ -96,6 +97,7 @@ impl Transport for Paced {
             let socket = self.socket.clone();
             let rt = self.rt.clone();
             let stall = self.link == Link::Stall;
+            let bytes_per_ms = if self.link == Link::Slow { 48 } else { 250 };
             let state = (body, Vec::<u8>::new().into_iter(), 0, false);
             let chunks = stream::unfold(state, move |(mut body, mut pending, sent, paused)| {
                 let socket = socket.clone();
@@ -110,7 +112,7 @@ impl Transport for Paced {
                     let chunk: Vec<_> = pending.by_ref().take(16_000).collect();
                     let n = chunk.len();
                     // Two megabits per second. Pause once, after at least a second of PCM.
-                    rt.sleep_ms(n.div_ceil(250) as u64).await;
+                    rt.sleep_ms(n.div_ceil(bytes_per_ms) as u64).await;
                     let pause = stall && !paused && sent >= 96_000;
                     if pause {
                         rt.sleep_ms(8_000).await;
@@ -441,6 +443,77 @@ async fn memory_stream_replays_without_spilling_and_survives_eviction_while_open
     let mut tail = Vec::new();
     replay.read_to_end(&mut tail).unwrap();
     assert_eq!(tail, &file[65_535..]);
+}
+
+#[tokio::test]
+async fn sustained_slow_stream_waits_for_the_whole_song_and_resumes() {
+    let file = wave(9);
+    let p = Player::new(file.clone(), Codec::Wav, Link::Slow).await;
+    let early = p.after(7_000).await;
+    assert!(
+        early.iter().any(|event| matches!(
+            event,
+            AudioEvent::DownloadProgress {
+                token: TOKEN,
+                percent: Some(1..=99)
+            }
+        )),
+        "{early:?}"
+    );
+    let later = p.after(14_000).await;
+    assert!(later.contains(&AudioEvent::DownloadProgress {
+        token: TOKEN,
+        percent: None
+    }));
+    assert_eq!(fs::read(&stored(&later)[0].1).unwrap(), file);
+    assert!(later.contains(&AudioEvent::Waiting {
+        token: TOKEN,
+        on: false
+    }));
+    assert!(!later.iter().any(|event| matches!(event, AudioEvent::Failed { .. })));
+}
+
+#[tokio::test]
+async fn slow_memory_stream_keeps_complete_bytes_without_a_disk_copy() {
+    use au_audio::bytes::{CacheSlot, CacheWindow, SongCache};
+    use au_contracts::ids::VersionId;
+    use std::io::Read;
+
+    // Keep downloading across the ordinary 60-second idle deadline.
+    let file = wave(35);
+    let cache = Arc::new(SongCache::default());
+    cache.configure(true, file.len() as u64);
+    let version = VersionId(1);
+    cache.follow(CacheWindow {
+        current: CacheSlot {
+            token: TOKEN,
+            version,
+            original: true,
+        },
+        next: None,
+        resolving: false,
+    });
+    let p = Player::using(file.clone(), Codec::Wav, Link::Slow, false, Some(cache.clone())).await;
+    let early = p.after(7_000).await;
+    assert!(
+        early
+            .iter()
+            .any(|event| matches!(event, AudioEvent::DownloadProgress { percent: Some(_), .. }))
+    );
+    assert!(cache.source(version).is_none());
+    let later = p.after(68_000).await;
+    assert!(later.contains(&AudioEvent::DownloadProgress {
+        token: TOKEN,
+        percent: None
+    }));
+    assert!(stored(&later).is_empty());
+    assert_eq!(fs::read_dir(p.spill.path()).unwrap().count(), 0);
+    let Some(StreamSource::Blob { key }) = cache.source(version) else {
+        panic!("missing RAM copy")
+    };
+    let mut replay = Vec::new();
+    cache.open(&key).unwrap().bytes.read_to_end(&mut replay).unwrap();
+    assert_eq!(replay, file);
 }
 
 #[tokio::test]

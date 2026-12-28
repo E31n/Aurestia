@@ -25,13 +25,8 @@ pub trait ByteOpener: MaybeSend + MaybeSync {
     fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>>;
 
     /// Only playback loads have a token. Probes and sound effects never enter the song cache.
-    fn open_song(
-        &self,
-        token: au_contracts::audio::PlayToken,
-        source: StreamSource,
-    ) -> BoxFut<'static, Result<Opened, CoreError>> {
-        let _ = token;
-        self.open(source)
+    fn open_song(&self, item: &au_contracts::audio::PlayItem) -> BoxFut<'static, Result<Opened, CoreError>> {
+        self.open(item.source.clone())
     }
 }
 
@@ -52,6 +47,8 @@ pub struct Arrived {
     pub duration_ms: Option<u32>,
     /// The file with the untouched stream, once every byte is there.
     pub stored: Option<String>,
+    /// Hold decoding until all the bytes arrive on a slow link.
+    pub finishing: bool,
 }
 
 /// Opens files and nothing else.

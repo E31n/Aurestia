@@ -107,6 +107,11 @@ pub enum AudioEvent {
         token: PlayToken,
         on: bool,
     },
+    /// A slow connection requires the complete file. None ends this wait.
+    DownloadProgress {
+        token: PlayToken,
+        percent: Option<u8>,
+    },
     /// Once a second at most, up to 16 spans.
     Buffered {
         token: PlayToken,

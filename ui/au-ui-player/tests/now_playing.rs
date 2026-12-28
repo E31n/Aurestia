@@ -1026,6 +1026,23 @@ fn customise_can_retry_an_unavailable_waveform_without_changing_settings(cx: &mu
 }
 
 #[gpui_kit::test]
+fn slow_stream_shows_measured_download_progress(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.status = PlayStatus::Buffering;
+    playback.download_percent = Some(47);
+    engine.set_playback(playback.clone());
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    assert!(present(view, "now-playing-download"));
+    playback.download_percent = None;
+    playback.status = PlayStatus::Playing;
+    engine.set_playback(playback);
+    frame(view);
+    assert!(!present(view, "now-playing-download"));
+}
+
+#[gpui_kit::test]
 fn customise_saves_both_utility_switches_and_artwork_choices(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     prepare(&engine);

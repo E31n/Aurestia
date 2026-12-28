@@ -100,6 +100,7 @@ impl Player {
         slice.at_mono_ms = self.clock.at_mono_ms;
         slice.seek_sequence = self.seek_sequence;
         slice.duration_ms = duration;
+        slice.download_percent = load.and_then(|load| load.download_percent);
         slice.buffered = load.map(|load| load.buffered.clone()).unwrap_or_default();
         slice.dsp = self.sound.dsp.clone();
         slice.output = self.sound.output().cloned();

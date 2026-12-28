@@ -30,6 +30,8 @@ pub(super) struct Download {
     writer: Writer,
     parts: Arrived,
     ahead: u64,
+    duration_ms: u32,
+    kbps: Option<u32>,
     tail: u64,
     initial: u64,
     rt: Arc<dyn Runtime>,
@@ -79,6 +81,8 @@ impl Download {
             writer,
             parts: Arrived::default(),
             ahead: read_ahead(format),
+            duration_ms: 0,
+            kbps: format.bitrate_kbps,
             tail: match format.codec {
                 Codec::Aac | Codec::HeAac | Codec::Alac | Codec::Opus | Codec::Vorbis => INDEX,
                 // FLAC seeks relative to EOF and so requires a known length at probe time.
@@ -99,6 +103,11 @@ impl Download {
             whole: None,
             hungry: false,
         }
+    }
+
+    pub fn duration(mut self, ms: u32) -> Self {
+        self.duration_ms = ms;
+        self
     }
 
     pub fn whole(mut self, others: Option<Arc<Hungry>>) -> Self {
@@ -137,6 +146,7 @@ impl Download {
         let mut published = false;
         let mut deadline = self.rt.mono_ms().saturating_add(IDLE);
         let mut retries = 0;
+        let mut speed = Speed::default();
         'fetch: loop {
             let want = {
                 let current = self.wanted.borrow_and_update();
@@ -147,7 +157,7 @@ impl Download {
             };
             let reached = self.parts.available_to(want.at);
             let missing = want.missing && reached == want.at;
-            let idle = published && self.rt.mono_ms() >= deadline && !missing;
+            let idle = !self.parts.finishing && published && self.rt.mono_ms() >= deadline && !missing;
             let to_the_end = self.parts.len.is_some_and(|len| reached >= len);
             let enough = published && (to_the_end || reached - want.at >= self.ahead);
             self.set_hungry(!enough && !idle);
@@ -159,7 +169,7 @@ impl Download {
                 None => false,
             };
             let mut gap = reached;
-            if enough && to_the_end && calm && self.remote.ranges {
+            if (self.parts.finishing || (enough && to_the_end && calm)) && self.remote.ranges {
                 // After a jump forward: what was left out.
                 gap = self.parts.available_to(0);
                 if connection.as_ref().is_some_and(|c: &Connection| c.at != gap) {
@@ -170,7 +180,7 @@ impl Download {
             // A local rewind does not start a new request. Retain the outstanding body until
             // the reader needs another extent or the inactivity deadline passes.
             let elsewhere = self.remote.ranges && active.is_some_and(|at| at != gap) && !missing;
-            let buffered = enough && (!calm || self.parts.len.is_some_and(|len| gap >= len));
+            let buffered = !self.parts.finishing && enough && (!calm || self.parts.len.is_some_and(|len| gap >= len));
             if idle {
                 connection = None;
             }
@@ -181,7 +191,8 @@ impl Download {
 
             // Reads are the only activity signal ByteOpener receives. An outstanding miss
             // must keep making progress even when no new read comes in during a stall.
-            let pulling = !idle && !elsewhere && !buffered;
+            let pulling = self.parts.finishing || (!idle && !elsewhere && !buffered);
+            let started = self.rt.mono_ms();
             let others = &mut self.whole;
             let pulled = {
                 let mut next = std::pin::pin!(pull(&mut self.remote, &mut connection, offset, &*self.rt));
@@ -209,7 +220,7 @@ impl Download {
                                 _ => std::future::pending().await,
                             }
                         } => continue 'fetch,
-                        () = self.rt.sleep_ms(until_idle), if published && !idle && !missing => continue 'fetch,
+                        () = self.rt.sleep_ms(until_idle), if published && !idle && !missing && !self.parts.finishing => continue 'fetch,
                         result = &mut next, if pulling => break result,
                     }
                 }
@@ -234,6 +245,18 @@ impl Download {
             self.parts.len = self.remote.len;
             self.parts.duration_ms = self.remote.duration_ms;
             if let Some(bytes) = chunk {
+                if !self.parts.finishing
+                    && let Some(len) = self.parts.len.filter(|&n| n > 0)
+                    && self.writer.can_buffer_whole(Some(len))
+                {
+                    let duration = self.parts.duration_ms.unwrap_or(self.duration_ms);
+                    let required = if duration > 0 {
+                        (len as f64 * 8.0) / f64::from(duration)
+                    } else {
+                        f64::from(self.kbps.unwrap_or_default())
+                    };
+                    self.parts.finishing = speed.slow(self.rt.mono_ms().saturating_sub(started), bytes.len(), required);
+                }
                 if self.parts.len.is_some_and(|len| at + bytes.len() as u64 > len) {
                     return Err(changed());
                 }
@@ -290,6 +313,7 @@ impl Download {
             }
             let complete = self.parts.complete();
             if complete {
+                self.parts.finishing = false;
                 self.writer.finish(&mut self.parts);
             }
             self.progress.send_replace(self.parts.clone());
@@ -311,6 +335,36 @@ impl Download {
             }
         }
         Ok(())
+    }
+}
+
+/// Count time spent receiving bytes, not pauses for read-ahead or a single
+/// network outage. Four seconds below 90% of the recording rate is sustained.
+#[derive(Default)]
+struct Speed {
+    ms: u64,
+    bytes: u64,
+    long_chunk: bool,
+}
+
+impl Speed {
+    fn slow(&mut self, elapsed: u64, bytes: usize, required_kbps: f64) -> bool {
+        if elapsed > 2_000 && !self.long_chunk {
+            *self = Self {
+                long_chunk: true,
+                ..Self::default()
+            };
+            return false;
+        }
+        self.long_chunk = elapsed > 2_000;
+        self.ms += elapsed;
+        self.bytes += bytes as u64;
+        if self.ms < 4_000 {
+            return false;
+        }
+        let slow = (self.bytes as f64 * 8.0) < required_kbps * 0.9 * self.ms as f64;
+        *self = Self::default();
+        slow
     }
 }
 

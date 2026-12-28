@@ -124,6 +124,11 @@ impl SongCache {
         ])
     }
 
+    #[cfg(not(target_family = "wasm"))]
+    pub(super) fn limit(&self) -> u64 {
+        self.lock().limit
+    }
+
     pub fn bytes(&self) -> u64 {
         self.lock().songs.iter().map(|song| song.len).sum()
     }

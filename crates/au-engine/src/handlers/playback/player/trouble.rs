@@ -169,7 +169,10 @@ impl Player {
     /// The moment has come that [`alarm`](Self::alarm) has named.
     pub(super) fn ring(&mut self) {
         let mono_ms = self.around.mono_ms;
-        let waits_since = self.load().and_then(|load| load.waiting_since);
+        let waits_since = self
+            .load()
+            .filter(|load| load.download_percent.is_none())
+            .and_then(|load| load.waiting_since);
         if self.wish == Wish::Play
             && matches!(self.stage(), Some(Stage::Loaded(_)))
             && waits_since.is_some_and(|since| mono_ms >= since + TOO_LONG_MS)
@@ -212,7 +215,9 @@ impl Player {
         }
         match self.stage()? {
             Stage::Resting => Some(self.not_before),
-            Stage::Loaded(load) => load.waiting_since.map(|since| since + TOO_LONG_MS),
+            Stage::Loaded(load) if load.download_percent.is_none() => {
+                load.waiting_since.map(|since| since + TOO_LONG_MS)
+            }
             Stage::CutOff(cut) if cut.checking.is_none() => Some(cut.next_check),
             _ => None,
         }

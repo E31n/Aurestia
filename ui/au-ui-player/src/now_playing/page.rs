@@ -266,7 +266,7 @@ impl Page<'_> {
         if let Some(header) = self.header_row() {
             column = column.child(header);
         }
-        if self.trimming.is_some() || self.shows(Hidden::Seek) {
+        if self.slice.download_percent.is_some() || self.trimming.is_some() || self.shows(Hidden::Seek) {
             column = column.child(self.seek_block());
         }
         if self.shows(Hidden::Transport) {

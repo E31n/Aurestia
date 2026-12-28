@@ -14,6 +14,7 @@
 {"kind":"paused","token":8000},
 {"atMonoMs":3000,"heardMs":400,"kind":"position","ms":200,"seq":100,"token":9000},
 {"kind":"waiting","on":true,"token":5000},
+{"kind":"downloadProgress","percent":42,"token":6000},
 {"kind":"buffered","spans":[{"endMs":800,"startMs":700}],"token":6000},
 {"from":9000,"heardMs":200,"kind":"advanced","to":1000},
 {"heardMs":400,"kind":"ended","token":3000},

@@ -52,6 +52,17 @@ impl Player {
                 }
             }
             AudioEvent::Waiting { token, on } => self.waiting(token, on),
+            AudioEvent::DownloadProgress { token, percent } => {
+                let now = self.around.mono_ms;
+                if let Some(load) = self.load_of(token) {
+                    load.download_percent = percent;
+                    // The network task owns timeouts during the full download.
+                    // Give the decoder a fresh wait interval when it completes.
+                    if load.waiting_since.is_some() {
+                        load.waiting_since = Some(now);
+                    }
+                }
+            }
             AudioEvent::Buffered { token, spans } => {
                 if let Some(load) = self.load_of(token) {
                     load.buffered = spans;

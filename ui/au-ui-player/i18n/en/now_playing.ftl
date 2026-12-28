@@ -5,6 +5,7 @@ empty-help = Choose something from your library to start the music.
 open-library = Open library
 
 loading = Loading audio
+downloading = Downloading song · { $percent }%
 
 more = More
 bookmark = Add bookmark

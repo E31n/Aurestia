@@ -368,7 +368,10 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
 }
 
 pub(super) fn elapsed_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
-    let label = SharedString::from(format_time(view.position));
+    let label = match view.slice.download_percent {
+        Some(percent) => SharedString::from(format!("{percent}%")),
+        None => SharedString::from(format_time(view.position)),
+    };
     let mut el = div()
         .id("shell-time-elapsed")
         .test_support()
@@ -423,7 +426,15 @@ pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
 }
 
 pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
-    let inner: AnyElement = if view.loading {
+    let inner: AnyElement = if let Some(percent) = view.slice.download_percent {
+        au_ui_kit::loading::download_line(
+            "shell-seek-download",
+            t!("shell.loading-song"),
+            percent,
+            6.0,
+            view.tokens,
+        )
+    } else if view.loading {
         loading_band(6.0, 3.0, view.tokens, view.static_loading)
     } else if view.slice.duration_ms == 0 {
         empty_seek_track(6.0, 3.0, view.tokens)
@@ -446,7 +457,8 @@ pub(super) fn classic_seek(view: &BarView<'_>) -> AnyElement {
 }
 
 pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32, window: &mut Window, cx: &mut App) -> AnyElement {
-    let interactive = !view.loading && view.slice.duration_ms > 0 && view.has_track;
+    let interactive =
+        view.slice.download_percent.is_none() && !view.loading && view.slice.duration_ms > 0 && view.has_track;
     let height = spring_with_travel(
         "edge-seek-height",
         if view.seek_hovered && interactive {
@@ -459,7 +471,15 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32, window: &mut Windo
         window,
         cx,
     );
-    let bar: AnyElement = if view.loading {
+    let bar: AnyElement = if let Some(percent) = view.slice.download_percent {
+        au_ui_kit::loading::download_line(
+            "shell-seek-download",
+            t!("shell.loading-song"),
+            percent,
+            base_height,
+            view.tokens,
+        )
+    } else if view.loading {
         loading_band(base_height, 0.0, view.tokens, view.static_loading)
     } else if view.slice.duration_ms == 0 {
         empty_seek_track(base_height, 0.0, view.tokens)

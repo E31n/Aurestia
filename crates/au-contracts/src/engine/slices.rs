@@ -35,6 +35,9 @@ pub struct PlaybackSlice {
     pub seek_sequence: u64,
     pub duration_ms: u32,
     pub buffered: Vec<Span>,
+    /// Present only while a slow stream is being fetched to completion.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub download_percent: Option<u8>,
     pub dsp: DspSettings,
     pub loop_range: Option<Span>,
     pub sleep: Option<SleepState>,

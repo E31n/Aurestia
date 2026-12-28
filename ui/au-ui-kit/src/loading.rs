@@ -21,6 +21,28 @@ fn place(phase: f32) -> f32 {
     (1.0 - LIT) * (0.5 - 0.5 * (phase * TAU).cos())
 }
 
+/// Finite slow-stream download, with the same measured width as the seek rail.
+pub fn download_line(id: &'static str, label: SharedString, percent: u8, height: f32, tokens: &Tokens) -> AnyElement {
+    div()
+        .id(id)
+        .test_support()
+        .role(Role::ProgressIndicator)
+        .aria_label(label)
+        .w_full()
+        .h(px(height))
+        .rounded_full()
+        .overflow_hidden()
+        .bg(tokens.accent_fill().opacity(0.2))
+        .child(
+            div()
+                .h_full()
+                .rounded_full()
+                .w(relative(f32::from(percent.min(100)) / 100.))
+                .bg(tokens.accent_fill()),
+        )
+        .into_any_element()
+}
+
 /// Takes the place of a seek bar as long as there is nothing to seek in.
 pub fn loading_line(
     id: &'static str,

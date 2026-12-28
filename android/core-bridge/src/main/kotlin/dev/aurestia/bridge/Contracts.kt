@@ -115,6 +115,11 @@ sealed interface AudioEvent {
         val token: PlayToken,
         val on: Boolean,
     ) : AudioEvent
+    @Serializable @SerialName("downloadProgress")
+    data class DownloadProgress(
+        val token: PlayToken,
+        val percent: Int?,
+    ) : AudioEvent
     @Serializable @SerialName("buffered")
     data class Buffered(
         val token: PlayToken,
@@ -1766,6 +1771,7 @@ data class PlaybackSlice(
     val stopAfterCurrent: Boolean,
     val transcoded: Boolean,
     val error: CoreError?,
+    val downloadPercent: Int? = null,
 )
 
 @Serializable

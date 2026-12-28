@@ -31,7 +31,8 @@ impl Page<'_> {
     pub(super) fn header_row(&self) -> Option<AnyElement> {
         let title = self.shows(Hidden::Title);
         let artist = self.shows(Hidden::Artist);
-        let loading = matches!(self.slice.status, PlayStatus::Loading | PlayStatus::Buffering);
+        let loading = self.slice.download_percent.is_some()
+            || matches!(self.slice.status, PlayStatus::Loading | PlayStatus::Buffering);
         let quality = self.shows_quality();
 
         let like_engine = self.ui.engine.clone();
@@ -220,7 +221,10 @@ impl Page<'_> {
                     .bg(self.tokens.accent_fill())
                     .flex_shrink_0(),
             )
-            .child(text!(t!("now_playing.loading")))
+            .child(text!(match self.slice.download_percent {
+                Some(percent) => t!("now_playing.downloading", percent = u32::from(percent)),
+                None => t!("now_playing.loading"),
+            }))
             .into_any_element()
     }
 
@@ -256,7 +260,15 @@ impl Page<'_> {
             }
         }
         let loading = self.slice.status == PlayStatus::Loading;
-        let track: AnyElement = if loading {
+        let track: AnyElement = if let Some(percent) = self.slice.download_percent {
+            au_ui_kit::loading::download_line(
+                "now-playing-download",
+                t!("now_playing.downloading", percent = u32::from(percent)),
+                percent,
+                6.,
+                &self.tokens,
+            )
+        } else if loading {
             loading_line(
                 "now-playing-loading-rail",
                 t!("now_playing.loading"),
