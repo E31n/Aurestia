@@ -4,13 +4,21 @@ use std::rc::Rc;
 
 use au_contracts::engine::{Intent, PlayTarget, PlaylistIntent, QueueIntent, Spot, Start};
 use au_ui_kit::track_list::DragTracks;
-use gpui_kit::{Context, Window};
+use gpui_kit::{Context, Modifiers, Window};
 
 use super::detail::PlaylistView;
 use super::drag::PlaylistDrag;
 use super::logic::{Placed, plan_moves};
 
 impl PlaylistView {
+    pub(super) fn row_spots(&self, spot: Spot) -> Rc<[Spot]> {
+        if self.selected.contains(&spot.index) {
+            self.selected_spots()
+        } else {
+            Rc::from([spot])
+        }
+    }
+
     /// Never remove or drag just the loaded part of a Shift selection.
     pub(super) fn selected_spots(&self) -> Rc<[Spot]> {
         Rc::clone(self.selection.get_or_init(|| {
@@ -85,13 +93,14 @@ impl PlaylistView {
         }));
     }
 
-    pub(super) fn click_select(&mut self, spot: u32, window: &mut Window, cx: &mut Context<Self>) {
-        let mods = window.modifiers();
+    pub(super) fn click_select(&mut self, spot: u32, mods: Modifiers, cx: &mut Context<Self>) {
         let shift = mods.shift;
         let secondary = mods.secondary(cx);
         self.selection.take();
         if shift && let Some(anchor) = self.anchor {
-            self.selected.clear();
+            if !secondary {
+                self.selected.clear();
+            }
             if self.sort.is_some() {
                 let start = self.sorted.iter().position(|&index| index == anchor);
                 let end = self.sorted.iter().position(|&index| index == spot);
@@ -129,29 +138,22 @@ impl PlaylistView {
         cx.notify();
     }
 
-    pub(super) fn move_selection(&mut self, up: bool, cx: &mut Context<Self>) {
-        if self.sort.is_some() || self.selected.is_empty() {
+    pub(super) fn move_spots(&mut self, spots: &[Spot], up: bool, cx: &mut Context<Self>) {
+        if self.sort.is_some() {
             return;
         }
         let total = self.total.unwrap_or(0) as usize;
-        let Some(&first) = self.selected.iter().next() else {
+        let (Some(first), Some(last)) = (spots.first(), spots.last()) else {
             return;
         };
-        let Some(&last) = self.selected.iter().next_back() else {
-            return;
-        };
-        if up && first == 0 {
+        if up && first.index == 0 {
             return;
         }
         let gap = if up {
-            first as usize - 1
+            first.index as usize - 1
         } else {
-            (last as usize + 2).min(total)
+            (last.index as usize + 2).min(total)
         };
-        let spots = self.selected_spots();
-        if spots.is_empty() {
-            return;
-        }
         let placed: Vec<Placed> = spots
             .iter()
             .map(|spot| Placed {

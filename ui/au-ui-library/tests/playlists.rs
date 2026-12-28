@@ -20,7 +20,7 @@ use au_testkit::FakeEngine;
 use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::{Nav, Registry, UiCx, set_theme, t};
 use gpui_kit::component::Root;
-use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::test::{ClickOptions, TestWindowExt as _};
 use gpui_kit::{AnyView, App, ElementId, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, Window};
 use serde_json::Value;
 
@@ -335,6 +335,49 @@ fn fixture(sync: SyncState) -> PlaylistsFixture {
     answer_liked_count(&engine, 2);
     answer_items(&engine, member.id, &tracks);
     PlaylistsFixture { engine, tracks }
+}
+
+#[gpui_kit::test]
+fn playlist_context_actions_use_the_highlighted_songs(cx: &mut TestAppContext) {
+    let fix = fixture(SyncState::LocalOnly);
+    let (_, cx) = open(cx, fix.engine.clone(), at(RouteKind::Playlist, Some(1)));
+    frame(cx);
+    click(cx, ("playlist-row", 0usize));
+    cx.update(|w, c| w.right_click(("playlist-row", 1usize), c));
+    frame(cx);
+    assert_eq!(
+        cx.update(|w, _| w.find(("playlist-row", 0usize)).selected()),
+        Some(false)
+    );
+    assert_eq!(
+        cx.update(|w, _| w.find(("playlist-row", 1usize)).selected()),
+        Some(true)
+    );
+    key(cx, "escape");
+    let shift = ClickOptions::new()
+        .with_button(gpui_kit::MouseButton::Right)
+        .with_modifiers(Modifiers {
+            shift: true,
+            ..Default::default()
+        });
+    cx.update(|w, c| w.click_with_options(("playlist-row", 3usize), shift, c));
+    frame(cx);
+    for row in 1..=3usize {
+        assert_eq!(cx.update(|w, _| w.find(("playlist-row", row)).selected()), Some(true));
+    }
+    assert!(
+        !fix.engine
+            .intents()
+            .iter()
+            .any(|intent| matches!(intent, Intent::Queue(_)))
+    );
+    key(cx, "down down enter");
+    assert_eq!(
+        fix.engine.intents().last(),
+        Some(&Intent::Queue(au_contracts::engine::QueueIntent::PlayNext {
+            what: au_contracts::engine::PlayTarget::Tracks(vec![TrackId(2), TrackId(3), TrackId(4)]),
+        }))
+    );
 }
 
 #[gpui_kit::test]

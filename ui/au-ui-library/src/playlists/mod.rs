@@ -10,6 +10,7 @@ mod list_rows;
 mod logic;
 pub mod m3u;
 mod row_actions;
+mod row_menu;
 mod rows;
 mod share;
 mod sources;

@@ -48,7 +48,7 @@ pub(super) struct PlaylistView {
     pub(super) focus: BTreeMap<usize, FocusHandle>,
     pub(super) sorted: Vec<u32>,
     pub(super) selection: OnceCell<Rc<[Spot]>>,
-    failed: bool,
+    pub(super) failed: bool,
     pub(super) scroll: UniformListScrollHandle,
     pub(super) artwork: Artwork,
 }

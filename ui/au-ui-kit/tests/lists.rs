@@ -26,7 +26,7 @@ use au_ui_kit::testing::{DESKTOP, shot, theme};
 use au_ui_kit::track_list::{Column, TrackList, TrackSource, playlist_menu_label, track_menu};
 use au_ui_kit::{Nav, UiCx, home, set_theme};
 use gpui_kit::component::Root;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{ClickOptions, TestWindowExt};
 use gpui_kit::{
     App, AppContext, Context, Entity, InteractiveElement, IntoElement, Modifiers, ParentElement, Render, Styled,
     TestAppContext, TestSupportExt, VisualTestContext, Window, div, px,
@@ -440,6 +440,68 @@ fn selection_model(cx: &mut TestAppContext) {
     assert!(
         track_query_count(&engine) > before_action,
         "the pages outside the view are read before the action"
+    );
+}
+
+#[gpui_kit::test]
+fn right_click_selects_before_opening_actions(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare_pages(&engine, 8, TrackFilter::All);
+    engine.answer(Query::Playlists, QueryResult::Playlists(Vec::new()));
+    let (_, cx) = open_tracks(cx, engine.clone());
+    click_row(cx, 0, Modifiers::default());
+    open_row_menu(cx, 4);
+    assert_eq!(row_selected(cx, 0), Some(false));
+    assert_eq!(row_selected(cx, 4), Some(true));
+    key(cx, "escape");
+
+    let right = ClickOptions::new().with_button(gpui_kit::MouseButton::Right);
+    let ctrl = Modifiers {
+        control: true,
+        ..Default::default()
+    };
+    cx.update(|w, c| w.click_with_options(("track-row", 1usize), right.with_modifiers(ctrl), c));
+    frame(cx);
+    assert_eq!(row_selected(cx, 4), Some(true));
+    assert_eq!(row_selected(cx, 1), Some(true));
+    assert!(!engine.intents().iter().any(|intent| matches!(intent, Intent::Queue(_))));
+    key(cx, "down down enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::PlayNext {
+            what: PlayTarget::Tracks(vec![TrackId(5), TrackId(2)]),
+        }))
+    );
+
+    open_row_menu(cx, 4);
+    assert_eq!(row_selected(cx, 1), Some(true));
+    key(cx, "escape");
+    key(cx, "shift-f10");
+    frame(cx);
+    key(cx, "down down down enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Append {
+            what: PlayTarget::Tracks(vec![TrackId(5), TrackId(2)]),
+        }))
+    );
+    key(cx, "down");
+    assert_eq!(row_selected(cx, 5), Some(true), "focus follows the right click");
+    let shift = Modifiers {
+        shift: true,
+        ..Default::default()
+    };
+    cx.update(|w, c| w.click_with_options(("track-row", 3usize), right.with_modifiers(shift), c));
+    frame(cx);
+    for row in 3..=5 {
+        assert_eq!(row_selected(cx, row), Some(true));
+    }
+    key(cx, "down down enter");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::PlayNext {
+            what: PlayTarget::Tracks(vec![TrackId(6), TrackId(5), TrackId(4)]),
+        }))
     );
 }
 

@@ -3,11 +3,10 @@
 use std::ops::Range;
 use std::rc::Rc;
 
-use au_contracts::engine::{Intent, PlaylistIntent, Spot};
-use au_contracts::ids::TrackId;
-use au_ui_kit::controls::{ContextMenuExt as _, IconName, PopupMenu, menu_item, skeleton};
+use au_contracts::engine::Spot;
+use au_ui_kit::controls::{ContextMenuExt as _, IconName, PopupMenu, skeleton};
 use au_ui_kit::cover::cover;
-use au_ui_kit::track_list::{DragTracks, track_menu};
+use au_ui_kit::track_list::DragTracks;
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::{Icon, Sizable as _, ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
@@ -126,7 +125,6 @@ impl PlaylistView {
     ) -> AnyElement {
         let manual = self.manual();
         let can_reorder = manual && self.sort.is_none();
-        let total = self.total.unwrap_or(0) as usize;
         let spot_index = item.index;
         let track_id = item.track.id;
         let selected = self.selected.contains(&spot_index);
@@ -159,14 +157,11 @@ impl PlaylistView {
         if let Some(name) = &source {
             label.push_str(&format!(", {}", t!("playlists.song-source", name = name.to_string())));
         }
-        let drag_spots: Rc<[Spot]> = if selected {
-            self.selected_spots()
-        } else {
-            Rc::from([Spot {
-                index: spot_index,
-                track: track_id,
-            }])
+        let spot = Spot {
+            index: spot_index,
+            track: track_id,
         };
+        let drag_spots = self.row_spots(spot);
 
         let click = cx.listener(
             move |view: &mut PlaylistView, event: &ClickEvent, window: &mut Window, cx: &mut Context<PlaylistView>| {
@@ -174,7 +169,7 @@ impl PlaylistView {
                 if crate::page::activates_row(event) {
                     view.play_song(row_index);
                 } else {
-                    view.click_select(spot_index, window, cx);
+                    view.click_select(spot_index, event.modifiers(), cx);
                 }
                 cx.notify();
             },
@@ -190,11 +185,11 @@ impl PlaylistView {
                 if can_reorder && mods.alt && !mods.shift && !mods.control && !mods.platform {
                     let moved = match key {
                         "up" => {
-                            view.move_selection(true, cx);
+                            view.move_spots(&view.selected_spots(), true, cx);
                             true
                         }
                         "down" => {
-                            view.move_selection(false, cx);
+                            view.move_spots(&view.selected_spots(), false, cx);
                             true
                         }
                         _ => false,
@@ -214,7 +209,7 @@ impl PlaylistView {
                     window.prevent_default();
                     cx.stop_propagation();
                 } else if space {
-                    view.click_select(spot_index, window, cx);
+                    view.click_select(spot_index, mods, cx);
                     window.prevent_default();
                     cx.stop_propagation();
                 } else if manual && (key == "delete" || key == "backspace") {
@@ -225,62 +220,9 @@ impl PlaylistView {
             },
         );
 
-        let menu_ui = self.ui.clone();
-        let menu_engine = self.ui.engine.clone();
-        let menu_remove = Rc::clone(&drag_spots);
-        let can_up = can_reorder && spot_index > 0;
-        let can_down = can_reorder && (spot_index as usize + 1) < total;
+        let owner = cx.entity();
         let context_menu = move |menu: PopupMenu, window: &mut Window, cx: &mut Context<PopupMenu>| {
-            if menu_remove.is_empty() {
-                return menu;
-            }
-            let ids: Vec<TrackId> = menu_remove.iter().map(|spot| spot.track).collect();
-            let menu = track_menu(ids, &menu_ui).apply(menu, window, cx);
-            if !manual {
-                return menu;
-            }
-            let menu = menu.separator();
-            let engine_remove = menu_engine.clone();
-            let spots = Rc::clone(&menu_remove);
-            let mut menu = menu.item(menu_item(t!("playlists.remove"), IconName::Minus, move |_, _| {
-                engine_remove.dispatch(Intent::Playlist(PlaylistIntent::Remove {
-                    id: playlist_id,
-                    spots: spots.to_vec(),
-                }));
-            }));
-            if can_up {
-                let engine_up = menu_engine.clone();
-                let spot = Spot {
-                    index: spot_index,
-                    track: track_id,
-                };
-                menu = menu.item(menu_item(t!("playlists.move-up"), IconName::ArrowUp, move |_, _| {
-                    engine_up.dispatch(Intent::Playlist(PlaylistIntent::Move {
-                        id: playlist_id,
-                        from: spot,
-                        to: spot_index.saturating_sub(1),
-                    }));
-                }));
-            }
-            if can_down {
-                let engine_down = menu_engine.clone();
-                let spot = Spot {
-                    index: spot_index,
-                    track: track_id,
-                };
-                menu = menu.item(menu_item(
-                    t!("playlists.move-down"),
-                    IconName::ArrowDown,
-                    move |_, _| {
-                        engine_down.dispatch(Intent::Playlist(PlaylistIntent::Move {
-                            id: playlist_id,
-                            from: spot,
-                            to: spot_index + 1,
-                        }));
-                    },
-                ));
-            }
-            menu
+            super::row_menu::build(&owner, spot, menu, window, cx)
         };
 
         let mut row = div()
@@ -300,7 +242,7 @@ impl PlaylistView {
             .px(px(12.))
             .rounded(px(8.));
         row = if selected {
-            row.bg(tokens.accent.opacity(0.18))
+            row.bg(tokens.accent_fill().opacity(0.18))
         } else {
             row.hover(|style| style.bg(tokens.hover))
         };
@@ -387,6 +329,15 @@ impl PlaylistView {
                         duration
                     )),
             )
+            .on_mouse_down(
+                gpui_kit::MouseButton::Right,
+                cx.listener(move |view, event: &gpui_kit::MouseDownEvent, window, cx| {
+                    window.focus(&focus, cx);
+                    if !view.selected.contains(&spot_index) {
+                        view.click_select(spot_index, event.modifiers, cx);
+                    }
+                }),
+            )
             .on_click(click)
             .on_key_down(key_down);
         if manual {
@@ -403,7 +354,7 @@ impl PlaylistView {
                     cx.new(move |_| PlaylistDragPreview { count })
                 })
                 .on_drop(cx.listener(move |view, drag: &PlaylistDrag, _, cx| view.drop_reorder(drag, row_index, cx)));
-            let accent_soft = tokens.accent_soft;
+            let accent_soft = tokens.accent_soft_fill();
             let strip = div()
                 .id(("playlist-drop", row_index))
                 .test_support()
@@ -426,7 +377,7 @@ impl PlaylistView {
 }
 
 fn end_drop_row(total: usize, tokens: &Tokens, cx: &mut Context<PlaylistView>) -> AnyElement {
-    let accent_soft = tokens.accent_soft;
+    let accent_soft = tokens.accent_soft_fill();
     div()
         .id(("playlist-drop", total))
         .test_support()

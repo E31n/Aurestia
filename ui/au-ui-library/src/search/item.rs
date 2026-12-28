@@ -128,6 +128,15 @@ impl SearchView {
             ItemKind::Track(_) | ItemKind::Lyric(_) | ItemKind::Live { .. }
         );
         if has_menu {
+            let key = item.key.clone();
+            let base = base.on_mouse_down(
+                gpui_kit::MouseButton::Right,
+                cx.listener(move |view, _, window, cx| {
+                    window.focus(&view.focus, cx);
+                    view.selected = Some(key.clone());
+                    cx.notify();
+                }),
+            );
             let menu_rows = rows;
             let menu_key = item.key.clone();
             let menu_ui = self.ui.clone();

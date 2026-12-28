@@ -235,6 +235,12 @@ pub(super) fn render_tr(
         .id(("track-row", delegate.pager.absolute(row_ix)))
         .relative()
         .w_full()
+        .on_mouse_down(
+            gpui_kit::MouseButton::Right,
+            cx.listener(move |table, event: &gpui_kit::MouseDownEvent, window, cx| {
+                super::selection::context_click(table, row_ix, event.modifiers, window, cx);
+            }),
+        )
         .on_click(cx.listener(move |table, event: &gpui_kit::ClickEvent, window, cx| {
             if event.click_count() == 1 {
                 let mods = event.modifiers();
@@ -261,7 +267,7 @@ pub(super) fn render_tr(
                 .top_0()
                 .bottom_0()
                 .w(px(3.0))
-                .bg(tokens.accent),
+                .bg(tokens.accent_fill()),
         );
     }
     if track_id.is_some() {

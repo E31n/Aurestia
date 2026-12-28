@@ -70,9 +70,14 @@ pub fn track_menu(ids: Vec<TrackId>, cx: &UiCx) -> Menu {
 impl Menu {
     /// Use the displayed song's album and artist without fetching the track again.
     pub fn for_track(track: &Track, ui: &UiCx) -> Self {
+        Self::for_selection(vec![track.id], track, ui)
+    }
+
+    /// Keep batch actions on the selection and navigation on the song that opened the menu.
+    pub fn for_selection(ids: Vec<TrackId>, track: &Track, ui: &UiCx) -> Self {
         Self {
             info: Some(TrackInfo::from_track(track)),
-            ..track_menu(vec![track.id], ui)
+            ..track_menu(ids, ui)
         }
     }
 

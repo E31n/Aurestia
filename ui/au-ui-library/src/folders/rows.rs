@@ -161,6 +161,13 @@ impl FolderView {
                         .text_color(if liked { tokens.accent } else { tokens.ink_subtle }),
                 )
                 .on_click(click)
+                .on_mouse_down(
+                    gpui_kit::MouseButton::Right,
+                    cx.listener(move |view, _, window, cx| {
+                        window.focus(&view.tracks_focus, cx);
+                        view.click_track(index, false, cx);
+                    }),
+                )
                 .context_menu(move |menu, window, cx| track_menu(vec![menu_id], &menu_ui).apply(menu, window, cx));
             rows.push(row.into_any_element());
         }

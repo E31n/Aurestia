@@ -129,7 +129,17 @@ impl RenderOnce for TrackList {
                     TableEvent::DoubleClickedRow(row) if !state.delegate().source.play_on_click() => {
                         selection::double_click(state, *row, window, cx)
                     }
-                    TableEvent::SelectRow(_) | TableEvent::ClearSelection => state.delegate_mut().cursor = None,
+                    TableEvent::SelectRow(row) => {
+                        let delegate = state.delegate_mut();
+                        delegate.cursor = None;
+                        if !window.modifiers().shift || delegate.selection.anchor.is_none() {
+                            delegate.selection.anchor = Some(*row);
+                        }
+                    }
+                    TableEvent::ClearSelection => {
+                        state.delegate_mut().cursor = None;
+                        state.delegate_mut().selection.anchor = None;
+                    }
                     _ => state.delegate_mut().on_table_event(event, cx),
                 },
             );

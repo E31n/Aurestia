@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::input::SelectAll;
 use gpui_kit::component::table::{TableDelegate as _, TableState};
-use gpui_kit::{Context, KeyDownEvent, Window};
+use gpui_kit::{Context, Focusable as _, KeyDownEvent, Modifiers, Window};
 
 use super::delegate::TrackDelegate;
 
@@ -13,6 +13,8 @@ type Table = TableState<TrackDelegate>;
 #[derive(Clone, Default)]
 pub(super) struct SelectionSnapshot {
     pub rows: Rc<[usize]>,
+    // Mirror DataTable's private anchor for Shift-right-click.
+    pub anchor: Option<usize>,
     // Kept separately so rendering a drag target doesn't scan every selected row.
     sorted: Rc<[usize]>,
     pub all: bool,
@@ -53,10 +55,53 @@ impl SelectionSnapshot {
         }
         *self = Self {
             rows: rows.into(),
+            anchor: self.anchor,
             sorted: sorted.into(),
             all: false,
         };
     }
+}
+
+pub(super) fn context_click(
+    state: &mut Table,
+    row: usize,
+    mods: Modifiers,
+    window: &mut Window,
+    cx: &mut Context<Table>,
+) {
+    if row >= state.delegate().rows_count(cx) {
+        return;
+    }
+    window.focus(&state.focus_handle(cx), cx);
+    state.delegate_mut().before_click = None;
+    state.delegate_mut().cursor = None;
+    let selected = state.is_row_selected(row, cx);
+    let keep = selected || mods.secondary(cx);
+    let rows = if keep { state.selected_rows(cx) } else { Vec::new() };
+    // set_selected_rows keeps DataTable's menu target intact and sets the lead
+    // without scrolling. The selection observer retains the order of prior picks.
+    if mods.shift {
+        let anchor = state
+            .delegate()
+            .selection
+            .anchor
+            .or(state.selected_row())
+            .filter(|&i| i < state.delegate().rows_count(cx) && (!selected || state.is_row_selected(i, cx)))
+            .unwrap_or(row);
+        state.delegate_mut().selection.anchor = Some(anchor);
+        // The first argument anchors both the next keyboard range and the
+        // next mouse range. A right click inside the group adds no new rows.
+        let range = (!selected)
+            .then(|| anchor.min(row)..=anchor.max(row))
+            .into_iter()
+            .flatten();
+        state.set_selected_rows([anchor].into_iter().chain(rows).chain(range).chain([row]), cx);
+    } else {
+        state.set_selected_rows([row].into_iter().chain(rows).chain([row]), cx);
+    }
+    // The context menu may be constructed in this same pointer dispatch,
+    // before the selection observer has run. Match its actions to the row now.
+    changed(state, cx);
 }
 
 pub(super) fn changed(state: &mut Table, cx: &mut Context<Table>) {

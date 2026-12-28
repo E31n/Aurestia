@@ -8,7 +8,7 @@ use au_ui_kit::controls::{
 };
 use au_ui_kit::grid::CoverSelection;
 use au_ui_kit::pagination::Pagination;
-use au_ui_kit::track_list::track_menu;
+use au_ui_kit::track_list::{Menu, track_menu};
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::{
     ThemeStyled as _,
@@ -366,18 +366,26 @@ impl SongTable {
             let id = ElementId::NamedInteger(format!("{prefix}-track-{}", song.id.0).into(), index as u64);
             let focus = self.focus.entry(row).or_insert_with(|| cx.focus_handle()).clone();
             let click = focus.clone();
+            let context = focus.clone();
             let check = focus.clone();
             let selected = self.selection.contains(index);
             let highlight = self.selection.highlight(index, window, cx) * (0.28 / 0.36);
             let (hover, watch_hover) = au_ui_kit::controls::hover_response(("detail-hover", index).into(), window, cx);
-            let menu = track_menu(
-                if selected && self.selection.multiple() {
-                    self.selected_ids()
+            let owner = cx.entity();
+            let song_id = song.id;
+            let (source, position) = (*source, order[within]);
+            let menu = move |cx: &App| {
+                let view = owner.read(cx);
+                let ids = if view.selection.contains(index) && view.selection.multiple() {
+                    view.selected_ids()
                 } else {
-                    vec![song.id]
-                },
-                &self.ui,
-            );
+                    vec![song_id]
+                };
+                match view.tracks.get(source).and_then(|disc| disc.get(position)) {
+                    Some(song) if song.id == song_id => Menu::for_selection(ids, song, &view.ui),
+                    _ => track_menu(ids, &view.ui),
+                }
+            };
             let popup = menu.clone();
             let duration = format_duration_ms(u64::from(song.duration_ms));
             let secondary = self.credit(song);
@@ -464,8 +472,18 @@ impl SongTable {
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(
                             icon_button((id, "more"), IconName::MenuDots, t!("kit.more"))
-                                .dropdown_menu(move |m, w, c| popup.clone().apply(m, w, c)),
+                                .dropdown_menu(move |m, w, c| popup(c).apply(m, w, c)),
                         ),
+                )
+                .on_mouse_down(
+                    gpui_kit::MouseButton::Right,
+                    cx.listener(move |view, event: &gpui_kit::MouseDownEvent, window, cx| {
+                        window.focus(&context, cx);
+                        if !view.selection.contains(index) {
+                            view.selection.select(index, event.modifiers, false, cx);
+                            cx.notify();
+                        }
+                    }),
                 )
                 .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
                     window.focus(&click, cx);
@@ -500,7 +518,7 @@ impl SongTable {
                     cx.stop_propagation();
                     cx.notify();
                 }))
-                .context_menu(move |m, w, c| menu.clone().apply(m, w, c));
+                .context_menu(move |m, w, c| menu(c).apply(m, w, c));
             if focus.is_focused(window) && window.last_input_was_keyboard() {
                 row = row.focus_ring_style(window, cx);
             }
