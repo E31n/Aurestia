@@ -3317,23 +3317,28 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T00:57:51Z",
       "releaseReason": "Integrated into develop"
+    },
+    "VIZ-97A-4": {
+      "id": "VIZ-97A-4",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_I8J8m7xgTKSlyM9dDHcMj0ge",
+      "runId": "run_2edb1ce3df6ffe7f",
+      "resources": [
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/tests/visualizer.rs",
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-kit/src/sung_line/"
+      ],
+      "claimedAt": "2026-12-28T06:59:20Z",
+      "updatedAt": "2026-12-28T06:59:20Z",
+      "featureId": "UI-97A-4",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:56:41Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "QUEUE-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_e1422931a06a3d20",
-      "resources": [
-        "ui/au-ui-player/src/queue/",
-        "ui/au-ui-player/tests/queue.rs",
-        "ui/au-ui-player/i18n/en/queue.ftl"
-      ]
-    },
     {
       "at": "2026-12-26T22:56:50Z",
       "type": "claim",
@@ -5786,6 +5791,21 @@
         "ui/au-ui-kit/src/backdrop/",
         "ui/au-ui-kit/src/cover/",
         "ui/au-ui-kit/tests/backdrop.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T06:59:20Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "VIZ-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_2edb1ce3df6ffe7f",
+      "resources": [
+        "ui/au-ui-player/src/visualizer/",
+        "ui/au-ui-player/tests/visualizer.rs",
+        "ui/au-ui-kit/src/visualizer/",
+        "ui/au-ui-kit/src/sung_line/"
       ]
     }
   ]
