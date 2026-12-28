@@ -3755,10 +3755,9 @@
     "SHIP-97A-003": {
       "id": "SHIP-97A-003",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ED6gBdRDOgysXb9_cg6enmOX",
       "runId": "run_ae93fc9baf9177d3",
       "resources": [
         "CHANGELOG.md",
@@ -3805,24 +3804,14 @@
         ".github/ISSUE_TEMPLATE/"
       ],
       "claimedAt": "2026-12-28T09:22:34Z",
-      "updatedAt": "2026-12-28T09:22:34Z",
+      "updatedAt": "2026-12-28T10:32:48Z",
       "featureId": "PREVIEW-97A-003",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T10:32:48Z",
+      "releaseReason": "v0.0.3 published at 19985cdb and all ten release artifacts verified"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:24:06Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "HUD-TEST-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_08b8fca5044e8f16",
-      "resources": [
-        "crates/au-widgets/tests/golden/hud-status/"
-      ]
-    },
     {
       "at": "2026-12-27T00:28:57Z",
       "type": "claim",
@@ -6344,6 +6333,15 @@
         "packaging/windows/README.md",
         ".github/ISSUE_TEMPLATE/"
       ]
+    },
+    {
+      "at": "2026-12-28T10:32:48Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SHIP-97A-003",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "v0.0.3 published at 19985cdb and all ten release artifacts verified"
     }
   ]
 }
