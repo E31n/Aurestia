@@ -25,10 +25,75 @@ impl Arrived {
     }
 }
 
-pub(super) use platform::{Reader, Writer};
+#[cfg(target_family = "wasm")]
+pub(super) use memory::{Reader, Writer};
+#[cfg(not(target_family = "wasm"))]
+pub(super) use native::{Reader, Writer};
 
 #[cfg(not(target_family = "wasm"))]
-mod platform {
+mod native {
+    use std::io;
+    use std::path::Path;
+    use std::sync::Arc;
+
+    use au_contracts::audio::PlayToken;
+    use au_contracts::error::CoreError;
+
+    use super::{Arrived, disk, memory::Memory};
+    use crate::bytes::SongCache;
+
+    pub(in crate::bytes) enum Reader {
+        Disk(disk::Reader),
+        Ram(Memory),
+    }
+
+    pub(in crate::bytes) enum Writer {
+        Disk(disk::Writer),
+        Ram(Memory, Arc<SongCache>, PlayToken),
+    }
+
+    impl Writer {
+        pub fn create(spill: &Path) -> Result<(Reader, Self), CoreError> {
+            let (reader, writer) = disk::Writer::create(spill)?;
+            Ok((Reader::Disk(reader), Self::Disk(writer)))
+        }
+
+        pub fn can_buffer_whole(&self, len: Option<u64>) -> bool {
+            matches!(self, Self::Disk(_)) || len.is_some_and(|n| n <= super::memory::MAX_BYTES)
+        }
+
+        pub fn memory(cache: Arc<SongCache>, token: PlayToken) -> (Reader, Self) {
+            let pages = Memory::default();
+            (Reader::Ram(pages.clone()), Self::Ram(pages, cache, token))
+        }
+
+        pub fn write(&mut self, at: u64, bytes: &[u8], playing: u64, parts: &mut Arrived) -> Result<(), CoreError> {
+            match self {
+                Self::Disk(file) => file.write(at, bytes, playing, parts),
+                Self::Ram(pages, ..) => pages.write(at, bytes, playing, parts),
+            }
+        }
+
+        pub fn finish(&self, parts: &mut Arrived) {
+            match self {
+                Self::Disk(file) => file.finish(parts),
+                Self::Ram(pages, cache, token) => cache.finish(*token, pages.clone(), parts.len.unwrap_or_default()),
+            }
+        }
+    }
+
+    impl Reader {
+        pub fn read(&mut self, at: u64, out: &mut [u8]) -> io::Result<usize> {
+            match self {
+                Self::Disk(file) => file.read(at, out),
+                Self::Ram(pages) => pages.read(at, out),
+            }
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+mod disk {
     use std::fs::{self, File, OpenOptions};
     use std::io::{self, Read, Seek, SeekFrom, Write};
     use std::path::{Path, PathBuf};
@@ -153,10 +218,10 @@ mod platform {
     }
 }
 
-#[cfg(target_family = "wasm")]
-mod platform {
+pub(super) mod memory {
     use std::collections::VecDeque;
     use std::io;
+    #[cfg(target_family = "wasm")]
     use std::path::Path;
     use std::sync::{Arc, Mutex, PoisonError};
 
@@ -165,7 +230,12 @@ mod platform {
     use super::Arrived;
 
     const PAGE: u64 = 64 * 1024;
+    #[cfg(target_family = "wasm")]
     const LIMIT: usize = 256; // 16 MiB per stream.
+    #[cfg(not(target_family = "wasm"))]
+    pub(in crate::bytes) const MAX_BYTES: u64 = 128 << 20;
+    #[cfg(not(target_family = "wasm"))]
+    const LIMIT: usize = (MAX_BYTES / PAGE) as usize;
 
     struct Page {
         start: u64,
@@ -175,10 +245,13 @@ mod platform {
     #[derive(Clone, Default)]
     pub(in crate::bytes) struct Memory(Arc<Mutex<VecDeque<Page>>>);
 
+    #[cfg(target_family = "wasm")]
     pub(in crate::bytes) type Reader = Memory;
+    #[cfg(target_family = "wasm")]
     pub(in crate::bytes) type Writer = Memory;
 
     impl Memory {
+        #[cfg(target_family = "wasm")]
         pub fn create(_: &Path) -> Result<(Reader, Writer), CoreError> {
             let pages = Self::default();
             Ok((pages.clone(), pages))
@@ -224,6 +297,12 @@ mod platform {
             Ok(())
         }
 
+        #[cfg(target_family = "wasm")]
+        pub fn can_buffer_whole(&self, _: Option<u64>) -> bool {
+            false
+        }
+
+        #[cfg(target_family = "wasm")]
         pub fn finish(&self, _: &mut Arrived) {}
 
         pub fn read(&mut self, at: u64, out: &mut [u8]) -> io::Result<usize> {

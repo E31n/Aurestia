@@ -120,7 +120,8 @@ pub(super) async fn serve_intent(
             Ok(())
         }
         DownloadIntent::ClearPlaybackCache => {
-            let cleared = offline.clear_cache(cx.slices.playback.watch()).await?;
+            let memory = cx.state::<super::SongCache>().clear();
+            let cleared = offline.clear_cache(cx.slices.playback.watch()).await? || memory;
             cx.notice(if cleared {
                 notice(NoticeLevel::Success, "downloads.cache-cleared")
             } else {
@@ -240,7 +241,9 @@ pub(super) fn publish(cx: &EngineCx, offline: &Offline, items: &mut watch::Recei
     let used_bytes = current
         .iter()
         .fold(0u64, |sum, item| sum.saturating_add(item.bytes_done));
-    let cache_bytes = offline.cache_bytes();
+    let cache_bytes = offline
+        .cache_bytes()
+        .saturating_add(cx.state::<super::SongCache>().bytes());
     let cache_limit = offline.cache_limit();
     let free_bytes = offline.free_bytes();
     let paused = offline.paused();

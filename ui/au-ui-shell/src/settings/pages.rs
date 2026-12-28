@@ -300,6 +300,12 @@ fn downloads() -> SettingsPage {
                 "settings.storage.metered-help",
                 Control::Key(SettingKey::DownloadsMetered),
             ),
+            #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+            row(
+                "settings.storage.song-memory-label",
+                "settings.storage.song-memory-help",
+                Control::Key(SettingKey::Ui(au_contracts::engine::SettingsSlice::SONG_MEMORY.into())),
+            ),
             row(
                 "settings.storage.cache-label",
                 "settings.storage.cache-help",

@@ -150,6 +150,16 @@ impl Player {
 
     /// `whole`: where data costs nothing.
     async fn with(bytes: Vec<u8>, codec: Codec, link: Link, whole: bool) -> Self {
+        Self::using(bytes, codec, link, whole, None).await
+    }
+
+    async fn using(
+        bytes: Vec<u8>,
+        codec: Codec,
+        link: Link,
+        whole: bool,
+        memory: Option<Arc<au_audio::bytes::SongCache>>,
+    ) -> Self {
         let server = FixtureServer::start(vec![
             Route::new("/track", bytes).header("ETag", TAG),
             Route::new("/expired", Vec::new()).status(403),
@@ -170,6 +180,9 @@ impl Player {
         let mut streams = Streams::new(Net::new(cfg, rt.clone()), spill.path().into(), rt.clone());
         if whole {
             streams = streams.whole(Arc::default());
+        }
+        if let Some(cache) = memory {
+            streams = streams.in_memory(cache, TOKEN);
         }
         let device = NullSink::with_format(rt.clone(), 48_000, 1);
         let audio = RustAudio::new(rt.clone(), Box::new(device.clone()), Arc::new(streams));
@@ -392,6 +405,42 @@ async fn server_without_ranges() {
     );
     assert_eq!(p.server.requests().len(), 1);
     assert!(p.server.requests()[0].header("Range").is_none());
+}
+
+#[tokio::test]
+async fn memory_stream_replays_without_spilling_and_survives_eviction_while_open() {
+    use au_audio::bytes::{CacheSlot, CacheWindow, SongCache};
+    use au_contracts::ids::VersionId;
+    use std::io::{Read, Seek, SeekFrom};
+
+    let cache = Arc::new(SongCache::default());
+    let file = wave(3);
+    let version = VersionId(1);
+    cache.configure(true, file.len() as u64);
+    cache.follow(CacheWindow {
+        current: CacheSlot {
+            version,
+            token: TOKEN,
+            original: true,
+        },
+        next: None,
+        resolving: false,
+    });
+    let p = Player::using(file.clone(), Codec::Wav, Link::Normal, true, Some(cache.clone())).await;
+    assert!(stored(&p.after(2_000).await).is_empty());
+    assert_eq!(fs::read_dir(p.spill.path()).unwrap().count(), 0);
+    assert_eq!(cache.bytes(), file.len() as u64);
+    let Some(StreamSource::Blob { key }) = cache.source(version) else {
+        panic!("missing RAM copy")
+    };
+    let mut replay = cache.open(&key).unwrap().bytes;
+    cache.configure(false, u64::MAX);
+    assert_eq!(cache.bytes(), 0);
+    assert!(cache.source(version).is_none());
+    replay.seek(SeekFrom::Start(65_535)).unwrap();
+    let mut tail = Vec::new();
+    replay.read_to_end(&mut tail).unwrap();
+    assert_eq!(tail, &file[65_535..]);
 }
 
 #[tokio::test]

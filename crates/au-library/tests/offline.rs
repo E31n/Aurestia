@@ -740,6 +740,44 @@ async fn cache_respects_limit_and_pins() {
 }
 
 #[tokio::test]
+async fn playback_window_retires_old_copies_and_rejects_late_offers() {
+    let kit = Kit::new().await;
+    let provider = Arc::new(HttpProvider::new(
+        kit.source,
+        "https://unused.example",
+        audio_format(Codec::Flac),
+    ));
+    let (_network_tx, network_rx) = watch::channel(Network::Unmetered);
+    let offline = kit.offline(provider, network_rx, plain_limits());
+    offline.ready().await;
+    let mut ids = Vec::new();
+    for title in ["one", "two", "three", "four"] {
+        let (_, version) = kit
+            .add(remote(title, title, "Artist", "Album", None, Codec::Flac, 100_000))
+            .await;
+        ids.push(version);
+    }
+    kit.files.write("/data/incoming/song", vec![8; 50]).await.unwrap();
+    let offer = |version| offline.offer_cache(version, "/data/incoming/song".into());
+    offline.retain_cache([Some(ids[0]), Some(ids[1]), Some(ids[2])]);
+    for &version in &ids[..3] {
+        offer(version);
+    }
+    wait_until("three cached songs", || offline.cache_bytes() == 150).await;
+    let path = offline.local_path(ids[0]).unwrap();
+    offline.retain_cache([Some(ids[1]), Some(ids[2]), Some(ids[3])]);
+    offer(ids[0]);
+    offer(ids[3]);
+    wait_until("moved to the next song", || offline.local_path(ids[3]).is_some()).await;
+    assert!(offline.local_path(ids[0]).is_none());
+    assert!(kit.files.read(&path).await.is_err());
+    assert_eq!(offline.cache_bytes(), 150);
+    offline.retain_cache([None; 3]);
+    wait_until("switch to RAM", || offline.cache_bytes() == 0).await;
+    assert!(kit.files.read("/data/incoming/song").await.is_ok());
+}
+
+#[tokio::test]
 async fn manual_clear_only_removes_unpinned_playback_copies() {
     let kit = Kit::new().await;
     let (_, pinned) = kit

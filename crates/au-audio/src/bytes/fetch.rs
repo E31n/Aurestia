@@ -153,7 +153,9 @@ impl Download {
             self.set_hungry(!enough && !idle);
             // The rest of the song can wait until every stream has its half minute.
             let calm = match &mut self.whole {
-                Some((_, count)) => *count.borrow_and_update() == 0,
+                // Recheck after the response headers arrive. A rolling RAM buffer
+                // would otherwise keep refetching evicted ranges of oversized files.
+                Some((_, count)) => *count.borrow_and_update() == 0 && self.writer.can_buffer_whole(self.remote.len),
                 None => false,
             };
             let mut gap = reached;

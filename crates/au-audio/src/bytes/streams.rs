@@ -25,6 +25,8 @@ pub struct Streams {
     rt: Arc<dyn Runtime>,
     source: SourceId,
     whole: Option<Arc<Hungry>>,
+    #[cfg(not(target_family = "wasm"))]
+    memory: Option<(Arc<super::SongCache>, au_contracts::audio::PlayToken)>,
 }
 
 impl Streams {
@@ -36,6 +38,8 @@ impl Streams {
             rt,
             source: SourceId(0),
             whole: None,
+            #[cfg(not(target_family = "wasm"))]
+            memory: None,
         }
     }
 
@@ -43,6 +47,12 @@ impl Streams {
     /// kept. All streams share `hungry`: what one of them needs soon comes before what another one needs later.
     pub fn whole(mut self, hungry: Arc<Hungry>) -> Self {
         self.whole = Some(hungry);
+        self
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn in_memory(mut self, cache: Arc<super::SongCache>, token: au_contracts::audio::PlayToken) -> Self {
+        self.memory = Some((cache, token));
         self
     }
 
@@ -77,7 +87,8 @@ impl ByteOpener for Streams {
         );
         let rt = self.rt.clone();
         let spill = self.spill.clone();
-        // In the browser a stream is kept in little memory.
+        #[cfg(not(target_family = "wasm"))]
+        let memory = self.memory.clone();
         let whole = match &self.whole {
             _ if cfg!(target_family = "wasm") => None,
             // Its decoder can only jump when everything is here, and such files are small.
@@ -86,6 +97,12 @@ impl ByteOpener for Streams {
         };
         Box::pin(async move {
             let remote = remote?;
+            #[cfg(not(target_family = "wasm"))]
+            let (reader, writer) = match memory {
+                Some((cache, token)) => Writer::memory(cache, token),
+                None => Writer::create(&spill)?,
+            };
+            #[cfg(target_family = "wasm")]
             let (reader, writer) = Writer::create(&spill)?;
             let (progress, mut arrived) = watch::channel(Arrived::default());
             let (want, wanted) = watch::channel(Want { at: 0, missing: true });

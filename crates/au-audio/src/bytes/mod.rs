@@ -1,5 +1,6 @@
 //! Bytes of a song, from a file or a stream, ready before they are needed.
 
+mod cache;
 mod fetch;
 mod http;
 mod storage;
@@ -14,6 +15,7 @@ use tokio::sync::watch;
 
 use crate::decode::ByteSource;
 
+pub use cache::{CacheSlot, CacheWindow, SongCache};
 pub use fetch::Hungry;
 pub use streams::Streams;
 
@@ -21,6 +23,16 @@ pub use streams::Streams;
 pub trait ByteOpener: MaybeSend + MaybeSync {
     /// A stream answers as soon as it can say anything: the rest arrives while it plays.
     fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>>;
+
+    /// Only playback loads have a token. Probes and sound effects never enter the song cache.
+    fn open_song(
+        &self,
+        token: au_contracts::audio::PlayToken,
+        source: StreamSource,
+    ) -> BoxFut<'static, Result<Opened, CoreError>> {
+        let _ = token;
+        self.open(source)
+    }
 }
 
 pub struct Opened {

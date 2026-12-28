@@ -85,6 +85,7 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
         desk: desk.clone(),
         jobs: BTreeMap::new(),
         output: Output::default(),
+        cache_slots: None,
     };
     let mut settings = cx.slices.settings.watch();
     let profiles = crate::handlers::sound::for_player(&cx).await;
@@ -176,6 +177,7 @@ struct Worker {
     /// What the player waits for. A task ends when it is taken out of here.
     jobs: BTreeMap<u64, TaskHandle>,
     output: Output,
+    cache_slots: Option<au_audio::bytes::CacheWindow>,
 }
 
 impl Worker {
@@ -201,7 +203,14 @@ impl Worker {
         player.keep_time();
         player.show(&self.cx.slices);
         let effects = player.effects();
+        let slots = player.cache_slots();
         drop(player);
+        if slots != self.cache_slots
+            && let Some(window) = slots
+        {
+            self.cache_slots = slots;
+            crate::handlers::downloads::follow(&self.cx, window);
+        }
         self.output.sync_loop(&self.cx);
         for effect in effects {
             self.perform(effect);
@@ -212,10 +221,20 @@ impl Worker {
         let cx = &self.cx;
         match effect {
             Effect::Load {
-                item,
+                mut item,
                 start_ms,
                 autoplay,
-            } => cx.audio.load(item, start_ms, autoplay),
+            } => {
+                if let Some(slot) = self.cache_slots.map(|window| window.current)
+                    && slot.token == item.token
+                    && slot.original
+                    && matches!(item.source, au_contracts::provider::StreamSource::Http { .. })
+                    && let Some(local) = crate::handlers::downloads::prepared(cx, slot)
+                {
+                    item.source = local;
+                }
+                cx.audio.load(item, start_ms, autoplay);
+            }
             Effect::Preload(item) => cx.audio.preload_next(item),
             Effect::Play => cx.audio.play(),
             Effect::Pause => cx.audio.pause(),

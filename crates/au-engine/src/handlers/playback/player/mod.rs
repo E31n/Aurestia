@@ -188,6 +188,25 @@ impl Player {
         }
     }
 
+    /// Use the actual preload, including skipped entries, shuffle and repeat.
+    pub fn cache_slots(&self) -> Option<au_audio::bytes::CacheWindow> {
+        let slot = |token, found: &Found| au_audio::bytes::CacheSlot {
+            token,
+            version: found.version.id,
+            original: !found.transcoded,
+        };
+        let current = self.load()?;
+        let next = match &self.ahead.next {
+            Next::Ready(ready) => ready.token.map(|token| slot(token, &ready.found)),
+            _ => None,
+        };
+        Some(au_audio::bytes::CacheWindow {
+            current: slot(current.token, &current.found),
+            next,
+            resolving: !current.open || matches!(self.ahead.next, Next::Finding { .. }),
+        })
+    }
+
     /// What has to be done now, in this order.
     pub fn effects(&mut self) -> Vec<Effect> {
         std::mem::take(&mut self.out)

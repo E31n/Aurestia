@@ -32,7 +32,7 @@ pub(super) struct Song {
 
 impl Song {
     pub fn new(item: PlayItem, start_ms: u32, open: &dyn ByteOpener) -> Self {
-        let opening = Some(open.open(item.source.clone()));
+        let opening = Some(open.open_song(item.token, item.source.clone()));
         Self {
             item,
             start_ms,

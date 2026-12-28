@@ -202,17 +202,23 @@ impl MediaProvider for Plugin {
 
 /// The sources of an engine that is still being put together: likes and sound are needed before they exist.
 #[derive(Default)]
-pub(super) struct Later(OnceLock<(Arc<ProviderSet>, Arc<Publishers>)>);
+pub(super) struct Later {
+    ready: OnceLock<(Arc<ProviderSet>, Arc<Publishers>)>,
+    #[cfg(not(target_family = "wasm"))]
+    cache: OnceLock<Arc<au_audio::bytes::SongCache>>,
+}
 
 impl Later {
     pub(super) fn fill(&self, cx: &EngineCx) {
-        let _ = self.0.set((cx.providers.clone(), cx.slices.clone()));
+        #[cfg(not(target_family = "wasm"))]
+        let _ = self.cache.set(cx.state());
+        let _ = self.ready.set((cx.providers.clone(), cx.slices.clone()));
     }
 
     /// The source whose server this address belongs to.
     fn owner(&self, address: &str) -> Option<SourceId> {
         let origin = Url::parse(address).ok()?.origin();
-        let (_, slices) = self.0.get()?;
+        let (_, slices) = self.ready.get()?;
         let sources = slices.sources.get();
         let owner = sources.sources.iter().find(|status| {
             let base = status.config.base_url.as_deref().and_then(|base| Url::parse(base).ok());
@@ -234,10 +240,10 @@ pub(super) struct Sound {
     pub hungry: Arc<Hungry>,
 }
 
-impl ByteOpener for Sound {
-    fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>> {
+impl Sound {
+    fn streams(&self, source: &StreamSource) -> Streams {
         let mut streams = Streams::new(self.net.clone(), self.spill.clone(), self.rt.clone());
-        if let StreamSource::Http { url, .. } = &source
+        if let StreamSource::Http { url, .. } = source
             && let Some(owner) = self.sources.owner(url.expose())
         {
             streams = streams.with_source(owner);
@@ -245,16 +251,42 @@ impl ByteOpener for Sound {
         if *self.network.borrow() != Network::Metered {
             streams = streams.whole(self.hungry.clone());
         }
+        streams
+    }
+}
+
+impl ByteOpener for Sound {
+    fn open(&self, source: StreamSource) -> BoxFut<'static, Result<Opened, CoreError>> {
+        self.streams(&source).open(source)
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn open_song(
+        &self,
+        token: au_contracts::audio::PlayToken,
+        source: StreamSource,
+    ) -> BoxFut<'static, Result<Opened, CoreError>> {
+        let Some(cache) = self.sources.cache.get() else {
+            return self.open(source);
+        };
+        if let StreamSource::Blob { key } = &source {
+            let result = cache.open(key);
+            return Box::pin(async move { result });
+        }
+        let mut streams = self.streams(&source);
+        if cache.in_memory() {
+            streams = streams.in_memory(cache.clone(), token);
+        }
         streams.open(source)
     }
 }
 
 impl Providers for Later {
     fn get(&self, id: SourceId) -> Option<Arc<dyn MediaProvider>> {
-        self.0.get()?.0.get(id)
+        self.ready.get()?.0.get(id)
     }
 
     fn enabled(&self) -> Vec<Arc<dyn MediaProvider>> {
-        self.0.get().map(|(open, _)| open.enabled()).unwrap_or_default()
+        self.ready.get().map(|(open, _)| open.enabled()).unwrap_or_default()
     }
 }

@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Choose RAM or disk for streamed songs in desktop Downloads and storage settings. The playback cache follows the previous, current and next songs within the cache limit. Offline downloads stay on disk.
 - Contributors can compare the system allocator and mimalloc on Windows and Linux during library imports, page reads and audio processing. The benchmark runs separately from the player.
 
 ### Changed

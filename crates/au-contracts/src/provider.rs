@@ -226,7 +226,7 @@ pub enum StreamSource {
         expires_at: Option<UnixMs>,
         format: AudioFormat,
     },
-    /// Browser storage.
+    /// Browser storage or an opaque handle to a desktop playback buffer.
     Blob {
         key: String,
     },

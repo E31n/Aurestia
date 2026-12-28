@@ -996,8 +996,9 @@ async fn clear_playback_cache_keeps_the_playing_file_and_the_configured_limit() 
         slice.cache_limit == limit && slice.cache_bytes == 1800
     })
     .await;
+    // Keep the other file inside the playback window until the manual clear.
     engine.dispatch(Intent::Queue(QueueIntent::Play {
-        what: PlayTarget::Tracks(vec![seeded[0].0]),
+        what: PlayTarget::Tracks(vec![seeded[0].0, seeded[1].0]),
         start: Start::First,
         shuffle: None,
     }));

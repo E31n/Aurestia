@@ -310,6 +310,7 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
             "settings.group-library"
         }
         RowControl::Key(DownloadsQuality | DownloadsFolder | DownloadsMetered) => "settings.group-downloads",
+        RowControl::Key(Ui(name)) if name == au_contracts::engine::SettingsSlice::SONG_MEMORY => "settings.group-cache",
         RowControl::Key(CacheLimitBytes) => "settings.group-cache",
         RowControl::Key(Ui(name)) if name == au_ui_kit::cover::MEMORY_SETTING => "settings.group-artwork",
         RowControl::Key(LyricsTranslateAlways | LyricsTranslateTo) => "settings.group-translation",

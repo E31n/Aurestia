@@ -9,7 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use au_contracts::engine::{DownloadIntent, PlayTarget, Quality, SettingKey};
+use au_audio::bytes::{CacheSlot, CacheWindow, SongCache};
+use au_contracts::engine::{DownloadIntent, PlayTarget, Quality, SettingKey, SettingsSlice};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
 use au_contracts::platform::Network;
@@ -106,6 +107,18 @@ pub(crate) async fn handle(cx: &EngineCx, intent: DownloadIntent) -> Result<(), 
         .map_err(|_| CoreError::new(ErrorCode::Internal, "the downloads worker has stopped"))?
 }
 
+/// Register tokens before the backend opens them, even for an immediate cache hit.
+pub(crate) fn follow(cx: &EngineCx, window: CacheWindow) {
+    let cache = cx.state::<SongCache>();
+    cache.follow(window);
+    let shared = cx.state::<Shared>();
+    if let Some(offline) = lock(&shared.offline).as_ref()
+        && let Some(window) = cache.disk_window()
+    {
+        offline.retain_cache(window);
+    }
+}
+
 /// A download or a copy in the cache. The player asks through `EngineCx::local` before it asks a source. `None`: there
 /// is neither.
 pub(crate) async fn local(cx: &EngineCx, version: VersionId) -> Option<StreamSource> {
@@ -121,7 +134,27 @@ pub(crate) async fn local(cx: &EngineCx, version: VersionId) -> Option<StreamSou
     }
     let offline = lock(&shared.offline).clone()?;
     offline.ready().await;
-    offline.local_path(version).map(|path| StreamSource::File { path })
+    cached(cx, &offline, version)
+}
+
+fn cached(cx: &EngineCx, offline: &Offline, version: VersionId) -> Option<StreamSource> {
+    let cache = cx.state::<SongCache>();
+    if cache.in_memory() {
+        offline
+            .download_path(version)
+            .map(|path| StreamSource::File { path })
+            .or_else(|| cache.source(version))
+    } else {
+        offline.local_path(version).map(|path| StreamSource::File { path })
+    }
+}
+
+/// Manual Next can reuse a resolved URL under a fresh token. Its preload
+/// may have completed since resolution, so prefer the completed bytes.
+pub(crate) fn prepared(cx: &EngineCx, slot: CacheSlot) -> Option<StreamSource> {
+    let shared = cx.state::<Shared>();
+    let offline = lock(&shared.offline).clone()?;
+    cached(cx, &offline, slot.version)
 }
 
 async fn run(
@@ -153,6 +186,15 @@ async fn run(
     // already has the limits they name. Changes after that come from `SettingsSlice`.
     let fallback = cx.slices.settings.get();
     let cache_limit = setting(&repo, SettingKey::CacheLimitBytes, fallback.cache_limit_bytes()).await;
+    let cache = cx.state::<SongCache>();
+    let memory = !cfg!(any(target_family = "wasm", target_os = "android"))
+        && setting(
+            &repo,
+            SettingKey::Ui(SettingsSlice::SONG_MEMORY.into()),
+            fallback.songs_in_memory(),
+        )
+        .await;
+    cache.configure(memory, cache_limit);
     let metered = setting(&repo, SettingKey::DownloadsMetered, fallback.downloads_metered()).await;
     let folder = setting(&repo, SettingKey::DownloadsFolder, String::new()).await;
     let mut dirs = cx.platform.dirs();
@@ -190,6 +232,9 @@ async fn run(
     }
     let mut items_rx = offline.items();
     offline.ready().await;
+    if let Some(window) = cache.disk_window() {
+        offline.retain_cache(window);
+    }
     {
         let current = items_rx.borrow().clone();
         serve::remember_items(&shared.tracks, &current);
@@ -201,7 +246,7 @@ async fn run(
 
     let mut settings_rx = cx.slices.settings.watch();
     let _ = settings_rx.borrow_and_update();
-    let mut seen_settings = (cache_limit, metered);
+    let mut seen_settings = (cache_limit, metered, memory);
     let mut library_rx = cx.slices.library.watch();
     let mut revision = library_rx.borrow_and_update().revision;
     let mut sources_rx = cx.slices.sources.watch();
@@ -258,7 +303,7 @@ async fn run(
             result = settings_rx.changed(), if settings_alive => {
                 if result.is_ok() {
                     let slice = settings_rx.borrow_and_update();
-                    Wake::Settings(Some((slice.cache_limit_bytes(), slice.downloads_metered())))
+                    Wake::Settings(Some((slice.cache_limit_bytes(), slice.downloads_metered(), slice.songs_in_memory())))
                 } else {
                     settings_alive = false;
                     Wake::Idle
@@ -309,7 +354,7 @@ async fn run(
                     dirty = true;
                 }
                 Event::StreamStored { version, path } => {
-                    if serve::stream_is_original(&cx, version) {
+                    if !cache.in_memory() && serve::stream_is_original(&cx, version) {
                         offline.offer_cache(version, path);
                     }
                     dirty = true;
@@ -323,6 +368,10 @@ async fn run(
             }
             Wake::Settings(Some(next)) => {
                 if next != seen_settings {
+                    cache.configure(next.2, next.0);
+                    if let Some(window) = cache.disk_window() {
+                        offline.retain_cache(window);
+                    }
                     offline.set_cache_limit(next.0);
                     offline.set_metered_downloads(next.1);
                     seen_settings = next;
@@ -357,7 +406,7 @@ enum Wake {
     Request(Request),
     Event(Event),
     Items,
-    Settings(Option<(u64, bool)>),
+    Settings(Option<(u64, bool, bool)>),
     Library(Option<u64>),
     Sources,
     Network(Network),

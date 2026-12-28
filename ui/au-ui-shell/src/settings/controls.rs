@@ -93,7 +93,9 @@ impl KeyControl {
             let kind = match &key {
                 key if Category::from_key(key).is_some() => Kind::Bool,
                 SettingKey::Ui(name)
-                    if name == au_ui_kit::cover::MEMORY_SETTING || name == SettingsSlice::LIGHTWEIGHT_TRAY =>
+                    if name == au_ui_kit::cover::MEMORY_SETTING
+                        || name == SettingsSlice::LIGHTWEIGHT_TRAY
+                        || name == SettingsSlice::SONG_MEMORY =>
                 {
                     Kind::Bool
                 }
@@ -299,7 +301,7 @@ impl KeyControl {
         // and lets the system decide, just like resetting this row.
         let master = self.key == SettingKey::ThemeReduceMotion;
         let category = Category::from_key(&self.key).is_some();
-        let opt_in = matches!(&self.key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING);
+        let opt_in = matches!(&self.key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING || name == SettingsSlice::SONG_MEMORY);
         let tray = matches!(&self.key, SettingKey::Ui(name) if name == SettingsSlice::LIGHTWEIGHT_TRAY);
         let stored = current.as_bool().unwrap_or(category);
         let on = if master { !stored } else { stored };

@@ -102,8 +102,10 @@ impl Worker {
             }
         }
         for (version, cached) in &self.cache {
-            paths.cache.insert(*version, cached.path.clone());
-            paths.local.entry(*version).or_insert_with(|| cached.path.clone());
+            if let std::collections::hash_map::Entry::Vacant(slot) = paths.local.entry(*version) {
+                slot.insert(cached.path.clone());
+                paths.cache.insert(*version, cached.path.clone());
+            }
         }
     }
 

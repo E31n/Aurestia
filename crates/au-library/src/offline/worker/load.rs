@@ -18,10 +18,15 @@ impl Worker {
                 Vec::new()
             }
         };
+        // The database returns oldest first. Bound older installations before
+        // the player has restored its queue, without touching pinned downloads.
+        let mut recent = [None; 3];
         for entry in cache_entries {
             let Ok(id) = entry.key.parse::<i64>() else { continue };
             let version = VersionId(id);
             if file_exists(self.files.as_ref(), &entry.path).await {
+                recent.rotate_left(1);
+                recent[2] = Some(version);
                 self.cache.insert(
                     version,
                     CachedFile {
@@ -50,6 +55,9 @@ impl Worker {
         // A missing row in an incomplete snapshot is not evidence of an abandoned download.
         if complete {
             self.cleanup_parts(&self.shared.dirs).await;
+        }
+        if self.cache.len() > recent.len() {
+            self.prune_cache(recent).await;
         }
         self.update_storage_full();
         self.sync_shared_paths();

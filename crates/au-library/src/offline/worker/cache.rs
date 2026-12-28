@@ -1,4 +1,4 @@
-//! The playback cache: copies, uses and least-recently-used eviction.
+//! The playback cache follows the queue within the configured byte limit.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -16,11 +16,18 @@ use crate::offline::{CACHE_KIND, cache_key, cache_path, cache_temp_path, file_ex
 use super::{CachedFile, JobSlot, Worker};
 
 impl Worker {
+    fn wanted(&self, version: VersionId) -> bool {
+        self.shared.cache_limit.load(Ordering::Relaxed) != 0
+            && self.window.is_none_or(|window| window.contains(&Some(version)))
+    }
+
     pub(super) async fn offer_cache(&mut self, version: VersionId, file: String) {
-        if self
-            .entries
-            .get(&version)
-            .is_some_and(|entry| entry.state == DownloadState::Done)
+        if !self.wanted(version)
+            || self.cache.contains_key(&version)
+            || self
+                .entries
+                .get(&version)
+                .is_some_and(|entry| entry.state == DownloadState::Done)
         {
             return;
         }
@@ -85,7 +92,7 @@ impl Worker {
         if done_path.as_deref() == Some(path.as_str()) {
             return;
         }
-        if done_path.is_some() || !file_exists(self.files.as_ref(), &path).await {
+        if !self.wanted(version) || done_path.is_some() || !file_exists(self.files.as_ref(), &path).await {
             remove_if_there(self.files.as_ref(), &path).await;
             return;
         }
@@ -113,12 +120,20 @@ impl Worker {
                 _ => now.version,
             }
         };
-        let current = active();
+        self.remove_unpinned(|version| Some(version) == active()).await
+    }
+
+    pub(super) async fn prune_cache(&mut self, window: [Option<VersionId>; 3]) {
+        if let Err(error) = self.remove_unpinned(|version| window.contains(&Some(version))).await {
+            tracing::warn!(code = ?error.code, "old playback copies could not be removed");
+        }
+    }
+
+    async fn remove_unpinned(&mut self, keep: impl Fn(VersionId) -> bool) -> Result<bool, CoreError> {
         let mut candidates = Vec::new();
         for (&version, cached) in &self.cache {
             // A pinned copy may be the only download, even if saving its new state failed.
-            if Some(version) == current || self.entries.contains_key(&version) || self.cache_jobs.contains_key(&version)
-            {
+            if keep(version) || self.entries.contains_key(&version) || self.cache_jobs.contains_key(&version) {
                 continue;
             }
             // A database path alone is not proof that we own the file.
@@ -143,7 +158,7 @@ impl Worker {
             let version = VersionId(id);
             // Stop handing out the path before unlinking it. Playback may have advanced during the transaction.
             self.lock_paths().local.remove(&version);
-            if Some(version) == active() {
+            if keep(version) {
                 continue;
             }
             if let Err(error) = self.files.remove(&path).await

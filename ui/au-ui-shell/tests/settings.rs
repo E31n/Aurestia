@@ -365,11 +365,24 @@ fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext
 
 #[gpui_kit::test]
 fn cover_memory_cache_is_opt_in(cx: &mut TestAppContext) {
+    memory_cache_toggle(cx, au_ui_kit::cover::MEMORY_SETTING, "switch-ui.covers.keep_in_memory");
+}
+
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+#[gpui_kit::test]
+fn song_memory_cache_is_opt_in(cx: &mut TestAppContext) {
+    memory_cache_toggle(
+        cx,
+        au_contracts::engine::SettingsSlice::SONG_MEMORY,
+        "switch-ui.songs.keep_in_memory",
+    );
+}
+
+fn memory_cache_toggle(cx: &mut TestAppContext, name: &str, id: &'static str) {
     let engine = FakeEngine::new();
-    let key = SettingKey::Ui(au_ui_kit::cover::MEMORY_SETTING.into());
+    let key = SettingKey::Ui(name.into());
     let cx = open(cx, engine.clone());
     click(cx, "settings-page-downloads");
-    let id = "switch-ui.covers.keep_in_memory";
     assert_eq!(checked(cx, id), Some(false));
     click(cx, id);
     assert_eq!(

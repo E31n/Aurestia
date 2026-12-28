@@ -142,6 +142,13 @@ settings! {
 }
 
 impl SettingsSlice {
+    /// Retain streamed audio in the desktop player process instead of the playback folder.
+    pub const SONG_MEMORY: &'static str = "songs.keep_in_memory";
+
+    pub fn songs_in_memory(&self) -> bool {
+        DESKTOP && self.ui::<bool>(Self::SONG_MEMORY).unwrap_or(false)
+    }
+
     /// Allow a single Windows working-set trim after a sustained tray stay.
     pub const LIGHTWEIGHT_TRAY: &'static str = "tray.lightweight";
 

@@ -62,6 +62,7 @@ pub(crate) enum Command {
     PauseAll,
     ResumeAll,
     CacheLimitChanged,
+    RetainCache([Option<VersionId>; 3]),
     ClearCache {
         playback: watch::Receiver<Arc<PlaybackSlice>>,
         reply: oneshot::Sender<Result<bool, CoreError>>,
@@ -180,6 +181,7 @@ pub(super) struct Worker {
     pub(super) entries: BTreeMap<VersionId, Entry>,
     pub(super) jobs: BTreeMap<VersionId, JobSlot>,
     pub(super) cache: BTreeMap<VersionId, CachedFile>,
+    pub(super) window: Option<[Option<VersionId>; 3]>,
     pub(super) cache_jobs: BTreeMap<VersionId, JobSlot>,
     pub(super) next_generation: u64,
 }
@@ -219,6 +221,7 @@ pub(crate) fn run(
             entries: BTreeMap::new(),
             jobs: BTreeMap::new(),
             cache: BTreeMap::new(),
+            window: None,
             cache_jobs: BTreeMap::new(),
             next_generation: 1,
         };
@@ -268,6 +271,10 @@ impl Worker {
             Command::TouchCache { version } => self.touch_cache(version).await,
             Command::PauseAll => self.pause_all().await,
             Command::ResumeAll => self.resume_all().await,
+            Command::RetainCache(versions) => {
+                self.window = Some(versions);
+                self.prune_cache(versions).await;
+            }
             Command::CacheLimitChanged => self.evict_cache().await,
             Command::ClearCache { playback, reply } => {
                 let _ = reply.send(self.clear_cache(&playback).await);

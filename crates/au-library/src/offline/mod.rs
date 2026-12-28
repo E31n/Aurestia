@@ -170,6 +170,23 @@ impl Offline {
         Some(path)
     }
 
+    /// In RAM mode, only explicit downloads may satisfy a disk lookup.
+    /// Old playback copies may still be waiting for the worker to unlink them.
+    pub fn download_path(&self, version: VersionId) -> Option<String> {
+        let paths = lock(&self.inner.shared.paths);
+        paths
+            .local
+            .get(&version)
+            .filter(|_| !paths.cache.contains_key(&version))
+            .cloned()
+    }
+
+    /// Keep temporary copies only for the last, current and prepared versions.
+    /// An empty window retires disk copies when the player switches to RAM.
+    pub fn retain_cache(&self, versions: [Option<VersionId>; 3]) {
+        let _ = self.inner.to.send(worker::Command::RetainCache(versions));
+    }
+
     /// Offers a finished stream that the player stored. It is copied at once, because the player removes it soon.
     pub fn offer_cache(&self, version: VersionId, file: String) {
         let _ = self.inner.to.send(worker::Command::OfferCache { version, file });
