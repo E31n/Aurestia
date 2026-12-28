@@ -54,6 +54,38 @@ Tests: `powershell -NoProfile -File tools/tests/enter.test.ps1`. They take about
 | `cargo build --profile dist -p aurestia-desktop --features full` | What people install |
 | `cargo build --profile web -p aurestia-web --target wasm32-unknown-unknown` | The browser app |
 
+### Compare allocators on Windows and Linux
+
+Run from the repository root on an idle machine with the normal native build tools and Python 3.
+
+Windows (PowerShell)
+
+```powershell
+& ./tools/enter.ps1
+python tools/allocator.py
+```
+
+Linux (Bash)
+
+```bash
+. tools/enter.sh
+python3 tools/allocator.py
+```
+
+The driver builds the same release example twice, once with the system allocator and once with mimalloc. Only the example sets a global allocator. It alternates run order for six pairs of fresh processes and prints each observation and the median for each build. Use `--pairs 10` for a longer run. Compare results within the same OS, machine and filesystem. On Linux, keep the reported libc version with the results.
+
+Each process uses four Tokio workers, generated metadata and a temporary on-disk SQLite database. It seeds 500 tracks and times matching and importing another 10,000 in batches of 500. The database and executables are temporary. The player's profile and music files are never opened.
+
+| Metric | What it measures |
+|---|---|
+| `import_ms` | Time through the last SQLite write, excluding fixture generation and setup |
+| `page_p95_ms` | 95th percentile for loading the first 100 tracks sorted by title during import. Excludes UI rendering |
+| `dsp_p95_us`, `over_budget` | Processing time for 480 stereo frames at 48 kHz with ten EQ bands, and the number of blocks taking over 10 ms. Excludes scheduling delays, decoding and sound hardware |
+| `handoff_ms` | Separate stress workload after import. Four producers deserialize 400,000 track records in total and send batches through a bounded channel for another thread to drop |
+| `peak_mib` | Process peak working set on Windows or Linux `VmHWM`, sampled every 20 ms across both workloads. Includes SQLite and other native allocations |
+
+The handoff workload isolates the pattern described in [Dial9's allocator investigation](https://dial9-rs.github.io/blog/allocator-contention-in-a-tokio-service/). Check the import, page, audio and memory results before changing a platform's default.
+
 ### Optional desktop theme packs
 
 The standard build includes all skins. To ship just Signal with the linked character and album-driven colors, set `AURESTIA_THEME_BUNDLE=signal` for the desktop build only. The small preset descriptions stay in the app. Keep the app and its catalog from the same checkout. The existing lobby pack import remains available for user-created themes.

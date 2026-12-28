@@ -7,6 +7,13 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# Only the allocator example declares a global allocator.
+bench-mimalloc = ["dep:mimalloc"]
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+mimalloc = { workspace = true, optional = true }
+
 [dependencies]
 au-contracts.workspace = true
 au-meta.workspace = true
@@ -24,6 +31,7 @@ unicode-normalization.workspace = true
 au-testkit.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+au-dsp.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }

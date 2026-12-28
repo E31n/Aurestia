@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Added
+
+- Contributors can compare the system allocator and mimalloc on Windows and Linux during library imports, page reads and audio processing. The benchmark runs separately from the player.
+
 ### Fixed
 
 - Japanese romanization keeps ASCII punctuation in place without pronouncing it or shifting furigana. Kana-only lyrics also retain particle readings next to punctuation.
