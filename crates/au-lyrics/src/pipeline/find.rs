@@ -3,24 +3,17 @@
 use std::collections::BTreeSet;
 use std::sync::atomic::Ordering;
 
-use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::error::ErrorCode;
 use au_contracts::ids::{SourceId, TrackId, UnixMs};
-use au_contracts::lyrics::{LyricsChoice, LyricsFormat, LyricsOrigin, LyricsState, RawLyrics, SyncLevel};
+use au_contracts::lyrics::{LyricsChoice, LyricsDoc, LyricsFormat, LyricsOrigin, LyricsState, SyncLevel};
 use au_contracts::model::Track;
-use au_contracts::rt::BoxFut;
 use au_store::media::StoredLyrics;
 
 use super::candidates::{self, Candidate};
 use super::keys;
-use super::places::{FindCtx, ServerLyrics, join_all};
+use super::places::FindCtx;
 use super::{FindResult, Finder, Gated, first_artist, has_key, lock};
 use crate::lrclib::{Lookup, Query};
-
-enum Fetched {
-    Embedded(Result<Vec<RawLyrics>, CoreError>),
-    Sidecar(Result<Vec<RawLyrics>, CoreError>),
-    Server(Result<Vec<ServerLyrics>, CoreError>),
-}
 
 impl Finder {
     async fn is_miss(&self, track: TrackId, origin: &LyricsOrigin, now: UnixMs) -> bool {
@@ -93,8 +86,17 @@ impl Finder {
 
     /// Looks the song up, saving what it found, and returns the chosen lyrics with every choice there is.
     pub async fn find(&self, track: &Track, ctx: &FindCtx<'_>) -> FindResult {
+        self.find_with_preview(track, ctx, |_| {}).await
+    }
+
+    /// Show an available local copy while a preferred online match is pending.
+    pub async fn find_with_preview(
+        &self,
+        track: &Track,
+        ctx: &FindCtx<'_>,
+        preview: impl FnOnce(&LyricsDoc),
+    ) -> FindResult {
         let now = self.rt.unix_ms();
-        let online = self.online.load(Ordering::Relaxed);
         let mut candidates: Vec<Candidate> = Vec::new();
         let mut stored_chosen: Option<String> = None;
         let mut instrumental_known = false;
@@ -127,7 +129,8 @@ impl Finder {
                 failed = true;
             }
         }
-        let stored_best = candidates::best_auto(&candidates).map(|candidate| candidate.key.clone());
+        let prefer_online = self.prefer_online.load(Ordering::Relaxed);
+        let stored_best = candidates::best_auto(&candidates, prefer_online).map(|candidate| candidate.key.clone());
         let cached_embedded = candidates
             .iter()
             .any(|candidate| candidate.doc.origin == LyricsOrigin::Embedded);
@@ -163,83 +166,79 @@ impl Finder {
             self.is_miss(track.id, &LyricsOrigin::Lrclib, now).await
         };
 
-        let ask_embedded = !cached_embedded && !embedded_missed;
-        let ask_sidecar = !cached_sidecar && !sidecar_missed;
-        let ask_server = online && !cached_server && !server_missed;
-        let places = ctx.places;
-        let mut futs: Vec<BoxFut<'_, Fetched>> = Vec::new();
-        if ask_embedded {
-            futs.push(Box::pin(async move { Fetched::Embedded(places.embedded(track).await) }));
-        }
-        if ask_sidecar {
-            futs.push(Box::pin(async move { Fetched::Sidecar(places.sidecar(track).await) }));
-        }
-        if ask_server {
-            futs.push(Box::pin(async move { Fetched::Server(places.server(track).await) }));
-        }
-        for fetched in join_all(futs).await {
-            let Some(fetched) = fetched else {
+        // Both local calls share one file read. Wait for it before deciding
+        // whether the song's metadata should leave the device.
+        for (origin, needed) in [
+            (LyricsOrigin::Embedded, !cached_embedded && !embedded_missed),
+            (LyricsOrigin::Sidecar, !cached_sidecar && !sidecar_missed),
+        ] {
+            if !needed {
                 continue;
+            }
+            let reply = if origin == LyricsOrigin::Embedded {
+                ctx.places.embedded(track).await
+            } else {
+                ctx.places.sidecar(track).await
             };
-            match fetched {
-                Fetched::Embedded(reply) => match reply {
-                    Ok(raw) => {
-                        let docs = candidates::docs_from_raw(&raw, &LyricsOrigin::Embedded);
-                        if docs.is_empty() {
-                            self.mark_miss(track.id, &LyricsOrigin::Embedded, now).await;
-                        } else {
-                            candidates.extend(docs);
-                        }
+            match reply {
+                Ok(raw) => {
+                    let docs = candidates::docs_from_raw(&raw, &origin);
+                    if docs.is_empty() {
+                        self.mark_miss(track.id, &origin, now).await;
+                    } else {
+                        candidates.extend(docs);
                     }
-                    Err(error) => {
-                        tracing::warn!(track = track.id.0, code = ?error.code, "embedded lyrics failed");
-                        failed = true;
-                    }
-                },
-                Fetched::Sidecar(reply) => match reply {
-                    Ok(raw) => {
-                        let docs = candidates::docs_from_raw(&raw, &LyricsOrigin::Sidecar);
-                        if docs.is_empty() {
-                            self.mark_miss(track.id, &LyricsOrigin::Sidecar, now).await;
-                        } else {
-                            candidates.extend(docs);
-                        }
-                    }
-                    Err(error) => {
-                        tracing::warn!(track = track.id.0, code = ?error.code, "sidecar lyrics failed");
-                        failed = true;
-                    }
-                },
-                Fetched::Server(reply) => match reply {
-                    Ok(entries) => {
-                        let mut answered: BTreeSet<SourceId> = BTreeSet::new();
-                        for entry in entries {
-                            answered.insert(entry.source);
-                            let origin = LyricsOrigin::Server { source: entry.source };
-                            let docs = candidates::docs_from_raw(&entry.raw, &origin);
-                            if docs.is_empty() {
-                                self.mark_miss(track.id, &origin, now).await;
-                            } else {
-                                candidates.extend(docs);
-                            }
-                        }
-                        for source in &sources {
-                            if !answered.contains(source) {
-                                self.mark_miss(track.id, &LyricsOrigin::Server { source: *source }, now)
-                                    .await;
-                            }
-                        }
-                    }
-                    Err(error) => {
-                        tracing::warn!(track = track.id.0, code = ?error.code, "server lyrics failed");
-                        failed = true;
-                    }
-                },
+                }
+                Err(error) => {
+                    tracing::warn!(track = track.id.0, code = ?error.code, "local lyrics failed");
+                    failed = true;
+                }
             }
         }
 
-        let has_word = candidates.iter().any(|candidate| candidate.doc.sync == SyncLevel::Word);
-        let want_lrclib = online && !has_word && !cached_lrclib && !instrumental_known && !lrclib_missed;
+        let online = self.online.load(Ordering::Relaxed);
+        let has_local = candidates.iter().any(|candidate| !candidates::is_online(candidate));
+        let ask_online = online && (prefer_online || !has_local);
+        if ask_online
+            && has_local
+            && !cached_server
+            && !cached_lrclib
+            && let Some(local) = candidates::best_auto(&candidates, false)
+        {
+            preview(&local.doc);
+        }
+        if ask_online && !cached_server && !server_missed {
+            match ctx.places.server(track).await {
+                Ok(entries) => {
+                    let mut answered: BTreeSet<SourceId> = BTreeSet::new();
+                    for entry in entries {
+                        answered.insert(entry.source);
+                        let origin = LyricsOrigin::Server { source: entry.source };
+                        let docs = candidates::docs_from_raw(&entry.raw, &origin);
+                        if docs.is_empty() {
+                            self.mark_miss(track.id, &origin, now).await;
+                        } else {
+                            candidates.extend(docs);
+                        }
+                    }
+                    for source in &sources {
+                        if !answered.contains(source) {
+                            self.mark_miss(track.id, &LyricsOrigin::Server { source: *source }, now)
+                                .await;
+                        }
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(track = track.id.0, code = ?error.code, "server lyrics failed");
+                    failed = true;
+                }
+            }
+        }
+
+        let has_word = candidates
+            .iter()
+            .any(|candidate| candidates::is_online(candidate) && candidate.doc.sync == SyncLevel::Word);
+        let want_lrclib = ask_online && !has_word && !cached_lrclib && !instrumental_known && !lrclib_missed;
         let mut new_instrumental = false;
         if want_lrclib {
             let background = ctx.background;
@@ -293,20 +292,21 @@ impl Finder {
             .iter()
             .find(|candidate| candidates::is_user(candidate))
             .map(|candidate| candidate.key.clone());
-        let auto_key = candidates::best_auto(&candidates).map(|candidate| candidate.key.clone());
-        let chosen_key: Option<String> = if let Some(key) = user_key {
-            Some(key)
-        } else if let Some(key) = manual.filter(|key| has_key(&candidates, key)) {
-            Some(key)
-        } else if let Some(key) = stored_chosen.clone().filter(|key| has_key(&candidates, key)) {
-            if stored_best.as_deref() == Some(key.as_str()) {
-                auto_key
-            } else {
-                Some(key)
-            }
-        } else {
-            auto_key
-        };
+        let best = candidates::best_auto(&candidates, prefer_online);
+        // Keep a specific recording or language picked within the winning
+        // group, but don't mistake yesterday's automatic choice for a pin.
+        let remembered = stored_chosen.as_ref().filter(|key| {
+            stored_best.as_ref() != Some(*key)
+                && candidates.iter().any(|candidate| {
+                    candidate.key == key.as_str()
+                        && best.is_some_and(|best| candidates::is_online(candidate) == candidates::is_online(best))
+                })
+        });
+        let chosen_key = manual
+            .filter(|key| has_key(&candidates, key))
+            .or(user_key)
+            .or_else(|| remembered.cloned())
+            .or_else(|| best.map(|candidate| candidate.key.clone()));
 
         let search_hits = lock(&self.search).get(&track.id).cloned().unwrap_or_default();
         let mut choices: Vec<LyricsChoice> = Vec::new();

@@ -52,7 +52,9 @@ In **Settings → Appearance**, turn off **Show sidebar details** to hide playli
 
 ## Lyrics, bookmarks and practice
 
-Aurestia looks for lyrics in embedded tags, a neighbouring LRC file, the music server and, when enabled, LRCLIB. A sidecar for `Butterflies.mp3` should be named `Butterflies.lrc`. You can also search for another version or paste your own text.
+Aurestia uses embedded lyrics or a neighbouring LRC file first. A sidecar for `Butterflies.mp3` should be named `Butterflies.lrc`. When local lyrics are missing, Aurestia can ask the music server and LRCLIB if allowed under Privacy.
+
+Turn on **Settings → Lyrics → Prefer online lyrics** to look online even when the file has lyrics. Local lyrics stay visible while Aurestia looks for a match. Use **Search online for lyrics** to search by artist and title yourself. When both versions are available, choose **Local** or **Online** for this play. The lyrics menu lists individual matches and lets you paste your own text.
 
 Select a timed line to seek. Word highlighting requires word timestamps. Plain text stays readable without synchronization. Use the earlier and later controls to correct an offset in tenths of a second. **Back to now** returns from manual scrolling to the current line.
 

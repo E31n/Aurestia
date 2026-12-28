@@ -142,6 +142,13 @@ settings! {
 }
 
 impl SettingsSlice {
+    /// Prefer remote lyrics even if the song already has embedded or sidecar lyrics.
+    pub const PREFER_ONLINE_LYRICS: &'static str = "lyrics.prefer_online";
+
+    pub fn prefer_online_lyrics(&self) -> bool {
+        self.ui::<bool>(Self::PREFER_ONLINE_LYRICS).unwrap_or(false)
+    }
+
     /// Opt in to matching playback through the user's YouTube Music plugin.
     pub const DATA_SAVER: &'static str = "playback.data_saver";
 

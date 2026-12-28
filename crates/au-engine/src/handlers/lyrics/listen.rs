@@ -29,10 +29,13 @@ pub(super) async fn run(
     let layers = stored.lyrics_layers();
     let online = stored.lyrics_online() && !stored.privacy_offline_only();
     shared.finder.set_online(online);
+    let prefer_online = stored.prefer_online_lyrics();
+    shared.finder.set_prefer_online(prefer_online);
     let mut follow = Follow {
         shared,
         layers,
         online,
+        prefer_online,
         playback: PlaybackSlice::default(),
         next: None,
         current_play: 0,
@@ -129,6 +132,7 @@ struct Follow {
     layers: LyricLayers,
     translation: Translation,
     online: bool,
+    prefer_online: bool,
     playback: PlaybackSlice,
     next: Option<QueueItem>,
     current_play: u64,
@@ -158,6 +162,7 @@ impl Follow {
         self.current_play = slice.play;
         self.translation.reset();
         self.current_track = Some(track.id);
+        self.shared.finder.clear_selection(track.id);
         self.prepared.retain(|(play, _)| *play == slice.play);
         let seq = self.shared.next_seq();
         cx.slices.lyrics.set(LyricsSlice {
@@ -194,16 +199,20 @@ impl Follow {
         }
         self.translation.settings(cx, &self.shared, slice);
         let online = slice.lyrics_online() && !slice.privacy_offline_only();
-        if online != self.online {
-            self.online = online;
-            self.shared.finder.set_online(online);
-            if online {
-                self.retry_if_waiting(cx);
-            }
+        let prefer_online = slice.prefer_online_lyrics();
+        let changed = prefer_online != self.prefer_online;
+        let enabled = online && !self.online;
+        self.online = online;
+        self.prefer_online = prefer_online;
+        self.shared.finder.set_online(online);
+        self.shared.finder.set_prefer_online(prefer_online);
+        if changed || enabled {
+            self.prepared.clear();
+            self.refresh_source(cx, changed);
         }
     }
 
-    fn retry_if_waiting(&mut self, cx: &EngineCx) {
+    fn refresh_source(&mut self, cx: &EngineCx, preference_changed: bool) {
         let Some(mut track) = self.playback.track.clone() else {
             return;
         };
@@ -211,11 +220,18 @@ impl Follow {
             track.duration_ms = self.playback.duration_ms;
         }
         let slice = cx.slices.lyrics.get();
-        if slice.state != LyricsState::None || slice.track != Some(track.id) {
+        if slice.track != Some(track.id) {
+            return;
+        }
+        if preference_changed {
+            self.shared.finder.clear_selection(track.id);
+        } else if !self.prefer_online && slice.state != LyricsState::None {
             return;
         }
         let seq = self.shared.next_seq();
-        cx.slices.lyrics.update(|value| value.state = LyricsState::Loading);
+        if slice.doc.is_none() {
+            cx.slices.lyrics.update(|value| value.state = LyricsState::Loading);
+        }
         let shared = self.shared.clone();
         let play = self.playback.play;
         cx.spawn(async move {
@@ -226,6 +242,20 @@ impl Follow {
 
     fn on_message(&mut self, cx: &EngineCx, message: Message) {
         let (seq, play, track, result, offset_ms) = match message {
+            Message::Preview { seq, play, track, doc } => {
+                if self.shared.is_latest(seq)
+                    && self.current_play == play
+                    && self.current_track == Some(track)
+                    && cx.slices.lyrics.get().doc.is_none()
+                {
+                    let doc = self.translation.annotate(&self.shared, doc);
+                    cx.slices.lyrics.update(|slice| {
+                        slice.doc = Some(doc);
+                        slice.state = LyricsState::Ready;
+                    });
+                }
+                return;
+            }
             #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
             Message::ReadingsChanged => {
                 self.translation.refresh_readings(cx, &self.shared);

@@ -73,7 +73,11 @@ async fn select(cx: &EngineCx, shared: &Shared, key: &str) -> Result<(), CoreErr
     let Some((play, track)) = current(cx) else {
         return Ok(());
     };
+    let before = shared.seq.load(std::sync::atomic::Ordering::Relaxed);
     shared.finder.choose(&track, key).await?;
+    if !shared.is_latest(before) {
+        return Ok(());
+    }
     let seq = shared.next_seq();
     lookup(shared, &track, play, seq).await;
     Ok(())

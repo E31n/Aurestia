@@ -19,7 +19,10 @@ pub(super) fn toggle_default(key: &SettingKey) -> Option<bool> {
     let SettingKey::Ui(name) = key else { return None };
     match name.as_str() {
         SettingsSlice::LIGHTWEIGHT_TRAY | super::SIDEBAR_DETAILS => Some(true),
-        au_ui_kit::cover::MEMORY_SETTING | SettingsSlice::SONG_MEMORY | SettingsSlice::DATA_SAVER => Some(false),
+        au_ui_kit::cover::MEMORY_SETTING
+        | SettingsSlice::SONG_MEMORY
+        | SettingsSlice::DATA_SAVER
+        | SettingsSlice::PREFER_ONLINE_LYRICS => Some(false),
         _ => None,
     }
 }

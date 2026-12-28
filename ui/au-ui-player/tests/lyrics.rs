@@ -1114,6 +1114,16 @@ fn menu_offers_choices_offset_and_refetch(cx: &mut TestAppContext) {
     prepare_cover(&engine);
     let (_, view) = open(cx, engine.clone(), true);
 
+    assert!(present(view, "lyrics-search-online"));
+    assert!(present(view, "lyrics-source-online"));
+    view.update(|window, cx| window.click("lyrics-source-local", cx));
+    frame(view);
+    assert_eq!(
+        engine.intents().last().cloned(),
+        Some(Intent::Lyrics(LyricsIntent::Select {
+            key: "sidecar-2".into(),
+        }))
+    );
     view.update(|window, cx| window.click("lyrics-menu", cx));
     frame(view);
     let nodes = tree_nodes(view);

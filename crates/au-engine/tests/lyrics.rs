@@ -619,6 +619,40 @@ fn search_hit(plain: &str) -> Value {
 }
 
 #[tokio::test]
+async fn manual_online_search_keeps_embedded_lyrics_selectable() {
+    let hit = search_hit("alternate test text");
+    let kit = Kit::with_search(json!([hit]), json!([])).await;
+    let provider = TestProvider::new(kit.source, SourceKind::Local, kit.rt.clone());
+    provider.reply("local", Reply::ok(0, plain_lyrics("local test text")));
+    let song = kit.seed(kit.source, "local", "First Song", 180_000, 1);
+    let engine = kit.engine(&[provider]);
+    play(&kit, &engine, Some(song)).await;
+    until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
+    assert!(kit._first.requests().is_empty());
+    let local = lyrics(&engine).choices[0].key.clone();
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Lyrics(LyricsIntent::Search {
+            artist: "Test Artist".into(),
+            title: "First Song".into(),
+        }),
+    )
+    .await;
+    until(&kit, || lyrics(&engine).choices.len() == 2).await;
+    let found = lyrics(&engine);
+    assert_eq!(found.doc.unwrap().origin, LyricsOrigin::Embedded);
+    let online = found.choices[1].key.clone();
+    for (key, origin) in [(online, LyricsOrigin::Lrclib), (local, LyricsOrigin::Embedded)] {
+        dispatch(&kit, &engine, Intent::Lyrics(LyricsIntent::Select { key })).await;
+        until(&kit, || {
+            lyrics(&engine).doc.as_ref().is_some_and(|doc| doc.origin == origin)
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
 async fn search_and_own_text() {
     let first_hit = search_hit("search made up alpha");
     let second_hit = search_hit("search made up beta");

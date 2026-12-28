@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Choose local or online lyrics during playback. Settings can prefer online matches automatically, or you can search manually while using lyrics from a file.
 - Data Saver can request a lower bitrate recording through the YouTube Music plugin. It checks the title, artist and duration and falls back to the original source.
 - Slow streams show download progress and resume when the whole song is ready. The desktop player uses the selected playback cache.
 - Hide playlist counts and album artists in Settings under Appearance. The Visualiser shortcut now appears by default in Now Playing.

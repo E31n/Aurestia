@@ -318,6 +318,9 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         RowControl::Key(CacheLimitBytes) => "settings.group-cache",
         RowControl::Key(Ui(name)) if name == au_ui_kit::cover::MEMORY_SETTING => "settings.group-artwork",
         RowControl::Key(LyricsTranslateAlways | LyricsTranslateTo) => "settings.group-translation",
+        RowControl::Key(Ui(name)) if name == au_contracts::engine::SettingsSlice::PREFER_ONLINE_LYRICS => {
+            "settings.group-services"
+        }
         RowControl::Key(LyricsLayers) => "settings.group-display",
         RowControl::Key(ThemeMode | ThemeAccent | ThemeContrast) => "settings.group-theme",
         RowControl::Key(Ui(name)) if name == au_ui_kit::backdrop::BLUR_SETTING => "settings.group-theme",

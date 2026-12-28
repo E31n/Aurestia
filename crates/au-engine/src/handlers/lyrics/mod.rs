@@ -47,6 +47,12 @@ pub(super) struct Shared {
 pub(super) enum Message {
     #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
     ReadingsChanged,
+    Preview {
+        seq: u64,
+        play: u64,
+        track: TrackId,
+        doc: LyricsDoc,
+    },
     Translate {
         play: u64,
         track: TrackId,
@@ -121,11 +127,19 @@ pub(super) async fn lookup(shared: &Shared, track: &Track, play: u64, seq: u64) 
     let places = shared.places();
     let result = shared
         .finder
-        .find(
+        .find_with_preview(
             track,
             &FindCtx {
                 places: &places,
                 background: false,
+            },
+            |doc| {
+                shared.send(Message::Preview {
+                    seq,
+                    play,
+                    track: track.id,
+                    doc: doc.clone(),
+                });
             },
         )
         .await;

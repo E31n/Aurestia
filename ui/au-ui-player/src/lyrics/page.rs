@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice};
-use au_contracts::lyrics::{Cursor, LyricLayers, LyricLine, LyricsDoc, LyricsState, SyncLevel, Voice};
+use au_contracts::engine::{LyricsIntent, LyricsSlice, PlayStatus, PlaybackSlice};
+use au_contracts::lyrics::{Cursor, LyricLayers, LyricLine, LyricsDoc, LyricsOrigin, LyricsState, SyncLevel, Voice};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::veil;
 use au_ui_kit::controls::{
@@ -124,6 +124,7 @@ impl Render for LyricsView {
             None
         };
         root.child(self.render_header(slice.as_ref(), playback.as_ref(), &tokens, standalone, layout_width))
+            .children(self.source_controls(&slice, &tokens))
             .children(prompt)
             .children(self.tuning.then(|| self.tuning_bar(&tokens, cx)))
             .child(div().relative().flex_1().min_h_0().min_w_0().child(content))
@@ -141,6 +142,59 @@ impl Render for LyricsView {
 }
 
 impl LyricsView {
+    fn source_controls(&self, slice: &LyricsSlice, tokens: &Tokens) -> Option<AnyElement> {
+        if slice.state != LyricsState::Ready {
+            return None;
+        }
+        let doc = slice.doc.as_deref()?;
+        let is_online = |origin: &LyricsOrigin| matches!(origin, LyricsOrigin::Server { .. } | LyricsOrigin::Lrclib);
+        let local = slice.choices.iter().find(|choice| !is_online(&choice.origin))?;
+        let online = slice.choices.iter().find(|choice| is_online(&choice.origin));
+        let mut row = div()
+            .w_full()
+            .flex()
+            .flex_wrap()
+            .flex_shrink_0()
+            .items_center()
+            .justify_center()
+            .gap(px(6.0))
+            .pb(px(6.0));
+        if let Some(online) = online {
+            for (id, label, choice) in [
+                ("lyrics-source-local", t!("lyrics.source-local"), local),
+                ("lyrics-source-online", t!("lyrics.source-online"), online),
+            ] {
+                let selected = is_online(&choice.origin) == is_online(&doc.origin);
+                let key = choice.key.clone();
+                let weak = self.weak.clone();
+                let track = slice.track;
+                let option = button(id, label).small();
+                let option = if selected { option.primary() } else { option.ghost() };
+                row = row.child(option.on_click(move |_, _, cx| {
+                    let _ = weak.update(cx, |view, cx| {
+                        if !selected && view.track == track {
+                            view.dispatch_lyrics(LyricsIntent::Select { key: key.clone() }, cx);
+                        }
+                    });
+                }));
+            }
+        } else if self.manual_search {
+            row = row.child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(t!("lyrics.search-no-match"))),
+            );
+        }
+        let weak = self.weak.clone();
+        let search = button("lyrics-search-online", t!("lyrics.search-online"))
+            .small()
+            .ghost()
+            .icon(IconName::Search)
+            .on_click(move |_, window, cx| dialogs::open_search(weak.clone(), window, cx));
+        Some(row.child(search).into_any_element())
+    }
+
     fn render_header(
         &self,
         slice: &LyricsSlice,

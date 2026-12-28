@@ -58,17 +58,19 @@ fn better(left: &Candidate, right: &Candidate) -> Ordering {
         .then_with(|| left.key.cmp(&right.key))
 }
 
-pub(super) fn best_auto(candidates: &[Candidate]) -> Option<&Candidate> {
-    let mut best: Option<&Candidate> = None;
-    for candidate in candidates {
-        if is_user(candidate) {
-            continue;
-        }
-        if best.is_none_or(|current| better(candidate, current) == Ordering::Less) {
-            best = Some(candidate);
-        }
-    }
-    best
+pub(super) fn is_online(candidate: &Candidate) -> bool {
+    matches!(candidate.doc.origin, LyricsOrigin::Server { .. } | LyricsOrigin::Lrclib)
+}
+
+pub(super) fn best_auto(candidates: &[Candidate], prefer_online: bool) -> Option<&Candidate> {
+    candidates
+        .iter()
+        .filter(|candidate| !is_user(candidate))
+        .min_by(|left, right| {
+            (is_online(right) == prefer_online)
+                .cmp(&(is_online(left) == prefer_online))
+                .then_with(|| better(left, right))
+        })
 }
 
 /// One choice per stored slot: origin and language. The best document of a slot wins.

@@ -412,6 +412,29 @@ fn data_saver_requires_a_running_plugin_and_allows_opting_out(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
+fn prefer_online_lyrics_is_opt_in(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-search");
+    cx.simulate_input("prefer online lyrics");
+    frame(cx);
+    let id = "switch-ui.lyrics.prefer_online";
+    assert_eq!(checked(cx, id), Some(false));
+    click(cx, id);
+    let key = SettingKey::Ui(SettingsSlice::PREFER_ONLINE_LYRICS.into());
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!(true),
+        }))
+    );
+    engine.set_settings(settings(&[(key, json!(true))], Vec::new()));
+    frame(cx);
+    assert_eq!(checked(cx, id), Some(true));
+}
+
+#[gpui_kit::test]
 fn sidebar_details_can_be_hidden(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let cx = open(cx, engine.clone());
@@ -1168,6 +1191,7 @@ fn every_setting_appears_once() {
         au_ui_kit::GRADIENT_SETTING,
         au_ui_kit::cover::MEMORY_SETTING,
         "sidebar.details",
+        SettingsSlice::PREFER_ONLINE_LYRICS,
         #[cfg(windows)]
         SettingsSlice::LIGHTWEIGHT_TRAY,
         #[cfg(not(any(target_family = "wasm", target_os = "android")))]

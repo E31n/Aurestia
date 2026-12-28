@@ -46,6 +46,7 @@ pub struct Finder {
     rt: Arc<dyn Runtime>,
     lrclib: Lrclib,
     online: AtomicBool,
+    prefer_online: AtomicBool,
     background: Mutex<Background>,
     manual: Mutex<BTreeMap<TrackId, String>>,
     search: Mutex<BTreeMap<TrackId, Vec<CachedHit>>>,
@@ -91,6 +92,9 @@ impl HttpClient for Gated<'_> {
         let finder = self.finder;
         let background = self.background;
         Box::pin(async move {
+            if !finder.online.load(Ordering::Relaxed) {
+                return Err(CoreError::new(ErrorCode::Offline, "online lyrics disabled"));
+            }
             if background && !finder.reserve_background() {
                 return Err(CoreError::new(
                     ErrorCode::RateLimited { retry_after_ms: None },
@@ -111,6 +115,7 @@ impl Finder {
             rt,
             lrclib: Lrclib::new(),
             online: AtomicBool::new(true),
+            prefer_online: AtomicBool::new(true),
             background: Mutex::default(),
             manual: Mutex::default(),
             search: Mutex::default(),
@@ -126,6 +131,16 @@ impl Finder {
     /// `false` means `lyrics.online` is off: no request leaves the app.
     pub fn set_online(&self, online: bool) {
         self.online.store(online, Ordering::Relaxed);
+    }
+
+    /// This ranks sources independently of whether network access is allowed.
+    pub fn set_prefer_online(&self, prefer: bool) {
+        self.prefer_online.store(prefer, Ordering::Relaxed);
+    }
+
+    /// A manual source switch overrides the preference for this play only.
+    pub fn clear_selection(&self, track: TrackId) {
+        lock(&self.manual).remove(&track);
     }
 
     fn reserve_background(&self) -> bool {
@@ -216,6 +231,7 @@ impl Finder {
 
     /// The user's own lyrics. `None` or blank removes them.
     pub async fn set_text(&self, track: &Track, text: Option<&str>) -> Result<(), CoreError> {
+        self.clear_selection(track.id);
         let Some(body) = text.filter(|body| !body.trim().is_empty()) else {
             self.media.remove_lyrics(track.id, &LyricsOrigin::User, None).await?;
             return Ok(());

@@ -174,6 +174,13 @@ fn lyrics() -> SettingsPage {
         40,
         vec![
             row(
+                "settings.lyrics.prefer-online-label",
+                "settings.lyrics.prefer-online-help",
+                Control::Key(SettingKey::Ui(
+                    au_contracts::engine::SettingsSlice::PREFER_ONLINE_LYRICS.into(),
+                )),
+            ),
+            row(
                 "settings.lyrics.translate-always-label",
                 "settings.lyrics.translate-always-help",
                 Control::Key(SettingKey::LyricsTranslateAlways),

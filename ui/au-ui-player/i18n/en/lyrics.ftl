@@ -24,6 +24,10 @@ size-larger = Larger
 size-very-large = Very large
 
 source-section = Source
+source-local = Local
+source-online = Online
+search-online = Search online for lyrics
+search-no-match = No online match found
 source-from = From { $source }
 origin-embedded = Embedded tags
 origin-sidecar = Sidecar file

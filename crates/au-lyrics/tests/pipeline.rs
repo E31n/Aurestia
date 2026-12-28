@@ -333,6 +333,57 @@ async fn stored(kit: &Kit, track: &Track) -> Vec<StoredLyrics> {
 }
 
 #[tokio::test]
+async fn local_lyrics_skip_network_until_search_or_online_preference() {
+    let kit = Kit::new().await;
+    let track = kit.track("Made Up Title", "Test Artist", 180_000).await;
+    let places = FakePlaces::new();
+    places.set_embedded(vec![raw_enhanced("[00:01.00]<00:01.00>local <00:01.50>words")]);
+    let server = FixtureServer::start(vec![json_route("/api/get", &word_lrclib())]).await;
+    let finder = kit.finder(&server);
+    let ctx = FindCtx {
+        places: &places,
+        background: false,
+    };
+    finder.set_prefer_online(false);
+    let first = finder.find(&track, &ctx).await;
+    assert_eq!(first.chosen.unwrap().origin, LyricsOrigin::Embedded);
+    let local = first.choices[0].key.clone();
+    assert_eq!(places.server_calls(), 0);
+    assert!(server.requests().is_empty());
+
+    finder.set_prefer_online(true);
+    let mut preview = None;
+    let second = finder
+        .find_with_preview(&track, &ctx, |doc| preview = Some(doc.origin.clone()))
+        .await;
+    assert_eq!(preview, Some(LyricsOrigin::Embedded));
+    assert_eq!(second.chosen.unwrap().origin, LyricsOrigin::Lrclib);
+    assert_eq!(server.requests().len(), 1);
+    let online = second.choices[0].key.clone();
+    finder.choose(&track, &local).await.unwrap();
+    assert_eq!(
+        finder.find(&track, &ctx).await.chosen.unwrap().origin,
+        LyricsOrigin::Embedded
+    );
+    finder.clear_selection(track.id);
+    assert_eq!(
+        finder.find(&track, &ctx).await.chosen.unwrap().origin,
+        LyricsOrigin::Lrclib
+    );
+    finder.set_prefer_online(false);
+    assert_eq!(
+        finder.find(&track, &ctx).await.chosen.unwrap().origin,
+        LyricsOrigin::Embedded
+    );
+    finder.choose(&track, &online).await.unwrap();
+    assert_eq!(
+        finder.find(&track, &ctx).await.chosen.unwrap().origin,
+        LyricsOrigin::Lrclib
+    );
+    assert_eq!(server.requests().len(), 1);
+}
+
+#[tokio::test]
 async fn better_sync_wins() {
     let kit = Kit::new().await;
     let track = kit.track("Made Up Title", "Test Artist", 180_000).await;

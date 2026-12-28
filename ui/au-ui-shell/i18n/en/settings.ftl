@@ -115,6 +115,8 @@ playback-light-tray-help = After 30 seconds in the tray, ask Windows to reclaim 
 playback-close-label = When the window closes
 playback-close-help = Ask, keep the music playing in the tray, or quit.
 
+lyrics-prefer-online-label = Prefer online lyrics
+lyrics-prefer-online-help = Look online when a song starts and use a match if available. When off, use embedded or nearby lyrics without searching online. Songs without local lyrics still use online lookup if allowed in Privacy.
 lyrics-translate-always-label = Always translate
 lyrics-translate-always-help = Show a translation for every song, not only when you ask.
 lyrics-translate-to-label = Translate into
