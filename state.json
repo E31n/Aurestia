@@ -3982,18 +3982,26 @@
       "updatedAt": "2026-12-28T11:43:07Z",
       "featureId": "ANDROID-A8",
       "registryRevision": 9
+    },
+    "ACK-A8": {
+      "id": "ACK-A8",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_pdRPEoPUM3XeOvI7GJQK3d3p",
+      "runId": "run_650e53e68d8fa7a6",
+      "resources": [
+        "crates/au-engine/src/handlers/sources/edit.rs",
+        "crates/au-engine/src/handlers/sources/notices.en.ftl"
+      ],
+      "claimedAt": "2026-12-28T11:48:44Z",
+      "updatedAt": "2026-12-28T11:48:44Z",
+      "featureId": "ANDROID-A8",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:17:31Z",
-      "type": "release",
-      "kind": "task",
-      "id": "ART-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:17:38Z",
       "type": "release",
@@ -6579,6 +6587,19 @@
       "resources": [
         "android/design/src/main/res/values/strings.xml",
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Scaffold.kt"
+      ]
+    },
+    {
+      "at": "2026-12-28T11:48:44Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ACK-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_650e53e68d8fa7a6",
+      "resources": [
+        "crates/au-engine/src/handlers/sources/edit.rs",
+        "crates/au-engine/src/handlers/sources/notices.en.ftl"
       ]
     }
   ]
