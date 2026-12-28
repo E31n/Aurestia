@@ -20,7 +20,8 @@
 {"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":6},"kind":"failed","token":5000},
 {"kind":"stored","path":"path","token":7000},
 {"devices":[{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null}],"kind":"outputsChanged"},
-{"device":"device","kind":"outputLost"}
+{"device":"device","kind":"outputLost"},
+{"durationMs":60024,"kind":"durationHint","token":8000}
 ],
 "OutputDevice": [
 {"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":800}

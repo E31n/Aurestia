@@ -78,20 +78,28 @@ impl Player {
         self.clock.set_loop(slice.loop_range, self.around.mono_ms);
         let play = self.play.as_ref();
         let load = self.load();
+        let duration = if self.clock.end_ms > 0 {
+            self.clock.end_ms
+        } else {
+            load.and_then(|current| self.loads.iter().find(|load| load.token == current.token))
+                .and_then(|load| load.hint_ms)
+                .filter(|&ms| ms >= self.clock.ms)
+                .unwrap_or_default()
+        };
         slice.status = status;
         slice.play = self.last_play;
         slice.track = play.and_then(|play| self.songs.get(play.track)).cloned();
         if let Some(track) = &mut slice.track
-            && self.clock.end_ms > 0
+            && duration > 0
         {
-            track.duration_ms = self.clock.end_ms;
+            track.duration_ms = duration;
         }
         slice.version = play.and_then(Self::version_of);
         slice.format = load.map(|load| load.format);
         slice.position_ms = self.clock.ms;
         slice.at_mono_ms = self.clock.at_mono_ms;
         slice.seek_sequence = self.seek_sequence;
-        slice.duration_ms = self.clock.end_ms;
+        slice.duration_ms = duration;
         slice.buffered = load.map(|load| load.buffered.clone()).unwrap_or_default();
         slice.dsp = self.sound.dsp.clone();
         slice.output = self.sound.output().cloned();

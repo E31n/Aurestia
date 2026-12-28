@@ -220,6 +220,76 @@ fn every_stream_that_arrived_is_told() {
     );
 }
 
+#[test]
+fn a_manual_skip_keeps_the_preloaded_duration_on_the_new_audio_token() {
+    let world = World::new();
+    world.shelf.edit(2, |track| track.duration_ms = 0);
+    world.play([1, 2]);
+    let preload = world.next_token();
+    world.hear(AudioEvent::Loaded {
+        token: preload,
+        format: song(2).versions[0].format,
+        duration_ms: 182_250,
+    });
+    world.press(PlaybackIntent::Next);
+    assert_ne!(world.token(), preload);
+    assert!(world.audio.calls().iter().any(|call| matches!(call,
+        AudioCall::Load { item, .. } if item.track == TrackId(2) && item.duration_ms == 182_250
+    )));
+    assert_eq!(world.now().duration_ms, 182_250);
+    assert_eq!(world.now().track.as_ref().unwrap().duration_ms, 182_250);
+}
+
+#[test]
+fn a_late_open_cannot_supply_the_length_of_a_replacement_play() {
+    let world = World::new();
+    world.shelf.edit(1, |track| track.duration_ms = 0);
+    world.play([1]);
+    let token = world.token();
+    world.play([1]);
+    assert_ne!(world.token(), token);
+    world.hear(AudioEvent::Loaded {
+        token,
+        format: song(1).versions[0].format,
+        duration_ms: 215_000,
+    });
+    assert_eq!(world.now().duration_ms, 0);
+    assert_eq!(world.queue().current.as_ref().unwrap().duration_ms, 0);
+}
+
+#[test]
+fn a_server_hint_can_be_replaced_but_never_persisted_as_an_exact_length() {
+    let world = World::new();
+    world.shelf.edit(1, |track| track.duration_ms = 0);
+    world.play([1]);
+    let token = world.token();
+    world.events();
+    world.hear(AudioEvent::DurationHint {
+        token,
+        duration_ms: 120_000,
+    });
+    assert_eq!(world.now().duration_ms, 120_000);
+    assert_eq!(world.queue().current.as_ref().unwrap().duration_ms, 0);
+    assert!(!world.events().iter().any(|e| matches!(e, Event::LengthLearned { .. })));
+    world.hear(AudioEvent::Loaded {
+        token,
+        format: song(1).versions[0].format,
+        duration_ms: 121_003,
+    });
+    world.hear(AudioEvent::DurationHint {
+        token,
+        duration_ms: 119_000,
+    });
+    assert_eq!(world.now().duration_ms, 121_003);
+    assert!(world.events().iter().any(|e| matches!(
+        e,
+        Event::LengthLearned {
+            duration_ms: 121_003,
+            ..
+        }
+    )));
+}
+
 /// The library keeps it, so that the lists and the lyrics know it from now on.
 #[test]
 fn a_length_nobody_knew_is_told_once() {

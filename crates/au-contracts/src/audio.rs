@@ -140,6 +140,12 @@ pub enum AudioEvent {
     OutputLost {
         device: String,
     },
+    /// An HTTP estimate for the timeline while the complete media is still unavailable.
+    /// It must never limit decoding or become a permanent library measurement.
+    DurationHint {
+        token: PlayToken,
+        duration_ms: u32,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

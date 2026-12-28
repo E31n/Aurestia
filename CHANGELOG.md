@@ -21,7 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
-- The player restores the end time and seek controls when a track duration becomes available from metadata, audio events or the completed file.
+- Recover missing end times and seek controls from track and container timing, including WebM and MP4. Finite HTTP duration estimates stay provisional, and skipping to a preloaded track retains its measured length.
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it.
 - Romanization stays available in the lyrics menu and shares the Settings preference. Manual lookups show progress and distinguish unsuccessful searches.
 - Floating mini players use a lighter frame on Windows.

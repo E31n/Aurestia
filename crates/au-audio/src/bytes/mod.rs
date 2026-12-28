@@ -36,6 +36,8 @@ pub struct Arrived {
     pub parts: Vec<Range<u64>>,
     /// Of the whole, when the server says it.
     pub len: Option<u64>,
+    /// Explicit duration of a finite HTTP resource, independent of byte coverage.
+    pub duration_ms: Option<u32>,
     /// The file with the untouched stream, once every byte is there.
     pub stored: Option<String>,
 }

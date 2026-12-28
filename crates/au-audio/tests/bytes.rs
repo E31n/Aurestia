@@ -46,6 +46,7 @@ impl Socket {
 #[derive(Clone, Copy, PartialEq)]
 enum Link {
     Normal,
+    Timed,
     Stall,
     Sequential,
     Html,
@@ -73,6 +74,9 @@ impl Transport for Paced {
             self.rt.sleep_ms(80).await;
             let body = self.socket.wait(self.net.open(req)).await?;
             let mut headers = body.headers().clone();
+            if self.link == Link::Timed {
+                headers.insert("x-content-duration", "60.024");
+            }
             if self.link == Link::Html {
                 headers.insert("content-type", "application/xhtml+xml");
             }
@@ -609,6 +613,35 @@ fn long_mp3() -> Vec<u8> {
 
 fn failed(events: &[AudioEvent]) -> bool {
     events.iter().any(|event| matches!(event, AudioEvent::Failed { .. }))
+}
+
+#[tokio::test]
+async fn a_finite_stream_can_have_an_end_time_before_the_file_is_complete() {
+    let song = long_mp3();
+    for (link, expected) in [(Link::Timed, 60_024), (Link::Normal, 0)] {
+        let p = Player::new(song.clone(), Codec::Mp3, link).await;
+        let events = p.after(2_000).await;
+        assert!(
+            events.iter().any(|event| matches!(
+                event,
+                AudioEvent::Loaded {
+                    token: TOKEN,
+                    duration_ms: 0,
+                    ..
+                }
+            )),
+            "a partial MP3 cannot report a definitive length: {events:?}"
+        );
+        let hint = events.iter().find_map(|event| match event {
+            AudioEvent::DurationHint {
+                token: TOKEN,
+                duration_ms,
+            } => Some(*duration_ms),
+            _ => None,
+        });
+        assert_eq!(hint.unwrap_or(0), expected, "{events:?}");
+        assert!(stored(&events).is_empty());
+    }
 }
 
 #[tokio::test]

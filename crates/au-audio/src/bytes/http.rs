@@ -7,7 +7,7 @@ use au_contracts::ids::{SourceId, UnixMs};
 use au_contracts::platform::{Private, Service};
 use au_contracts::provider::Header;
 use au_contracts::rt::Runtime;
-use au_net::http::{BodyStream, Net, Request, Retry};
+use au_net::http::{BodyStream, Headers, Net, Request, Retry};
 use futures_util::StreamExt;
 
 pub(super) struct Remote {
@@ -16,6 +16,7 @@ pub(super) struct Remote {
     expires: Option<UnixMs>,
     pub ranges: bool,
     pub len: Option<u64>,
+    pub duration_ms: Option<u32>,
     identity: Option<Identity>,
 }
 
@@ -68,6 +69,7 @@ impl Remote {
             expires,
             ranges,
             len,
+            duration_ms: None,
             identity: None,
         })
     }
@@ -125,7 +127,7 @@ impl Remote {
             }
             // A full response to If-Range means the server rejected the old validator.
             200 if self.ranges && self.identity.is_some() => return Err(changed()),
-            200 if at == 0 => {
+            200 if at == 0 && !headers.contains("content-range") => {
                 self.ranges = false;
                 (body.content_length(), body.content_length())
             }
@@ -136,6 +138,11 @@ impl Remote {
         }
         if end.zip(self.len).is_some_and(|(last, total)| last > total) {
             return Err(changed());
+        }
+        // A duration on a short range may refer to that fragment. Accept
+        // only a response covering a known, finite resource from byte zero.
+        if self.identity.is_none() && at == 0 && len.is_some_and(|n| n > 0) && end == len {
+            self.duration_ms = duration_ms(headers);
         }
         self.identity = Some(identity);
         Ok(Connection { body, at, end })
@@ -148,6 +155,18 @@ impl Remote {
         self.len = Some(len);
         Ok(())
     }
+}
+
+fn duration_ms(headers: &Headers) -> Option<u32> {
+    let mut values = headers
+        .get_all("content-duration")
+        .chain(headers.get_all("x-content-duration"));
+    let seconds = values.next()?.trim();
+    if values.next().is_some() || seconds.len() > 32 || !seconds.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
+        return None;
+    }
+    let ms = (seconds.parse::<f64>().ok()? * 1_000.0).round();
+    (1.0..=f64::from(u32::MAX)).contains(&ms).then_some(ms as u32)
 }
 
 impl Connection {
@@ -173,7 +192,7 @@ impl Connection {
 
 fn partial(body: &BodyStream, at: u64) -> Result<(u64, Option<u64>), CoreError> {
     // Some cross-origin servers expose Content-Length but hide Content-Range. Our request
-    // is always a single open-ended range, so a 206 still gives us its extent.
+    // is open-ended, but the extent of a 206 need not be the resource length.
     #[cfg(target_family = "wasm")]
     if !body.headers().contains("content-range") {
         let end = body
@@ -181,7 +200,7 @@ fn partial(body: &BodyStream, at: u64) -> Result<(u64, Option<u64>), CoreError> 
             .filter(|&n| n > 0)
             .and_then(|n| at.checked_add(n))
             .ok_or_else(invalid)?;
-        return Ok((end, Some(end)));
+        return Ok((end, None));
     }
     let value = body.headers().get("content-range").ok_or_else(invalid)?;
     let (unit, extent) = value.split_once(' ').ok_or_else(invalid)?;

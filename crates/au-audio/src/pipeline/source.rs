@@ -6,7 +6,7 @@ use au_contracts::audio::Span;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::model::{AudioFormat, Trim};
 
-use super::{frames, ms, scale};
+use super::{frames, scale};
 use crate::decode::{Decoded, Decoder, is_not_yet};
 use crate::output::Resampler;
 
@@ -75,11 +75,7 @@ impl Source {
     }
 
     pub fn duration_ms(&self, hint: u32) -> u32 {
-        self.decoder
-            .frames()
-            .map(|n| ms(n, self.native))
-            .filter(|ms| *ms > 0)
-            .unwrap_or(hint)
+        self.decoder.duration_ms().unwrap_or(hint)
     }
 
     pub fn reset(&mut self, at: u64, rate: u32, trim: Trim, range: Option<Span>) -> u64 {

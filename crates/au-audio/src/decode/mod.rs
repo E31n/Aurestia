@@ -12,6 +12,7 @@ use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
 use symphonia::core::meta::MetadataOptions;
+use symphonia::core::units::{Duration, TimeBase};
 
 mod deliver;
 mod errors;
@@ -61,6 +62,7 @@ enum Backend {
 pub struct Decoder {
     format: AudioFormat,
     frames: Option<u64>,
+    container_ms: Option<u32>,
     rate: u32,
     backend: Backend,
 }
@@ -120,6 +122,7 @@ impl Decoder {
             return Ok(Decoder {
                 format: actual,
                 frames: Some(total),
+                container_ms: None,
                 rate,
                 backend: Backend::Mp3(stream),
             });
@@ -159,6 +162,20 @@ impl Decoder {
             num_frames
         };
         let cap_to_total = !is_opus;
+        // WebM may only have a segment clock. MP4 track ticks need not be
+        // samples either. A multi-track container can outlast this audio.
+        // For partially buffered MP3 this would just reuse the unverified
+        // Xing frame count. The completed file gets an exact index instead.
+        let container_ms = if params.codec == CODEC_ID_MP3 {
+            None
+        } else if let Some(ms) = ticks_ms(track.duration, time_base) {
+            Some(ms)
+        } else if format.tracks().len() == 1 {
+            let media = format.media_info();
+            ticks_ms(media.duration, media.time_base)
+        } else {
+            None
+        };
         let config = ReaderConfig {
             format,
             track_id,
@@ -191,6 +208,7 @@ impl Decoder {
         Ok(Decoder {
             format: actual,
             frames: total_frames,
+            container_ms,
             rate,
             backend: Backend::Reader(stream),
         })
@@ -202,6 +220,15 @@ impl Decoder {
 
     pub fn frames(&self) -> Option<u64> {
         self.frames
+    }
+
+    /// Presentation length. A container timestamp is not an exact PCM
+    /// boundary and must never cap decoding, trimming or gapless seeks.
+    pub fn duration_ms(&self) -> Option<u32> {
+        self.frames
+            .and_then(|n| u32::try_from(u128::from(n) * 1_000 / u128::from(self.rate)).ok())
+            .filter(|ms| *ms > 0)
+            .or(self.container_ms)
     }
 
     pub fn next(&mut self, out: &mut Vec<f32>) -> Result<Decoded, CoreError> {
@@ -227,6 +254,12 @@ impl Decoder {
             Backend::Mp3(stream) => stream.seek_frame(frame),
         }
     }
+}
+
+fn ticks_ms(duration: Option<Duration>, base: Option<TimeBase>) -> Option<u32> {
+    let base = base?;
+    let ms = u128::from(duration?.get()) * u128::from(base.numer.get()) * 1_000 / u128::from(base.denom.get());
+    u32::try_from(ms).ok().filter(|ms| *ms > 0)
 }
 
 fn probe_hint(hint: &AudioFormat) -> Hint {

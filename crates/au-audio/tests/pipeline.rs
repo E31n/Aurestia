@@ -401,7 +401,8 @@ fn a_late_stream_waits_and_goes_on() {
     let (tx, rx) = watch::channel(Arrived {
         parts: vec![0..len / 2, len / 10 * 9..len],
         len: Some(len),
-        stored: None,
+        duration_ms: Some(9_000),
+        stored: Some("incomplete.flac".into()),
     });
     let bytes = Memory {
         file: file.into(),
@@ -412,6 +413,7 @@ fn a_late_stream_waits_and_goes_on() {
     item.source = StreamSource::Blob { key: "partial".into() };
     rig.audio.load(item, 0, true);
     let early = rig.after(100);
+    assert!(!early.iter().any(|e| matches!(e, AudioEvent::Stored { .. })));
     assert!(!early.iter().any(|e| matches!(e, AudioEvent::Waiting { on: true, .. })));
     assert!(early.iter().any(|e| matches!(e, AudioEvent::Buffered { spans, .. }
         if spans.len() == 2 && spans[0].start_ms == 0 && spans[0].end_ms < spans[1].start_ms && spans[1].end_ms == 1_500)));
@@ -435,6 +437,7 @@ fn a_late_stream_waits_and_goes_on() {
     let all = Arrived {
         parts: std::iter::once(0..len).collect(),
         len: Some(len),
+        duration_ms: Some(9_000),
         stored: Some("local.flac".into()),
     };
     tx.send(all.clone()).expect("stream still open");

@@ -10,7 +10,7 @@ impl Arrived {
         self.parts.get(i).filter(|p| p.start <= at).map_or(at, |p| p.end)
     }
 
-    pub(super) fn complete(&self) -> bool {
+    pub(crate) fn complete(&self) -> bool {
         self.len.is_some_and(|len| self.available_to(0) == len)
     }
 

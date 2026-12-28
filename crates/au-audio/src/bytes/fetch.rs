@@ -230,6 +230,7 @@ impl Download {
                 Err(error) => return Err(error),
             };
             self.parts.len = self.remote.len;
+            self.parts.duration_ms = self.remote.duration_ms;
             if let Some(bytes) = chunk {
                 if self.parts.len.is_some_and(|len| at + bytes.len() as u64 > len) {
                     return Err(changed());
@@ -256,9 +257,14 @@ impl Download {
                 }
             } else {
                 connection = None;
-                if !self.remote.ranges || self.remote.len.is_none() {
+                if !self.remote.ranges {
                     self.remote.set_len(at)?;
                     self.parts.len = Some(at);
+                } else if self.remote.len.is_none() {
+                    // EOF of a 206 with an unknown total only ends that response.
+                    // Continue sequentially, reusing the published prefix above,
+                    // until a full response confirms the length or reaches EOF.
+                    self.remote.ranges = false;
                 }
             }
             if !published {

@@ -242,6 +242,7 @@ impl Player {
             original: (!found.transcoded).then_some(found.version.id),
             unmeasured: (found.track.duration_ms == 0).then_some(found.version.id),
             measuring: None,
+            hint_ms: None,
         });
         token
     }

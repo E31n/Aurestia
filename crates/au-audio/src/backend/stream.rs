@@ -25,6 +25,7 @@ pub(super) struct Song {
     header: Option<SharedBytes>,
     progress: Option<Arrived>,
     buffered_at: Option<u64>,
+    hint_sent: bool,
     stored: bool,
     prepared: bool,
 }
@@ -42,6 +43,7 @@ impl Song {
             header: None,
             progress: None,
             buffered_at: None,
+            hint_sent: false,
             stored: false,
             prepared: false,
         }
@@ -60,6 +62,7 @@ impl Song {
         self.start_ms = start_ms;
         self.prepared = false;
         self.buffered_at = None;
+        self.hint_sent = false;
         self.progress = self.arrived.as_ref().map(|rx| rx.borrow().clone()).or(self.progress);
         self
     }
@@ -168,7 +171,18 @@ impl Song {
     pub fn report(&mut self, now: u64, events: &mut Vec<AudioEvent>) {
         let Some(progress) = &self.progress else { return };
         let token = self.item.token;
+        // Keep server estimates out of Loaded and PlayItem. The decoder and
+        // the eventual completed-file probe may know a more precise length.
+        if self.item.duration_ms == 0
+            && self.source.is_some()
+            && !self.hint_sent
+            && let Some(duration_ms) = progress.duration_ms.filter(|ms| *ms > 0)
+        {
+            events.push(AudioEvent::DurationHint { token, duration_ms });
+            self.hint_sent = true;
+        }
         if !self.stored
+            && progress.complete()
             && let Some(path) = progress.stored.clone()
         {
             events.push(AudioEvent::Stored { token, path });
@@ -180,7 +194,10 @@ impl Song {
         let Some(len) = progress.len.filter(|&len| len > 0) else {
             return;
         };
-        let duration = self.item.duration_ms;
+        let duration = match self.item.duration_ms {
+            0 => progress.duration_ms.unwrap_or(0),
+            ms => ms,
+        };
         let time = |byte: u64| (u128::from(byte.min(len)) * u128::from(duration) / u128::from(len)) as u32;
         let spans = progress
             .parts

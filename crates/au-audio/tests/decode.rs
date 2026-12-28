@@ -60,6 +60,39 @@ fn open_fixture(name: &str, audio: AudioFormat) -> Decoder {
     open_bytes(bytes, audio).expect("fixture opens")
 }
 
+// An Opus stream with a WebM segment clock of 2 ms per tick. The audio track
+// has no sample count. Only the first cluster header needs to have arrived.
+fn webm_header(ticks: Option<f64>) -> Vec<u8> {
+    fn element(id: &[u8], data: &[u8]) -> Vec<u8> {
+        assert!(data.len() < 127);
+        [id, &[0x80 | data.len() as u8], data].concat()
+    }
+
+    let mut bytes = element(b"\x1a\x45\xdf\xa3", b"\x42\x82\x84webm");
+    bytes.extend_from_slice(b"\x18\x53\x80\x67\xff");
+    let mut info = b"\x4d\x80\x81a\x57\x41\x81a\x2a\xd7\xb1\x83\x1e\x84\x80".to_vec();
+    if let Some(ticks) = ticks {
+        info.extend(element(b"\x44\x89", &ticks.to_be_bytes()));
+    }
+    bytes.extend(element(b"\x15\x49\xa9\x66", &info));
+    let mut track = b"\xd7\x81\x01\x73\xc5\x81\x01\x83\x81\x02\x86\x86A_OPUS".to_vec();
+    track.extend(element(b"\x63\xa2", b"OpusHead\x01\x02\0\0\x80\xbb\0\0\0\0\0"));
+    track.extend(element(b"\xe1", b"\x9f\x81\x02\xb5\x84\x47\x3b\x80\x00"));
+    bytes.extend(element(b"\x16\x54\xae\x6b", &element(b"\xae", &track)));
+    bytes.extend_from_slice(b"\x1f\x43\xb6\x75\xff\xe7\x81\x00");
+    bytes
+}
+
+#[test]
+fn webm_segment_time_is_available_before_eof_without_limiting_decoded_frames() {
+    for (ticks, expected) in [(Some(91_125.0), Some(182_250)), (None, None), (Some(0.0), None)] {
+        let bytes = Box::new(MemorySource(Cursor::new(webm_header(ticks)), true));
+        let decoder = Decoder::open(bytes, hint(Codec::Opus)).expect("WebM header");
+        assert_eq!(decoder.duration_ms(), expected);
+        assert_eq!(decoder.frames(), None);
+    }
+}
+
 fn decode_all(decoder: &mut Decoder) -> Vec<f32> {
     let channels = usize::from(decoder.format().channels.unwrap_or(1));
     let mut out = Vec::new();

@@ -7,12 +7,21 @@ use au_contracts::model::AudioFormat;
 use au_contracts::provider::StreamSource;
 use au_contracts::rt::Runtime;
 
+// A second decoder is only a fallback. Bound both an up-front file index
+// and the work of counting packets when the container supplies no clock.
+const MAX_PROBE_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_PACKETS: usize = 250_000;
+const MAX_PROBE_MS: u64 = 30_000;
+
 pub(super) async fn measure(path: String, hint: AudioFormat, rt: &dyn Runtime) -> Option<u32> {
     let file = Files.open(StreamSource::File { path: path.clone() }).await.ok()?;
+    if !(1..=MAX_PROBE_BYTES).contains(&file.bytes.len()?) {
+        return None;
+    }
+    let start = rt.mono_ms();
     let decoder = Decoder::open(file.bytes, hint);
     if let Ok(decoder) = &decoder
-        && let Some(frames) = decoder.frames()
-        && let Some(ms) = milliseconds(frames, decoder.format())
+        && let Some(ms) = decoder.duration_ms()
     {
         return Some(ms);
     }
@@ -29,7 +38,10 @@ pub(super) async fn measure(path: String, hint: AudioFormat, rt: &dyn Runtime) -
     let mut pcm = Vec::new();
     let mut frames = 0_u64;
     let mut since = rt.mono_ms();
-    loop {
+    for _ in 0..MAX_PACKETS {
+        if rt.mono_ms().saturating_sub(start) >= MAX_PROBE_MS {
+            break;
+        }
         pcm.clear();
         match decoder.next(&mut pcm).ok()? {
             Decoded::End => return milliseconds(frames, decoder.format()),
@@ -42,6 +54,7 @@ pub(super) async fn measure(path: String, hint: AudioFormat, rt: &dyn Runtime) -
             since = rt.mono_ms();
         }
     }
+    None
 }
 
 fn milliseconds(frames: u64, format: AudioFormat) -> Option<u32> {

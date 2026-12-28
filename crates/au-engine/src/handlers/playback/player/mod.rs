@@ -75,6 +75,8 @@ struct Loaded {
     /// The library does not know how long this version is.
     unmeasured: Option<VersionId>,
     measuring: Option<u64>,
+    /// Server estimate for display only, scoped to the backend load.
+    hint_ms: Option<u32>,
 }
 
 #[derive(Default)]
@@ -222,7 +224,7 @@ impl Player {
     fn answer(&mut self, job: u64, answer: Answer) {
         match answer {
             Answer::Found(found) => self.found(job, found),
-            Answer::Measured(token, duration) => self.measured(token, duration),
+            Answer::Measured(token, duration) => self.measured(job, token, duration),
             Answer::Expanded(list) => self.expanded(job, list),
             Answer::More(list) => self.more(job, list),
             Answer::Songs { round, songs } => self.songs.have_read(round, songs),

@@ -26,6 +26,16 @@ impl Player {
                 format,
                 duration_ms,
             } => self.opened(token, format, duration_ms),
+            AudioEvent::DurationHint { token, duration_ms } => {
+                // Remember estimates on the token, including preloads. They must not
+                // set clock.end_ms, which limits seeks and controls metadata refresh.
+                if duration_ms > 0
+                    && let Some(load) = self.loads.iter_mut().find(|load| load.token == token)
+                    && load.unmeasured.is_some()
+                {
+                    load.hint_ms = Some(duration_ms);
+                }
+            }
             AudioEvent::Started { token } => self.started(token),
             AudioEvent::Paused { token } => self.paused(token),
             AudioEvent::Position {
@@ -104,36 +114,53 @@ impl Player {
         }
     }
 
-    pub(super) fn measured(&mut self, token: PlayToken, duration: Option<u32>) {
-        let Some(load) = self.loads.iter_mut().find(|load| load.token == token) else {
+    pub(super) fn measured(&mut self, job: u64, token: PlayToken, duration: Option<u32>) {
+        let Some(load) = self
+            .loads
+            .iter_mut()
+            .find(|load| load.token == token && load.measuring == Some(job))
+        else {
             return;
         };
         load.measuring = None;
         if load.unmeasured.is_some()
-            && let Some(ms) = duration
+            && let Some(ms) = duration.filter(|ms| *ms > 0)
         {
             self.learn_length(token, ms);
         }
     }
 
     fn learn_length(&mut self, token: PlayToken, duration_ms: u32) {
+        let current = if let Some(load) = self.load_of(token) {
+            let track = load.found.track.id;
+            self.clock.end_ms = duration_ms;
+            Some(track)
+        } else if let Next::Ready(ready) = &mut self.ahead.next
+            && ready.token == Some(token)
+        {
+            // Manual Next consumes Found under a fresh token. Automatic
+            // advance instead promotes the already opened decoder.
+            ready.found.track.duration_ms = duration_ms;
+            if let Some((_, length)) = &mut ready.opened {
+                *length = duration_ms;
+            }
+            Some(ready.found.track.id)
+        } else {
+            None
+        };
         if let Some(load) = self.loads.iter_mut().find(|load| load.token == token)
             && let Some(version) = load.unmeasured.take()
         {
             if let Some(job) = load.measuring.take() {
                 self.out.push(Effect::Forget(job));
             }
-            self.entries.learn_length(load.track, duration_ms);
+            // A completed file can still teach the library about its exact
+            // version after the queue or track identity has changed.
+            if let Some(track) = current {
+                self.entries.learn_length(track, duration_ms);
+            }
             self.out
                 .push(Effect::Tell(Event::LengthLearned { version, duration_ms }));
-        }
-        if self.load().is_some_and(|load| load.token == token) {
-            self.clock.end_ms = duration_ms;
-        } else if let Next::Ready(ready) = &mut self.ahead.next
-            && ready.token == Some(token)
-            && let Some((_, length)) = &mut ready.opened
-        {
-            *length = duration_ms;
         }
     }
 
@@ -152,7 +179,7 @@ impl Player {
             ready.opened = Some((format, duration_ms));
             file(&ready.found.source)
         } else {
-            None
+            return;
         };
         if duration_ms > 0 {
             self.learn_length(token, duration_ms);
