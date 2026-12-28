@@ -60,7 +60,7 @@ Desktop builds with Japanese support can read kana immediately. For kanji, open 
 
 If a Japanese line containing only kanji gets a Chinese reading, add `[lang:ja]` at the top of your LRC file. Use `[lang:zh]` for Chinese. Without a tag, Aurestia uses the other lines to infer the song language.
 
-Choose which reading, romanization and translation layers to show independently. Translation requires a configured service and may send text to that service. Lyrics from a different recording may have different timings.
+The first time you activate a dictionary, **Romanization** starts on and **Reading** (furigana) starts off if you haven't already chosen your layers. Switching dictionaries preserves your choices. Change each layer independently in the lyrics menu. Translation requires a configured service and may send text to that service. Lyrics from a different recording may have different timings.
 
 For a difficult passage, set **From here** and **Up to here** in Practice. Adjust speed with `[` and `]` or pitch with `-` and `=`. Stop repeating to leave the loop. Save a trim range if you always want to skip an introduction or outro. Trimming changes playback, leaving the file intact. Bookmarks save a timestamp and a note so you can return later.
 

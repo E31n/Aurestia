@@ -5,8 +5,10 @@ use super::packs::Packs;
 use crate::compose::readings::Embedded;
 use crate::spine::EngineCx;
 use archive::unpack;
+use au_contracts::engine::{SettingKey, SettingsIntent};
 use au_contracts::error::ErrorCode;
 use au_contracts::library::DictionaryAction as Action;
+use au_contracts::lyrics::LyricLayers;
 use au_contracts::platform::Service;
 use au_contracts::rt::{BoxFut, Runtime};
 use au_lyrics::ja::{DictSource, Japanese};
@@ -293,6 +295,9 @@ impl Dictionaries {
             changed
         };
         if changed && let Some(cx) = self.engine.get() {
+            if select {
+                first_layers(cx).await;
+            }
             crate::handlers::lyrics::readings_changed(cx);
         }
         // Release the reader first, then retire the directory atomically. A
@@ -323,6 +328,27 @@ impl Dictionaries {
             self.reindex(select.then_some(index)).await?;
         }
         removed
+    }
+}
+
+/// The saved layers are also the first-use marker. Even an explicit choice
+/// matching the old defaults must survive a dictionary switch or reinstall.
+async fn first_layers(cx: &EngineCx) {
+    let key = SettingKey::LyricsLayers;
+    if cx.slices.settings.get().values.contains_key(&key) {
+        return;
+    }
+    let layers = LyricLayers {
+        reading: false,
+        romanized: true,
+        ..LyricLayers::default()
+    };
+    let intent = SettingsIntent::Set {
+        key,
+        value: serde_json::json!(layers),
+    };
+    if let Err(error) = crate::handlers::settings::handle(cx, intent).await {
+        tracing::warn!(code = ?error.code, "could not save first dictionary layer preferences");
     }
 }
 
