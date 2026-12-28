@@ -562,10 +562,9 @@
     "PREVIEW-97A-003": {
       "id": "PREVIEW-97A-003",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_3hhHeT_v5qeNWFDCpSiIrFw5",
       "runId": "run_eaa1027f0cc69e87",
       "resources": [
         "CHANGELOG.md",
@@ -612,8 +611,10 @@
         ".github/ISSUE_TEMPLATE/"
       ],
       "claimedAt": "2026-12-28T09:22:22Z",
-      "updatedAt": "2026-12-28T09:22:22Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-28T10:32:56Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T10:32:56Z",
+      "releaseReason": "v0.0.3 published at 19985cdb and all ten release artifacts verified"
     }
   },
   "tasks": {
@@ -3813,21 +3814,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T00:28:57Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FILTER-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_ed9a44eda6dff916",
-      "resources": [
-        "ui/au-ui-home/src/editor/sheet/tiles.rs",
-        "ui/au-ui-kit/src/track_list/selection.rs",
-        "crates/au-engine/src/handlers/playlists/",
-        "crates/au-library/src/playlist_sync/"
-      ]
-    },
-    {
       "at": "2026-12-27T00:29:46Z",
       "type": "claim",
       "kind": "task",
@@ -6339,6 +6325,15 @@
       "type": "release",
       "kind": "task",
       "id": "SHIP-97A-003",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "v0.0.3 published at 19985cdb and all ten release artifacts verified"
+    },
+    {
+      "at": "2026-12-28T10:32:56Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "PREVIEW-97A-003",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "v0.0.3 published at 19985cdb and all ten release artifacts verified"
