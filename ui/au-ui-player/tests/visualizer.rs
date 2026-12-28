@@ -586,6 +586,7 @@ fn spectrum_stays_fixed_as_lyric_layers_and_gaps_change(cx: &mut TestAppContext)
     let (engine, view) = open_with(cx, Some("ring"), FakeEngine::new());
     engine.set_playback(sample_playback());
     let mut lyrics = sample_lyrics(SyncLevel::Line);
+    lyrics.layers.translation = true;
     engine.set_lyrics(lyrics.clone());
     draw(view);
     let height =
@@ -593,10 +594,14 @@ fn spectrum_stays_fixed_as_lyric_layers_and_gaps_change(cx: &mut TestAppContext)
     let picture = |view: &mut VisualTestContext| view.update(|window, _| window.find("visualizer-picture").bounds());
     let stable = picture(view);
     let translated = height(view);
+    let primary =
+        |view: &mut VisualTestContext| view.update(|window, _| window.find("visualizer-lyric-main").bounds().top());
+    let primary_top = primary(view);
     Arc::make_mut(lyrics.doc.as_mut().unwrap()).lines[0].translation = None;
     engine.set_lyrics(lyrics);
     draw(view);
-    assert!(height(view) < translated);
+    assert_eq!(height(view), translated);
+    assert_eq!(primary(view), primary_top);
     assert_eq!(picture(view), stable);
     engine.set_playback(PlaybackSlice {
         position_ms: 20_000,
@@ -608,7 +613,7 @@ fn spectrum_stays_fixed_as_lyric_layers_and_gaps_change(cx: &mut TestAppContext)
 }
 
 #[gpui_kit::test]
-fn fullscreen_uses_the_same_center_before_during_and_after_synced_lyrics(cx: &mut TestAppContext) {
+fn fullscreen_reserves_the_same_footer_before_during_and_after_synced_lyrics(cx: &mut TestAppContext) {
     let (engine, view) = open_with(cx, Some("line"), FakeEngine::new());
     view.simulate_resize(gpui_kit::size(px(720.0), px(360.0)));
     view.simulate_keystrokes("f");
@@ -616,7 +621,7 @@ fn fullscreen_uses_the_same_center_before_during_and_after_synced_lyrics(cx: &mu
     draw(view);
     let picture = |view: &mut VisualTestContext| view.update(|window, _| window.find("visualizer-picture").bounds());
     let before = picture(view);
-    assert_eq!(before.center().y, px(180.0));
+    assert!(before.bottom() > px(180.0), "the baseline stays below mid-screen");
     assert!(before.size.height > px(0.0));
     engine.set_lyrics(sample_lyrics(SyncLevel::Line));
     draw(view);
@@ -631,6 +636,51 @@ fn fullscreen_uses_the_same_center_before_during_and_after_synced_lyrics(cx: &mu
     draw(view);
     assert_eq!(picture(view), before);
     assert!(!shown(view, "visualizer-transport"));
+}
+
+#[gpui_kit::test]
+fn fullscreen_reserves_enabled_rows_and_centers_playback_independently(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, Some("bars"), FakeEngine::new());
+    view.simulate_resize(gpui_kit::size(px(1500.), px(900.)));
+    view.simulate_keystrokes("f");
+    engine.set_playback(sample_playback());
+    let mut lyrics = sample_lyrics(SyncLevel::Line);
+    let mut bottom = |romanized, translation| {
+        lyrics.layers.romanized = romanized;
+        lyrics.layers.translation = translation;
+        engine.set_lyrics(lyrics.clone());
+        draw(view);
+        view.update(|window, _| window.find("visualizer-picture").bounds().bottom())
+    };
+    let one = bottom(false, false);
+    let two = bottom(true, false);
+    assert_eq!(two, bottom(false, true));
+    let three = bottom(true, true);
+    assert!(one > two && two > three);
+    view.update(|window, _| {
+        let transport = window.find("visualizer-transport").bounds();
+        let tools = window.find("visualizer-controls").bounds();
+        assert_eq!(transport.center().x, px(750.));
+        assert!(tools.right() <= transport.left());
+    });
+}
+
+#[gpui_kit::test]
+fn idle_visuals_leave_the_mark_clear_without_lyrics_or_transport(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, Some("line"), FakeEngine::new());
+    engine.set_playback(sample_playback());
+    view.simulate_keystrokes("f l o");
+    draw(view);
+    view.update(|window, cx| window.click("visualizer-watermark-toggle", cx));
+    view.simulate_keystrokes("escape");
+    draw(view);
+    view.executor().advance_clock(Duration::from_secs(3));
+    draw(view);
+    assert!(!shown(view, "visualizer-transport"));
+    view.update(|window, _| {
+        let mark = window.find("visualizer-watermark").bounds();
+        assert!(window.find("visualizer-picture").bounds().bottom() < mark.top());
+    });
 }
 
 #[gpui_kit::test]
@@ -657,6 +707,7 @@ fn fullscreen_keeps_requested_playback_and_watermark_while_idle(cx: &mut TestApp
         let mark = window.find("visualizer-watermark").bounds();
         let controls = window.find("visualizer-transport").bounds();
         assert!(mark.bottom() <= controls.top());
+        assert_eq!(controls.center().x, px(160.));
         window.click("visualizer-play", cx);
     });
     assert!(

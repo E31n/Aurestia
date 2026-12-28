@@ -47,7 +47,7 @@ pub fn sung_line(line: &LyricLine, now: Cursor, look: &SungLook) -> AnyElement {
     draw::element(line, now, look, None)
 }
 
-pub use draw::longest_line_em;
+pub use draw::{LayerMetrics, longest_line_em};
 
 /// Scale to the longest line of the song using the actual layout width.
 pub fn fitted_line(line: &LyricLine, now: Cursor, look: &SungLook, longest_em: f32) -> AnyElement {

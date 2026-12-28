@@ -2,6 +2,7 @@
 
 mod chooser;
 mod controls;
+mod layout;
 mod options;
 mod overlay;
 mod prefs;

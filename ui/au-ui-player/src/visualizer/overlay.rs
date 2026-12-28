@@ -1,13 +1,13 @@
 //! Borderless song info and active synced lyric overlays over the visualiser stage.
 
-use au_contracts::lyrics::{Cursor, LyricLine, SyncLevel};
+use au_contracts::lyrics::SyncLevel;
 use au_lyrics::timing::Timing;
 use au_ui_kit::motion::{Category, Preset, Reveal};
 use au_ui_kit::sung_line::{SungLook, fitted_line, longest_line_em};
 use au_ui_kit::{Tokens, UiCx};
 use gpui_kit::{
-    AnyElement, AvailableSpace, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, TestSupportExt as _, div, linear_color_stop, linear_gradient, px, size, text,
+    AnyElement, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, Styled as _,
+    TestSupportExt as _, div, linear_color_stop, linear_gradient, px, text,
 };
 
 use crate::nerds;
@@ -92,7 +92,7 @@ impl Details {
         })
     }
 
-    pub fn draw(&self, tokens: &Tokens, layout: &super::stage::Layout, travel: f32) -> AnyElement {
+    pub fn draw(&self, tokens: &Tokens, layout: &super::layout::Layout, travel: f32) -> AnyElement {
         let scale = layout.scale;
         let margin = px(14.0 + 20.0 * scale);
         let side = px(56.0 + 42.0 * scale);
@@ -194,63 +194,14 @@ pub(super) struct LyricWidth {
     em: f32,
     line: Option<u32>,
     reveal: Reveal,
-    fit: Option<(f32, f32, bool, SungLook)>,
-}
-
-impl LyricWidth {
-    // Measure the same wrapped rows that will be painted, only once per line
-    // and geometry. Keep the normal row spacing even on short windows.
-    fn fit_line(
-        &mut self,
-        line: &LyricLine,
-        mut look: SungLook,
-        width: f32,
-        height: f32,
-        window: &mut gpui_kit::Window,
-        cx: &mut gpui_kit::App,
-    ) -> SungLook {
-        let romanized = look.romanized;
-        if let Some((w, h, roman, saved)) = self.fit
-            && (w, h, roman) == (width, height, romanized)
-        {
-            return SungLook {
-                active: look.active,
-                idle: look.idle,
-                ..saved
-            };
-        }
-        let available = size(AvailableSpace::Definite(px(width.max(1.0))), AvailableSpace::MaxContent);
-        let mut measure = |look: &SungLook| {
-            fitted_line(line, Cursor::default(), look, self.em)
-                .layout_as_root(available, window, cx)
-                .height
-                .as_f32()
-        };
-        let tall = measure(&look);
-        if tall > height {
-            look.size = px((look.size.as_f32() * height / tall).max(14.0));
-            if look.romanized && measure(&look) > height {
-                look.romanized = false;
-            }
-            if measure(&look) > height {
-                look.translation = false;
-                if measure(&look) > height {
-                    look.reading = false;
-                    look.max_lines = Some(if height >= 38.0 { 2 } else { 1 });
-                    look.size = px(14.0);
-                }
-            }
-        }
-        self.fit = Some((width, height, romanized, look));
-        look
-    }
+    has_ruby: bool,
 }
 
 /// Active synced lyric line centred above the control pill, with reading or translation if present.
 /// Returns `None` when there are no synced lyrics or no active line at the current position.
 pub(super) fn lyric(
     ui: &UiCx,
-    layout: &super::stage::Layout,
+    layout: &super::layout::Layout,
     tokens: &Tokens,
     metrics: &mut LyricWidth,
     window: &mut gpui_kit::Window,
@@ -277,10 +228,10 @@ pub(super) fn lyric(
     if changed {
         metrics.doc = weak;
         metrics.em = longest_line_em(&doc.lines, window);
+        metrics.has_ruby = doc.lines.iter().any(|line| !line.ruby.is_empty());
     }
     if changed || metrics.line != now.line {
         metrics.line = now.line;
-        metrics.fit = None;
         metrics.reveal.advance();
     }
     let motion = Category::Visualizer.enabled(cx) && Category::Lyrics.enabled(cx);
@@ -295,26 +246,41 @@ pub(super) fn lyric(
     {
         window.request_animation_frame();
     }
+    let rows = layout.rows;
+    let reading = layout.layers.reading && metrics.has_ruby;
     let look = SungLook {
-        size: px(18.0 + 12.0 * layout.scale),
+        size: px(rows.main_font(reading)),
         active: tokens.lyric_active,
         idle: tokens.lyric_idle,
-        reading: true,
-        romanized: lyrics.layers.romanized,
-        translation: true,
-        max_lines: Some(2),
+        reading,
+        romanized: false,
+        translation: false,
+        max_lines: Some(1),
     };
     let padding = 16.0 + 12.0 * layout.scale;
-    let travel_px = (layout.lyric_height - 20.0).clamp(0.0, 12.0) * 0.5;
-    let look = metrics.fit_line(
-        line,
-        look,
-        layout.width - 2.0 * padding,
-        layout.lyric_height - 2.0 * travel_px,
-        window,
-        cx,
-    );
-
+    let main = div()
+        .id("visualizer-lyric-main")
+        .test_support()
+        .w_full()
+        .h(px(rows.main))
+        .flex_shrink_0()
+        .flex()
+        .items_end()
+        .overflow_hidden()
+        .child(fitted_line(line, now, &look, metrics.em));
+    let secondary = |value: Option<&str>| {
+        let label = value.unwrap_or_default().replace(['\n', '\r'], " ");
+        div()
+            .w_full()
+            .min_w_0()
+            .flex_shrink_0()
+            .h(px(rows.secondary))
+            .line_height(px(rows.secondary))
+            .text_size(px(rows.secondary_font))
+            .text_color(tokens.lyric_idle)
+            .truncate()
+            .child(text!(label))
+    };
     Some(
         div()
             .id("visualizer-lyric")
@@ -323,8 +289,6 @@ pub(super) fn lyric(
             .flex_shrink_0()
             .px(px(padding))
             .opacity(1.0 - 0.60 * travel)
-            .relative()
-            .top(px(travel_px * travel))
             .flex()
             .justify_center()
             .child(
@@ -334,7 +298,15 @@ pub(super) fn lyric(
                     .flex_col()
                     .items_center()
                     .text_center()
-                    .child(fitted_line(line, now, &look, metrics.em)),
+                    .gap(px(rows.gap))
+                    .child(main)
+                    .children(layout.layers.romanized.then(|| secondary(line.romanized.as_deref())))
+                    .children(
+                        layout
+                            .layers
+                            .translation
+                            .then(|| secondary(line.translation.as_deref())),
+                    ),
             )
             .into_any_element(),
     )

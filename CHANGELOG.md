@@ -21,7 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Changed
 
 - After two streaming stalls within one second, playback waits five seconds for the stream to refill. A single stall resumes as soon as audio is ready. Pausing, seeking or changing tracks cancels the wait.
-- The visualizer uses a lighter album blur and spans the stage. With lyrics enabled, the visualization stays centered before, during and between lines. Styles and cover art transition smoothly, and live previews share audio analysis.
+- Fullscreen playback controls stay centered. The visualizer keeps its natural baseline above the watermark and reserves a row for each enabled lyric layer, even during instrumental gaps. Styles and cover art transition smoothly, and live previews share audio analysis.
 - Hover over the current song to highlight its cover, details and heart together. The playback bar slides out for the lobby and Now Playing and returns on navigation.
 
 ### Fixed

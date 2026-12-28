@@ -13,7 +13,7 @@ use gpui_kit::{
     Styled as _, TestSupportExt as _, Window, anchored, canvas, deferred, div, point, px, size,
 };
 
-use super::{Visualizer, overlay, transport};
+use super::{Visualizer, layout::Layout, overlay, transport};
 
 #[derive(Default)]
 pub(super) struct Scene {
@@ -48,69 +48,6 @@ impl Scene {
     }
 }
 
-pub(super) struct Layout {
-    pub scale: f32,
-    top: f32,
-    bottom: f32,
-    controls: f32,
-    pub lyric_height: f32,
-    pub width: f32,
-    pill_width: f32,
-    pill_height: f32,
-    tools_bottom: f32,
-    margin: f32,
-    split: f32,
-}
-
-impl Layout {
-    fn new(area: Size<Pixels>, full: bool, prefs: &super::Prefs) -> Self {
-        let width = area.width.as_f32();
-        let height = area.height.as_f32();
-        let scale = ((width - 480.0) / 920.0).min((height - 360.0) / 450.0).clamp(0.0, 1.0);
-        let short = height < 360.0;
-        let margin = if height < 440.0 { 6.0 } else { 16.0 };
-        let pill_height = if short { 42.0 } else { 50.0 };
-        let spacing = pill_height + if short { 4.0 } else { 8.0 };
-        let paired = full && width >= 620.0;
-        let pill_width = if paired { (width - 40.0) * 0.5 } else { width * 0.96 }.min(420.0);
-        let split = if paired { pill_width + 12.0 } else { 0.0 };
-        let tools_bottom = margin + if full && !paired { spacing } else { 0.0 };
-        let controls = tools_bottom + spacing;
-        let top = if prefs.info { 88.0 + 48.0 * scale } else { 16.0 };
-        // Only preferences and the available area set the coordinate system.
-        // A missing document, an interlude and idle controls all use it unchanged.
-        let limit = (height * 0.5 - 20.0).max(0.0);
-        let lyric_height = if prefs.lyrics {
-            (height * 0.16).clamp(76.0, 144.0).min((limit - controls).max(0.0))
-        } else {
-            0.0
-        };
-        let (top, bottom) = if prefs.lyrics {
-            let inset = top.max(controls + lyric_height).min(limit);
-            (inset, inset)
-        } else if full && prefs.keep_playback {
-            (top, margin + spacing)
-        } else if full {
-            (top, 16.0)
-        } else {
-            (top, controls)
-        };
-        Self {
-            scale,
-            top,
-            bottom,
-            controls,
-            lyric_height,
-            width,
-            pill_width,
-            pill_height,
-            tools_bottom,
-            margin,
-            split,
-        }
-    }
-}
-
 impl Visualizer {
     fn measure(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let previous = self.scene.measured;
@@ -139,7 +76,6 @@ impl Visualizer {
         let mut picture = div().relative().size_full().child(spectrum(
             style
                 .with(setup.look)
-                .center_baseline(self.prefs.lyrics)
                 .gradient(self.gradient)
                 .rotate(setup.rotate && motion),
             setup.bars,
@@ -198,7 +134,8 @@ impl Render for Visualizer {
             stage = stage.child(self.measure(cx));
             self.scene.measured.unwrap_or_else(|| window.viewport_size())
         };
-        let layout = Layout::new(area, full, &self.prefs);
+        let layers = self.ui.engine.slices().lyrics.borrow().layers;
+        let layout = Layout::new(area, full, &self.prefs, layers);
         let lyric = if layout.lyric_height >= 20.0 {
             overlay::lyric(&self.ui, &layout, &tokens, &mut self.lyric_width, window, cx)
         } else {
@@ -264,6 +201,7 @@ impl Render for Visualizer {
                     .right_0()
                     .bottom(px(layout.controls))
                     .h(px(layout.lyric_height))
+                    .overflow_hidden()
                     .flex()
                     .items_center()
                     .child(line),
@@ -313,16 +251,19 @@ impl Render for Visualizer {
         );
         let visible = visible.clamp(0.0, 1.0);
         if self.prefs.watermark && (self.hidden || (self.dimming && motion)) {
-            let above = full && self.prefs.keep_playback && layout.split == 0.0;
-            let bottom = layout.margin + if above { layout.pill_height + 12.0 } else { 10.0 };
-            stage = stage.child(transport::watermark(&tokens, layout.scale, bottom, 1.0 - visible));
+            stage = stage.child(transport::watermark(
+                &tokens,
+                layout.scale,
+                layout.watermark_bottom,
+                1.0 - visible,
+            ));
         }
         if full && (!self.hidden || self.prefs.keep_playback) {
             let opacity = if self.prefs.keep_playback { 1.0 } else { visible };
             stage = stage.child(
                 div()
                     .absolute()
-                    .left(px(layout.split))
+                    .left_0()
                     .right_0()
                     .mx_auto()
                     .bottom(px(layout.margin))
@@ -341,7 +282,7 @@ impl Render for Visualizer {
                     .bottom(px(layout.tools_bottom - 5.0 * (1.0 - visible)))
                     .opacity(visible)
                     .left_0()
-                    .right(px(layout.split))
+                    .right(px(layout.tools_offset))
                     .mx_auto()
                     .w(px(layout.pill_width))
                     .max_w(gpui_kit::relative(0.96))

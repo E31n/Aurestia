@@ -18,6 +18,36 @@ const SECONDARY_SCALE: f32 = 0.62;
 const SECONDARY_LINE_HEIGHT: f32 = 1.15;
 const GAP: f32 = 4.0;
 
+/// One primary row and one fixed slot for each selected secondary layer.
+/// Missing lines leave their slot empty instead of moving a neighbour.
+#[derive(Clone, Copy)]
+pub struct LayerMetrics {
+    pub main: f32,
+    pub secondary: f32,
+    pub secondary_font: f32,
+    pub gap: f32,
+    pub height: f32,
+}
+
+impl LayerMetrics {
+    pub fn new(size: f32, romanized: bool, translation: bool) -> Self {
+        let extra = u8::from(romanized) + u8::from(translation);
+        let main = size * MAIN_LINE_HEIGHT;
+        let secondary = size * SECONDARY_LINE_HEIGHT;
+        Self {
+            main,
+            secondary,
+            secondary_font: size * SECONDARY_SCALE,
+            gap: GAP,
+            height: main + f32::from(extra) * (GAP + secondary),
+        }
+    }
+
+    pub fn main_font(&self, ruby: bool) -> f32 {
+        self.main / (MAIN_LINE_HEIGHT + if ruby { READING_LINE_HEIGHT } else { 0. })
+    }
+}
+
 pub(super) fn element(line: &LyricLine, now: Cursor, look: &SungLook, longest: Option<f32>) -> AnyElement {
     SungLine {
         line: line.clone(),
