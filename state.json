@@ -3259,18 +3259,31 @@
       "updatedAt": "2026-12-28T00:42:30Z",
       "featureId": "UI-97A-3",
       "registryRevision": 9
+    },
+    "NAV-97A-3": {
+      "id": "NAV-97A-3",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_ro-Mn2npkQvAWlNJJASc2Jhp",
+      "runId": "run_1beed69a895e5b92",
+      "resources": [
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-kit/src/controls/buttons.rs",
+        "ui/au-ui-kit/src/theme/accents.rs",
+        "ui/au-ui-shell/src/settings/view/navigation.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/tests/controls.rs",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-28T00:42:37Z",
+      "updatedAt": "2026-12-28T00:42:37Z",
+      "featureId": "UI-97A-3",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:38:15Z",
-      "type": "release",
-      "kind": "task",
-      "id": "POLISH-BASELINE-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T22:38:22Z",
       "type": "release",
@@ -5699,6 +5712,24 @@
         "ui/au-ui-shell/i18n/en/mini.ftl",
         "ui/au-ui-shell/i18n/en/settings.ftl",
         "ui/au-ui-kit/src/cover/mod.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T00:42:37Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "NAV-97A-3",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_1beed69a895e5b92",
+      "resources": [
+        "ui/au-ui-shell/src/window/rail.rs",
+        "ui/au-ui-kit/src/controls/buttons.rs",
+        "ui/au-ui-kit/src/theme/accents.rs",
+        "ui/au-ui-shell/src/settings/view/navigation.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-kit/tests/controls.rs",
+        "CHANGELOG.md"
       ]
     }
   ]
