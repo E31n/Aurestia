@@ -3154,25 +3154,29 @@
       "updatedAt": "2026-12-28T00:10:47Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "TRACKS-97A-2": {
+      "id": "TRACKS-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_kkg_VVBm1-HPC1o72Q8twUWA",
+      "runId": "run_bd9159eb8835ce6e",
+      "resources": [
+        "ui/au-ui-library/src/folders/rows.rs",
+        "ui/au-ui-library/src/playlists/row_actions.rs",
+        "ui/au-ui-library/src/search/item.rs",
+        "ui/au-ui-library/src/tracks/detail.rs",
+        "ui/au-ui-library/tests/playlists.rs"
+      ],
+      "claimedAt": "2026-12-28T00:12:21Z",
+      "updatedAt": "2026-12-28T00:12:21Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T21:46:11Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "BUILD-PATHS-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_62abcfe66605fec4",
-      "resources": [
-        "tools/enter.ps1",
-        "tools/tests/enter.test.ps1",
-        "tools/README.md",
-        "plan/COMMON.md",
-        "spikes/SPK-04/src/"
-      ]
-    },
     {
       "at": "2026-12-26T21:51:14Z",
       "type": "claim",
@@ -5629,6 +5633,22 @@
       "resources": [
         "crates/au-contracts/src/audio.rs",
         "crates/au-contracts/tests/golden/audio.json"
+      ]
+    },
+    {
+      "at": "2026-12-28T00:12:21Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "TRACKS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_bd9159eb8835ce6e",
+      "resources": [
+        "ui/au-ui-library/src/folders/rows.rs",
+        "ui/au-ui-library/src/playlists/row_actions.rs",
+        "ui/au-ui-library/src/search/item.rs",
+        "ui/au-ui-library/src/tracks/detail.rs",
+        "ui/au-ui-library/tests/playlists.rs"
       ]
     }
   ]
