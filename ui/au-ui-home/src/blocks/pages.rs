@@ -24,25 +24,31 @@ pub(super) struct Pages {
     fade: Phase,
 }
 
-/// A wheel notch can arrive in pieces. A trackpad can send a long tail of
-/// momentum events with no explicit start or end on Windows.
+/// A wheel notch can arrive in pieces. Precision trackpads and touchscreens
+/// can instead provide explicit gesture boundaries, including momentum.
 #[derive(Default)]
 struct Wheel {
-    last: Option<u64>,
+    device: Option<(ScrollSource, bool)>,
+    in_gesture: bool,
+    last: u64,
     distance: f32,
     moved: bool,
 }
 
 impl Wheel {
     fn step(&mut self, event: &ScrollEvent, now: u64) -> Option<isize> {
-        let touch = event.source == ScrollSource::Touch;
-        if event.touch_phase == TouchPhase::Started
-            || (!touch && self.last.is_none_or(|last| now.saturating_sub(last) >= 200))
-        {
-            *self = Self::default();
-        }
         if matches!(event.touch_phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+            *self = Self::default();
             return None;
+        }
+        let device = (event.source, event.delta.precise());
+        let started = event.touch_phase == TouchPhase::Started;
+        if started || self.device != Some(device) || (!self.in_gesture && now.saturating_sub(self.last) >= 200) {
+            *self = Self {
+                device: Some(device),
+                in_gesture: started,
+                ..Self::default()
+            };
         }
         let delta = event.delta.pixel_delta(px(16.));
         let d = f32::from(if delta.x.abs() > delta.y.abs() {
@@ -53,11 +59,11 @@ impl Wheel {
         if d == 0. {
             return None;
         }
-        self.last = Some(now);
+        self.last = now;
         if d * self.distance < 0. {
             // Reversing a notched wheel is intentional. A small trackpad
             // bounce at the end of a gesture should not undo a page turn.
-            if !event.delta.precise() && !touch {
+            if !self.in_gesture && !event.delta.precise() && event.source == ScrollSource::Pointer {
                 self.moved = false;
             }
             self.distance = 0.;

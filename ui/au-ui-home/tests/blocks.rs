@@ -428,9 +428,10 @@ fn scroll_and_carousel(cx: &mut TestAppContext) {
     let mut moving = theme(ThemeMode::Dark);
     moving.reduce_motion = false;
     engine.set_theme(moving);
+    engine.set_mono_ms(0);
     let (preview, view) = open(
         cx,
-        engine,
+        engine.clone(),
         frame(json!({"kind":"row","align":"stretch","justify":"start","gap":0,
         "children":[{"kind":"scroll","w":20,"children":children},
             {"kind":"carousel","everyS":1,"w":20,"children":children}]})),
@@ -458,6 +459,8 @@ fn scroll_and_carousel(cx: &mut TestAppContext) {
             if index != 1 {
                 continue;
             }
+            // A pause with fingers still down is part of the same gesture.
+            engine.set_mono_ms((step as u64 + 1) * 500);
             view.simulate_event(ScrollEvent {
                 position: at,
                 source,
@@ -474,6 +477,17 @@ fn scroll_and_carousel(cx: &mut TestAppContext) {
                     position: at,
                     touch_phase: TouchPhase::Started,
                     delta: ScrollDelta::Pixels(point(px(0.), px(dy))),
+                    ..ScrollEvent::default()
+                });
+                paint(view);
+                assert_eq!(page(view), expected);
+            }
+            // Windows wheel events have no Started / Ended phases.
+            for (time, lines, expected) in [(1100, -3., 1), (1120, -3., 1), (1400, -3., 2), (1450, 3., 1)] {
+                engine.set_mono_ms(time);
+                view.simulate_event(ScrollEvent {
+                    position: at,
+                    delta: ScrollDelta::Lines(point(0., lines)),
                     ..ScrollEvent::default()
                 });
                 paint(view);
