@@ -1,5 +1,6 @@
 # What the engine itself tells the user. The key `spine.offline` is the message `offline` of this file.
 
+library-unavailable = The library could not open. Use the version of Aurestia that last opened it or a newer one. Check free space and data folder access.
 not-here-yet = This is not here yet. A later version brings it.
 part-failed = A part of Aurestia has stopped working ({ $part }). Start the app again to get it back.
 

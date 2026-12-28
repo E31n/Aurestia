@@ -26,6 +26,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- When the library cannot open, the desktop now points to version compatibility, free space and folder access instead of describing a missing feature.
 - Hiding the main window releases Lobby artwork and widgets, album backdrops and unused cover images. The current page and Lobby edits stay in place for restore, and the mini player can keep its cover.
 - Lobby carousels advance one card per scroll gesture and stop at either end. Automatic rotation still loops. Pressing Space no longer outlines the character outside the editor.
 - Retry missing artwork when a song starts, including while Lyrics is open and when the first lookup failed during buffering. Recovered artwork updates the cover, backdrop and automatic accent without changing a custom colour.

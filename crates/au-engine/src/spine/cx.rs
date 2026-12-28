@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use au_contracts::audio::AudioBackend;
-use au_contracts::engine::{Intent, Notice, SystemWarning, UiRequest};
+use au_contracts::engine::{Intent, Notice, NoticeLevel, SystemWarning, UiRequest};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::{Files, Platform};
 use au_contracts::rt::{MaybeSend, MaybeSync, Runtime};
@@ -59,10 +59,13 @@ impl EngineCx {
         Self { part, ..self.clone() }
     }
 
-    /// Only an engine in a test can be without one.
+    fn missing_database() -> CoreError {
+        CoreError::new(ErrorCode::Unsupported, "this engine has no database")
+    }
+
+    /// The desktop can still start when the library failed to open.
     pub fn db(&self) -> Result<&Db, CoreError> {
-        let missing = || CoreError::new(ErrorCode::Unsupported, "this engine has no database");
-        self.db.as_ref().ok_or_else(missing)
+        self.db.as_ref().ok_or_else(Self::missing_database)
     }
 
     /// Only an engine in a test can be without one.
@@ -124,7 +127,13 @@ impl EngineCx {
     pub fn report(&self, error: &CoreError) {
         if let Some(notice) = notices::of_error(error) {
             tracing::warn!(part = self.part.name(), code = ?error.code, "{}", error.message);
-            self.notice(notice);
+            // A library made by a newer build can fail to open. Only replace
+            // the database sentinel, leaving unrelated unsupported actions alone.
+            if self.db.is_none() && error == &Self::missing_database() {
+                self.notice(notices::notice(NoticeLevel::Error, "spine.library-unavailable"));
+            } else {
+                self.notice(notice);
+            }
         }
     }
 
