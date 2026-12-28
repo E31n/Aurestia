@@ -1425,10 +1425,9 @@
     "SINGLE-01": {
       "id": "SINGLE-01",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_91DFTQPQv85j-8LzcXmKJuoe",
       "runId": "run_570904d0032fa1f4",
       "resources": [
         "apps/desktop/src/",
@@ -1436,8 +1435,10 @@
         "crates/au-platform/src/instance/"
       ],
       "claimedAt": "2026-12-26T21:16:49Z",
-      "updatedAt": "2026-12-26T21:16:49Z",
-      "featureId": "SHOWCASE-01"
+      "updatedAt": "2026-12-28T09:20:35Z",
+      "featureId": "SHOWCASE-01",
+      "releasedAt": "2026-12-28T09:20:35Z",
+      "releaseReason": "Already integrated into critical before v0.0.2, superseded by v0.0.3"
     },
     "SINGLE-SID-01": {
       "id": "SINGLE-SID-01",
@@ -3695,21 +3696,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:19:23Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SHOTS-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_fc8414ac1f302ef9",
-      "resources": [
-        "ui/au-ui-home/tests/shots/",
-        "ui/au-ui-library/tests/shots/",
-        "ui/au-ui-kit/tests/shots/",
-        "ui/au-ui-shell/tests/shots/"
-      ]
-    },
     {
       "at": "2026-12-27T00:20:01Z",
       "type": "claim",
@@ -6162,6 +6148,15 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "PC-only tray optimization complete"
+    },
+    {
+      "at": "2026-12-28T09:20:35Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SINGLE-01",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Already integrated into critical before v0.0.2, superseded by v0.0.3"
     }
   ]
 }
