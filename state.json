@@ -3336,24 +3336,33 @@
       "updatedAt": "2026-12-28T06:59:20Z",
       "featureId": "UI-97A-4",
       "registryRevision": 9
+    },
+    "SHELL-97A-4": {
+      "id": "SHELL-97A-4",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_FKd_mTxAQkVJwiaE2mSPxfO5",
+      "runId": "run_feca6c851613b6ac",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-shell/src/nav/mod.rs",
+        "ui/au-ui-shell/src/window/title_bar.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-28T06:59:26Z",
+      "updatedAt": "2026-12-28T06:59:26Z",
+      "featureId": "UI-97A-4",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:56:50Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "NOW-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_187024860cc4d8d4",
-      "resources": [
-        "ui/au-ui-player/src/now_playing/",
-        "ui/au-ui-player/tests/now_playing.rs",
-        "ui/au-ui-player/i18n/en/now_playing.ftl",
-        "ui/au-ui-kit/src/controls/seek_bar.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:57:00Z",
       "type": "claim",
@@ -5806,6 +5815,26 @@
         "ui/au-ui-player/tests/visualizer.rs",
         "ui/au-ui-kit/src/visualizer/",
         "ui/au-ui-kit/src/sung_line/"
+      ]
+    },
+    {
+      "at": "2026-12-28T06:59:26Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SHELL-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_feca6c851613b6ac",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/src/player_bar/",
+        "ui/au-ui-shell/src/nav/mod.rs",
+        "ui/au-ui-shell/src/window/title_bar.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/shell.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "CHANGELOG.md"
       ]
     }
   ]
