@@ -364,6 +364,19 @@ fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn album_blur_is_modified_only_away_from_its_default(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let key = SettingKey::Ui(au_ui_kit::backdrop::BLUR_SETTING.into());
+    engine.set_settings(settings(&[(key.clone(), json!(30))], Vec::new()));
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-modified");
+    assert!(labelled(&tree_nodes(cx), t!("settings.appearance.blur-label")));
+    engine.set_settings(settings(&[(key, json!(67))], Vec::new()));
+    frame(cx);
+    assert!(!labelled(&tree_nodes(cx), t!("settings.appearance.blur-label")));
+}
+
+#[gpui_kit::test]
 fn animations_switch_releases_the_reduced_motion_override(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let cx = open(cx, engine.clone());

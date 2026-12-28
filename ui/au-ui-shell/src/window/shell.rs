@@ -104,6 +104,13 @@ impl Shell {
             |_: &mut Self, settings, cx| Preferences::from(settings.as_ref()).apply(cx),
         );
         Preferences::from(settings.borrow().as_ref()).apply(cx);
+        au_ui_kit::follow_when(
+            settings,
+            cx,
+            |before, after| backdrop::blur_percent(before) != backdrop::blur_percent(after),
+            |_: &mut Self, settings, cx| backdrop::set_blur(backdrop::blur_percent(&settings), cx),
+        );
+        backdrop::set_blur(backdrop::blur_percent(&settings.borrow()), cx);
         let gradient = |settings: &au_contracts::engine::SettingsSlice| {
             settings.ui::<bool>(au_ui_kit::GRADIENT_SETTING).unwrap_or(true)
         };
@@ -114,9 +121,9 @@ impl Shell {
             move |_: &mut Self, settings, cx| au_ui_kit::set_gradient(gradient(&settings), cx),
         );
         au_ui_kit::set_gradient(gradient(&settings.borrow()), cx);
-        // The engine may have loaded the saved override before we subscribed.
+        // The engine may already have restored a playing cover or the motion preference.
         let theme = self.ui.engine.slices().theme.borrow().clone();
-        if theme.reduce_motion {
+        if theme.reduce_motion || theme.backdrop.is_some() {
             set_theme(&theme, cx);
         }
         follow(&self.ui.engine.slices().theme, cx, |_: &mut Self, theme, cx| {

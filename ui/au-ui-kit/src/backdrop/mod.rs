@@ -8,6 +8,16 @@ use crate::registry::Registry;
 
 pub use self::draw::{FrostLevel, Frosted, Veil, frosted, veil};
 pub use self::process::{OUT_SIDE, WORK_SIDE, contrast_ratio, process_pixels, relative_luminance, worst_contrast};
-pub use self::store::{blur_count, current, drain_retired, set_image, set_image_rgba, sync};
+pub use self::store::{blur_count, current, drain_retired, set_blur, set_image, set_image_rgba, sync};
+
+pub const BLUR_SETTING: &str = "backdrop.blur";
+pub const DEFAULT_BLUR: u8 = 67;
+
+pub fn blur_percent(settings: &au_contracts::engine::SettingsSlice) -> u8 {
+    settings
+        .ui::<u8>(BLUR_SETTING)
+        .filter(|&value| value <= 100)
+        .unwrap_or(DEFAULT_BLUR)
+}
 
 pub fn register(_: &mut Registry) {}

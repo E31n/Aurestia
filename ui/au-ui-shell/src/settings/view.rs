@@ -311,6 +311,7 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         RowControl::Key(LyricsTranslateAlways | LyricsTranslateTo) => "settings.group-translation",
         RowControl::Key(LyricsLayers) => "settings.group-display",
         RowControl::Key(ThemeMode | ThemeAccent | ThemeContrast) => "settings.group-theme",
+        RowControl::Key(Ui(name)) if name == au_ui_kit::backdrop::BLUR_SETTING => "settings.group-theme",
         RowControl::Key(Ui(name)) if name == super::VISUAL_GRADIENT => "settings.group-theme",
         RowControl::Key(AppLanguage) => "settings.group-interface",
         RowControl::Key(PrivacyOfflineOnly) => "settings.group-network",

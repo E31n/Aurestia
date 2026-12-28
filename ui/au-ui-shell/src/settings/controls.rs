@@ -39,7 +39,7 @@ enum Kind {
     ThemeMode,
     VisualizerColours,
     Accent { input: Entity<InputState> },
-    Contrast { slider: Entity<SliderState> },
+    Percent { slider: Entity<SliderState> },
     Text { input: Entity<InputState> },
     Dropdown { list: Entity<DropdownState> },
     Folder,
@@ -113,11 +113,13 @@ impl KeyControl {
                     subs.push(subscribe_text(cx, window, &input, key.clone()));
                     Kind::Accent { input }
                 }
-                SettingKey::ThemeContrast => {
+                key if *key == SettingKey::ThemeContrast
+                    || matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) =>
+                {
                     let value = f32::from(parse::<u8>(&initial).unwrap_or(0));
                     let slider = new_slider(0.0, 100.0, 1.0, value, cx);
                     subs.push(subscribe_slider(cx, &slider, key.clone(), percent_value));
-                    Kind::Contrast { slider }
+                    Kind::Percent { slider }
                 }
                 SettingKey::CacheLimitBytes => {
                     let value = cache_mib(parse::<u64>(&initial).unwrap_or(0));
@@ -197,7 +199,7 @@ impl KeyControl {
                     list.set_selected_value(&tag.into(), window, cx);
                 });
             }
-            Kind::Contrast { slider } => {
+            Kind::Percent { slider } => {
                 set_slider(slider, f32::from(parse::<u8>(current).unwrap_or(0)), window, cx);
             }
             Kind::CacheLimit { slider } => {
@@ -269,7 +271,7 @@ impl KeyControl {
             )
             .into_any_element(),
             Kind::Folder => self.folder_control(current, blocked, tokens, cx),
-            Kind::Contrast { slider } | Kind::CacheLimit { slider } => {
+            Kind::Percent { slider } | Kind::CacheLimit { slider } => {
                 self.slider_control(slider, cx, label, blocked, tokens)
             }
             Kind::Layers => composites::layers(&self.key, self.ui.engine.clone(), current, blocked),

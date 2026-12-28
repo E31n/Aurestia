@@ -9,6 +9,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Press Play on an empty queue to start random library playback. Autoplay skips tracks already in the queue and is on by default. Turn it off in the queue or Playback settings. Empty extra queues can be removed.
 - Use Play Next or Remove on a queue row. Play Next moves that occurrence within the active queue, or adds a track from a different queue without switching queues.
 - Preview an interface font size from 8 to 24 px. Font and language selectors align, the settings sidebar has its own background and storage settings show playback cache usage.
+- Adjust Album art blur in Settings → Appearance for Now Playing, Lyrics and the visualizer. It defaults to 67% of the previous strength. Set it to 100% to restore the original blur.
 - Choose Gradient or Single colour in the visualizer or Settings → Appearance. Both controls update playback bars, waveforms, buttons, sliders and selection highlights together. My colour starts with the wiki’s light or dark accent.
 - For kanji readings, download and activate a dictionary directly from Lyrics. Settings shows each dictionary’s size, status, progress and available actions.
 - Compare all 18 visualizer styles in the [README gallery](README.md#see-the-sound) and open any preview at full size.

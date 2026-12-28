@@ -8,7 +8,7 @@ use au_contracts::theme::Rgba;
 use gpui_kit::{App, Global, Hsla, RenderImage, Task, Window};
 use image::RgbaImage;
 
-use super::process::process_pixels;
+use super::process::{BOX_RADIUS, process_with_radius};
 use crate::registry::UiCx;
 use crate::theme;
 
@@ -18,13 +18,16 @@ struct Key {
     ink_muted: Rgba,
     veil: Rgba,
     is_dark: bool,
+    blur: u8,
 }
 
 #[derive(Default)]
 struct Store {
+    blur: Option<u8>,
     image: Option<Arc<RenderImage>>,
     detailed: Option<Arc<RenderImage>>,
     for_key: Option<Key>,
+    failed_play: Option<u64>,
     blurs: u64,
     _task: Option<Task<()>>,
     /// Old images replaced by a newer one. Released via `drop_image` on the next frame.
@@ -32,6 +35,17 @@ struct Store {
 }
 
 impl Global for Store {}
+
+/// Invalidate both backdrop strengths together. Keep displaying the previous
+/// frame until the worker has finished the replacement.
+pub fn set_blur(percent: u8, cx: &mut App) {
+    let store = cx.default_global::<Store>();
+    let percent = percent.min(100);
+    if store.blur.unwrap_or(super::DEFAULT_BLUR) != percent {
+        store.blur = Some(percent);
+        cx.refresh_windows();
+    }
+}
 
 /// The blurred cover currently ready to draw, if any.
 pub fn current(cx: &App) -> Option<Arc<RenderImage>> {
@@ -43,6 +57,7 @@ pub(super) fn detailed(cx: &App) -> Option<Arc<RenderImage>> {
 }
 
 fn replace(store: &mut Store, images: (RenderImage, RenderImage)) {
+    store.failed_play = None;
     store.blurs += 1;
     if let Some(old) = store.image.replace(Arc::new(images.0)) {
         store.retired.push(old);
@@ -62,8 +77,8 @@ pub fn blur_count(cx: &App) -> u64 {
 /// Useful in tests that do not go through `Query::Cover`.
 pub fn set_image(cover: CoverId, image: RgbaImage, cx: &mut App) {
     let goal = *theme::goal(cx);
-    let key = key_of(cover, &goal);
-    let images = render_pair(&image, key.ink_muted, key.veil, key.is_dark);
+    let key = key_of(cover, &goal, cx);
+    let images = render_pair(&image, key);
     let store = cx.default_global::<Store>();
     store.for_key = Some(key);
     store._task = None;
@@ -95,15 +110,20 @@ pub fn sync(window: &mut Window, cx: &mut App) {
 
     let wanted = theme::backdrop_cover(cx);
     let goal = *theme::goal(cx);
-    let next_key = wanted.map(|cover| key_of(cover, &goal));
+    let next_key = wanted.map(|cover| key_of(cover, &goal, cx));
 
-    let same = cx.default_global::<Store>().for_key == next_key;
-    if same {
+    if let Some(store) = cx.try_global::<Store>()
+        && store.for_key == next_key
+        && store
+            .failed_play
+            .is_none_or(|last| UiCx::shared(cx).is_none_or(|ui| ui.engine.slices().playback.borrow().play == last))
+    {
         return;
     }
 
     let store = cx.default_global::<Store>();
     store.for_key = next_key;
+    store.failed_play = None;
     store._task = None;
 
     let Some(key) = next_key else {
@@ -120,48 +140,59 @@ pub fn sync(window: &mut Window, cx: &mut App) {
         return;
     };
     let engine = ui.engine;
+    let play = engine.slices().playback.borrow().play;
     let task = cx.spawn(async move |cx| {
-        let answer = engine.query(Query::Cover { id: key.cover, px: 512 }).await;
-        let Ok(QueryResult::Cover(data)) = answer else {
-            tracing::debug!("the backdrop cover could not be loaded");
-            return;
-        };
-        let bytes = match data {
-            CoverData::Bytes(bytes) => Some(bytes),
-            CoverData::Path(path) => {
-                #[cfg(not(target_family = "wasm"))]
-                {
-                    cx.background_executor()
-                        .spawn(async move { std::fs::read(path).ok() })
-                        .await
-                }
-                #[cfg(target_family = "wasm")]
-                {
-                    match engine.query(Query::Blob { path }).await {
-                        Ok(QueryResult::Bytes(bytes)) => Some(bytes),
-                        _ => None,
+        let mut rendered = None;
+        for attempt in 0..2 {
+            if attempt == 1 {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(500))
+                    .await;
+            }
+            let Ok(QueryResult::Cover(data)) = engine.query(Query::Cover { id: key.cover, px: 512 }).await else {
+                continue;
+            };
+            let bytes = match data {
+                CoverData::Bytes(bytes) => Some(bytes),
+                CoverData::Path(path) => {
+                    #[cfg(not(target_family = "wasm"))]
+                    {
+                        cx.background_executor()
+                            .spawn(async move { std::fs::read(path).ok() })
+                            .await
+                    }
+                    #[cfg(target_family = "wasm")]
+                    {
+                        match engine.query(Query::Blob { path }).await {
+                            Ok(QueryResult::Bytes(bytes)) => Some(bytes),
+                            _ => None,
+                        }
                     }
                 }
+                _ => None,
+            };
+            if let Some(bytes) = bytes {
+                rendered = cx
+                    .background_executor()
+                    .spawn(async move { decode_and_blur(&bytes, key) })
+                    .await;
+                if rendered.is_some() {
+                    break;
+                }
             }
-            _ => None,
-        };
-        let Some(bytes) = bytes else {
-            return;
-        };
-        let rendered = cx
-            .background_executor()
-            .spawn(async move { decode_and_blur(&bytes, key.ink_muted, key.veil, key.is_dark) })
-            .await;
-        let Some(render_image) = rendered else {
-            tracing::debug!("the backdrop cover could not be decoded");
-            return;
-        };
+        }
         cx.update(|cx| {
             let store = cx.default_global::<Store>();
             if store.for_key != Some(key) {
                 return;
             }
-            replace(store, render_image);
+            if let Some(images) = rendered {
+                replace(store, images);
+            } else {
+                store.failed_play = Some(play);
+                store.retired.extend(store.image.take());
+                store.retired.extend(store.detailed.take());
+            }
             cx.refresh_windows();
         });
     });
@@ -180,12 +211,16 @@ pub fn drain_retired(window: Option<&mut Window>, cx: &mut App) {
     }
 }
 
-fn key_of(cover: CoverId, tokens: &theme::Tokens) -> Key {
+fn key_of(cover: CoverId, tokens: &theme::Tokens, cx: &App) -> Key {
     Key {
         cover,
         ink_muted: hsla_to_rgba(tokens.ink_muted),
         veil: hsla_to_rgba(tokens.veil),
         is_dark: tokens.background.l < 0.5,
+        blur: cx
+            .try_global::<Store>()
+            .and_then(|store| store.blur)
+            .unwrap_or(super::DEFAULT_BLUR),
     }
 }
 
@@ -195,15 +230,26 @@ fn hsla_to_rgba(colour: Hsla) -> Rgba {
     Rgba((byte(c.r) << 24) | (byte(c.g) << 16) | (byte(c.b) << 8) | byte(c.a))
 }
 
-fn decode_and_blur(bytes: &[u8], ink_muted: Rgba, veil: Rgba, is_dark: bool) -> Option<(RenderImage, RenderImage)> {
+fn decode_and_blur(bytes: &[u8], key: Key) -> Option<(RenderImage, RenderImage)> {
     let decoded = image::load_from_memory(bytes).ok()?;
-    Some(render_pair(&decoded.to_rgba8(), ink_muted, veil, is_dark))
+    Some(render_pair(&decoded.to_rgba8(), key))
 }
 
-fn render_pair(image: &RgbaImage, ink_muted: Rgba, veil: Rgba, is_dark: bool) -> (RenderImage, RenderImage) {
-    let regular = process_pixels(image, ink_muted, veil, is_dark);
-    let detailed = super::process::process_with_radius(image, ink_muted, veil, is_dark, 6);
-    (to_render_image(regular), to_render_image(detailed))
+fn radii(percent: u8) -> (usize, usize) {
+    let scale = |radius| (radius * usize::from(percent) + 50usize) / 100usize;
+    (scale(BOX_RADIUS), scale(6))
+}
+
+fn render_pair(image: &RgbaImage, key: Key) -> (RenderImage, RenderImage) {
+    let (regular, detailed) = radii(key.blur);
+    let process = |radius| process_with_radius(image, key.ink_muted, key.veil, key.is_dark, radius);
+    let standard = process(regular);
+    let detail = if regular == detailed {
+        standard.clone()
+    } else {
+        process(detailed)
+    };
+    (to_render_image(standard), to_render_image(detail))
 }
 
 fn to_render_image(mut rgba: RgbaImage) -> RenderImage {
@@ -212,4 +258,14 @@ fn to_render_image(mut rgba: RgbaImage) -> RenderImage {
         pixel.0.swap(0, 2);
     }
     RenderImage::new([image::Frame::new(rgba)])
+}
+
+#[cfg(test)]
+mod blur_tests {
+    #[test]
+    fn two_thirds_by_default_and_original_at_maximum() {
+        assert_eq!(super::radii(super::super::DEFAULT_BLUR), (12, 4));
+        assert_eq!(super::radii(100), (18, 6));
+        assert_eq!(super::radii(0), (0, 0));
+    }
 }

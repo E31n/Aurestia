@@ -206,6 +206,11 @@ fn appearance() -> SettingsPage {
                 Control::Key(SettingKey::ThemeContrast),
             ),
             row(
+                "settings.appearance.blur-label",
+                "settings.appearance.blur-help",
+                Control::Key(SettingKey::Ui(au_ui_kit::backdrop::BLUR_SETTING.into())),
+            ),
+            row(
                 "settings.appearance.accent-colours",
                 "settings.appearance.visualizer-help",
                 Control::Key(SettingKey::Ui(super::VISUAL_GRADIENT.into())),

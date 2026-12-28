@@ -15,6 +15,9 @@ const GIB: u64 = 1 << 30;
 
 /// What the setting is now. A missing or invalid value reads as the default.
 pub(super) fn effective(key: &SettingKey, settings: &SettingsSlice) -> Value {
+    if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
+        return au_ui_kit::backdrop::blur_percent(settings).into();
+    }
     settings
         .values
         .get(key)
@@ -28,6 +31,9 @@ pub(super) fn parse<T: DeserializeOwned>(value: &Value) -> Option<T> {
 }
 
 pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
+    if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
+        return au_ui_kit::backdrop::blur_percent(settings) != au_ui_kit::backdrop::DEFAULT_BLUR;
+    }
     if Category::from_key(key).is_some() || matches!(key, SettingKey::Ui(name) if name == super::VISUAL_GRADIENT) {
         return effective(key, settings).as_bool() == Some(false);
     }
@@ -157,6 +163,10 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
             Some(Accent::Neutral) => t!("settings.accent-neutral"),
             _ => t!("settings.accent-auto"),
         },
+        SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING => {
+            let percent = value.as_u64().unwrap_or(u64::from(au_ui_kit::backdrop::DEFAULT_BLUR));
+            t!("settings.percent", value = percent.to_string())
+        }
         SettingKey::ThemeContrast => t!("settings.percent", value = value.as_u64().unwrap_or(0).to_string()),
         SettingKey::ThemeReduceMotion => bool_label(!value.as_bool().unwrap_or(false)),
         SettingKey::ArtZerochanUser => string_or(value, t!("settings.account-none")),

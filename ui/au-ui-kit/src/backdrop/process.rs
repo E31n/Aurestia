@@ -16,7 +16,7 @@ const TARGET_CONTRAST: f32 = 4.65;
 
 /// Radius of each box pass at `WORK_SIDE`. Six boxes (two passes of three) give sigma ~26.2 at 128 px (~105 at 512 px),
 /// so even a black-to-white hard-half cover stays under 1.0/px before dithering and <= 2/px after dithering.
-const BOX_RADIUS: usize = 18;
+pub(super) const BOX_RADIUS: usize = 18;
 
 /// Two passes of three box blurs approximate a wide Gaussian cleanly in O(W * H).
 const BLUR_PASSES: usize = 2;
@@ -45,7 +45,7 @@ pub(super) fn process_with_radius(
         return RgbaImage::new(1, 1);
     }
 
-    let (work_w, work_h) = fit_side(in_w, in_h, WORK_SIDE);
+    let (work_w, work_h) = fit_side(in_w, in_h, if radius == 0 { OUT_SIDE } else { WORK_SIDE });
     let (out_w, out_h) = fit_side(in_w, in_h, OUT_SIDE);
 
     let small = if (in_w, in_h) == (work_w, work_h) {
@@ -106,7 +106,7 @@ fn fit_side(width: u32, height: u32, target: u32) -> (u32, u32) {
 }
 
 fn scaled_radius(side: u32, radius: usize) -> usize {
-    if side <= 1 {
+    if side <= 1 || radius == 0 {
         return 0;
     }
     let scaled = ((radius as f64 * side as f64) / WORK_SIDE as f64).round() as usize;
