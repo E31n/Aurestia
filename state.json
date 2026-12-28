@@ -497,6 +497,35 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T07:45:41Z",
       "releaseReason": "Integrated into develop"
+    },
+    "STORAGE-97A6": {
+      "id": "STORAGE-97A6",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_oBDIPfBojt3T4FbODCTBRhVw",
+      "runId": "run_d5c052c6fedf26dc",
+      "resources": [
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/controls/",
+        "ui/au-ui-shell/src/settings/cache.rs",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/src/settings/format.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-library/src/downloads/mod.rs",
+        "ui/au-ui-library/i18n/en/downloads.ftl",
+        "ui/au-ui-library/tests/downloads.rs",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-28T07:54:25Z",
+      "updatedAt": "2026-12-28T07:54:25Z",
+      "registryRevision": 9
     }
   },
   "tasks": {
@@ -3497,15 +3526,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T23:36:51Z",
-      "type": "release",
-      "kind": "task",
-      "id": "NOW-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "UI refinement integrated and verified"
-    },
-    {
       "at": "2026-12-26T23:36:57Z",
       "type": "release",
       "kind": "task",
@@ -5948,6 +5968,32 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:54:25Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "STORAGE-97A6",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d5c052c6fedf26dc",
+      "resources": [
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-kit/src/controls/",
+        "ui/au-ui-shell/src/settings/cache.rs",
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/src/settings/format.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-library/src/downloads/mod.rs",
+        "ui/au-ui-library/i18n/en/downloads.ftl",
+        "ui/au-ui-library/tests/downloads.rs",
+        "CHANGELOG.md"
+      ]
     }
   ]
 }
