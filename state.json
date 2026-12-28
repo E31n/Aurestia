@@ -3174,23 +3174,27 @@
       "updatedAt": "2026-12-28T00:12:21Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "ROWMENU-97A-2": {
+      "id": "ROWMENU-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_A9yXDFNJSoH-LD1KWh4YF43p",
+      "runId": "run_742d6555e6294f95",
+      "resources": [
+        "ui/au-ui-library/src/playlists/row_menu.rs",
+        "ui/au-ui-library/src/playlists/mod.rs",
+        "ui/au-ui-library/src/playlists/detail.rs"
+      ],
+      "claimedAt": "2026-12-28T00:19:42Z",
+      "updatedAt": "2026-12-28T00:19:42Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T21:51:14Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "BUILD-PATH-DOCS-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_9081a929de68fd24",
-      "resources": [
-        "plan/dependencies.md",
-        "plan/spikes/SPK-04.md",
-        "plan/tasks/FND-01.md"
-      ]
-    },
     {
       "at": "2026-12-26T21:52:29Z",
       "type": "release",
@@ -5649,6 +5653,20 @@
         "ui/au-ui-library/src/search/item.rs",
         "ui/au-ui-library/src/tracks/detail.rs",
         "ui/au-ui-library/tests/playlists.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T00:19:42Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "ROWMENU-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_742d6555e6294f95",
+      "resources": [
+        "ui/au-ui-library/src/playlists/row_menu.rs",
+        "ui/au-ui-library/src/playlists/mod.rs",
+        "ui/au-ui-library/src/playlists/detail.rs"
       ]
     }
   ]
