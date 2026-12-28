@@ -2879,10 +2879,9 @@
     "ROMAJI-97A-2": {
       "id": "ROMAJI-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_8I7nhe6TfF-74u-4tCRozl1y",
       "runId": "run_266e67a0acc3aaf1",
       "resources": [
         "crates/au-engine/src/handlers/lyrics/",
@@ -2893,9 +2892,11 @@
         "ui/au-ui-kit/src/sung_line/"
       ],
       "claimedAt": "2026-12-27T23:35:50Z",
-      "updatedAt": "2026-12-27T23:35:50Z",
+      "updatedAt": "2026-12-28T00:36:02Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:36:02Z",
+      "releaseReason": "Integrated into develop"
     },
     "SCENE-97A-2": {
       "id": "SCENE-97A-2",
@@ -3205,23 +3206,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:11:24Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "POPUP-LIB-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_b82f8ade833120fe",
-      "resources": [
-        "ui/au-ui-kit/src/track_list/cells.rs",
-        "ui/au-ui-library/src/albums/page.rs",
-        "ui/au-ui-library/src/folders/rows.rs",
-        "ui/au-ui-library/src/playlists/header.rs",
-        "ui/au-ui-library/src/playlists/liked.rs",
-        "ui/au-ui-library/src/playlists/list_rows.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:13:06Z",
       "type": "claim",
@@ -5630,6 +5614,15 @@
       "type": "release",
       "kind": "task",
       "id": "RAIL-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:36:02Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ROMAJI-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
