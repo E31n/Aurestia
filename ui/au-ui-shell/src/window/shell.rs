@@ -104,6 +104,16 @@ impl Shell {
             |_: &mut Self, settings, cx| Preferences::from(settings.as_ref()).apply(cx),
         );
         Preferences::from(settings.borrow().as_ref()).apply(cx);
+        let gradient = |settings: &au_contracts::engine::SettingsSlice| {
+            settings.ui::<bool>(au_ui_kit::GRADIENT_SETTING).unwrap_or(true)
+        };
+        au_ui_kit::follow_when(
+            settings,
+            cx,
+            move |before, after| gradient(before) != gradient(after),
+            move |_: &mut Self, settings, cx| au_ui_kit::set_gradient(gradient(&settings), cx),
+        );
+        au_ui_kit::set_gradient(gradient(&settings.borrow()), cx);
         // The engine may have loaded the saved override before we subscribed.
         let theme = self.ui.engine.slices().theme.borrow().clone();
         if theme.reduce_motion {

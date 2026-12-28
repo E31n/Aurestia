@@ -65,7 +65,7 @@ impl Editor {
             lines = lines.child(
                 line.absolute()
                     .debug_selector(|| "editor-guide".into())
-                    .bg(t.accent)
+                    .bg(t.accent_fill())
                     .opacity(opacity),
             );
         }
@@ -74,7 +74,7 @@ impl Editor {
                 at(d.band(), self.viewport)
                     .border_1()
                     .border_color(t.accent)
-                    .bg(t.accent.opacity(0.12)),
+                    .bg(t.accent_fill().opacity(0.12)),
             );
         }
         lines
@@ -88,7 +88,7 @@ impl Editor {
             origin: origin + point(px(r.x * unit), px(r.y * unit)),
             size: size(px(r.w * unit), px(r.h * unit)),
         };
-        let landing = |b| at(b, view).rounded(px(8.)).bg(t.accent.opacity(0.12));
+        let landing = |b| at(b, view).rounded(px(8.)).bg(t.accent_fill().opacity(0.12));
         if let Some(r) = d.card {
             layer = layer.child(landing(project(r)));
         }
@@ -132,7 +132,7 @@ impl Editor {
             layer = layer.child(
                 at(project(*gap), view)
                     .debug_selector(|| "editor-gap".into())
-                    .bg(t.accent.opacity(0.35)),
+                    .bg(t.accent_fill().opacity(0.35)),
             );
         }
         layer

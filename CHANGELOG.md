@@ -8,7 +8,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 - Press Play on an empty queue to start random library playback. Autoplay skips tracks already in the queue and is on by default. Turn it off in the queue or Playback settings. Empty extra queues can be removed.
 - Preview an interface font size from 8 to 24 px. Font and language selectors align, the settings sidebar has its own background and storage settings show playback cache usage.
-- Choose Gradient or Single colour in the visualizer or Settings → Appearance. Both controls use the same saved preference.
+- Choose Gradient or Single colour in the visualizer or Settings → Appearance. Both controls update playback bars, waveforms, buttons, sliders and selection highlights together. My colour starts with the wiki’s light or dark accent.
 - Compare all 18 visualizer styles in the [README gallery](README.md#see-the-sound) and open any preview at full size.
 - Set a playlist image, use the first song or build an automatic four-cover grid. Right-click playlists in the expanded or collapsed sidebar for playlist actions.
 - Choose an artwork mini player with a full-cover layout, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.

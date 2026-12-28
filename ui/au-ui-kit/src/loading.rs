@@ -30,7 +30,7 @@ pub fn loading_line(
     tokens: &Tokens,
     still: bool,
 ) -> AnyElement {
-    let accent = tokens.accent;
+    let accent = tokens.accent_fill();
     let lit = move |left: f32| {
         div()
             .absolute()
@@ -49,7 +49,7 @@ pub fn loading_line(
         .h(px(height))
         .rounded(px(radius))
         .overflow_hidden()
-        .bg(accent.opacity(0.2))
+        .bg(tokens.accent_fill().opacity(0.2))
         .role(Role::ProgressIndicator)
         .aria_label(label);
     if still {
@@ -79,6 +79,20 @@ pub fn loading_ring(id: &'static str, color: Hsla, still: bool) -> AnyElement {
         .into_any_element()
 }
 
+/// Keep Pause interactive during a stall. Only opening a new track replaces the button.
+pub fn buffering_button(id: &'static str, button: impl IntoElement, side: f32, color: Hsla, still: bool) -> AnyElement {
+    div()
+        .relative()
+        .size(px(side))
+        .flex_shrink_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(button)
+        .child(loading_ring(id, color.opacity(0.85), still))
+        .into_any_element()
+}
+
 /// Stands where the play button is until the song can be heard. It cannot be pressed.
 pub fn loading_button(
     id: &'static str,
@@ -98,7 +112,7 @@ pub fn loading_button(
         .items_center()
         .justify_center()
         .rounded(px(radius))
-        .bg(tokens.accent.opacity(0.24))
+        .bg(tokens.accent_fill().opacity(0.24))
         .role(Role::ProgressIndicator)
         .aria_label(label)
         .child(

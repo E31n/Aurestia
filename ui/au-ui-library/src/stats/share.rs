@@ -28,7 +28,7 @@ pub(super) fn share_picture(
         .bg(tokens.surface_raised)
         .border_1()
         .border_color(tokens.border)
-        .child(div().w(px(48.0)).h(px(4.0)).rounded(px(2.0)).bg(tokens.accent))
+        .child(div().w(px(48.0)).h(px(4.0)).rounded(px(2.0)).bg(tokens.accent_fill()))
         .child(
             div()
                 .w_full()

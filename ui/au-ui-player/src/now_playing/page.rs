@@ -423,7 +423,7 @@ fn empty_page(ui: &UiCx, tokens: &Tokens, background: BackgroundMode) -> AnyElem
                     div()
                         .size(px(56.0))
                         .rounded(px(18.0))
-                        .bg(tokens.accent_soft)
+                        .bg(tokens.accent_soft_fill())
                         .text_color(tokens.accent_soft_ink)
                         .flex()
                         .items_center()

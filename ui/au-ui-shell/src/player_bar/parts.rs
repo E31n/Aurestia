@@ -11,15 +11,15 @@ use au_ui_kit::controls::{
     ButtonVariants, Disableable, DropdownMenu, IconSized as _, PopupMenu, SliderState, icon, icon_button, icon_toggle,
     menu_choice, menu_item, moving_icon, popup_menu, slider,
 };
-use au_ui_kit::loading::{loading_button, loading_line, loading_ring};
+use au_ui_kit::loading::{buffering_button, loading_button, loading_line};
 use au_ui_kit::motion::{Category, Preset, spring_with_travel};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
 use gpui_kit::{
-    Anchor, AnyElement, App, Axis, ClickEvent, Context, Entity, FontFeatures, FontWeight, Hsla,
-    InteractiveElement as _, IntoElement, ParentElement, Role, ScrollEvent, SharedString,
-    StatefulInteractiveElement as _, Styled, TestSupportExt as _, WeakEntity, Window, div, px, relative, text,
+    Anchor, AnyElement, App, Axis, ClickEvent, Context, Entity, FontFeatures, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement, Role, ScrollEvent, SharedString, StatefulInteractiveElement as _, Styled,
+    TestSupportExt as _, WeakEntity, Window, div, px, relative, text,
 };
 
 use super::layout::{BarButton, BarLayout, BarStyle};
@@ -34,19 +34,6 @@ const UNKNOWN_TIME: &str = "–:––";
 pub(super) fn tabular() -> FontFeatures {
     static TABULAR: LazyLock<FontFeatures> = LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".to_owned(), 1)])));
     TABULAR.clone()
-}
-
-/// Linear RGBA blend from `from` towards `to`.
-pub(super) fn mix(from: Hsla, to: Hsla, share: f32) -> Hsla {
-    let (from, to) = (gpui_kit::Rgba::from(from), gpui_kit::Rgba::from(to));
-    let between = |a: f32, b: f32| a + (b - a) * share;
-    gpui_kit::Rgba {
-        r: between(from.r, to.r),
-        g: between(from.g, to.g),
-        b: between(from.b, to.b),
-        a: between(from.a, to.a),
-    }
-    .into()
 }
 
 pub(crate) fn format_time(ms: u32) -> String {
@@ -386,16 +373,13 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
         || (slices.settings.borrow().autoplay() && slices.library.borrow().tracks > 0);
     let btn = transport_icon("play-motion", btn, size, can_start);
     let inner: AnyElement = if view.loading {
-        let color = view.tokens.accent_ink.opacity(0.85);
-        div()
-            .relative()
-            .size(px(size))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(btn)
-            .child(loading_ring("shell-play-ring", color, view.static_loading))
-            .into_any_element()
+        buffering_button(
+            "shell-play-ring",
+            btn,
+            size,
+            view.tokens.accent_ink,
+            view.static_loading,
+        )
     } else {
         btn
     };
@@ -523,9 +507,9 @@ pub(super) fn edge_seek(view: &BarView<'_>, base_height: f32, window: &mut Windo
 }
 
 fn edge_slider_element(view: &BarView<'_>, height: f32) -> AnyElement {
-    let track_bg = view.tokens.accent.opacity(0.2);
+    let track_bg = view.tokens.accent_fill().opacity(0.2);
     let loaded = view.tokens.ink_subtle.opacity(0.45);
-    let fill = view.tokens.accent;
+    let fill = view.tokens.accent_fill();
     let parts = buffered_spans(view.slice).into_iter().map(move |(from, to)| {
         let (from, to) = (from.clamp(0.0, 1.0), to.clamp(0.0, 1.0));
         div()
@@ -571,7 +555,7 @@ fn edge_slider_element(view: &BarView<'_>, height: f32) -> AnyElement {
 #[derive(gpui_kit::IntoElement)]
 struct EdgeFillBar {
     state: Entity<SliderState>,
-    color: Hsla,
+    color: gpui_kit::Background,
 }
 
 impl gpui_kit::RenderOnce for EdgeFillBar {
@@ -587,7 +571,7 @@ impl gpui_kit::RenderOnce for EdgeFillBar {
     }
 }
 
-fn edge_fill_bar(state: &Entity<SliderState>, color: Hsla) -> EdgeFillBar {
+fn edge_fill_bar(state: &Entity<SliderState>, color: gpui_kit::Background) -> EdgeFillBar {
     EdgeFillBar {
         state: state.clone(),
         color,

@@ -6,10 +6,10 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::base::{LayoutDirection, Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::{
-    App, Bounds, BoxShadow, ContentMask, Entity, EntityId, FontFeatures, HitboxBehavior, Hsla, InteractiveElement as _,
-    IntoElement, LineCap, ParentElement as _, PathBuilder, PathStyle, Pixels, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StrokeOptions, Styled as _, Subscription, TestSupportExt as _, TextAlign, TextRun,
-    Window, canvas, div, fill, point, px, relative, size,
+    App, Background, Bounds, BoxShadow, ContentMask, Entity, EntityId, FontFeatures, HitboxBehavior, Hsla,
+    InteractiveElement as _, IntoElement, LineCap, ParentElement as _, PathBuilder, PathStyle, Pixels, RenderOnce,
+    SharedString, StatefulInteractiveElement as _, StrokeOptions, Styled as _, Subscription, TestSupportExt as _,
+    TextAlign, TextRun, Window, canvas, div, fill, point, px, relative, size,
 };
 
 use super::{SliderEvent, SliderState, slider};
@@ -56,9 +56,9 @@ impl SeekLook {
                     _ => {
                         let head = width * played;
                         for (start, length, height, ink) in [
-                            (0.0, width, 4.0, plot.colors.ink.opacity(0.25)),
-                            (0.0, head, 4.0, plot.colors.accent),
-                            (head - 5.0, 10.0, 10.0, plot.colors.accent),
+                            (0.0, width, 4.0, plot.colors.ink.opacity(0.25).into()),
+                            (0.0, head, 4.0, plot.played_fill()),
+                            (head - 5.0, 10.0, 10.0, plot.head_ink().into()),
                         ] {
                             window
                                 .paint_quad(fill(plot.rect(start, length, height), ink).corner_radii(px(height / 2.0)));
@@ -181,7 +181,7 @@ impl RenderOnce for SeekBar {
                         .left(relative(if rtl { 1.0 - end } else { start }))
                         .w(relative(end - start))
                         .rounded(px(6.0))
-                        .bg(Tokens::get(cx).accent.opacity(0.14)),
+                        .bg(Tokens::get(cx).accent_fill().opacity(0.14)),
                 );
             }
         }
@@ -363,6 +363,18 @@ impl Plot<'_> {
         }
     }
 
+    fn played_fill(&self) -> Background {
+        if self.rtl {
+            self.colors.reversed_accent_fill()
+        } else {
+            self.colors.accent_fill()
+        }
+    }
+
+    fn head_ink(&self) -> Hsla {
+        self.colors.accent_at(1.)
+    }
+
     fn bars(&self, samples: &[u8], played: f32, growth: f32, active: bool, window: &mut Window) {
         let count = ((self.width + 2.0) / 5.0) as usize;
         let height_limit = f32::from(self.bounds.size.height).clamp(3.0, 44.0);
@@ -383,41 +395,41 @@ impl Plot<'_> {
                 let paint =
                     |window: &mut Window, color: Hsla| window.paint_quad(fill(bar, color).corner_radii(px(1.5)));
                 if head >= x + 3.0 {
-                    paint(window, self.colors.accent);
+                    paint(window, self.colors.accent_at((x + 1.5) / head));
                 } else if head <= x {
                     paint(window, rest);
                 } else {
                     // Clip just the crossing bar so the cut stays square and the ends stay round.
                     let before = self.rect(x, head - x, height);
                     let after = self.rect(head, x + 3.0 - head, height);
-                    window.with_content_mask(Some(ContentMask { bounds: before }), |w| paint(w, self.colors.accent));
+                    window.with_content_mask(Some(ContentMask { bounds: before }), |w| paint(w, self.head_ink()));
                     window.with_content_mask(Some(ContentMask { bounds: after }), |w| paint(w, rest));
                 }
             }
         });
         if active {
-            window.paint_quad(fill(self.rect(head - 1.0, 2.0, 44.0), self.colors.accent).corner_radii(px(1.0)));
+            window.paint_quad(fill(self.rect(head - 1.0, 2.0, 44.0), self.head_ink()).corner_radii(px(1.0)));
         }
     }
 
     fn wave(&self, played: f32, wave: Wave, window: &mut Window) {
         let head = played * self.width;
-        let line = |window: &mut Window, from: f32, to: f32, color: Hsla| {
+        let line = |window: &mut Window, from: f32, to: f32, color: Background| {
             if to > from {
                 window.paint_quad(fill(self.rect(from, to - from, 4.0), color).corner_radii(px(2.0)));
             }
         };
-        line(window, head, self.width, self.colors.ink.opacity(0.2));
+        line(window, head, self.width, self.colors.ink.opacity(0.2).into());
         for &(from, to) in self.buffered {
             line(
                 window,
                 (from * self.width).max(head),
                 (to * self.width).min(self.width),
-                self.colors.ink_subtle.opacity(0.45),
+                self.colors.ink_subtle.opacity(0.45).into(),
             );
         }
         if wave.amplitude == 0.0 || head <= 2.0 {
-            line(window, 0.0, head, self.colors.accent);
+            line(window, 0.0, head, self.played_fill());
         } else {
             let mut path = PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
                 line_width: 4.0,
@@ -435,10 +447,10 @@ impl Plot<'_> {
             }
             path.line_to(at(head));
             if let Ok(path) = path.build() {
-                window.paint_path(path, self.colors.accent);
+                window.paint_path(path, self.played_fill());
             }
         }
-        window.paint_quad(fill(self.rect(head - 2.0, 4.0, 18.0), self.colors.accent).corner_radii(px(2.0)));
+        window.paint_quad(fill(self.rect(head - 2.0, 4.0, 18.0), self.head_ink()).corner_radii(px(2.0)));
     }
 }
 

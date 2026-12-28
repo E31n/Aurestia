@@ -335,7 +335,7 @@ impl OnboardingView {
                     }
                 }));
             let btn = if selected {
-                btn.bg(tokens.accent_soft)
+                btn.bg(tokens.accent_soft_fill())
                     .border_color(tokens.accent)
                     .text_color(tokens.accent_soft_ink)
             } else {
@@ -376,7 +376,7 @@ impl OnboardingView {
         if home.skins.is_empty() {
             skin_row = skin_row.child(
                 button("onboarding-skin-default", t!("sources.onboarding-skin-plain"))
-                    .bg(tokens.accent_soft)
+                    .bg(tokens.accent_soft_fill())
                     .border_color(tokens.accent)
                     .text_color(tokens.accent_soft_ink),
             );
@@ -397,7 +397,7 @@ impl OnboardingView {
                     }),
                 );
                 let btn = if selected {
-                    btn.bg(tokens.accent_soft)
+                    btn.bg(tokens.accent_soft_fill())
                         .border_color(tokens.accent)
                         .text_color(tokens.accent_soft_ink)
                 } else {
@@ -411,7 +411,7 @@ impl OnboardingView {
         if home.presets.is_empty() {
             scene_row = scene_row.child(
                 button("onboarding-scene-default", t!("sources.onboarding-scene-default"))
-                    .bg(tokens.accent_soft)
+                    .bg(tokens.accent_soft_fill())
                     .border_color(tokens.accent)
                     .text_color(tokens.accent_soft_ink),
             );
@@ -431,7 +431,7 @@ impl OnboardingView {
                     }),
                 );
                 let btn = if selected {
-                    btn.bg(tokens.accent_soft)
+                    btn.bg(tokens.accent_soft_fill())
                         .border_color(tokens.accent)
                         .text_color(tokens.accent_soft_ink)
                 } else {

@@ -105,7 +105,7 @@ impl Sheet {
                     .justify_center()
                     .size(badge)
                     .rounded(badge * 0.3)
-                    .bg(if active { t.accent } else { t.accent_soft })
+                    .bg(if active { t.accent_fill() } else { t.accent_soft_fill() })
                     .text_color(if active { t.accent_ink } else { t.accent_soft_ink })
                     .child(Icon::new(symbol(id)).size(badge * 0.53)),
             )

@@ -47,7 +47,7 @@ impl Render for VersionView {
                     .justify_center()
                     .size(px(60.))
                     .rounded(px(16.))
-                    .bg(tokens.accent_soft)
+                    .bg(tokens.accent_soft_fill())
                     .child(
                         Icon::new(IconName::AurestiaStar)
                             .with_size(px(38.))

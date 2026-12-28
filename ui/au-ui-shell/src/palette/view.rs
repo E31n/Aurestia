@@ -173,7 +173,7 @@ impl Palette {
             .child(content)
             .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| view.choose(index, window, cx)));
         if selected {
-            button = button.bg(tokens.accent_soft);
+            button = button.bg(tokens.accent_soft_fill());
         }
         div()
             .flex()

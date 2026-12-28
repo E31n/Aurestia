@@ -12,6 +12,9 @@ use gpui_kit::component::{Theme, ThemeConfig, ThemeMode};
 use gpui_kit::{App, Global, Hsla, Task};
 use serde_json::json;
 
+mod accents;
+
+use self::accents::AccentStops;
 use crate::motion::Category;
 
 /// How long the colours of one album take to become those of the next.
@@ -20,6 +23,9 @@ const STEP: Duration = Duration::from_millis(16);
 
 /// The bundled face, also used by lyrics and skins that ask for the app's default.
 pub const FONT: &str = "Inter Variable";
+
+/// Shared by appearance settings and the visualizer colour switch.
+pub const GRADIENT_SETTING: &str = "visualizer.gradient";
 
 /// What DirectWrite calls it: it takes the optical size for a part of the name.
 const FONT_ON_WINDOWS: &str = "Inter Variable Text";
@@ -55,18 +61,20 @@ macro_rules! tokens {
         #[derive(Clone, Copy, Debug, PartialEq)]
         pub struct Tokens {
             $(pub $name: Hsla,)+
+            stops: Option<AccentStops>,
         }
 
         impl From<&ThemeTokens> for Tokens {
             fn from(from: &ThemeTokens) -> Self {
-                Self { $($name: colour(from.$name),)+ }
+                Self { $($name: colour(from.$name),)+ stops: None }.with_gradient(true)
             }
         }
 
         impl Tokens {
             /// `share` 0 is `self`, 1 is `to`.
             fn blend(&self, to: &Self, share: f32) -> Self {
-                Self { $($name: mix(self.$name, to.$name, share),)+ }
+                Self { $($name: mix(self.$name, to.$name, share),)+ stops: None }
+                    .with_gradient(to.stops.is_some())
             }
         }
     };
@@ -211,6 +219,18 @@ pub(crate) fn init(cx: &mut App) {
     dress(&shown, cx);
 }
 
+pub fn set_gradient(enabled: bool, cx: &mut App) {
+    let colours = cx.global_mut::<Colours>();
+    if colours.goal.stops.is_some() == enabled {
+        return;
+    }
+    colours.shown = colours.shown.with_gradient(enabled);
+    colours.goal = colours.goal.with_gradient(enabled);
+    let shown = colours.shown;
+    dress(&shown, cx);
+    cx.refresh_windows();
+}
+
 /// Stops colour animations while the window is hidden. When paused, pending changes jump straight to their goal.
 pub fn set_theme_paused(paused: bool, cx: &mut App) {
     cx.global_mut::<Colours>().paused = paused;
@@ -251,7 +271,10 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
         }
         set_reduce_motion_preference(ReduceMotionPreference::System, cx);
     }
-    let goal = Tokens::from(&*theme.tokens).lines_from(theme.contrast);
+    let mut goal = Tokens::from(&*theme.tokens).lines_from(theme.contrast);
+    if cx.global::<Colours>().goal.stops.is_none() {
+        goal.stops = None;
+    }
     let backdrop = theme.backdrop;
     let (same_goal, same_backdrop, paused, from) = {
         let colours = cx.global::<Colours>();
@@ -291,6 +314,8 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
                 } else {
                     (since.as_secs_f32() / BLEND.as_secs_f32()).min(1.0)
                 };
+                // A preference change during an album transition takes effect immediately.
+                let goal = cx.global::<Colours>().goal;
                 let shown = if share < 1.0 {
                     from.blend(&goal, ease_out_cubic(share))
                 } else {
@@ -416,6 +441,7 @@ fn dress(tokens: &Tokens, cx: &mut App) {
         let selected = mix(tokens.background, tokens.accent, 0.28);
         theme.colors.table_active = selected;
         theme.tokens.table_active = selected.into();
+        tokens.apply_accents(theme);
     });
 }
 

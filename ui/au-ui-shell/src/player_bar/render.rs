@@ -13,8 +13,8 @@ use gpui_kit::{
 use super::layout::{BarButton, BarLayout, BarStyle};
 use super::parts::{
     BarView, MenuSnapshot, build_bar_menu, classic_seek, cover_art, edge_seek, elapsed_time, like_button,
-    lyrics_button, mini_button, mix, more_button, next_button, output_button, play_button, previous_button,
-    queue_button, repeat_button, right_time, shuffle_button, sleep_button, speed_button, track_meta, volume_control,
+    lyrics_button, mini_button, more_button, next_button, output_button, play_button, previous_button, queue_button,
+    repeat_button, right_time, shuffle_button, sleep_button, speed_button, track_meta, volume_control,
 };
 use super::state::PlayerBar;
 
@@ -22,7 +22,11 @@ const PHONE_HEIGHT: f32 = 72.;
 
 impl PlayerBar {
     pub(crate) fn height(&self, phone: bool) -> f32 {
-        if phone { PHONE_HEIGHT } else { self.layout.style.height() }
+        if phone {
+            PHONE_HEIGHT
+        } else {
+            self.layout.style.height()
+        }
     }
 }
 
@@ -73,9 +77,9 @@ impl Render for PlayerBar {
         };
 
         let bg = if self.layout.tint {
-            mix(tokens.surface, tokens.accent, 0.05)
+            tokens.accent_tint(tokens.surface, if tokens.gradient_enabled() { 0.12 } else { 0.05 })
         } else {
-            tokens.surface
+            tokens.surface.into()
         };
 
         if phone {
@@ -211,7 +215,13 @@ fn song_group(
         .min_w_0()
         .items_center()
         .p(px(pad))
-        .gap(px(if phone { 6. } else if compact { 8. } else { 12. }))
+        .gap(px(if phone {
+            6.
+        } else if compact {
+            8.
+        } else {
+            12.
+        }))
         .rounded(px(if phone || compact { 10. } else { 14. }))
         .children(now_playing(view, phone, roomy));
     group = if phone {
@@ -225,7 +235,7 @@ fn song_group(
     }
     if view.has_track {
         let (hover, update) = hover_response("shell-song-hover".into(), window, cx);
-        let tint = mix(view.tokens.ink, view.tokens.accent, 0.22);
+        let tint = view.tokens.accent_tint(view.tokens.ink, 0.22);
         group = group.on_hover(update).bg(tint.opacity(0.085 * hover));
     }
     group.test_support().into_any_element()
@@ -257,7 +267,7 @@ fn now_playing(view: &BarView<'_>, phone: bool, roomy: bool) -> [AnyElement; 2] 
 
 fn render_phone(
     view: &BarView<'_>,
-    bg: gpui_kit::Hsla,
+    bg: gpui_kit::Background,
     window: &mut Window,
     cx: &mut Context<PlayerBar>,
 ) -> AnyElement {

@@ -217,7 +217,7 @@ impl Page<'_> {
                 div()
                     .size(px(8.0))
                     .rounded(px(4.0))
-                    .bg(self.tokens.accent)
+                    .bg(self.tokens.accent_fill())
                     .flex_shrink_0(),
             )
             .child(text!(t!("now_playing.loading")))
@@ -251,7 +251,7 @@ impl Page<'_> {
                         .ml(px(-2.0))
                         .size(px(4.0))
                         .rounded_full()
-                        .bg(self.tokens.accent),
+                        .bg(self.tokens.accent_fill()),
                 );
             }
         }
@@ -495,7 +495,7 @@ impl Page<'_> {
             let _ = weak_lyrics.update(cx, |view, cx| view.toggle_panel(Panel::Lyrics, cx));
         });
         if lyrics_active {
-            lyrics_btn = lyrics_btn.bg(self.tokens.accent_soft);
+            lyrics_btn = lyrics_btn.bg(self.tokens.accent_soft_fill());
         }
 
         let queue_active = self.config.panel == Panel::Queue;
@@ -512,7 +512,7 @@ impl Page<'_> {
                 let _ = weak_queue.update(cx, |view, cx| view.toggle_panel(Panel::Queue, cx));
             });
         if queue_active {
-            queue_btn = queue_btn.bg(self.tokens.accent_soft);
+            queue_btn = queue_btn.bg(self.tokens.accent_soft_fill());
         }
 
         let mut actions = div().flex().items_center().gap(px(4.0)).flex_shrink_0();

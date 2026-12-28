@@ -198,7 +198,7 @@ impl PlaylistsView {
             .p(px(8.))
             .rounded(px(12.))
             .aria_selected(selected)
-            .when(highlight > 0., |row| row.bg(tokens.accent.opacity(highlight)))
+            .when(highlight > 0., |row| row.bg(tokens.accent_fill().opacity(highlight)))
             .on_hover(watch_hover)
             .when(!selected && highlight == 0., |row| row.bg(tokens.hover.opacity(hover)))
             .on_click(move |_: &ClickEvent, window, cx| {

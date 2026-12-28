@@ -1,6 +1,6 @@
 //! Settings.
 
-const VISUAL_GRADIENT: &str = "visualizer.gradient";
+use au_ui_kit::GRADIENT_SETTING as VISUAL_GRADIENT;
 
 mod about;
 mod cache;

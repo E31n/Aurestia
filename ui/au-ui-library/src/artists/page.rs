@@ -151,7 +151,7 @@ impl ArtistView {
                     cx.notify();
                 }));
             row = row.child(if selected {
-                item.bg(tokens.accent_soft).text_color(tokens.accent_soft_ink)
+                item.bg(tokens.accent_soft_fill()).text_color(tokens.accent_soft_ink)
             } else {
                 item.text_color(tokens.ink_muted)
             });

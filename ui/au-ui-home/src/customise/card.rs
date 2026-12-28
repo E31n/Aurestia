@@ -114,7 +114,7 @@ impl Lobbies {
                         .px(px(8.0))
                         .py(px(2.0))
                         .rounded(px(999.0))
-                        .bg(tokens.accent_soft)
+                        .bg(tokens.accent_soft_fill())
                         .text_size(px(11.0))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(tokens.accent_soft_ink)

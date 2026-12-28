@@ -260,9 +260,9 @@ impl Bars {
                 .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx));
         }
         if action == Done {
-            button = button.bg(t.accent).text_color(t.accent_ink);
+            button = button.bg(t.accent_fill()).text_color(t.accent_ink);
         } else if on {
-            button = button.bg(t.accent_soft).text_color(t.accent_soft_ink);
+            button = button.bg(t.accent_soft_fill()).text_color(t.accent_soft_ink);
         } else {
             button = button.hover(move |s| s.bg(t.hover));
         }

@@ -503,7 +503,7 @@ impl Sheet {
                 .hover(move |style| style.bg(t.hover))
                 .child(Icon::new(IconName::Close).size(px(18.)));
             if self.close {
-                close = close.bg(t.accent_soft);
+                close = close.bg(t.accent_soft_fill());
             }
             header = header
                 .child(

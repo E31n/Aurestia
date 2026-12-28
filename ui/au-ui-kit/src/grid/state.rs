@@ -524,7 +524,7 @@ impl Render for GridState {
                                     .relative()
                                     .rounded(px(12.))
                                     .cursor_pointer()
-                                    .when(highlight > 0., |this| this.bg(tokens.accent.opacity(highlight)))
+                                    .when(highlight > 0., |this| this.bg(tokens.accent_fill().opacity(highlight)))
                                     .when(!selected, |this| {
                                         this.bg(tokens.hover.opacity(hover))
                                             .active(move |style| style.bg(tokens.press))

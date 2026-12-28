@@ -206,7 +206,7 @@ fn appearance() -> SettingsPage {
                 Control::Key(SettingKey::ThemeContrast),
             ),
             row(
-                "visualizer.colours",
+                "settings.appearance.accent-colours",
                 "settings.appearance.visualizer-help",
                 Control::Key(SettingKey::Ui(super::VISUAL_GRADIENT.into())),
             ),

@@ -833,7 +833,7 @@ impl SourceForm {
                                 .px_2()
                                 .py(px(2.0))
                                 .rounded(px(999.0))
-                                .bg(tokens.accent_soft)
+                                .bg(tokens.accent_soft_fill())
                                 .text_size(px(11.0))
                                 .text_color(tokens.accent_soft_ink)
                                 .child(text!(cap)),

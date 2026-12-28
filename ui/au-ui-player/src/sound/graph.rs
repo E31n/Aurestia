@@ -287,7 +287,11 @@ impl Sound {
                     .size(px(if active { 20.0 } else { 14.0 }))
                     .border_2()
                     .border_color(if active { t.focus } else { t.accent })
-                    .bg(if active || band.on { t.accent } else { t.surface })
+                    .bg(if active || band.on {
+                        t.accent_fill()
+                    } else {
+                        t.surface.into()
+                    })
                     .flex()
                     .items_center()
                     .justify_center()
@@ -315,7 +319,7 @@ impl Sound {
                     .items_center()
                     .justify_center()
                     .rounded(px(8.0))
-                    .bg(t.accent_soft)
+                    .bg(t.accent_soft_fill())
                     .text_color(t.accent_soft_ink)
                     .text_size(px(12.0))
                     .child(value),

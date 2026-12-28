@@ -133,7 +133,7 @@ impl RangeMarks {
                 window.prevent_default();
                 cx.stop_propagation();
             })
-            .child(div().w(px(6.0)).h_full().rounded_full().bg(tokens.accent))
+            .child(div().w(px(6.0)).h_full().rounded_full().bg(tokens.accent_fill()))
     }
 
     fn limits(&self, which: RangeHandle) -> (f64, f64) {

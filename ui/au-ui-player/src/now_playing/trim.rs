@@ -261,7 +261,7 @@ impl Page<'_> {
                 .w(px(2.0))
                 .h_full()
                 .rounded_full()
-                .bg(self.tokens.accent)
+                .bg(self.tokens.accent_fill())
                 .into_any_element(),
         )
     }

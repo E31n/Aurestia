@@ -229,7 +229,11 @@ impl Panel {
                 .rounded(px(12.0))
                 .border_1()
                 .border_color(if active { t.accent } else { t.border })
-                .bg(if active { t.accent_soft } else { t.pressable(0.06) })
+                .bg(if active {
+                    t.accent_soft_fill()
+                } else {
+                    t.pressable(0.06).into()
+                })
                 .text_color(if active { t.accent_soft_ink } else { t.ink })
                 .child(
                     v_flex()

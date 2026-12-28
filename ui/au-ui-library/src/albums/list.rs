@@ -540,7 +540,7 @@ impl Render for AlbumList {
                                 .items_center()
                                 .rounded(px(8.0))
                                 .cursor_pointer()
-                                .when(highlight > 0., |this| this.bg(tokens.accent.opacity(highlight)))
+                                .when(highlight > 0., |this| this.bg(tokens.accent_fill().opacity(highlight)))
                                 .on_hover(watch_hover)
                                 .when(!selected && highlight == 0., |this| {
                                     this.bg(tokens.surface.opacity(hover))

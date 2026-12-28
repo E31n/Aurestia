@@ -18,8 +18,15 @@ use serde_json::Value;
 
 use super::format::{close_label, mode_label, parse, seek_label};
 
-/// What an own colour begins with: the gold of the app.
-const OWN_COLOUR: Rgba = Rgba(0xE9B4_4CFF);
+/// Match the wiki's --sl-color-accent for the current appearance. Once the
+/// user has a fixed colour, opening or switching themes never changes it.
+fn starting_colour(cx: &App) -> Rgba {
+    if au_ui_kit::Tokens::get(cx).background.l < 0.5 {
+        Rgba(0x9FA0_FFFF)
+    } else {
+        Rgba(0x5253_C4FF)
+    }
+}
 
 pub(super) fn visualizer_colours(
     key: &SettingKey,
@@ -165,12 +172,14 @@ pub(super) fn accent(
         labels,
         chosen,
         blocked,
-        move |index, _, _| {
+        move |index, _, cx| {
             let accent = match index {
                 0 => Accent::Auto,
                 1 => Accent::Neutral,
                 _ if own => return,
-                _ => Accent::Fixed { color: OWN_COLOUR },
+                _ => Accent::Fixed {
+                    color: starting_colour(cx),
+                },
             };
             if let Ok(value) = serde_json::to_value(accent) {
                 engine.dispatch(Intent::Settings(SettingsIntent::Set {

@@ -76,6 +76,16 @@ impl Slider {
         }
         let tokens = Tokens::get(cx);
         let ink = self.ink.unwrap_or(tokens.accent);
+        let colour = self.ink.map_or_else(
+            || {
+                if rtl {
+                    tokens.reversed_accent_fill()
+                } else {
+                    tokens.accent_fill()
+                }
+            },
+            gpui_kit::Background::from,
+        );
         let amount = self.state.read(cx).percentage().end.clamp(0., 1.);
         let fill = div()
             .absolute()
@@ -83,7 +93,7 @@ impl Slider {
             .h_full()
             .w(relative(amount))
             .rounded_full()
-            .bg(ink);
+            .bg(colour);
         let thumb = SliderThumb::new(&self.state)
             .disabled(self.disabled)
             .absolute()
@@ -92,7 +102,7 @@ impl Slider {
             .ml(px(-10.))
             .size(px(20.))
             .rounded_full()
-            .bg(ink)
+            .bg(colour)
             .border_2()
             .border_color(if focused { tokens.focus } else { tokens.surface });
         let bar = SliderIndicator::new(&self.state)

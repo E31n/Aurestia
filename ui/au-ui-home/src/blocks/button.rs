@@ -46,7 +46,7 @@ impl Part {
                 .text_color(colour(skin.look.accent_ink)),
             ButtonLook::Soft => control
                 .ghost()
-                .bg(skin.tokens.accent_soft)
+                .bg(skin.tokens.accent_soft_fill())
                 .text_color(skin.tokens.accent_soft_ink),
             _ => control.ghost().text_color(colour(skin.look.ink)),
         };
