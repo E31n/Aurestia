@@ -66,25 +66,46 @@ fn verify(asset: &Asset, bytes: &[u8]) -> Result<(), Status> {
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum Request<'a> {
+    Latest,
+    Published,
+    Asset(&'a str, &'a str),
+}
+
+// GitHub has no "latest" release until a stable version is published.
+// Only a successful listing can distinguish this from missing repository access.
+fn missing_latest(bytes: &[u8]) -> Status {
+    #[derive(Deserialize)]
+    struct Release {
+        #[serde(alias = "isPrerelease")]
+        prerelease: bool,
+    }
+    match serde_json::from_slice::<Vec<Release>>(bytes) {
+        Ok(releases) if releases.iter().all(|release| release.prerelease) => Status::NoStableRelease,
+        _ => Status::Unavailable,
+    }
+}
+
 enum Source {
     Public(reqwest::Client),
     Private,
 }
 impl Source {
-    async fn load(&self, asset: Option<(&str, &str)>, max: u64) -> Result<Vec<u8>, Status> {
+    async fn load(&self, request: Request<'_>, max: u64) -> Result<Vec<u8>, Status> {
         let mut data = Vec::new();
         match self {
             Self::Public(client) => {
-                let url = match asset {
-                    Some((tag, name)) => format!("https://github.com/{REPO}/releases/download/{tag}/{name}"),
-                    None => format!("https://api.github.com/repos/{REPO}/releases/latest"),
+                let url = match request {
+                    Request::Asset(tag, name) => format!("https://github.com/{REPO}/releases/download/{tag}/{name}"),
+                    Request::Latest => format!("https://api.github.com/repos/{REPO}/releases/latest"),
+                    Request::Published => format!("https://api.github.com/repos/{REPO}/releases?per_page=1"),
                 };
-                let mut response = client
-                    .get(url)
-                    .send()
-                    .await
-                    .and_then(reqwest::Response::error_for_status)
-                    .map_err(|_| Status::Unavailable)?;
+                let response = client.get(url).send().await.map_err(|_| Status::Unavailable)?;
+                if matches!(request, Request::Latest) && response.status() == reqwest::StatusCode::NOT_FOUND {
+                    return Err(Status::NoStableRelease);
+                }
+                let mut response = response.error_for_status().map_err(|_| Status::Unavailable)?;
                 if response.content_length().is_some_and(|size| size > max) {
                     return Err(Status::Invalid);
                 }
@@ -111,9 +132,21 @@ impl Source {
                     .stdin(Stdio::null())
                     .stdout(Stdio::piped())
                     .stderr(Stdio::null());
-                match asset {
-                    Some((tag, name)) => cmd.args(["release", "download", tag, "--pattern", name, "--output", "-"]),
-                    None => cmd.args(["release", "view", "--json", "tagName"]),
+                match request {
+                    Request::Asset(tag, name) => {
+                        cmd.args(["release", "download", tag, "--pattern", name, "--output", "-"])
+                    }
+                    Request::Latest => cmd.args(["release", "view", "--json", "tagName"]),
+                    Request::Published => cmd.args([
+                        "release",
+                        "list",
+                        "--exclude-drafts",
+                        "--exclude-pre-releases",
+                        "--limit",
+                        "1",
+                        "--json",
+                        "isPrerelease",
+                    ]),
                 };
                 let mut child = cmd
                     .arg("--repo")
@@ -158,14 +191,22 @@ pub(super) async fn fetch(platform: &str, private: bool, report: &Report) -> Res
         #[serde(alias = "tagName")]
         tag_name: String,
     }
-    let latest: Release = serde_json::from_slice(&source.load(None, META).await?).map_err(|_| Status::Unavailable)?;
+    let metadata = match source.load(Request::Latest, META).await {
+        // A public 404 can also mean a private repo. gh exposes both cases
+        // as a failed command, without a machine-readable exit code.
+        Err(status) if status == Status::NoStableRelease || (private && status == Status::Unavailable) => {
+            return Err(missing_latest(&source.load(Request::Published, META).await?));
+        }
+        result => result?,
+    };
+    let latest: Release = serde_json::from_slice(&metadata).map_err(|_| Status::Unavailable)?;
     let tag = &latest.tag_name;
     let version = newer(tag, env!("CARGO_PKG_VERSION"))?;
     let name = format!("aurestia-{version}-{platform}");
-    let manifest = source.load(Some((tag, FEED)), META).await?;
+    let manifest = source.load(Request::Asset(tag, FEED), META).await?;
     let asset = parse(&manifest, &KEY[12..], &version, &name)?;
     report.send_replace(Arc::new(Status::Downloading(version.clone())));
-    let bytes = source.load(Some((tag, &name)), asset.size).await?;
+    let bytes = source.load(Request::Asset(tag, &name), asset.size).await?;
     tokio::task::spawn_blocking(move || {
         verify(&asset, &bytes)?;
         install::stage(bytes, version).map_err(|_| Status::Managed)
@@ -178,6 +219,15 @@ pub(super) async fn fetch(platform: &str, private: bool, report: &Report) -> Res
 mod tests {
     use super::*;
     use ring::signature::{Ed25519KeyPair, KeyPair as _};
+    #[test]
+    fn missing_latest_requires_a_readable_release_list() {
+        assert_eq!(missing_latest(b"[]"), Status::NoStableRelease);
+        assert_eq!(missing_latest(br#"[{"prerelease":true}]"#), Status::NoStableRelease);
+        for response in [r#"[{"isPrerelease":false}]"#, r#"{"message":"Not Found"}"#, "[{}]", ""] {
+            assert_eq!(missing_latest(response.as_bytes()), Status::Unavailable);
+        }
+    }
+
     #[test]
     fn accepts_only_newer_stable_tags() {
         assert_eq!(newer("v0.10.0", "0.9.0").as_deref(), Ok("0.10.0"));

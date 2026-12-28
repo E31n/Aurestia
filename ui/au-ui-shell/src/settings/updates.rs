@@ -23,6 +23,7 @@ pub enum Status {
     Idle,
     Checking,
     Current,
+    NoStableRelease,
     Unavailable,
     Invalid,
     Downloading(String),
@@ -38,7 +39,9 @@ pub struct Updates {
 impl Global for Updates {}
 
 pub(crate) fn watch_settings<V: 'static>(ui: &UiCx, cx: &mut Context<V>) {
-    let Some(state) = cx.try_global::<Updates>() else { return };
+    let Some(state) = cx.try_global::<Updates>() else {
+        return;
+    };
     let status = state.status.clone();
     follow(&status, cx, |_, _, _| {});
     follow_when(
@@ -65,6 +68,7 @@ fn description(status: &Status) -> SharedString {
     match status {
         Status::Idle => t!("settings.update.idle"),
         Status::Current => t!("settings.update.current"),
+        Status::NoStableRelease => t!("settings.update.no-stable"),
         Status::Unavailable => t!("settings.update.unavailable"),
         Status::Invalid => t!("settings.update.invalid"),
         Status::Managed => t!("settings.update.managed"),
@@ -88,7 +92,10 @@ pub(crate) fn title_action(ui: &UiCx, compact: bool, cx: &App) -> Option<Button>
             } else {
                 button("update-restart", label).small().h(px(32.))
             };
-            restart_button.primary().tooltip(detail).on_click(|_, _, cx| restart(cx))
+            restart_button
+                .primary()
+                .tooltip(detail)
+                .on_click(|_, _, cx| restart(cx))
         }
         _ if ui.engine.slices().settings.borrow().privacy_offline_only() => return None,
         Status::Checking | Status::Downloading(_) => {
@@ -102,11 +109,15 @@ pub(crate) fn title_action(ui: &UiCx, compact: bool, cx: &App) -> Option<Button>
                 };
                 button("update-progress", label).small().h(px(32.))
             };
-            progress.ghost().loading(true).accessibility_label(detail.clone()).tooltip(detail)
+            progress
+                .ghost()
+                .loading(true)
+                .accessibility_label(detail.clone())
+                .tooltip(detail)
         }
-        Status::Idle | Status::Current | Status::Invalid | Status::Unavailable => {
+        Status::Idle | Status::Current | Status::NoStableRelease | Status::Invalid | Status::Unavailable => {
             let icon = match &**status {
-                Status::Current => IconName::CheckCircle,
+                Status::Current | Status::NoStableRelease => IconName::CheckCircle,
                 Status::Invalid | Status::Unavailable => IconName::DangerCircle,
                 _ => IconName::CloudDownload,
             };
@@ -197,7 +208,15 @@ pub(super) fn panel(ui: &UiCx, cx: &App) -> Option<AnyElement> {
                     let _ = check.try_send(());
                 })
         };
-        panel = panel.child(h_flex().child(action));
+        let mut actions = h_flex().flex_wrap().gap_2().child(action);
+        if !offline && matches!(&**status, Status::NoStableRelease) {
+            actions = actions.child(
+                button("update-releases", t!("settings.update.releases"))
+                    .icon(IconName::SquareTopUp)
+                    .on_click(|_, _, cx| cx.open_url("https://github.com/E31n/Aurestia/releases")),
+            );
+        }
+        panel = panel.child(actions);
     }
     Some(
         panel

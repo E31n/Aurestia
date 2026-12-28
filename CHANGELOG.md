@@ -15,6 +15,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Desktop updates distinguish a repository with only pre-releases from a connection or access problem. Open the releases page from About to install a preview manually.
 - Japanese romanization keeps ASCII punctuation in place without pronouncing it or shifting furigana. Kana-only lyrics also retain particle readings next to punctuation.
 - Android playback handles empty audio buffers without failing every song. Media3 uses authenticated, seekable streams and reports connection, sign-in, permission and output errors separately. Source failures keep the current queue entry available for retry, including when a server returns an error document instead of audio.
 - Import a folder or selected audio files into private storage on Android. Re-importing updates the same source, and incomplete transfers preserve the previous files. Server setup now waits for an explicit connection test and requests local network access on Android 17.

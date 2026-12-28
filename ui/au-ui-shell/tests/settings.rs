@@ -1090,6 +1090,10 @@ fn every_setting_appears_once() {
         if !seen.contains_key(key) {
             assert!(
                 left_out(key).is_some(),
+    report.send_replace(Arc::new(Status::NoStableRelease));
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), t!("settings.update.no-stable")));
+    assert!(element(cx, "update-releases").is_some());
                 "{key} is neither shown nor left out with a reason"
             );
         }
@@ -1107,7 +1111,7 @@ fn settings_looks_right() {
         ThemeMode::Dark,
         |window, cx| {
             use au_ui_shell::settings::updates::{Status, Updates};
-            let (_, status) = tokio::sync::watch::channel(Arc::new(Status::Idle));
+            let (_, status) = tokio::sync::watch::channel(Arc::new(Status::NoStableRelease));
             let (check, _) = tokio::sync::mpsc::channel(1);
             cx.set_global(Updates {
                 status,

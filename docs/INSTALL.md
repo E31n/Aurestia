@@ -28,7 +28,7 @@ For a private repository, enable **Use GitHub CLI** only if you already use `gh`
 
 Keep the small `aurestia.updates` marker beside the Windows or Linux player. macOS includes it in the app bundle. Use a writable install folder and store profiles outside the macOS bundle. Package-manager installations should omit the marker. Update the optional standalone relay separately.
 
-Install pre-releases manually. The first pre-release (v0.0.1) still displays the original build number 0.1.0.
+If GitHub only lists pre-releases, the player reports that no stable release is available. Choose **View releases** to install a pre-release manually. The first pre-release (v0.0.1) still displays the original build number 0.1.0.
 
 ## Windows
 
