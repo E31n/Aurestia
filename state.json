@@ -3887,18 +3887,28 @@
       "updatedAt": "2026-12-28T11:12:41Z",
       "featureId": "ANDROID-A8",
       "registryRevision": 9
+    },
+    "LOBBY-A8": {
+      "id": "LOBBY-A8",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_f_WzJPgqjNkbEbK0yP22KdZj",
+      "runId": "run_bf996c9aef714a2b",
+      "resources": [
+        "android/home-stage/",
+        "android/home-blocks/",
+        "android/home-editor/",
+        "android/home-pickers/"
+      ],
+      "claimedAt": "2026-12-28T11:12:48Z",
+      "updatedAt": "2026-12-28T11:12:48Z",
+      "featureId": "ANDROID-A8",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:16:55Z",
-      "type": "release",
-      "kind": "task",
-      "id": "BUS-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:17:02Z",
       "type": "release",
@@ -6442,6 +6452,21 @@
       "runId": "run_5d147c46affe5a92",
       "resources": [
         "android/playback/"
+      ]
+    },
+    {
+      "at": "2026-12-28T11:12:48Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LOBBY-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_bf996c9aef714a2b",
+      "resources": [
+        "android/home-stage/",
+        "android/home-blocks/",
+        "android/home-editor/",
+        "android/home-pickers/"
       ]
     }
   ]
