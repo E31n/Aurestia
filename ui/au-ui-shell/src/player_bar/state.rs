@@ -47,6 +47,7 @@ impl PlayerBar {
         let seek = slider_state(0.0, duration, position, cx);
         let volume_state = slider_state(0.0, 100.0, volume, cx);
         let mut subscriptions = Vec::new();
+        subscriptions.push(cx.observe(ui.nav.history(), |_, _, cx| cx.notify()));
         subscriptions.push(cx.subscribe(&seek, |bar: &mut Self, _, event: &SliderEvent, cx| {
             bar.seek_event(event, cx);
         }));

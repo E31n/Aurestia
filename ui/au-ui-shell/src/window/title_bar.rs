@@ -126,9 +126,7 @@ pub(super) fn draw(
         .selected(selected)
         .aria_selected(selected)
         .on_click(cx.listener(|shell, _: &ClickEvent, _, cx| {
-            if shell.ui.nav.current(cx).kind != RouteKind::Settings {
-                shell.ui.nav.go(nav::route(RouteKind::Settings), cx);
-            }
+            nav::toggle(&shell.ui, RouteKind::Settings, cx);
         }));
     let compact = width < 420. + 9. * f32::from(window.rem_size());
     let actions = actions

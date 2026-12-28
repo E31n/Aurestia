@@ -91,6 +91,7 @@ pub(super) struct BarView<'a> {
     pub(super) volume: &'a Entity<SliderState>,
     pub(super) seek_hovered: bool,
     pub(super) edge_focus: &'a gpui_kit::FocusHandle,
+    pub(super) page: RouteKind,
     pub(super) cover_path: Option<&'a SharedString>,
 }
 
@@ -703,9 +704,10 @@ pub(super) fn queue_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-queue-slot",
         icon_button("shell-queue", IconName::Playlist, t!("shell.queue"))
+            .toggled(view.page == RouteKind::Queue)
             .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .on_click(move |_, _, cx| {
-                ui.nav.go(nav::route(RouteKind::Queue), cx);
+                nav::toggle(&ui, RouteKind::Queue, cx);
             }),
     )
 }
@@ -715,9 +717,10 @@ pub(super) fn lyrics_button(view: &BarView<'_>) -> AnyElement {
     slot(
         "shell-lyrics-slot",
         icon_button("shell-lyrics", IconName::ChatSquareQuote, t!("shell.lyrics"))
+            .toggled(view.page == RouteKind::Lyrics)
             .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .on_click(move |_, _, cx| {
-                ui.nav.go(nav::route(RouteKind::Lyrics), cx);
+                nav::toggle(&ui, RouteKind::Lyrics, cx);
             }),
     )
 }
@@ -963,7 +966,7 @@ fn add_overflow_item(
         BarButton::Queue => {
             let ui = snapshot.ui.clone();
             menu.item(menu_item(t!("shell.queue"), IconName::Playlist, move |_, cx| {
-                ui.nav.go(nav::route(RouteKind::Queue), cx);
+                nav::toggle(&ui, RouteKind::Queue, cx);
             }))
         }
         BarButton::Lyrics => {
@@ -972,7 +975,7 @@ fn add_overflow_item(
                 t!("shell.lyrics"),
                 IconName::ChatSquareQuote,
                 move |_, cx| {
-                    ui.nav.go(nav::route(RouteKind::Lyrics), cx);
+                    nav::toggle(&ui, RouteKind::Lyrics, cx);
                 },
             ))
         }

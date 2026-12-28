@@ -30,6 +30,16 @@ pub(crate) fn route(kind: RouteKind) -> Route {
     }
 }
 
+/// A utility button closes the page it opened by returning to the actual
+/// history entry, including the original album, query and scroll position.
+pub(crate) fn toggle(ui: &UiCx, kind: RouteKind, cx: &mut App) {
+    if ui.nav.current(cx).kind == kind {
+        ui.nav.back(cx);
+    } else {
+        ui.nav.go(route(kind), cx);
+    }
+}
+
 /// The place of the rail that a page belongs to.
 pub(crate) fn rail_place(kind: RouteKind) -> RouteKind {
     match kind {

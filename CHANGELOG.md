@@ -15,7 +15,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Set a playlist image, use the first song or build an automatic four-cover grid. Right-click playlists in the expanded or collapsed sidebar for playlist actions.
 - Choose Standard, Tiny or Artwork from clickable previews with dimensions and an active checkmark. Artwork shows the full cover, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.
 - Show an optional Aurestia watermark when the visualizer is idle. In fullscreen, play, pause, skip and seek from the visualizer and choose whether playback controls stay visible.
-- Open Settings from the titlebar. Packaged desktop builds show update status there and offer Restart to update when a verified download is ready.
+- Open Settings from the titlebar or Lyrics and Queue from the playback bar. Click the same button again to return to your previous page. Packaged desktop builds show update status there and offer Restart to update when a verified download is ready.
 
 ### Changed
 

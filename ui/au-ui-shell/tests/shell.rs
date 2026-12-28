@@ -330,6 +330,7 @@ fn opens_registered_view_and_falls_back(cx: &mut TestAppContext) {
 fn player_bar_reflects_slice(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);
+    reg.view(RouteKind::Settings, page);
     let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |engine| {
         engine.set_playback(paused_slice());
     });
@@ -431,6 +432,20 @@ fn player_bar_reflects_slice(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(current(&session, cx), route(RouteKind::Lyrics));
     assert!(labelled(&tree_nodes(cx), "Lyrics page"));
+    for (id, expected) in [
+        ("shell-settings", RouteKind::Settings),
+        ("shell-settings", RouteKind::Lyrics),
+        ("shell-lyrics-slot", RouteKind::Queue),
+    ] {
+        let at = center_of(cx, id);
+        cx.simulate_click(at, Modifiers::none());
+        frame(cx);
+        assert_eq!(current(&session, cx), route(expected));
+    }
+    let at = center_of(cx, "shell-queue-slot");
+    cx.simulate_click(at, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Tracks));
 }
 
 #[gpui_kit::test]

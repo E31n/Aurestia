@@ -73,6 +73,7 @@ impl Render for PlayerBar {
             volume: &self.volume,
             seek_hovered: self.seek_hovered,
             edge_focus: &self.edge_focus,
+            page: self.ui.nav.current(cx).kind,
             cover_path: self.cover_path.as_ref(),
         };
 
