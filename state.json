@@ -3471,18 +3471,27 @@
       "updatedAt": "2026-12-28T07:36:13Z",
       "featureId": "UI-97A-5",
       "registryRevision": 9
+    },
+    "LIBWARN-97A-5": {
+      "id": "LIBWARN-97A-5",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_couxdgXlgvgRMjE0JY-NCP8Z",
+      "runId": "run_e1655f08c86e32e8",
+      "resources": [
+        "crates/au-engine/src/spine/cx.rs",
+        "crates/au-engine/src/spine/notices.en.ftl",
+        "apps/desktop/i18n/en/desktop.ftl"
+      ],
+      "claimedAt": "2026-12-28T07:36:19Z",
+      "updatedAt": "2026-12-28T07:36:19Z",
+      "featureId": "UI-97A-5",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T23:36:18Z",
-      "type": "release",
-      "kind": "task",
-      "id": "MEM-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "UI refinement integrated and verified"
-    },
     {
       "at": "2026-12-26T23:36:24Z",
       "type": "release",
@@ -5920,6 +5929,20 @@
         "ui/au-ui-shell/src/window/shell.rs",
         "ui/au-ui-shell/tests/shell.rs",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "at": "2026-12-28T07:36:19Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LIBWARN-97A-5",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e1655f08c86e32e8",
+      "resources": [
+        "crates/au-engine/src/spine/cx.rs",
+        "crates/au-engine/src/spine/notices.en.ftl",
+        "apps/desktop/i18n/en/desktop.ftl"
       ]
     }
   ]
