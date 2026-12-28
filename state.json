@@ -3630,31 +3630,26 @@
       "updatedAt": "2026-12-28T08:34:30Z",
       "featureId": "MEM-97A7",
       "registryRevision": 9
+    },
+    "PICTURES-97A7": {
+      "id": "PICTURES-97A7",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_nr0BIHhzZeyVBHcknq8y78np",
+      "runId": "run_a214081ed89bec73",
+      "resources": [
+        "ui/au-ui-kit/src/picture.rs",
+        "ui/au-ui-kit/src/lib.rs"
+      ],
+      "claimedAt": "2026-12-28T08:35:25Z",
+      "updatedAt": "2026-12-28T08:35:25Z",
+      "featureId": "MEM-97A7",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:17:44Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SONGS-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_9fcc23d54d9b0799",
-      "resources": [
-        "ui/au-ui-library/src/tracks/",
-        "ui/au-ui-library/tests/tracks.rs",
-        "ui/au-ui-kit/src/track_list/mod.rs",
-        "ui/au-ui-kit/src/track_list/columns.rs",
-        "ui/au-ui-kit/src/track_list/pages.rs",
-        "ui/au-ui-kit/src/track_list/cells.rs",
-        "ui/au-ui-kit/src/track_list/delegate.rs",
-        "ui/au-ui-kit/src/track_list/drag.rs",
-        "ui/au-ui-kit/src/track_list/source.rs",
-        "ui/au-ui-kit/tests/lists.rs",
-        "ui/au-ui-library/i18n/en/tracks.ftl"
-      ]
-    },
     {
       "at": "2026-12-27T00:17:51Z",
       "type": "claim",
@@ -6155,6 +6150,19 @@
         "ui/au-ui-kit/src/drawing.rs",
         "ui/au-ui-kit/src/registry.rs",
         "ui/au-ui-shell/Cargo.toml"
+      ]
+    },
+    {
+      "at": "2026-12-28T08:35:25Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "PICTURES-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_a214081ed89bec73",
+      "resources": [
+        "ui/au-ui-kit/src/picture.rs",
+        "ui/au-ui-kit/src/lib.rs"
       ]
     }
   ]
