@@ -112,23 +112,33 @@ struct NavigationButton {
     tokens: Tokens,
 }
 
+fn navigation_fill(tokens: &Tokens, selected: bool, amount: f32, hover: f32) -> gpui_kit::Background {
+    if selected {
+        tokens.accent_soft_fill()
+    } else if amount > 0.001 {
+        tokens.accent_soft_fill().opacity(amount)
+    } else {
+        tokens.hover.opacity(hover).into()
+    }
+}
+
 impl RenderOnce for NavigationButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let (hover, update) = hover_response(self.id.clone(), window, cx);
-        let selected = Category::Navigation
-            .spring(
-                (self.id.clone(), "highlight"),
-                self.selected,
-                Preset::Snappy,
-                window,
-                cx,
-            )
-            .0
-            .clamp(0.0, 1.0);
-        let base = self.tokens.hover.opacity(hover);
-        // Paint the whole transition on one layer. If the button paints a
-        // pressed accent first, release jumps back to hover before the spring
-        // can catch up, especially when the destination takes a frame to draw.
+        // On selection, latch the accent immediately. On deselection, change
+        // only its opacity: mixing toward a transparent hover colour also
+        // interpolates its RGB, which produces a grey flash in the middle.
+        let amount = spring_with_travel(
+            (self.id.clone(), "highlight"),
+            self.selected,
+            Preset::Snappy,
+            !self.selected && Category::Navigation.enabled(cx),
+            window,
+            cx,
+        )
+        .0
+        .clamp(0., 1.);
+        let background = navigation_fill(&self.tokens, self.selected, amount, hover);
         let style = ButtonCustomVariant::new(cx).foreground(if self.selected {
             self.tokens.accent_soft_ink
         } else {
@@ -141,7 +151,7 @@ impl RenderOnce for NavigationButton {
             .min_w_0()
             .flex_shrink_0()
             .rounded(px(10.))
-            .bg(self.tokens.soft_over(base, selected))
+            .bg(background)
             .on_hover(update)
             .child(self.button.custom(style).bg(self.tokens.hover.opacity(0.)))
     }
@@ -330,5 +340,29 @@ impl RenderOnce for Chip {
             button = button.on_click(move |event, window, cx| press(event, window, cx));
         }
         button
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selecting_never_flashes_hover_and_departing_keeps_both_accent_hues() {
+        let tokens = Tokens::from(&crate::theme::brand());
+        let accent = tokens.accent_soft_fill();
+        for hover in [0., 0.5, 1.] {
+            for progress in [1., 0.7, 0.4, 0.05] {
+                assert_eq!(navigation_fill(&tokens, true, progress, hover), accent);
+                assert_eq!(
+                    navigation_fill(&tokens, false, progress, hover),
+                    accent.opacity(progress)
+                );
+            }
+            assert_eq!(
+                navigation_fill(&tokens, false, 0., hover),
+                gpui_kit::Background::from(tokens.hover.opacity(hover))
+            );
+        }
     }
 }
