@@ -111,7 +111,7 @@ playback-shuffle-help = Space out repeats and set which tracks to skip.
 playback-analysis-label = Analyse the library
 playback-analysis-help = Look for the tempo, key and mood of songs in the background.
 playback-light-tray-label = Lightweight tray mode
-playback-light-tray-help = After 30 seconds in the tray, ask Windows to reclaim RAM once. Music keeps playing. Reopening the window may take longer as data loads back into memory.
+playback-light-tray-help = After 30 seconds in the tray, Aurestia asks Windows once to free up RAM. Windows may move inactive data to disk without changing your song cache setting. Music keeps playing, but reopening the window may take longer.
 playback-close-label = When the window closes
 playback-close-help = Ask, keep the music playing in the tray, or quit.
 
