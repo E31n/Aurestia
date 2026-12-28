@@ -3663,22 +3663,32 @@
       "updatedAt": "2026-12-28T08:41:33Z",
       "featureId": "MEM-97A7",
       "registryRevision": 9
+    },
+    "LIGHT-97A7": {
+      "id": "LIGHT-97A7",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_L8znUQi06W2_nwSwCW79FB5U",
+      "runId": "run_3f66f9440f2ab45b",
+      "resources": [
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/src/settings/format.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/src/settings/mod.rs",
+        "crates/au-contracts/src/engine/settings.rs",
+        "ui/au-ui-shell/src/mini/mod.rs"
+      ],
+      "claimedAt": "2026-12-28T08:49:00Z",
+      "updatedAt": "2026-12-28T08:49:00Z",
+      "featureId": "MEM-97A7",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:18:00Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PREVIEW-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_698166eaee254c44",
-      "resources": [
-        "ui/au-ui-home/src/customise/",
-        "ui/au-ui-home/tests/customise.rs"
-      ]
-    },
     {
       "at": "2026-12-27T00:18:13Z",
       "type": "claim",
@@ -6175,6 +6185,25 @@
       "runId": "run_64334c647174408f",
       "resources": [
         "ui/au-ui-home/src/editor/mod.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T08:49:00Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LIGHT-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_3f66f9440f2ab45b",
+      "resources": [
+        "ui/au-ui-shell/src/settings/controls.rs",
+        "ui/au-ui-shell/src/settings/format.rs",
+        "ui/au-ui-shell/src/settings/pages.rs",
+        "ui/au-ui-shell/src/settings/view.rs",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/src/settings/mod.rs",
+        "crates/au-contracts/src/engine/settings.rs",
+        "ui/au-ui-shell/src/mini/mod.rs"
       ]
     }
   ]
