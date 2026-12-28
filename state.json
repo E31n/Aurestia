@@ -3671,10 +3671,9 @@
     "LIGHT-97A7": {
       "id": "LIGHT-97A7",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_L8znUQi06W2_nwSwCW79FB5U",
       "runId": "run_3f66f9440f2ab45b",
       "resources": [
         "ui/au-ui-shell/src/settings/controls.rs",
@@ -3687,28 +3686,14 @@
         "ui/au-ui-shell/src/mini/mod.rs"
       ],
       "claimedAt": "2026-12-28T08:49:00Z",
-      "updatedAt": "2026-12-28T08:49:00Z",
+      "updatedAt": "2026-12-28T09:09:02Z",
       "featureId": "MEM-97A7",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T09:09:02Z",
+      "releaseReason": "PC-only tray optimization complete"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:19:07Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "META-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_6fd74c660d9acc90",
-      "resources": [
-        "crates/au-contracts/src/engine/queries.rs",
-        "crates/au-engine/src/query/",
-        "crates/au-store/src/library/",
-        "crates/au-store/src/playlists/",
-        "crates/au-engine/tests/playlists.rs"
-      ]
-    },
     {
       "at": "2026-12-27T00:19:15Z",
       "type": "claim",
@@ -6176,6 +6161,15 @@
       "type": "release",
       "kind": "task",
       "id": "EDITSAFE-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "PC-only tray optimization complete"
+    },
+    {
+      "at": "2026-12-28T09:09:02Z",
+      "type": "release",
+      "kind": "task",
+      "id": "LIGHT-97A7",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "PC-only tray optimization complete"
