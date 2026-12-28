@@ -3992,31 +3992,23 @@
     "ACK-A8": {
       "id": "ACK-A8",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_pdRPEoPUM3XeOvI7GJQK3d3p",
       "runId": "run_650e53e68d8fa7a6",
       "resources": [
         "crates/au-engine/src/handlers/sources/edit.rs",
         "crates/au-engine/src/handlers/sources/notices.en.ftl"
       ],
       "claimedAt": "2026-12-28T11:48:44Z",
-      "updatedAt": "2026-12-28T11:48:44Z",
+      "updatedAt": "2026-12-28T11:58:24Z",
       "featureId": "ANDROID-A8",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T11:58:24Z",
+      "releaseReason": "Android repairs tested locally and QA build delivered"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:18:20Z",
-      "type": "release",
-      "kind": "task",
-      "id": "HUD-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:18:27Z",
       "type": "release",
@@ -6604,6 +6596,15 @@
       "type": "release",
       "kind": "task",
       "id": "PARITY-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Android repairs tested locally and QA build delivered"
+    },
+    {
+      "at": "2026-12-28T11:58:24Z",
+      "type": "release",
+      "kind": "task",
+      "id": "ACK-A8",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Android repairs tested locally and QA build delivered"
