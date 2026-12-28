@@ -44,6 +44,7 @@ impl SettingsView {
                             | "settings.about.version-label"
                             | "settings.about.licences-label"
                             | "settings.shortcuts.row-label"
+                            | "mini.title"
                             | "mini.shortcuts"
                             | "settings.scrobble.listenbrainz-label"
                             | "settings.scrobble.lastfm-label"

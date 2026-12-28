@@ -102,13 +102,21 @@ fn discord_settings_allow_opt_in_overrides_and_reset(cx: &mut TestAppContext) {
     for (id, width, height) in [
         ("mini-standard-preview", 160., 48.),
         ("mini-tiny-preview", 120., 28.),
-        ("mini-artwork-preview", 146., 146.),
+        ("mini-artwork-preview", 96., 96.),
     ] {
         assert_eq!(
             cx.update(|window, _| window.find(id).bounds().size),
             size(px(width), px(height))
         );
     }
+    cx.update(|window, _| {
+        let cards = ["mini-standard", "mini-tiny", "mini-artwork"].map(|id| window.find(id).bounds());
+        for pair in cards.windows(2) {
+            assert_eq!(pair[0].top(), pair[1].top());
+            assert_eq!(pair[0].bottom(), pair[1].bottom());
+            assert!(pair[0].right() < pair[1].left());
+        }
+    });
     let blocked = |cx: &mut VisualTestContext| {
         cx.update(|window, _| window.find("control-discord.presence").disabled().unwrap_or(false))
     };
@@ -266,6 +274,10 @@ fn mini_player_remembers_its_place(cx: &mut TestAppContext) {
     for (tiny, width, height) in [(false, 320.0, 96.0), (true, 240.0, 56.0)] {
         let options = cx.update(|cx| options(&ui, tiny, cx));
         assert_eq!(options.kind, WindowKind::PopUp);
+        assert_eq!(
+            options.window_background,
+            gpui_kit::WindowBackgroundAppearance::Transparent
+        );
         assert!(!options.is_resizable);
         assert_eq!(
             options.window_bounds,

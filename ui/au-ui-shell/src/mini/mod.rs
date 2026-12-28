@@ -7,7 +7,9 @@ mod previews;
 mod shortcuts;
 
 use au_ui_kit::{Command, Registry, UiCx};
-use gpui_kit::{AnyWindowHandle, App, AppContext as _, Global, open_window};
+use gpui_kit::{
+    AnyWindowHandle, App, AppContext as _, Global, Styled as _, Subscription, open_window, transparent_black,
+};
 
 pub use self::bar::Mini;
 pub(crate) use self::desktop::valid_application_id;
@@ -69,6 +71,7 @@ pub fn register(reg: &mut Registry) {
 struct Floating {
     style: Style,
     handle: Option<AnyWindowHandle>,
+    _closed: Subscription,
 }
 
 impl Global for Floating {}
@@ -82,11 +85,33 @@ fn toggle(ui: &UiCx, style: Style, cx: &mut App) {
         }
     }
     let ui = ui.clone();
-    cx.set_global(Floating { style, handle: None });
-    let opening = open_window(place::for_style(&ui, style, cx), cx, move |window, cx| {
-        if let Some(frame) = cx.try_global::<PopupFrame>() {
-            (frame.0)(window);
+    let closed = cx.on_window_closed(|cx, id| {
+        // A delayed close event for a replaced widget must not clear the new choice.
+        if cx
+            .try_global::<Floating>()
+            .and_then(|current| current.handle)
+            .is_some_and(|h| h.window_id() == id)
+        {
+            cx.remove_global::<Floating>();
         }
+    });
+    cx.set_global(Floating {
+        style,
+        handle: None,
+        _closed: closed,
+    });
+    let opening = open_window(place::for_style(&ui, style, cx), cx, move |window, cx| {
+        // The component theme paints a rectangular root underneath the rounded
+        // mini player. Override it only for this popup, after Root is installed.
+        window.defer(cx, |window, cx| {
+            gpui_kit::base::Root::update(window, cx, |root, _, cx| {
+                root.style().background = Some(transparent_black().into());
+                cx.notify();
+            });
+            if let Some(frame) = cx.try_global::<PopupFrame>() {
+                (frame.0)(window);
+            }
+        });
         cx.new(|cx| Mini::with_style(ui, style, window, cx))
     });
     cx.spawn(async move |cx| {

@@ -35,6 +35,8 @@ pub(super) fn for_style(ui: &UiCx, style: Style, cx: &App) -> WindowOptions {
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         kind: WindowKind::PopUp,
+        // Allow the desktop to show through the four corner cutouts.
+        window_background: gpui_kit::WindowBackgroundAppearance::Transparent,
         titlebar: None,
         app_owns_titlebar_drag: true,
         is_resizable: false,

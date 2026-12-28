@@ -394,13 +394,21 @@ impl Render for Mini {
                     div()
                         .w_full()
                         .h(px(2.0))
+                        .rounded_full()
                         .bg(tokens.surface_raised)
-                        .child(div().h_full().w(relative(progress)).bg(tokens.accent_fill())),
+                        .child(
+                            div()
+                                .h_full()
+                                .rounded_full()
+                                .w(relative(progress))
+                                .bg(tokens.accent_fill()),
+                        ),
                     song.play,
                     cx,
                 )
                 .w_full()
-                .items_end()
+                .px(px(CORNER))
+                .items_center()
                 .h(px(8.))
                 .flex_shrink_0(),
             )

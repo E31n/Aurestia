@@ -13,7 +13,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - For kanji readings, download and activate a dictionary directly from Lyrics. Settings shows each dictionary’s size, status, progress and available actions.
 - Compare all 18 visualizer styles in the [README gallery](README.md#see-the-sound) and open any preview at full size.
 - Set a playlist image, use the first song or build an automatic four-cover grid. Right-click playlists in the expanded or collapsed sidebar for playlist actions.
-- Choose an artwork mini player with a full-cover layout, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.
+- Choose Standard, Tiny or Artwork from clickable previews with dimensions and an active checkmark. Artwork shows the full cover, song details, playback controls and elapsed time. Click the timeline to seek or double-click the background to reopen the main window.
 - Show an optional Aurestia watermark when the visualizer is idle. In fullscreen, play, pause, skip and seek from the visualizer and choose whether playback controls stay visible.
 - Open Settings from the titlebar. Packaged desktop builds show update status there and offer Restart to update when a verified download is ready.
 
@@ -28,7 +28,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Recover missing end times and seek controls from track and container timing, including WebM and MP4. Finite HTTP duration estimates stay provisional, and skipping to a preloaded track retains its measured length.
 - Single-click a song on an album or artist page to select it. Double-click or press Enter to play it. Right-click selects the target song and keeps an existing group when you click inside it. Playlist actions apply to the selected songs together.
 - Romanization follows the same preference in Lyrics and Settings. Japanese lyrics retain supplied readings and can show kana in Latin letters offline. Manual lookups show progress and distinguish unsuccessful searches.
-- Floating mini players have softer corners and a lighter frame on Windows. The artwork widget follows the app colours and keeps its controls visible while you move the pointer onto them.
+- Floating mini players use transparent corners and a lighter frame on Windows. The artwork widget follows the app colours and keeps its controls visible while you move the pointer onto them.
 - Right-clicking the current cover, title or artist opens song actions. Long menu labels fit the available width with a middle ellipsis, preserving playlist source names. Checkmarks stay clear of the scrollbar.
 - Expanded sidebar icons and labels line up on the left. In both sidebars, a new selection takes the accent immediately and the previous highlight fades directly into the page. Settings search has a darker fill and sidebar dividers disappear at zero contrast.
 

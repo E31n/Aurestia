@@ -1,17 +1,18 @@
-//! Non-interactive half-size illustrations. Only the launch buttons open a
-//! floating window, so previewing never installs drag or position observers.
-
+//! Each preview is the entire button. Previews never open their own windows
+//! or attach drag, seek, or position observers to the Settings window.
 use au_contracts::engine::PlayStatus;
-use au_ui_kit::controls::button;
+use au_contracts::ids::CoverId;
+use au_ui_kit::controls::{ButtonVariants as _, Selectable as _};
 use au_ui_kit::cover::cover;
-use au_ui_kit::{IconName, Tokens, UiCx, follow_when, t};
+use au_ui_kit::{IconName, Tokens, UiCx, follow_when, t, type_size};
+use gpui_kit::component::button::{Button, ButtonCustomVariant};
 use gpui_kit::component::{Icon, Sizable as _};
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    Styled as _, TestSupportExt as _, Window, div, px,
+    AnyElement, AnyView, App, AppContext as _, Context, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Styled as _, TestSupportExt as _, Window, div, px, relative, text,
 };
 
-use super::{Style, place::dimensions, toggle};
+use super::{Floating, Style, place::dimensions, toggle};
 
 pub(super) fn view(ui: UiCx, cx: &mut App) -> AnyView {
     cx.new(|cx| {
@@ -24,6 +25,7 @@ pub(super) fn view(ui: UiCx, cx: &mut App) -> AnyView {
             },
             |_: &mut Launch, _, _| {},
         );
+        cx.observe_global::<Floating>(|_, cx| cx.notify()).detach();
         Launch(ui)
     })
     .into()
@@ -32,113 +34,216 @@ pub(super) fn view(ui: UiCx, cx: &mut App) -> AnyView {
 struct Launch(UiCx);
 
 impl Render for Launch {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let song = self.0.engine.slices().playback.borrow();
-        let art = song.track.as_ref().and_then(|t| t.cover);
-        let play = if matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering) {
-            IconName::Pause
-        } else {
-            IconName::Play
-        };
-        let mut previews = div().flex().items_end().flex_wrap().gap_3();
-        for (tiny, id, preview, label) in [
-            (false, "mini-standard", "mini-standard-preview", t!("mini.standard")),
-            (true, "mini-tiny", "mini-tiny-preview", t!("mini.tiny")),
+        let art = song.track.as_ref().and_then(|track| track.cover);
+        let playing = matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering);
+        let current = cx.try_global::<Floating>().map(|popup| popup.style);
+        let width = f32::from(window.viewport_size().width);
+        let stacked = width < 680.;
+        let horizontal = stacked && width >= 420.;
+        let mut row = div()
+            .id("mini-styles")
+            .test_support()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .gap(px(12.));
+        if stacked {
+            row = row.flex_col();
+        }
+        for (style, id, label) in [
+            (Style::Standard, "mini-standard", t!("mini.standard")),
+            (Style::Tiny, "mini-tiny", t!("mini.tiny")),
+            (Style::Artwork, "mini-artwork", t!("mini.artwork")),
         ] {
-            let ui = self.0.clone();
-            let size = dimensions(Style::bar(tiny));
-            let side = px(if tiny { 18. } else { 30. });
-            let bar = div()
-                .id(preview)
-                .test_support()
-                .w(size.width / 2.)
-                .h(size.height / 2.)
+            let active = current == Some(style);
+            let size = dimensions(style);
+            let dimensions = format!("{:.0} × {:.0}", f32::from(size.width), f32::from(size.height));
+            let ink = if active { tokens.accent_soft_ink } else { tokens.ink };
+            let indicator = if active {
+                Icon::new(IconName::CheckCircle)
+                    .with_size(px(19.))
+                    .text_color(ink)
+                    .into_any_element()
+            } else {
+                div()
+                    .size(px(16.))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(tokens.ink_muted.opacity(0.55))
+                    .into_any_element()
+            };
+            let caption = div()
                 .flex()
-                .flex_col()
-                .flex_shrink_0()
-                .overflow_hidden()
-                .rounded(px(5.))
-                .border_1()
-                .border_color(tokens.border)
-                .bg(tokens.surface)
+                .min_w_0()
+                .items_center()
+                .gap_2()
+                .px(px(5.))
                 .child(
                     div()
                         .flex()
+                        .flex_col()
                         .flex_1()
-                        .items_center()
-                        .gap_1()
-                        .px_1()
-                        .child(cover(art, side))
+                        .min_w_0()
+                        .gap(px(2.))
                         .child(
                             div()
-                                .flex()
-                                .flex_col()
-                                .flex_1()
-                                .gap_1()
-                                .child(div().w_full().h(px(3.)).rounded_full().bg(tokens.ink))
-                                .child(
-                                    div()
-                                        .w(px(if tiny { 18. } else { 28. }))
-                                        .h(px(2.))
-                                        .rounded_full()
-                                        .bg(tokens.ink_muted),
-                                ),
+                                .min_w_0()
+                                .truncate()
+                                .text_color(ink)
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(type_size(15.))
+                                .child(label.clone()),
                         )
-                        .child(Icon::new(IconName::SkipPrevious).with_size(px(8.)))
-                        .child(Icon::new(play).with_size(px(10.)))
-                        .child(Icon::new(IconName::SkipNext).with_size(px(8.))),
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(if active { ink.opacity(0.86) } else { tokens.ink_muted })
+                                .child(text!(dimensions)),
+                        ),
                 )
                 .child(
                     div()
-                        .w(px(if tiny { 48. } else { 64. }))
-                        .h(px(1.))
-                        .bg(tokens.accent_fill()),
+                        .flex_shrink_0()
+                        .size(px(20.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(indicator),
                 );
-            previews = previews.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_1()
-                    .child(bar)
-                    .child(button(id, label).on_click(move |_, _, cx| toggle(&ui, Style::bar(tiny), cx))),
-            );
+            let preview = match style {
+                Style::Artwork => artwork(&tokens, art, if horizontal { 74. } else { 96. }),
+                _ => strip(style == Style::Tiny, &tokens, art, playing),
+            };
+            let stage = div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .overflow_hidden()
+                .bg(tokens.background)
+                .rounded(px(8.))
+                .child(preview);
+            let body = div().size_full().min_w_0().flex().gap(px(10.));
+            let body = if horizontal {
+                body.items_center()
+                    .child(stage.w(px(180.)).h_full().flex_shrink_0())
+                    .child(caption.flex_1())
+            } else {
+                body.flex_col()
+                    .child(stage.w_full().flex_1().min_h_0())
+                    .child(caption.w_full().flex_shrink_0())
+            };
+            let base = tokens.pressable(0.055);
+            let hover = if active {
+                tokens.accent_soft
+            } else {
+                tokens.pressable(0.095)
+            };
+            let variant = ButtonCustomVariant::new(cx).foreground(ink).hover(hover).active(hover);
+            let ui = self.0.clone();
+            let control = Button::new(id)
+                .custom(variant)
+                .selected(active)
+                .toggled(active)
+                .accessibility_label(label)
+                .w_full()
+                .h(px(if horizontal { 104. } else { 184. }))
+                .p(px(9.))
+                .rounded(px(14.))
+                .border_1()
+                .border_color(if active { tokens.accent } else { tokens.border })
+                .bg(if active { tokens.accent_soft_fill() } else { base.into() })
+                .child(body)
+                .on_click(move |_, _, cx| toggle(&ui, style, cx));
+            let slot = div().min_w_0().child(control);
+            row = row.child(if stacked { slot.w_full() } else { slot.flex_1() });
         }
-        let ui = self.0.clone();
-        let side = dimensions(Style::Artwork).width / 2.;
-        let card = div()
-            .id("mini-artwork-preview")
-            .test_support()
-            .relative()
-            .size(side)
-            .rounded(px(5.))
-            .overflow_hidden()
-            .bg(tokens.background)
-            .child(cover(art, side).round(px(5.)))
-            .child(super::bar::artwork_shade(&tokens, 5.))
-            .child(
-                div()
-                    .absolute()
-                    .left(px(10.))
-                    .right(px(10.))
-                    .bottom(px(10.))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(div().w(px(86.)).h(px(5.)).rounded_full().bg(tokens.ink))
-                    .child(div().w(px(54.)).h(px(3.)).rounded_full().bg(tokens.ink_muted))
-                    .child(
-                        div()
-                            .mt_1()
-                            .w_full()
-                            .h(px(2.))
-                            .bg(tokens.ink.opacity(0.22))
-                            .child(div().w(px(48.)).h_full().bg(tokens.accent_fill())),
-                    ),
-            );
-        previews.child(div().flex().flex_col().items_center().gap_1().child(card).child(
-            button("mini-artwork", t!("mini.artwork")).on_click(move |_, _, cx| toggle(&ui, Style::Artwork, cx)),
-        ))
+        row
     }
+}
+
+fn strip(tiny: bool, tokens: &Tokens, art: Option<CoverId>, playing: bool) -> AnyElement {
+    let size = dimensions(Style::bar(tiny));
+    let side = px(if tiny { 18. } else { 30. });
+    let play = if playing { IconName::Pause } else { IconName::Play };
+    div()
+        .id(if tiny {
+            "mini-tiny-preview"
+        } else {
+            "mini-standard-preview"
+        })
+        .test_support()
+        .w(size.width / 2.)
+        .max_w_full()
+        .h(size.height / 2.)
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .rounded(px(6.))
+        .bg(tokens.pressable(0.10))
+        .text_color(tokens.ink)
+        .px(px(if tiny { 5. } else { 7. }))
+        .pb(px(3.))
+        .child(
+            div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap(px(4.))
+                .child(cover(art, side).round(px(4.)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .min_w_0()
+                        .flex_1()
+                        .gap(px(4.))
+                        .child(div().w_full().h(px(3.)).rounded_full().bg(tokens.ink))
+                        .child(div().w(relative(0.60)).h(px(2.)).rounded_full().bg(tokens.ink_muted)),
+                )
+                .child(Icon::new(IconName::SkipPrevious).with_size(px(8.)))
+                .child(Icon::new(play).with_size(px(10.)))
+                .child(Icon::new(IconName::SkipNext).with_size(px(8.))),
+        )
+        .child(progress(tokens))
+        .into_any_element()
+}
+
+fn progress(tokens: &Tokens) -> impl IntoElement + use<> {
+    div()
+        .w_full()
+        .h(px(2.))
+        .rounded_full()
+        .bg(tokens.ink.opacity(0.18))
+        .child(div().w(relative(0.42)).h_full().rounded_full().bg(tokens.accent_fill()))
+}
+
+fn artwork(tokens: &Tokens, art: Option<CoverId>, side: f32) -> AnyElement {
+    div()
+        .id("mini-artwork-preview")
+        .test_support()
+        .relative()
+        .size(px(side))
+        .rounded(px(6.))
+        .overflow_hidden()
+        .bg(tokens.surface)
+        .child(cover(art, px(side)).round(px(6.)))
+        .child(super::bar::artwork_shade(tokens, 6.))
+        .child(
+            div()
+                .absolute()
+                .left(px(7.))
+                .right(px(7.))
+                .bottom(px(6.))
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .child(div().w(relative(0.72)).h(px(4.)).rounded_full().bg(tokens.ink))
+                .child(div().w(relative(0.46)).h(px(2.)).rounded_full().bg(tokens.ink_muted))
+                .child(progress(tokens)),
+        )
+        .into_any_element()
 }
