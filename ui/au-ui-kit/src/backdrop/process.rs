@@ -48,34 +48,40 @@ pub(super) fn process_with_radius(
     let (work_w, work_h) = fit_side(in_w, in_h, if radius == 0 { OUT_SIDE } else { WORK_SIDE });
     let (out_w, out_h) = fit_side(in_w, in_h, OUT_SIDE);
 
+    let resized;
     let small = if (in_w, in_h) == (work_w, work_h) {
-        input.clone()
+        input
     } else {
-        image::imageops::resize(input, work_w, work_h, FilterType::Triangle)
+        resized = image::imageops::resize(input, work_w, work_h, FilterType::Triangle);
+        &resized
     };
 
     let mut work = Vec::with_capacity((work_w as usize) * (work_h as usize));
     for pixel in small.pixels() {
         work.push([f32::from(pixel.0[0]), f32::from(pixel.0[1]), f32::from(pixel.0[2])]);
     }
-    let mut scratch = vec![[0.0_f32; 3]; work.len()];
-
     let radius_x = scaled_radius(work_w, radius);
     let radius_y = scaled_radius(work_h, radius);
-    for _ in 0..BLUR_PASSES {
-        for _ in 0..BOXES_PER_PASS {
-            if radius_x > 0 {
-                box_blur_h(&work, &mut scratch, work_w as usize, work_h as usize, radius_x);
-                std::mem::swap(&mut work, &mut scratch);
-            }
-            if radius_y > 0 {
-                box_blur_v(&work, &mut scratch, work_w as usize, work_h as usize, radius_y);
-                std::mem::swap(&mut work, &mut scratch);
+    if radius_x > 0 || radius_y > 0 {
+        let mut scratch = vec![[0.0_f32; 3]; work.len()];
+        for _ in 0..BLUR_PASSES {
+            for _ in 0..BOXES_PER_PASS {
+                if radius_x > 0 {
+                    box_blur_h(&work, &mut scratch, work_w as usize, work_h as usize, radius_x);
+                    std::mem::swap(&mut work, &mut scratch);
+                }
+                if radius_y > 0 {
+                    box_blur_v(&work, &mut scratch, work_w as usize, work_h as usize, radius_y);
+                    std::mem::swap(&mut work, &mut scratch);
+                }
             }
         }
     }
-
-    let mut enlarged = upscale_smooth(&work, work_w as usize, work_h as usize, out_w as usize, out_h as usize);
+    let mut enlarged = if (work_w, work_h) == (out_w, out_h) {
+        work
+    } else {
+        upscale_smooth(&work, work_w as usize, work_h as usize, out_w as usize, out_h as usize)
+    };
 
     let ink_rgb = unpack_f32(ink_muted);
     let (veil_rgb, veil_a) = unpack_rgba_f32(veil);

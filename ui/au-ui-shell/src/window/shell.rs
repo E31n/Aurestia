@@ -111,6 +111,15 @@ impl Shell {
             |_: &mut Self, settings, cx| backdrop::set_blur(backdrop::blur_percent(&settings), cx),
         );
         backdrop::set_blur(backdrop::blur_percent(&settings.borrow()), cx);
+        au_ui_kit::follow_when(
+            settings,
+            cx,
+            |before, after| au_ui_kit::cover::keep_in_memory(before) != au_ui_kit::cover::keep_in_memory(after),
+            |_: &mut Self, settings, cx| {
+                au_ui_kit::cover::set_memory_cache(au_ui_kit::cover::keep_in_memory(&settings), cx)
+            },
+        );
+        au_ui_kit::cover::set_memory_cache(au_ui_kit::cover::keep_in_memory(&settings.borrow()), cx);
         let gradient = |settings: &au_contracts::engine::SettingsSlice| {
             settings.ui::<bool>(au_ui_kit::GRADIENT_SETTING).unwrap_or(true)
         };
@@ -164,11 +173,14 @@ impl Shell {
                         window.draw(cx).clear(cx);
                         window.defer(cx, |window, cx| {
                             if !window.is_visible() {
-                                au_ui_kit::cover::trim_idle(cx);
+                                au_ui_kit::trim_idle_images(cx);
                             }
                         });
                     }
                 });
+            } else {
+                // Rebuild the suspended route even if no engine slice changed.
+                window.refresh();
             }
             cx.notify();
         }));

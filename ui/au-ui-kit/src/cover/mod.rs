@@ -26,6 +26,18 @@ use crate::theme::Tokens;
 
 pub fn register(_: &mut Registry) {}
 
+pub const MEMORY_SETTING: &str = "covers.keep_in_memory";
+
+pub fn keep_in_memory(settings: &au_contracts::engine::SettingsSlice) -> bool {
+    settings.ui::<bool>(MEMORY_SETTING).unwrap_or(false)
+}
+
+/// Apply the preference to both thumbnails and rendered rotations.
+pub fn set_memory_cache(enabled: bool, cx: &mut App) {
+    cache::set_retention::<CacheKey>(cx, enabled);
+    cache::set_retention::<turn::Turn>(cx, enabled);
+}
+
 /// Give back decoded pictures after the main window has let go of its frame.
 /// A visible mini player can still own either kind of image.
 pub fn trim_idle(cx: &mut App) {

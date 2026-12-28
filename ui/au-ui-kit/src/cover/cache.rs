@@ -1,8 +1,9 @@
-//! Decoded covers, kept for the whole app. They are on the disk, so only a few of those that nobody shows stay here.
+//! The engine caches pictures on disk. By default only visible views own
+//! decoded pixels. Optional bounded caches speed up scrolling back.
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::Hash;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use au_contracts::ids::CoverId;
 use gpui_kit::{App, Global, RenderImage};
@@ -32,6 +33,9 @@ struct Entry {
 }
 
 struct ImageCache<K> {
+    retain_idle: bool,
+    /// Share visible images without extending their lifetime in disk-only mode.
+    live: HashMap<K, Weak<RenderImage>>,
     entries: HashMap<K, Entry>,
     /// Least recently used first.
     order: BTreeMap<u64, K>,
@@ -41,6 +45,8 @@ struct ImageCache<K> {
 impl<K> Default for ImageCache<K> {
     fn default() -> Self {
         Self {
+            retain_idle: false,
+            live: HashMap::new(),
             entries: HashMap::new(),
             order: BTreeMap::new(),
             tick: 0,
@@ -49,6 +55,35 @@ impl<K> Default for ImageCache<K> {
 }
 
 impl<K: Key> Global for ImageCache<K> {}
+
+pub(super) fn set_retention<K: Key>(cx: &mut App, enabled: bool) {
+    let cache = cx.default_global::<ImageCache<K>>();
+    if cache.retain_idle == enabled {
+        return;
+    }
+    cache.retain_idle = enabled;
+    if enabled {
+        for (key, weak) in std::mem::take(&mut cache.live) {
+            if let Some(image) = weak.upgrade() {
+                cache.put(key, image);
+            }
+        }
+    } else {
+        // Transfer only live references. Never evict a texture another window is displaying.
+        cache.order.clear();
+        let mut retired = Vec::new();
+        for (key, entry) in std::mem::take(&mut cache.entries) {
+            if Arc::strong_count(&entry.image) == 1 {
+                retired.push(entry.image);
+            } else {
+                cache.live.insert(key, Arc::downgrade(&entry.image));
+            }
+        }
+        for old in retired {
+            cx.drop_image(old, None);
+        }
+    }
+}
 
 /// A decoded cover, marked as the most recently used one.
 pub(super) fn get<K: Key>(cx: &mut App, key: &K) -> Option<Arc<RenderImage>> {
@@ -84,6 +119,9 @@ pub(super) fn trim<K: Key>(cx: &mut App, budget: usize) {
 
 impl<K: Key> ImageCache<K> {
     fn get(&mut self, key: &K) -> Option<Arc<RenderImage>> {
+        if !self.retain_idle {
+            return self.live.get(key)?.upgrade();
+        }
         self.tick += 1;
         let tick = self.tick;
         let (image, old_tick) = {
@@ -100,6 +138,11 @@ impl<K: Key> ImageCache<K> {
     fn put(&mut self, key: K, image: Arc<RenderImage>) -> Arc<RenderImage> {
         if let Some(stored) = self.get(&key) {
             return stored;
+        }
+        if !self.retain_idle {
+            self.live.retain(|_, weak| weak.strong_count() > 0);
+            self.live.insert(key, Arc::downgrade(&image));
+            return image;
         }
         self.tick += 1;
         let entry = Entry {
@@ -163,8 +206,28 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn disk_only_shares_visible_pixels_and_releases_the_last_reference(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            let visible = insert(cx, key(1), picture());
+            assert!(Arc::ptr_eq(&visible, &get(cx, &key(1)).unwrap()));
+            drop(visible);
+            assert!(get(cx, &key(1)).is_none());
+            set_retention::<CacheKey>(cx, true);
+            let live = insert(cx, key(1), picture());
+            insert(cx, key(2), picture());
+            assert!(get(cx, &key(2)).is_some());
+            set_retention::<CacheKey>(cx, false);
+            assert!(get(cx, &key(2)).is_none());
+            assert!(Arc::ptr_eq(&live, &get(cx, &key(1)).unwrap()));
+            drop(live);
+            assert!(get(cx, &key(1)).is_none());
+        });
+    }
+
+    #[gpui_kit::test]
     fn tray_trim_keeps_the_mini_player_cover(cx: &mut TestAppContext) {
         cx.update(|cx| {
+            set_retention::<CacheKey>(cx, true);
             let live = insert(cx, key(1), picture());
             insert(cx, key(2), picture());
             trim::<CacheKey>(cx, 0);
@@ -180,6 +243,7 @@ mod tests {
     fn what_is_shown_stays_and_of_the_rest_only_the_last(cx: &mut TestAppContext) {
         let limit = (CacheKey::LIMIT >> 20) as i64;
         cx.update(|cx| {
+            set_retention::<CacheKey>(cx, true);
             let shown: Vec<_> = (0..40).map(|id| insert(cx, key(id), picture())).collect();
             for id in 40..100 {
                 insert(cx, key(id), picture());

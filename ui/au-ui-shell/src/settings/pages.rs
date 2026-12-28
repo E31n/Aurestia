@@ -148,6 +148,14 @@ fn playback() -> SettingsPage {
                 "settings.playback.close-help",
                 Control::Key(SettingKey::DesktopCloseAction),
             ),
+            #[cfg(windows)]
+            row(
+                "settings.playback.light-tray-label",
+                "settings.playback.light-tray-help",
+                Control::Key(SettingKey::Ui(
+                    au_contracts::engine::SettingsSlice::LIGHTWEIGHT_TRAY.into(),
+                )),
+            ),
         ],
     )
 }
@@ -301,6 +309,11 @@ fn downloads() -> SettingsPage {
                 "settings.storage.clear-label",
                 "settings.storage.clear-help",
                 Control::Custom(cache::clear),
+            ),
+            row(
+                "settings.storage.cover-memory-label",
+                "settings.storage.cover-memory-help",
+                Control::Key(SettingKey::Ui(au_ui_kit::cover::MEMORY_SETTING.into())),
             ),
         ],
     )

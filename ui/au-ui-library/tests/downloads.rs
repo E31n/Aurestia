@@ -337,6 +337,27 @@ fn empty_downloads_offer_music_without_a_pause_action(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn cache_can_be_cleared_without_saved_downloads(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut slice = sample_slice(None);
+    slice.items = Default::default();
+    slice.used_bytes = 0;
+    engine.set_downloads(slice);
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Downloads, None));
+    cx.update(|window, cx| window.click("downloads-clear-cache", cx));
+    frame(cx);
+    assert!(contains_text(
+        &tree_nodes(cx),
+        t!("settings.storage.clear-title").as_str()
+    ));
+    assert!(
+        !engine
+            .intents()
+            .contains(&Intent::Download(DownloadIntent::ClearPlaybackCache))
+    );
+}
+
+#[gpui_kit::test]
 fn space_adds_up(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_downloads(sample_slice(Some(12 * GIB)));

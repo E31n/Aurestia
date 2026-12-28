@@ -6,6 +6,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Windows users can enable Lightweight tray mode in Playback settings. After 30 seconds in the tray, Aurestia asks Windows once to reduce resident memory. Restoring the window may take longer.
+- Covers stay cached on disk by default. Enable Keep recent covers in memory in Downloads and storage for quicker scrolling back. Clear the playback cache directly from Downloads, even when there are no saved songs.
 - Press Play on an empty queue to start random library playback. Autoplay skips tracks already in the queue and is on by default. Turn it off in the queue or Playback settings. Empty extra queues can be removed.
 - Use Play Next or Remove on a queue row. Play Next moves that occurrence within the active queue, or adds a track from a different queue without switching queues.
 - Preview an interface font size from 8 to 24 px. Font and language selectors align, the settings sidebar has its own background and storage settings show playback cache usage.
@@ -26,8 +28,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Animated Lobby characters use smaller graphics buffers and upload textures in batches while keeping the original resolution.
+- Album backgrounds reuse identical textures and skip unnecessary image buffers, especially with blur turned off.
 - When the library cannot open, the desktop now points to version compatibility, free space and folder access instead of describing a missing feature.
-- Hiding the main window releases Lobby artwork and widgets, album backdrops and unused cover images. The current page and Lobby edits stay in place for restore, and the mini player can keep its cover.
+- Hiding the main window releases the Lobby scene, widgets, album backdrops and unused artwork. Playback, navigation, pending imports, unfinished edits and the mini player stay available. Windows can reclaim unused heap pages after closing to the tray.
 - Lobby carousels advance one card per wheel burst or swipe, even if you pause with your fingers on the trackpad. Manual scrolling stops at either end. Automatic rotation still loops. Pressing Space no longer outlines the character outside the editor.
 - Retry missing artwork when a song starts, including while Lyrics is open and when the first lookup failed during buffering. Recovered artwork updates the cover, backdrop and automatic accent without changing a custom colour.
 - Recover missing end times and seek controls from track and container timing, including WebM and MP4. Finite HTTP duration estimates stay provisional, and skipping to a preloaded track retains its measured length.

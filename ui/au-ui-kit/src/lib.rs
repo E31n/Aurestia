@@ -41,12 +41,22 @@ pub use self::follow::{follow, follow_when};
 pub use self::icons::{Assets, IconName};
 pub use self::nav::{History, LONGEST, Nav, home};
 pub use self::picture::{packed_picture, picture, shrink, small_picture};
+
 pub use self::playhead::Playhead;
 pub use self::registry::{Command, Control, Refused, Registry, SettingRow, SettingsPage, UiCx, ViewFactory};
 pub use self::theme::{
     BLEND, FONT, GRADIENT_SETTING, Tokens, colour, font_family, set_gradient, set_theme, set_theme_paused, set_ui_font,
 };
 pub use self::zoom::Zoomed;
+
+/// Release idle artwork after the last visible main-window frame is gone.
+/// Each cache preserves resources still needed by the mini player.
+pub fn trim_idle_images(cx: &mut App) {
+    cover::trim_idle(cx);
+    drawing::trim_idle(cx);
+    #[cfg(not(target_family = "wasm"))]
+    picture::trim_idle(cx);
+}
 
 /// The baseline for interface type and line heights, in logical pixels.
 pub const ROOT_FONT_SIZE: u8 = 14;

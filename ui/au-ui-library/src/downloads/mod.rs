@@ -10,7 +10,9 @@ use std::ops::Range;
 use au_contracts::engine::{DownloadIntent, DownloadsSlice, Intent, Query, QueryResult};
 use au_contracts::ids::{CoverId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
-use au_ui_kit::controls::{ButtonVariants as _, IconName, button, empty_state};
+use au_ui_kit::controls::{
+    ButtonVariants as _, Disableable as _, IconName, button, clear_playback_cache_button, empty_state,
+};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
 use gpui_kit::component::h_flex;
 use gpui_kit::{
@@ -118,7 +120,15 @@ impl DownloadsView {
             .gap_x_4()
             .gap_y_1()
             .child(div().id("downloads-stat-used").child(text!(SharedString::from(used))))
-            .child(stat("downloads-stat-cache", t!("downloads.cache-label"), cache_text));
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(stat("downloads-stat-cache", t!("downloads.cache-label"), cache_text))
+                    .child(
+                        clear_playback_cache_button("downloads-clear-cache", &self.ui).disabled(slice.cache_bytes == 0),
+                    ),
+            );
         if let Some(free) = slice.free_bytes {
             stats = stats.child(stat(
                 "downloads-stat-free",

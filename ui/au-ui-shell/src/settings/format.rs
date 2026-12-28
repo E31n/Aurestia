@@ -18,6 +18,12 @@ pub(super) fn effective(key: &SettingKey, settings: &SettingsSlice) -> Value {
     if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
         return au_ui_kit::backdrop::blur_percent(settings).into();
     }
+    if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING) {
+        return au_ui_kit::cover::keep_in_memory(settings).into();
+    }
+    if matches!(key, SettingKey::Ui(name) if name == SettingsSlice::LIGHTWEIGHT_TRAY) {
+        return settings.lightweight_tray().into();
+    }
     settings
         .values
         .get(key)
@@ -33,6 +39,12 @@ pub(super) fn parse<T: DeserializeOwned>(value: &Value) -> Option<T> {
 pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
     if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
         return au_ui_kit::backdrop::blur_percent(settings) != au_ui_kit::backdrop::DEFAULT_BLUR;
+    }
+    if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING) {
+        return au_ui_kit::cover::keep_in_memory(settings);
+    }
+    if matches!(key, SettingKey::Ui(name) if name == SettingsSlice::LIGHTWEIGHT_TRAY) {
+        return settings.lightweight_tray();
     }
     if Category::from_key(key).is_some() || matches!(key, SettingKey::Ui(name) if name == super::VISUAL_GRADIENT) {
         return effective(key, settings).as_bool() == Some(false);
@@ -188,6 +200,9 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
             } else {
                 t!("visualizer.single-colour")
             }
+        }
+        SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING || name == SettingsSlice::LIGHTWEIGHT_TRAY => {
+            bool_label(value.as_bool().unwrap_or(false))
         }
         SettingKey::Ui(_) => t!("settings.ui-value"),
         _ => t!("settings.value-unknown"),

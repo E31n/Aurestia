@@ -298,6 +298,15 @@ impl Shared {
     }
 }
 
+/// Drop the warm raster cache after the hidden window has retired its frame.
+/// Drawings still displayed by another window have a live owner there.
+pub(crate) fn trim_idle(cx: &mut App) {
+    cx.default_global::<Recent>().0.clear();
+    cx.default_global::<Shared>()
+        .0
+        .retain(|_, drawing| drawing.strong_count() > 0);
+}
+
 /// The drawings that are on screen somewhere, for tests.
 pub fn drawings(cx: &App) -> usize {
     cx.try_global::<Shared>()

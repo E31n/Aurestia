@@ -84,7 +84,7 @@ pub(crate) struct Stage {
     returning: bool,
     pub(crate) input: input::Input,
     _events: Vec<Subscription>,
-    _playback: Task<()>,
+    playback_watch: Option<Task<()>>,
 }
 
 fn playback(slice: &PlaybackSlice) -> (PlayStatus, Option<f32>, Option<au_contracts::ids::CoverId>) {
@@ -136,58 +136,19 @@ impl Stage {
         follow(&slices.home, cx, |stage: &mut Self, _, _| stage.invalidate());
         follow(&slices.theme, cx, |stage: &mut Self, _, _| stage.invalidate());
         follow(&slices.widgets, cx, |stage: &mut Self, _, _| stage.invalidate());
-        let mut receiver = slices.playback.clone();
-        let signature = |slice: &PlaybackSlice| {
-            let (status, bpm, cover) = playback(slice);
-            (
-                status,
-                bpm,
-                cover,
-                slice.play,
-                slice.track.as_ref().is_some_and(|t| t.state.liked),
-            )
-        };
-        let mut last = signature(&receiver.borrow_and_update());
-        let watch = cx.spawn(async move |stage, cx| {
-            while receiver.changed().await.is_ok() {
-                let next = signature(&receiver.borrow_and_update());
-                if next == last && next.0 == PlayStatus::Playing {
-                    if stage
-                        .update(cx, |stage, cx| {
-                            if stage.scene.sample(&stage.ui) {
-                                cx.notify();
-                            }
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                } else if next != last {
-                    last = next;
-                    if stage
-                        .update(cx, |stage, cx| {
-                            // A song change can change tempo or art, but must not swallow a press.
-                            if stage.ui.nav.current(cx).kind == RouteKind::Home {
-                                stage.rest = None;
-                                cx.notify();
-                            }
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-            }
-        });
+        let playback_watch = window.is_visible().then(|| Self::watch_playback(&ui, cx));
         let events = vec![
             cx.observe_window_visibility(window, |stage, visibility, _, cx| {
-                stage.scene.suspend();
-                if !visibility.is_visible() {
-                    // Release the decoded wallpaper, character, frost and old transition
-                    // images. Keep the editor and its unsaved settings across a tray visit.
-                    stage.scene.release(cx);
+                if visibility.is_visible() {
+                    stage.playback_watch = Some(Self::watch_playback(&stage.ui, cx));
+                } else {
+                    // Retain the controller for pending imports, undo and unsaved edits.
+                    // Only the visible Lobby needs a live scene and playback tick updates.
+                    stage.playback_watch = None;
+                    std::mem::take(&mut stage.scene).release(cx);
                     stage.unmount_tiles();
-                    stage.frames.borrow_mut().clear();
+                    stage.tiles.shrink_to_fit();
+                    *stage.frames.borrow_mut() = Default::default();
                 }
                 stage.invalidate();
                 cx.notify();
@@ -221,8 +182,54 @@ impl Stage {
             returning,
             input: input::Input::default(),
             _events: events,
-            _playback: watch,
+            playback_watch,
         }
+    }
+
+    fn watch_playback(ui: &UiCx, cx: &mut Context<Self>) -> Task<()> {
+        let mut receiver = ui.engine.slices().playback.clone();
+        let signature = |slice: &PlaybackSlice| {
+            let (status, bpm, cover) = playback(slice);
+            (
+                status,
+                bpm,
+                cover,
+                slice.play,
+                slice.track.as_ref().is_some_and(|t| t.state.liked),
+            )
+        };
+        let mut last = signature(&receiver.borrow_and_update());
+        cx.spawn(async move |stage, cx| {
+            while receiver.changed().await.is_ok() {
+                let next = signature(&receiver.borrow_and_update());
+                if next == last && next.0 == PlayStatus::Playing {
+                    if stage
+                        .update(cx, |stage, cx| {
+                            if stage.scene.sample(&stage.ui) {
+                                cx.notify();
+                            }
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                } else if next != last {
+                    last = next;
+                    if stage
+                        .update(cx, |stage, cx| {
+                            // A song change can change tempo or art, but must not swallow a press.
+                            if stage.ui.nav.current(cx).kind == RouteKind::Home {
+                                stage.rest = None;
+                                cx.notify();
+                            }
+                        })
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+            }
+        })
     }
 
     #[cfg(not(target_family = "wasm"))]

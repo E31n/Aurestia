@@ -1,7 +1,7 @@
 # Downloads and the version picker.
 
 downloads-label = Downloads
-cache-label = Cache
+cache-label = Playback cache
 free-label = Free space
 cache-of = { $used } of { $limit }
 pause-all = Pause all

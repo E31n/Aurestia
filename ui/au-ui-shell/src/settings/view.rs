@@ -306,8 +306,12 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         RowControl::Key(PlaybackQualityWifi | PlaybackQualityMetered) => "settings.group-streaming",
         RowControl::Key(PlaybackAutoplay | PlaybackAutomix | PlaybackSeekStep | ShuffleRules) => "settings.group-queue",
         RowControl::Key(LibraryAnalysis | DesktopCloseAction) => "settings.group-library",
+        RowControl::Key(Ui(name)) if name == au_contracts::engine::SettingsSlice::LIGHTWEIGHT_TRAY => {
+            "settings.group-library"
+        }
         RowControl::Key(DownloadsQuality | DownloadsFolder | DownloadsMetered) => "settings.group-downloads",
         RowControl::Key(CacheLimitBytes) => "settings.group-cache",
+        RowControl::Key(Ui(name)) if name == au_ui_kit::cover::MEMORY_SETTING => "settings.group-artwork",
         RowControl::Key(LyricsTranslateAlways | LyricsTranslateTo) => "settings.group-translation",
         RowControl::Key(LyricsLayers) => "settings.group-display",
         RowControl::Key(ThemeMode | ThemeAccent | ThemeContrast) => "settings.group-theme",

@@ -364,6 +364,32 @@ fn modified_combines_with_search_and_updates_after_reset(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn cover_memory_cache_is_opt_in(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let key = SettingKey::Ui(au_ui_kit::cover::MEMORY_SETTING.into());
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-downloads");
+    let id = "switch-ui.covers.keep_in_memory";
+    assert_eq!(checked(cx, id), Some(false));
+    click(cx, id);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!(true),
+        }))
+    );
+    engine.set_settings(settings(&[(key.clone(), json!(true))], Vec::new()));
+    frame(cx);
+    assert_eq!(checked(cx, id), Some(true));
+    click(cx, id);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key }))
+    );
+}
+
+#[gpui_kit::test]
 fn album_blur_is_modified_only_away_from_its_default(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let key = SettingKey::Ui(au_ui_kit::backdrop::BLUR_SETTING.into());

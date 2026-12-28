@@ -53,16 +53,17 @@ pub fn current(cx: &App) -> Option<Arc<RenderImage>> {
 }
 
 pub(super) fn detailed(cx: &App) -> Option<Arc<RenderImage>> {
-    cx.try_global::<Store>().and_then(|store| store.detailed.clone())
+    cx.try_global::<Store>()
+        .and_then(|store| store.detailed.as_ref().or(store.image.as_ref()).cloned())
 }
 
-fn replace(store: &mut Store, images: (RenderImage, RenderImage)) {
+fn replace(store: &mut Store, images: (RenderImage, Option<RenderImage>)) {
     store.failed_play = None;
     store.blurs += 1;
     if let Some(old) = store.image.replace(Arc::new(images.0)) {
         store.retired.push(old);
     }
-    if let Some(old) = store.detailed.replace(Arc::new(images.1)) {
+    if let Some(old) = std::mem::replace(&mut store.detailed, images.1.map(Arc::new)) {
         store.retired.push(old);
     }
 }
@@ -254,9 +255,9 @@ fn hsla_to_rgba(colour: Hsla) -> Rgba {
     Rgba((byte(c.r) << 24) | (byte(c.g) << 16) | (byte(c.b) << 8) | byte(c.a))
 }
 
-fn decode_and_blur(bytes: &[u8], key: Key) -> Option<(RenderImage, RenderImage)> {
+fn decode_and_blur(bytes: &[u8], key: Key) -> Option<(RenderImage, Option<RenderImage>)> {
     let decoded = image::load_from_memory(bytes).ok()?;
-    Some(render_pair(&decoded.to_rgba8(), key))
+    Some(render_pair(&decoded.into_rgba8(), key))
 }
 
 fn radii(percent: u8) -> (usize, usize) {
@@ -264,16 +265,13 @@ fn radii(percent: u8) -> (usize, usize) {
     (scale(BOX_RADIUS), scale(6))
 }
 
-fn render_pair(image: &RgbaImage, key: Key) -> (RenderImage, RenderImage) {
+fn render_pair(image: &RgbaImage, key: Key) -> (RenderImage, Option<RenderImage>) {
     let (regular, detailed) = radii(key.blur);
     let process = |radius| process_with_radius(image, key.ink_muted, key.veil, key.is_dark, radius);
-    let standard = process(regular);
-    let detail = if regular == detailed {
-        standard.clone()
-    } else {
-        process(detailed)
-    };
-    (to_render_image(standard), to_render_image(detail))
+    let standard = to_render_image(process(regular));
+    // When both radii coincide the views can share one texture.
+    let detail = (regular != detailed).then(|| to_render_image(process(detailed)));
+    (standard, detail)
 }
 
 fn to_render_image(mut rgba: RgbaImage) -> RenderImage {

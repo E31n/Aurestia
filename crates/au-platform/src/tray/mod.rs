@@ -1,5 +1,7 @@
 //! Desktop extras. The icon and shortcuts belong to one event loop for the lifetime of the app.
 
+#[cfg(windows)]
+mod idle;
 mod listener;
 mod native;
 
@@ -85,6 +87,8 @@ impl Extras {
 
 pub fn on_close(settings: &SettingsSlice, available: bool) -> CloseAction {
     if available {
+        #[cfg(windows)]
+        idle::configure(settings.lightweight_tray());
         settings.desktop_close_action()
     } else {
         CloseAction::Quit
@@ -216,7 +220,11 @@ pub fn visible(window: &impl HasWindowHandle, show: bool) -> bool {
         {
             let hwnd = HWND(raw.hwnd.get() as *mut _);
             // SAFETY: the borrowed handle is live throughout this call. Only a show command is posted.
-            return unsafe { ShowWindowAsync(hwnd, if show { SW_SHOW } else { SW_HIDE }).as_bool() };
+            let sent = unsafe { ShowWindowAsync(hwnd, if show { SW_SHOW } else { SW_HIDE }).as_bool() };
+            if sent {
+                idle::visibility(hwnd, show);
+            }
+            return sent;
         }
     }
     #[cfg(not(windows))]

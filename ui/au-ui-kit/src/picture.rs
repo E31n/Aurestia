@@ -7,6 +7,11 @@ use gpui_kit::img;
 use gpui_kit::{App, Img, RenderImage, SharedString, Window};
 use image::{RgbaImage, imageops};
 
+#[cfg(not(target_family = "wasm"))]
+pub(crate) fn trim_idle(cx: &mut App) {
+    local::fit(cx, 0);
+}
+
 /// The picture at a `path` of a slice. On a computer and a phone that is a file. In the browser it is only a key, and the
 /// bytes come from the engine. Not for covers: they have an element of their own.
 #[cfg(not(target_family = "wasm"))]
@@ -189,14 +194,14 @@ mod local {
 
     impl Kept {
         /// Takes out what nobody shows, the oldest first, until the rest of it fits.
-        fn surplus(&mut self) -> Vec<(Key, Arc<RenderImage>)> {
+        fn surplus(&mut self, budget: usize) -> Vec<(Key, Arc<RenderImage>)> {
             let idle = self.pictures.iter().filter(|(_, picture)| picture.elements == 0);
             let mut idle: Vec<_> = idle.map(|(key, p)| (p.left, p.bytes, key.clone())).collect();
             idle.sort_unstable_by_key(|(left, ..)| *left);
             let mut used: usize = idle.iter().map(|(_, bytes, _)| bytes).sum();
             let mut gone = Vec::new();
             for (_, bytes, key) in idle {
-                if used <= LIMIT {
+                if used <= budget {
                     break;
                 }
                 used -= bytes;
@@ -275,15 +280,15 @@ mod local {
         if let Some(image) = picture.image.clone() {
             // The texture is as large as the picture itself, and made again at once.
             cx.drop_image(image, None);
-            fit(cx);
+            fit(cx, LIMIT);
         } else {
             kept.pictures.remove(key);
             cx.remove_asset::<File>(key);
         }
     }
 
-    fn fit(cx: &mut App) {
-        for (key, image) in cx.default_global::<Kept>().surplus() {
+    pub(super) fn fit(cx: &mut App, budget: usize) {
+        for (key, image) in cx.default_global::<Kept>().surplus(budget) {
             cx.remove_asset::<File>(&key);
             cx.drop_image(image, None);
         }

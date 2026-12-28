@@ -14,6 +14,7 @@ use batch::Batch;
 
 const FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 const TIMEOUT: Duration = Duration::from_secs(2);
+const OUTPUT_ROWS: u32 = 512;
 
 pub(super) struct Renderer {
     device: Device,
@@ -50,25 +51,45 @@ fn texture(device: &Device, size: Extent3d, usage: TextureUsages, levels: u32) -
     })
 }
 
+fn open_device(backends: Backends) -> Option<(Device, Queue)> {
+    let instance = Instance::new(InstanceDescriptor {
+        backends,
+        ..InstanceDescriptor::new_without_display_handle()
+    });
+    let adapter = pollster::block_on(instance.request_adapter(&RequestAdapterOptions {
+        power_preference: PowerPreference::LowPower,
+        ..Default::default()
+    }))
+    .ok()?;
+    if adapter.get_info().device_type == DeviceType::Cpu {
+        return None;
+    }
+    pollster::block_on(adapter.request_device(&DeviceDescriptor {
+        label: Some("lobby animation"),
+        // DX12 reserves this heap up front. Each group needs eight views,
+        // with at most 16 atlas pages, 1024 layers and 2048 emitters.
+        required_limits: Limits {
+            max_non_sampler_bindings: 32_768,
+            ..Default::default()
+        },
+        memory_hints: MemoryHints::Manual {
+            suballocated_device_memory_block_size: (4 << 20)..(8 << 20),
+        },
+        ..Default::default()
+    }))
+    .ok()
+}
+
 impl Renderer {
     pub(super) fn new(sheets: &mut [super::sheet::Sheet]) -> Option<Self> {
-        let instance = Instance::default();
-        let adapter = pollster::block_on(instance.request_adapter(&RequestAdapterOptions {
-            power_preference: PowerPreference::LowPower,
-            ..Default::default()
-        }))
-        .ok()?;
-        if adapter.get_info().device_type == DeviceType::Cpu {
-            return None;
-        }
-        let (device, queue) = pollster::block_on(adapter.request_device(&DeviceDescriptor {
-            label: Some("lobby animation"),
-            memory_hints: MemoryHints::MemoryUsage,
-            ..Default::default()
-        }))
-        .ok()?;
+        // Avoid loading every graphics driver for one offscreen device.
+        #[cfg(windows)]
+        let (device, queue) = open_device(Backends::DX12).or_else(|| open_device(Backends::all() - Backends::DX12))?;
+        #[cfg(not(windows))]
+        let (device, queue) = open_device(Backends::all())?;
         let pipelines = pipeline::Pipelines::new(&device);
         let mut pages = Vec::new();
+        let mut staged = 0;
         for sheet in sheets {
             let page = sheet.pixels()?;
             let (w, h) = page.dimensions();
@@ -106,12 +127,24 @@ impl Renderer {
                     },
                     size,
                 );
+                staged += src.len();
+                // Retire staging copies during loading instead of keeping the
+                // whole pack's mip chain alive until the first rendered frame.
+                if staged >= 8 << 20 {
+                    let submission = queue.submit([]);
+                    device
+                        .poll(PollType::Wait {
+                            submission_index: submission,
+                            timeout: Some(TIMEOUT),
+                        })
+                        .ok()?;
+                    staged = 0;
+                }
                 if level + 1 < levels {
                     scaled = Some(image::imageops::thumbnail(src, size.width / 2, size.height / 2));
                 }
             }
             pages.push(image.create_view(&Default::default()));
-            // write_texture has copied every mip level into staging memory.
             sheet.uploaded();
         }
         let vertices = buffer(&device, 65536, BufferUsages::VERTEX | BufferUsages::COPY_DST);
@@ -144,7 +177,7 @@ impl Renderer {
                 sample_count: 1,
                 dimension: TextureDimension::D2,
                 format: TextureFormat::Stencil8,
-                usage: TextureUsages::RENDER_ATTACHMENT,
+                usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TRANSIENT_ATTACHMENT,
                 texture_binding_view_dimension: None,
                 view_formats: &[],
             })
@@ -152,7 +185,10 @@ impl Renderer {
         let sample = self.pipelines.bind(&self.device, [&layer; 7]);
         let output = texture(
             &self.device,
-            size,
+            Extent3d {
+                height: size.height.min(OUTPUT_ROWS),
+                ..size
+            },
             TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
             1,
         );
@@ -223,23 +259,31 @@ impl Renderer {
                 pass.draw(cmd.range.clone(), cmd.material..cmd.material + 1);
             }
         }
-        {
-            let mut pass = pass(&mut encoder, &target.output.create_view(&Default::default()), None);
-            pass.set_pipeline(&self.pipelines.output);
-            pass.set_bind_group(0, &target.sample, &[]);
-            pass.draw(0..3, 0..1);
-        }
-        encoder.copy_texture_to_buffer(
-            target.output.as_image_copy(),
-            TexelCopyBufferInfo {
-                buffer: &target.readback,
-                layout: TexelCopyBufferLayout {
-                    bytes_per_row: Some(target.pitch),
-                    ..Default::default()
+        // Convert strips into the same readback buffer. Only the blended
+        // layer needs a full-size texture, and the frame still maps once.
+        let output = target.output.create_view(&Default::default());
+        for row in (0..size.height).step_by(OUTPUT_ROWS as usize) {
+            let height = (size.height - row).min(OUTPUT_ROWS);
+            {
+                let mut pass = pass(&mut encoder, &output, None);
+                pass.set_pipeline(&self.pipelines.output);
+                pass.set_bind_group(0, &target.sample, &[]);
+                pass.set_scissor_rect(0, 0, size.width, height);
+                pass.draw(0..3, row..row + 1);
+            }
+            encoder.copy_texture_to_buffer(
+                target.output.as_image_copy(),
+                TexelCopyBufferInfo {
+                    buffer: &target.readback,
+                    layout: TexelCopyBufferLayout {
+                        offset: u64::from(row * target.pitch),
+                        bytes_per_row: Some(target.pitch),
+                        ..Default::default()
+                    },
                 },
-            },
-            size,
-        );
+                Extent3d { height, ..size },
+            );
+        }
         let submission = self.queue.submit([encoder.finish()]);
         let (tx, rx) = std::sync::mpsc::channel();
         target.readback.slice(..).map_async(MapMode::Read, move |result| {

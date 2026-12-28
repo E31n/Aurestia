@@ -1,6 +1,8 @@
 //! The control for one `SettingKey`: the right one for its type, with undo handled by the row.
 
-use au_contracts::engine::{Intent, Quality, SettingKey, SettingsIntent, ShuffleRules, TranslateService};
+use au_contracts::engine::{
+    Intent, Quality, SettingKey, SettingsIntent, SettingsSlice, ShuffleRules, TranslateService,
+};
 use au_ui_kit::controls::{
     Disableable as _, DropdownState, Entry, Sizable as _, SliderEvent, SliderState, dropdown, dropdown_state, field,
     on_choose, slider, switch_only,
@@ -90,6 +92,11 @@ impl KeyControl {
             let mut subs = Vec::new();
             let kind = match &key {
                 key if Category::from_key(key).is_some() => Kind::Bool,
+                SettingKey::Ui(name)
+                    if name == au_ui_kit::cover::MEMORY_SETTING || name == SettingsSlice::LIGHTWEIGHT_TRAY =>
+                {
+                    Kind::Bool
+                }
                 SettingKey::PlaybackAutoplay
                 | SettingKey::PlaybackAutomix
                 | SettingKey::DownloadsMetered
@@ -292,6 +299,7 @@ impl KeyControl {
         // and lets the system decide, just like resetting this row.
         let master = self.key == SettingKey::ThemeReduceMotion;
         let category = Category::from_key(&self.key).is_some();
+        let opt_in = matches!(&self.key, SettingKey::Ui(name) if name == au_ui_kit::cover::MEMORY_SETTING || name == SettingsSlice::LIGHTWEIGHT_TRAY);
         let stored = current.as_bool().unwrap_or(category);
         let on = if master { !stored } else { stored };
         let engine = self.ui.engine.clone();
@@ -300,14 +308,16 @@ impl KeyControl {
             .disabled(blocked)
             .on_change(move |next: &bool, _, _| {
                 let key = key.clone();
-                engine.dispatch(Intent::Settings(if (master || category) && *next {
-                    SettingsIntent::Reset { key }
-                } else {
-                    SettingsIntent::Set {
-                        key,
-                        value: Value::Bool(if master { !*next } else { *next }),
-                    }
-                }));
+                engine.dispatch(Intent::Settings(
+                    if ((master || category) && *next) || (opt_in && !*next) {
+                        SettingsIntent::Reset { key }
+                    } else {
+                        SettingsIntent::Set {
+                            key,
+                            value: Value::Bool(if master { !*next } else { *next }),
+                        }
+                    },
+                ));
             })
             .into_any_element()
     }

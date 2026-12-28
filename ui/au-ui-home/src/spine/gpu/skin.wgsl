@@ -74,13 +74,18 @@ fn dissolve(tex: texture_2d<f32>, uv: vec2f, mode: f32, mask: vec4f, alpha: f32)
     return vec4f(tex.rgb*tint.rgb*alpha*(1.+p[14].w),alpha);
 }
 
-@vertex fn screen(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+struct Strip {
+    @builtin(position) position: vec4<f32>,
+    @location(0) @interpolate(flat) row: u32,
+}
+
+@vertex fn screen(@builtin(vertex_index) i: u32, @builtin(instance_index) row: u32) -> Strip {
     let corners = array(vec2(-1., -1.), vec2(3., -1.), vec2(-1., 3.));
-    return vec4(corners[i], 0., 1.);
+    return Strip(vec4(corners[i], 0., 1.), row);
 }
 
 // Filtering and blending use premultiplied pixels. GPUI wants straight BGRA.
-@fragment fn output_pixel(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let p = textureLoad(sheet, vec2<i32>(pos.xy), 0);
+@fragment fn output_pixel(strip: Strip) -> @location(0) vec4<f32> {
+    let p = textureLoad(sheet, vec2<i32>(strip.position.xy) + vec2<i32>(0, i32(strip.row)), 0);
     return vec4(p.bgr / max(p.a, 1. / 255.), p.a);
 }

@@ -48,6 +48,30 @@ pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Butto
     Button::new(id).label(label)
 }
 
+/// Downloads and Settings share the same confirmation and protected-file semantics.
+pub fn clear_playback_cache_button(id: &'static str, ui: &crate::UiCx) -> Button {
+    use crate::t;
+    use au_contracts::engine::{DownloadIntent, Intent};
+    use gpui_kit::component::WindowExt as _;
+    let engine = ui.engine.clone();
+    button(id, t!("settings.storage.clear-action")).on_click(move |_, window, cx| {
+        let engine = engine.clone();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let engine = engine.clone();
+            alert
+                .title(t!("settings.storage.clear-title"))
+                .description(t!("settings.storage.clear-confirm"))
+                .confirm()
+                .ok_text(t!("settings.storage.clear-action"))
+                .cancel_text(t!("settings.storage.clear-cancel"))
+                .on_ok(move |_, _, _| {
+                    engine.dispatch(Intent::Download(DownloadIntent::ClearPlaybackCache));
+                    true
+                })
+        });
+    })
+}
+
 pub fn hover_response(
     id: ElementId,
     window: &mut Window,
