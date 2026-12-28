@@ -2918,10 +2918,9 @@
     "RAIL-97A-2": {
       "id": "RAIL-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_N88_a3uQew9_m0P8lOJmsKpN",
       "runId": "run_98b98014d00bb215",
       "resources": [
         "ui/au-ui-shell/src/window/rail.rs",
@@ -2930,9 +2929,11 @@
         "ui/au-ui-kit/src/track_list/menu.rs"
       ],
       "claimedAt": "2026-12-27T23:36:02Z",
-      "updatedAt": "2026-12-27T23:36:02Z",
+      "updatedAt": "2026-12-28T00:35:55Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:55Z",
+      "releaseReason": "Integrated into develop"
     },
     "PALETTE-97A-2": {
       "id": "PALETTE-97A-2",
@@ -3204,20 +3205,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:09:21Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "POPUP-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_76535fb37f591c4a",
-      "resources": [
-        "ui/au-ui-kit/src/track_list/menu.rs",
-        "ui/au-ui-player/src/now_playing/parts.rs",
-        "ui/au-ui-library/src/search/menu.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:11:24Z",
       "type": "claim",
@@ -5634,6 +5621,15 @@
       "type": "release",
       "kind": "task",
       "id": "POPUP-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:55Z",
+      "type": "release",
+      "kind": "task",
+      "id": "RAIL-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
