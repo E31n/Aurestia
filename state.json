@@ -3237,18 +3237,31 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T00:36:09Z",
       "releaseReason": "Integrated into develop"
+    },
+    "WIDGET-97A-3": {
+      "id": "WIDGET-97A-3",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_5XikbT44eng6-_7vdaDjdXER",
+      "runId": "run_43150fbe42f124c9",
+      "resources": [
+        "ui/au-ui-shell/src/mini/",
+        "crates/au-platform/src/tray/mod.rs",
+        "ui/au-ui-shell/src/settings/view/rows.rs",
+        "ui/au-ui-shell/tests/mini.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-kit/src/cover/mod.rs"
+      ],
+      "claimedAt": "2026-12-28T00:42:30Z",
+      "updatedAt": "2026-12-28T00:42:30Z",
+      "featureId": "UI-97A-3",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:38:08Z",
-      "type": "release",
-      "kind": "task",
-      "id": "POPUP-SHOTS-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T22:38:15Z",
       "type": "release",
@@ -5668,6 +5681,24 @@
         "ui/au-ui-shell/tests/shell.rs",
         "ui/au-ui-kit/tests/controls.rs",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "at": "2026-12-28T00:42:30Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "WIDGET-97A-3",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_43150fbe42f124c9",
+      "resources": [
+        "ui/au-ui-shell/src/mini/",
+        "crates/au-platform/src/tray/mod.rs",
+        "ui/au-ui-shell/src/settings/view/rows.rs",
+        "ui/au-ui-shell/tests/mini.rs",
+        "ui/au-ui-shell/i18n/en/mini.ftl",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-kit/src/cover/mod.rs"
       ]
     }
   ]
