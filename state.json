@@ -3605,10 +3605,9 @@
     "TRAY-97A7": {
       "id": "TRAY-97A7",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_uhTN-2pvL0slAlMNFPYqbjmY",
       "runId": "run_42114ce1da088ba0",
       "resources": [
         "ui/au-ui-home/src/stage/",
@@ -3628,9 +3627,11 @@
         "ui/au-ui-shell/Cargo.toml"
       ],
       "claimedAt": "2026-12-28T08:34:30Z",
-      "updatedAt": "2026-12-28T08:34:30Z",
+      "updatedAt": "2026-12-28T09:08:23Z",
       "featureId": "MEM-97A7",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T09:08:23Z",
+      "releaseReason": "PC-only tray optimization complete"
     },
     "PICTURES-97A7": {
       "id": "PICTURES-97A7",
@@ -3690,22 +3691,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T00:18:20Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FONT-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_50416ff0a356291b",
-      "resources": [
-        "ui/au-ui-kit/src/theme.rs",
-        "ui/au-ui-shell/src/settings/fonts.rs",
-        "ui/au-ui-shell/src/settings/font.rs",
-        "ui/au-ui-shell/tests/fonts.rs",
-        "ui/au-ui-shell/src/window/mod.rs"
-      ]
-    },
     {
       "at": "2026-12-27T00:18:52Z",
       "type": "claim",
@@ -6197,6 +6182,15 @@
       "type": "release",
       "kind": "task",
       "id": "RENDER-97A7",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "PC-only tray optimization complete"
+    },
+    {
+      "at": "2026-12-28T09:08:23Z",
+      "type": "release",
+      "kind": "task",
+      "id": "TRAY-97A7",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "PC-only tray optimization complete"
