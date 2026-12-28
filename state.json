@@ -3340,10 +3340,9 @@
     "SHELL-97A-4": {
       "id": "SHELL-97A-4",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_FKd_mTxAQkVJwiaE2mSPxfO5",
       "runId": "run_feca6c851613b6ac",
       "resources": [
         "ui/au-ui-shell/src/settings/",
@@ -3357,9 +3356,11 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-28T06:59:26Z",
-      "updatedAt": "2026-12-28T06:59:26Z",
+      "updatedAt": "2026-12-28T07:31:13Z",
       "featureId": "UI-97A-4",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:31:13Z",
+      "releaseReason": "Integrated into develop"
     },
     "COVER-97A-4": {
       "id": "COVER-97A-4",
@@ -3402,20 +3403,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:58:14Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "MEM-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_dfab6d922cd72079",
-      "resources": [
-        "ui/au-ui-home/src/spine/",
-        "ui/au-ui-home/src/material.rs",
-        "ui/au-ui-home/src/blocks/"
-      ]
-    },
     {
       "at": "2026-12-26T22:58:22Z",
       "type": "claim",
@@ -5839,6 +5826,15 @@
       "type": "release",
       "kind": "task",
       "id": "LOOKUP-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:31:13Z",
+      "type": "release",
+      "kind": "task",
+      "id": "SHELL-97A-4",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
