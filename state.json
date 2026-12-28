@@ -3852,22 +3852,28 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T10:32:48Z",
       "releaseReason": "v0.0.3 published at 19985cdb and all ten release artifacts verified"
+    },
+    "SOURCES-A8": {
+      "id": "SOURCES-A8",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_juEeMqy5edq6rM6xto-LH6hg",
+      "runId": "run_ee742825c3d0b076",
+      "resources": [
+        "android/feature-settings/",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/MusicFolders.kt",
+        "android/core-bridge/README.md",
+        "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/MusicFoldersTest.kt"
+      ],
+      "claimedAt": "2026-12-28T11:12:35Z",
+      "updatedAt": "2026-12-28T11:12:35Z",
+      "featureId": "ANDROID-A8",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:02:28Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "GOLDEN-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_31af939a265411af",
-      "resources": [
-        "crates/au-contracts/tests/golden/engine.json",
-        "ui/au-ui-shell/tests/motion.rs"
-      ]
-    },
     {
       "at": "2026-12-27T01:10:24Z",
       "type": "claim",
@@ -6405,6 +6411,21 @@
         "crates/au-engine/src/compose/android.rs",
         "crates/au-ffi/src/",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "at": "2026-12-28T11:12:35Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "SOURCES-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_ee742825c3d0b076",
+      "resources": [
+        "android/feature-settings/",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/MusicFolders.kt",
+        "android/core-bridge/README.md",
+        "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/MusicFoldersTest.kt"
       ]
     }
   ]
