@@ -2937,10 +2937,9 @@
     "PALETTE-97A-2": {
       "id": "PALETTE-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_BD53BHKKJjDGy5sV6FUuJQKQ",
       "runId": "run_1eeb497df98ee35e",
       "resources": [
         "ui/au-ui-kit/src/theme.rs",
@@ -2950,9 +2949,11 @@
         "ui/au-ui-player/src/now_playing/"
       ],
       "claimedAt": "2026-12-27T23:36:09Z",
-      "updatedAt": "2026-12-27T23:36:09Z",
+      "updatedAt": "2026-12-28T00:35:43Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:43Z",
+      "releaseReason": "Integrated into develop"
     },
     "ROWS-97A-2": {
       "id": "ROWS-97A-2",
@@ -3202,26 +3203,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:07:34Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "POLISH-INTEGRATION-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_4ed978a217c41450",
-      "resources": [
-        "assets/widgets/visualizer/widget.json",
-        "ui/au-ui-home/src/tile_settings/",
-        "ui/au-ui-home/src/customise/import.rs",
-        "ui/au-ui-shell/src/sources/view.rs",
-        "ui/au-ui-home/tests/builtin_live.rs",
-        "ui/au-ui-kit/tests/shots/",
-        "ui/au-ui-shell/tests/shots/",
-        "ui/au-ui-player/tests/shots/",
-        "ui/au-ui-kit/src/theme.rs"
-      ]
-    },
     {
       "at": "2026-12-26T22:08:12Z",
       "type": "claim",
@@ -5650,6 +5631,15 @@
       "type": "release",
       "kind": "task",
       "id": "INTERACTIONS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:43Z",
+      "type": "release",
+      "kind": "task",
+      "id": "PALETTE-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
