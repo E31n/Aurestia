@@ -501,10 +501,9 @@
     "STORAGE-97A6": {
       "id": "STORAGE-97A6",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_oBDIPfBojt3T4FbODCTBRhVw",
       "runId": "run_d5c052c6fedf26dc",
       "resources": [
         "ui/au-ui-kit/src/cover/",
@@ -524,8 +523,10 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-28T07:54:25Z",
-      "updatedAt": "2026-12-28T07:54:25Z",
-      "registryRevision": 9
+      "updatedAt": "2026-12-28T08:07:38Z",
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T08:07:38Z",
+      "releaseReason": "Local desktop build delivered"
     }
   },
   "tasks": {
@@ -3557,15 +3558,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T23:37:10Z",
-      "type": "release",
-      "kind": "task",
-      "id": "KEYS-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "UI refinement integrated and verified"
-    },
-    {
       "at": "2026-12-26T23:37:17Z",
       "type": "release",
       "kind": "task",
@@ -6039,6 +6031,15 @@
       "type": "release",
       "kind": "task",
       "id": "CACHE-97A6",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Local desktop build delivered"
+    },
+    {
+      "at": "2026-12-28T08:07:38Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "STORAGE-97A6",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Local desktop build delivered"
