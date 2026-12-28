@@ -3430,21 +3430,29 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T07:31:07Z",
       "releaseReason": "Integrated into develop"
+    },
+    "LOBBY-97A-5": {
+      "id": "LOBBY-97A-5",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_016VI7kYP7lRflnrHGKs95Ch",
+      "runId": "run_723535d377ec7f90",
+      "resources": [
+        "ui/au-ui-home/src/blocks/pages.rs",
+        "ui/au-ui-home/tests/blocks.rs",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-home/src/stage/input.rs",
+        "ui/au-ui-home/src/tile.rs"
+      ],
+      "claimedAt": "2026-12-28T07:36:06Z",
+      "updatedAt": "2026-12-28T07:36:06Z",
+      "featureId": "UI-97A-5",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T23:14:09Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "EDITOR-CHIP-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_1e496f0cb5c8cc42",
-      "resources": [
-        "ui/au-ui-home/src/editor/chip.rs"
-      ]
-    },
     {
       "at": "2026-12-26T23:36:11Z",
       "type": "release",
@@ -5867,6 +5875,22 @@
         "crates/au-engine/src/spine/cx.rs",
         "crates/au-engine/src/spine/notices.en.ftl",
         "apps/desktop/i18n/en/desktop.ftl"
+      ]
+    },
+    {
+      "at": "2026-12-28T07:36:06Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "LOBBY-97A-5",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_723535d377ec7f90",
+      "resources": [
+        "ui/au-ui-home/src/blocks/pages.rs",
+        "ui/au-ui-home/tests/blocks.rs",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-home/src/stage/input.rs",
+        "ui/au-ui-home/src/tile.rs"
       ]
     }
   ]
