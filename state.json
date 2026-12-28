@@ -3137,19 +3137,26 @@
       "updatedAt": "2026-12-28T00:06:52Z",
       "featureId": "UI-97A-2",
       "registryRevision": 9
+    },
+    "HINTS-97A-2": {
+      "id": "HINTS-97A-2",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_Ts9FIZFGVazb3tSiCfKTQEhF",
+      "runId": "run_d1267d42cf68b370",
+      "resources": [
+        "crates/au-contracts/src/audio.rs",
+        "crates/au-contracts/tests/golden/audio.json"
+      ],
+      "claimedAt": "2026-12-28T00:10:47Z",
+      "updatedAt": "2026-12-28T00:10:47Z",
+      "featureId": "UI-97A-2",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T21:46:02Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "PORTABLE-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_34791529b1680615",
-      "resources": []
-    },
     {
       "at": "2026-12-26T21:46:11Z",
       "type": "claim",
@@ -5609,6 +5616,19 @@
         "ui/au-ui-shell/src/mini/artwork.rs",
         "ui/au-ui-shell/src/settings/view.rs",
         "ui/au-ui-kit/src/controls/choices.rs"
+      ]
+    },
+    {
+      "at": "2026-12-28T00:10:47Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "HINTS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d1267d42cf68b370",
+      "resources": [
+        "crates/au-contracts/src/audio.rs",
+        "crates/au-contracts/tests/golden/audio.json"
       ]
     }
   ]
