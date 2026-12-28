@@ -468,6 +468,34 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T07:31:26Z",
       "releaseReason": "Integrated into develop"
+    },
+    "UI-97A-5": {
+      "id": "UI-97A-5",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_0Ti2BYbREWe0ls0WGGYfvgRm",
+      "runId": "run_ac2322111b506d05",
+      "resources": [
+        "ui/au-ui-home/src/blocks/pages.rs",
+        "ui/au-ui-home/tests/blocks.rs",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-home/src/stage/input.rs",
+        "ui/au-ui-home/src/tile.rs",
+        "ui/au-ui-home/src/stage/mod.rs",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "CHANGELOG.md",
+        "crates/au-engine/src/spine/cx.rs",
+        "crates/au-engine/src/spine/notices.en.ftl",
+        "apps/desktop/i18n/en/desktop.ftl"
+      ],
+      "claimedAt": "2026-12-28T07:35:59Z",
+      "updatedAt": "2026-12-28T07:35:59Z",
+      "registryRevision": 9
     }
   },
   "tasks": {
@@ -3406,20 +3434,6 @@
   },
   "events": [
     {
-      "at": "2026-12-26T23:01:22Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "WAVE-DEFAULT-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_dd60b32d37e6d2c2",
-      "resources": [
-        "apps/desktop/Cargo.toml",
-        "ui/au-ui-home/tests/art.rs",
-        "ui/au-ui-kit/src/controls/mod.rs"
-      ]
-    },
-    {
       "at": "2026-12-26T23:14:09Z",
       "type": "claim",
       "kind": "task",
@@ -5829,6 +5843,31 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T07:35:59Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "UI-97A-5",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_ac2322111b506d05",
+      "resources": [
+        "ui/au-ui-home/src/blocks/pages.rs",
+        "ui/au-ui-home/tests/blocks.rs",
+        "ui/au-ui-home/tests/stage.rs",
+        "ui/au-ui-home/src/stage/input.rs",
+        "ui/au-ui-home/src/tile.rs",
+        "ui/au-ui-home/src/stage/mod.rs",
+        "ui/au-ui-kit/src/cover/",
+        "ui/au-ui-kit/src/backdrop/",
+        "ui/au-ui-shell/src/window/shell.rs",
+        "ui/au-ui-shell/tests/shell.rs",
+        "CHANGELOG.md",
+        "crates/au-engine/src/spine/cx.rs",
+        "crates/au-engine/src/spine/notices.en.ftl",
+        "apps/desktop/i18n/en/desktop.ftl"
+      ]
     }
   ]
 }
