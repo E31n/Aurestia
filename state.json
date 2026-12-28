@@ -3017,10 +3017,9 @@
     "FILLS-97A-2": {
       "id": "FILLS-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_BLCT6tLHwCHcZgS59wv_9xb8",
       "runId": "run_6cb97cdd0fc27a67",
       "resources": [
         "ui/au-ui-home/src/editor/sheet/tiles.rs",
@@ -3029,9 +3028,11 @@
         "ui/au-ui-library/src/playlists/list_rows.rs"
       ],
       "claimedAt": "2026-12-27T23:48:43Z",
-      "updatedAt": "2026-12-27T23:48:43Z",
+      "updatedAt": "2026-12-28T00:35:23Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:23Z",
+      "releaseReason": "Integrated into develop"
     },
     "ACCENTS-97A-2": {
       "id": "ACCENTS-97A-2",
@@ -3199,22 +3200,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:05:06Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "VIZ-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_de7a853b20972457",
-      "resources": [
-        "ui/au-ui-kit/src/visualizer/",
-        "ui/au-ui-player/src/visualizer/",
-        "ui/au-ui-kit/tests/visualizer.rs",
-        "ui/au-ui-player/tests/visualizer.rs",
-        "ui/au-ui-player/i18n/"
-      ]
-    },
     {
       "at": "2026-12-26T22:05:15Z",
       "type": "claim",
@@ -5668,6 +5653,15 @@
       "type": "release",
       "kind": "task",
       "id": "DETAILS-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:23Z",
+      "type": "release",
+      "kind": "task",
+      "id": "FILLS-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
