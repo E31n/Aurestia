@@ -3906,18 +3906,43 @@
       "updatedAt": "2026-12-28T11:12:48Z",
       "featureId": "ANDROID-A8",
       "registryRevision": 9
+    },
+    "CORE-A8": {
+      "id": "CORE-A8",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_iE_M4LpiVl3RGUIxAcmiTNNW",
+      "runId": "run_e0427cd30ea71755",
+      "resources": [
+        "android/core-bridge/generate.py",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Contracts.kt",
+        "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/Contracts.kt",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Wire.kt",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Core.kt",
+        "android/feature-player/",
+        "android/feature-library/",
+        "android/feature-lyrics/",
+        "android/app/src/main/res/",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/NoticeStrings.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/AurestiaApplication.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/MainActivity.kt",
+        "android/app/src/test/",
+        "crates/au-contracts/tests/",
+        "crates/au-engine/src/handlers/playback/",
+        "crates/au-engine/tests/playback/",
+        "crates/au-engine/src/compose/android.rs",
+        "crates/au-ffi/src/",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-28T11:12:55Z",
+      "updatedAt": "2026-12-28T11:12:55Z",
+      "featureId": "ANDROID-A8",
+      "registryRevision": 9
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:17:02Z",
-      "type": "release",
-      "kind": "task",
-      "id": "GOLDEN-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:17:09Z",
       "type": "release",
@@ -6467,6 +6492,36 @@
         "android/home-blocks/",
         "android/home-editor/",
         "android/home-pickers/"
+      ]
+    },
+    {
+      "at": "2026-12-28T11:12:55Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "CORE-A8",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_e0427cd30ea71755",
+      "resources": [
+        "android/core-bridge/generate.py",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Contracts.kt",
+        "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/Contracts.kt",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Wire.kt",
+        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/Core.kt",
+        "android/feature-player/",
+        "android/feature-library/",
+        "android/feature-lyrics/",
+        "android/app/src/main/res/",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/NoticeStrings.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/AurestiaApplication.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/MainActivity.kt",
+        "android/app/src/test/",
+        "crates/au-contracts/tests/",
+        "crates/au-engine/src/handlers/playback/",
+        "crates/au-engine/tests/playback/",
+        "crates/au-engine/src/compose/android.rs",
+        "crates/au-ffi/src/",
+        "CHANGELOG.md"
       ]
     }
   ]
