@@ -3078,10 +3078,9 @@
     "COVERAGE-97A-2": {
       "id": "COVERAGE-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_sSL04fOtU097Lc9_1KK4qfmI",
       "runId": "run_16e09252968b2d61",
       "resources": [
         "crates/au-audio/tests/bytes.rs",
@@ -3091,9 +3090,11 @@
         "ui/au-ui-player/tests/visualizer.rs"
       ],
       "claimedAt": "2026-12-27T23:58:53Z",
-      "updatedAt": "2026-12-27T23:58:53Z",
+      "updatedAt": "2026-12-28T00:35:11Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:11Z",
+      "releaseReason": "Integrated into develop"
     },
     "INTERACTIONS-97A-2": {
       "id": "INTERACTIONS-97A-2",
@@ -3197,15 +3198,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T21:52:44Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "PORTABLE-01",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "completed"
-    },
     {
       "at": "2026-12-26T22:04:58Z",
       "type": "claim",
@@ -5667,6 +5659,15 @@
       "type": "release",
       "kind": "task",
       "id": "CLOCK-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:11Z",
+      "type": "release",
+      "kind": "task",
+      "id": "COVERAGE-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
