@@ -3053,10 +3053,9 @@
     "DETAILS-97A-2": {
       "id": "DETAILS-97A-2",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_YOdCbHmKB368aS4y3IdXw5l9",
       "runId": "run_70de40dd0c7a5e0a",
       "resources": [
         "crates/au-lyrics/src/detect/mod.rs",
@@ -3071,9 +3070,11 @@
         "ui/au-ui-kit/tests/kit.rs"
       ],
       "claimedAt": "2026-12-27T23:55:43Z",
-      "updatedAt": "2026-12-27T23:55:43Z",
+      "updatedAt": "2026-12-28T00:35:17Z",
       "featureId": "UI-97A-2",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T00:35:17Z",
+      "releaseReason": "Integrated into develop"
     },
     "COVERAGE-97A-2": {
       "id": "COVERAGE-97A-2",
@@ -3198,16 +3199,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:04:58Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "UI-POLISH-02",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_dccf39ca220f31cd",
-      "resources": []
-    },
     {
       "at": "2026-12-26T22:05:06Z",
       "type": "claim",
@@ -5668,6 +5659,15 @@
       "type": "release",
       "kind": "task",
       "id": "COVERAGE-97A-2",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
+    },
+    {
+      "at": "2026-12-28T00:35:17Z",
+      "type": "release",
+      "kind": "task",
+      "id": "DETAILS-97A-2",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated into develop"
