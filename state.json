@@ -3364,10 +3364,9 @@
     "COVER-97A-4": {
       "id": "COVER-97A-4",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_fZ2XcOccKt9stmzp9g_Y_GVu",
       "runId": "run_56a48712daf9a90d",
       "resources": [
         "crates/au-engine/src/handlers/theme/",
@@ -3378,9 +3377,11 @@
         "ui/au-ui-kit/tests/backdrop.rs"
       ],
       "claimedAt": "2026-12-28T06:59:33Z",
-      "updatedAt": "2026-12-28T06:59:33Z",
+      "updatedAt": "2026-12-28T07:31:00Z",
       "featureId": "UI-97A-4",
-      "registryRevision": 9
+      "registryRevision": 9,
+      "releasedAt": "2026-12-28T07:31:00Z",
+      "releaseReason": "Integrated into develop"
     },
     "LOOKUP-97A-4": {
       "id": "LOOKUP-97A-4",
@@ -3400,28 +3401,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-26T22:57:31Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PARENT-03",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_422fa7c8317e0d14",
-      "resources": [
-        "ui/au-ui-shell/src/settings/about.rs",
-        "ui/au-ui-kit/src/controls/overlays.rs",
-        "ui/au-ui-kit/src/track_list/menu.rs",
-        "ui/au-ui-library/src/search/menu.rs",
-        "ui/au-ui-kit/tests/menus.rs",
-        "ui/au-ui-shell/src/settings/view.rs",
-        "ui/au-ui-shell/src/settings/preview.rs",
-        "ui/au-ui-shell/tests/shots/",
-        "ui/au-ui-kit/tests/shots/",
-        "ui/au-ui-player/tests/shots/",
-        "ui/au-ui-home/tests/shots/"
-      ]
-    },
     {
       "at": "2026-12-26T22:58:05Z",
       "type": "claim",
@@ -5862,6 +5841,15 @@
       "resources": [
         "crates/au-engine/src/handlers/covers/mod.rs"
       ]
+    },
+    {
+      "at": "2026-12-28T07:31:00Z",
+      "type": "release",
+      "kind": "task",
+      "id": "COVER-97A-4",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated into develop"
     }
   ]
 }
