@@ -1,5 +1,8 @@
 # Folders and search results.
 
+video = Video
+videos = Videos
+
 folders-empty-title = No music folders yet
 folders-empty-help = Add a folder in Sources, and its songs will show here.
 folders-add = Open Sources

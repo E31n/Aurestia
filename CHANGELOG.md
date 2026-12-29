@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Show regular YouTube videos alongside songs in search results and group them under Videos in the source view. Automatic song matching stays music-only.
 - Search shows indexed matches immediately and waits 300 ms after typing stops before querying live sources. Clearing the search cancels pending requests.
 - Back up and restore portable settings and sources from Downloads and storage on desktop and Android. Review the changes before importing. Desktop can also save a separate SQLite archive.
 - Choose music libraries per Subsonic or Jellyfin source, read available artist biographies and opt into live server playback updates separately from completed listens.

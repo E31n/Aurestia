@@ -193,18 +193,22 @@ impl super::SearchView {
             rows.note(error_text(error), true);
         } else if let Some(answer) = section.hits.as_ref().filter(|answer| !answer.hits.is_empty()) {
             let query: SharedString = answer.text.clone().into();
-            rows.section(
-                part,
-                name,
-                answer.hits.iter().enumerate().map(|(index, hit)| SearchItem {
-                    key: ItemKey::Live { source, index },
-                    query: query.clone(),
-                    kind: ItemKind::Live {
-                        source,
-                        hit: Box::new(hit.clone()),
-                    },
-                }),
-            );
+            let items = answer.hits.iter().enumerate().map(|(index, hit)| SearchItem {
+                key: ItemKey::Live { source, index },
+                query: query.clone(),
+                kind: ItemKind::Live {
+                    source,
+                    hit: Box::new(hit.clone()),
+                },
+            });
+            if self.filter == part && answer.hits.iter().any(|hit| hit.video) {
+                let (videos, songs): (Vec<_>, Vec<_>) =
+                    items.partition(|item| matches!(&item.kind, ItemKind::Live { hit, .. } if hit.video));
+                rows.section(part, name, songs.into_iter());
+                rows.section(part, t!("find.videos"), videos.into_iter());
+            } else {
+                rows.section(part, name, items);
+            }
         } else {
             rows.rows.push(Row::Header(name));
             if self.section_loading(section) {

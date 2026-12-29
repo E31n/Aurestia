@@ -151,6 +151,27 @@ impl Kit {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn video_search_distinguishes_user_queries_from_matching() {
+    let kit = load(
+        r#"export default {
+        videoSearch: true,
+        search: ({songsOnly}) => [{ id: "one", title: "Demo", video: !songsOnly }]
+    }"#,
+    )
+    .await
+    .expect("video plugin");
+    assert_eq!(
+        kit.get("/manifest").await.1["capabilities"],
+        json!(["search", "videoSearch"])
+    );
+    assert_eq!(kit.get("/search?q=demo").await.1["items"][0]["video"], true);
+    assert_eq!(
+        kit.get("/search?q=demo&songsOnly=1").await.1["items"][0]["video"],
+        false
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_script_answers_like_any_other_plugin() {
     let kit = load(MAIN).await.expect("it loads");
     let (_, manifest) = kit.get("/manifest").await;

@@ -219,6 +219,14 @@ fn item_subtitle(item: &SearchItem) -> String {
         ItemKind::Artist(artist) => t!("kit.albums", count = artist.album_count).to_string(),
         ItemKind::Playlist(playlist) => t!("kit.songs", count = playlist.track_count).to_string(),
         ItemKind::Lyric(hit) => hit.line.clone(),
+        ItemKind::Live { hit, .. } if hit.video => {
+            let channel = hit.track.artists.join(", ");
+            if channel.is_empty() {
+                t!("find.video").to_string()
+            } else {
+                format!("{} · {channel}", t!("find.video"))
+            }
+        }
         ItemKind::Live { hit, .. } => match &hit.known {
             Some(known) => artists_line(&known.artists),
             None => {

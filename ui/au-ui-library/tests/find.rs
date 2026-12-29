@@ -780,6 +780,7 @@ fn clearing_or_disabling_a_source_cancels_pending_live_search(cx: &mut TestAppCo
         SourceId(10),
         "day",
         Ok(vec![LiveHit {
+            video: true,
             track: remote("old", "Stale video", None),
             known: None,
         }]),
@@ -844,11 +845,13 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
 
     let known = liked(track(20, "Night Known"));
     let known_hit = LiveHit {
+        video: false,
         track: remote("item-known", "Night Known Remote", Some("cover-known")),
         known: Some(known),
     };
     let remote_track = remote("item-remote", "Night Remote", Some("cover-remote"));
     let remote_hit = LiveHit {
+        video: true,
         track: remote_track.clone(),
         known: None,
     };
@@ -1016,6 +1019,12 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     assert!(!present(cx, ("search-live", pack(11, 0))));
     assert!(present(cx, ("search-live", pack(10, 0))));
     assert!(present(cx, ("search-track", 1u64)));
+
+    click(cx, ("search-filter-source", 10u64));
+    let shown = tree(cx);
+    assert!(has_text(&shown, "Jellyfin Box (1)"));
+    assert!(has_text(&shown, "Videos (1)"));
+    assert!(present(cx, ("search-live", pack(10, 1))));
 }
 
 #[gpui_kit::test]
@@ -1046,6 +1055,7 @@ fn sections_and_keyboard(cx: &mut TestAppContext) {
         SourceId(10),
         "night",
         vec![LiveHit {
+            video: false,
             track: remote_track.clone(),
             known: None,
         }],
@@ -1337,6 +1347,7 @@ fn filters_narrow_the_results(cx: &mut TestAppContext) {
             SourceId(10),
             text,
             vec![LiveHit {
+                video: false,
                 track: remote("item-1", "Night Remote", None),
                 known: None,
             }],

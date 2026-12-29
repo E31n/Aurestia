@@ -26,6 +26,7 @@ pub struct HttpPluginProvider {
     version: Option<String>,
     caps: Capabilities,
     stream: bool,
+    video_search: bool,
 }
 
 #[derive(Deserialize)]
@@ -89,6 +90,7 @@ impl HttpPluginProvider {
         if info.indexable == Some(true) {
             caps |= Capabilities::INDEXABLE | Capabilities::CHANGE_FEED;
         }
+        let video_search = info.capabilities.iter().any(|feature| feature == "videoSearch");
         let mut stream = false;
         for feature in info.capabilities {
             caps |= match feature.as_str() {
@@ -114,6 +116,7 @@ impl HttpPluginProvider {
             version: info.version.as_deref().map(text),
             caps,
             stream,
+            video_search,
         })
     }
 

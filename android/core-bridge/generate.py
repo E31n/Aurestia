@@ -75,7 +75,7 @@ def default(expr):
 
 
 # These fields accept older input, but Rust still writes them at their default.
-always = {"SourcesSlice.plugins": "emptyList()", "SourcesSlice.pluginFolder": "null",
+always = {"LiveHit.video": "false", "SourcesSlice.plugins": "emptyList()", "SourcesSlice.pluginFolder": "null",
           "LyricsSlice.translating": "false", "LyricsSlice.timingKey": "null",
           "LyricsSlice.driftPercent": "0", "Text.max": "200", "Number.min": "0.0",
           "Number.max": "100.0", "Number.step": "1.0"}

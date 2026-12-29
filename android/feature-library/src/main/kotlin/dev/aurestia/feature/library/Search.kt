@@ -77,7 +77,13 @@ internal fun Search(model: LibraryModel, initial: String) {
                         model.Read(Query.SearchSource(source.config.id, text, 40), 300) {
                             val hits = (it as QueryResult.Live).value
                             if (hits.isEmpty()) NoResults { input = "" }
-                            for (hit in hits) LiveResult(model, source.config.id, hit, ::keep)
+                            val (videos, songs) = hits.partition { it.video }
+                            for (hit in songs) LiveResult(model, source.config.id, hit, ::keep)
+                            if (videos.isNotEmpty()) {
+                                Text(stringResource(R.string.lib_videos), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                                    style = Tokens.type.titleMedium)
+                                for (hit in videos) LiveResult(model, source.config.id, hit, ::keep)
+                            }
                         }
                     }
                 }

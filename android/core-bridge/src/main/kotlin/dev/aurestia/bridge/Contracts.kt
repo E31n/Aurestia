@@ -351,6 +351,7 @@ data class LyricHit(
 
 @Serializable
 data class LiveHit(
+    @EncodeDefault val video: Boolean = false,
     val track: RemoteTrack,
     val known: Track?,
 )

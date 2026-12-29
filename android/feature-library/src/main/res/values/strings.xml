@@ -69,6 +69,7 @@
     <string name="lib_clear">Clear</string>
     <string name="lib_clear_search">Clear search</string>
     <string name="lib_local">Library</string>
+    <string name="lib_videos">Videos</string>
     <string name="lib_live">Sources</string>
     <string name="lib_lyrics">Lyrics</string>
     <string name="lib_no_hits">No matches</string>

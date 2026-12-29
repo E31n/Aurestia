@@ -131,6 +131,9 @@ pub struct LyricHit {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveHit {
+    /// Search-only presentation metadata. Keep the original media ID and tags unchanged.
+    #[serde(default)]
+    pub video: bool,
     pub track: RemoteTrack,
     /// The same song in the library, with likes and everything.
     pub known: Option<Track>,

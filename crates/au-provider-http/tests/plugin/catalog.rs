@@ -11,6 +11,26 @@ use serde_json::json;
 use super::{manifest, route, setup};
 
 #[tokio::test]
+async fn video_metadata_is_for_interactive_search_only() {
+    let (server, plugin) = setup(
+        manifest(&["search", "videoSearch"]),
+        vec![route(
+            "/api/search",
+            json!({"items":[{"id":"s","title":"Song"},{"id":"v","title":"Talk","video":true}]}),
+        )],
+    )
+    .await;
+    let live = plugin.search_live("test", 5).await.unwrap();
+    assert_eq!(live.len(), 2);
+    assert!(!live[0].video);
+    assert!(live[1].video);
+    assert_eq!(live[1].track.item, "v");
+    assert!(live[1].track.genres.is_empty());
+    assert_eq!(plugin.search("test", 5).await.unwrap().len(), 1);
+    assert!(server.requests().last().unwrap().target.contains("songsOnly=1"));
+}
+
+#[tokio::test]
 async fn catalog_maps_tracks_and_caps_results() {
     let track = json!({
         "id":"a/b", "title":"Song", "artists":["Artist"], "album":"Album", "discNo":1,

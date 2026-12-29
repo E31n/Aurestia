@@ -71,6 +71,7 @@ ask => {
       return plugin[name](value);
     };
     const capabilities = ["search", "stream", "lyrics", "similar", "playlists"].filter(has);
+    if (plugin.videoSearch === true) capabilities.push("videoSearch");
     if (plugin.wordLyrics === true) capabilities.push("wordLyrics");
     const list = async items => ({ items: (await items) ?? [], cursor: null });
     const found = async (value, what) => {
@@ -81,7 +82,7 @@ ask => {
     const ROUTES = {
       manifest: () => ({ asp: 1, id: me.id, name: me.name, version: me.version, auth: "bearer", capabilities, indexable: has("changes") }),
       health: async () => ({ ok: true, message: null, ...(has("health") ? await plugin.health() : null) }),
-      search: ({ query, limit }) => list(run("search", { query: query.q ?? "", limit })),
+      search: ({ query, limit }) => list(run("search", { query: query.q ?? "", limit, ...(plugin.videoSearch === true ? { songsOnly: query.songsOnly === "1" } : {}) })),
       tracks: ({ id }) => found(run("track", { id }), "song"),
       albums: ({ id }) => found(run("album", { id }), "album"),
       artists: ({ id }) => found(run("artist", { id }), "artist"),

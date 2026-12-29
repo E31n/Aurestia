@@ -43,7 +43,22 @@ impl MediaProvider for HttpPluginProvider {
     }
 
     fn search<'a>(&'a self, query: &'a str, limit: u32) -> BoxFut<'a, Result<Vec<RemoteTrack>, CoreError>> {
-        Box::pin(self.search_tracks(query, limit))
+        Box::pin(async move {
+            Ok(self
+                .search_hits(query, limit, true)
+                .await?
+                .into_iter()
+                .map(|hit| hit.track)
+                .collect())
+        })
+    }
+
+    fn search_live<'a>(
+        &'a self,
+        query: &'a str,
+        limit: u32,
+    ) -> BoxFut<'a, Result<Vec<au_contracts::engine::LiveHit>, CoreError>> {
+        Box::pin(self.search_hits(query, limit, false))
     }
 
     fn cover<'a>(&'a self, key: &'a str, _px: u32) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {

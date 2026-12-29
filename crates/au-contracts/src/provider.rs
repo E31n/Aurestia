@@ -159,6 +159,26 @@ pub trait MediaProvider: MaybeSend + MaybeSync {
     fn search<'a>(&'a self, _query: &'a str, _limit: u32) -> BoxFut<'a, Result<Vec<RemoteTrack>, CoreError>> {
         unsupported()
     }
+    /// Interactive search may include additional media. The engine attaches library matches.
+    fn search_live<'a>(
+        &'a self,
+        query: &'a str,
+        limit: u32,
+    ) -> BoxFut<'a, Result<Vec<crate::engine::LiveHit>, CoreError>> {
+        Box::pin(async move {
+            Ok(self
+                .search(query, limit)
+                .await?
+                .into_iter()
+                .map(|track| crate::engine::LiveHit {
+                    track,
+                    known: None,
+                    video: false,
+                })
+                .collect())
+        })
+    }
+
     /// All accessible music libraries (stable provider ID and display name), including deselected ones.
     fn libraries(&self) -> BoxFut<'_, Result<MusicLibraries, CoreError>> {
         unsupported()
