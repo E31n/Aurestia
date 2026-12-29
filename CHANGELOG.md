@@ -34,6 +34,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Keep distinct untagged Android recordings with the same filename separate and retry unreadable metadata on the next scan.
 - Android only confirms saved credentials after a manual source edit, avoiding notifications when plugins reconnect.
 - Switching off a plugin while it starts also disables its source, even if its first connection was already queued.
 - Stop plugin workers when Aurestia exits, even if a plugin was starting or reloading during shutdown.

@@ -125,6 +125,11 @@ fn fallback_artist(source: SourceId, t: &RemoteTrack) -> String {
 }
 
 fn fallback_place(t: &RemoteTrack) -> String {
+    // MediaStore and SAF URIs use a collection or a grant as their parent,
+    // not the recording's actual directory. Preserve opaque document IDs.
+    if t.item.starts_with("content://") {
+        return format!("document:{}", t.item);
+    }
     if let Some(folder) = parent_folder(&t.item) {
         return format!("folder:{}", path_key(folder));
     }

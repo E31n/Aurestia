@@ -58,11 +58,13 @@ private class MusicScan(private val context: Context, private val sink: MusicSin
         if (sink.cancelled()) throw IOException()
     }
 
-    private fun add(file: AudioFile, tags: () -> Tags) {
+    private fun add(file: AudioFile, tags: () -> Tags?) {
         if (sink.unchanged(file.uri.toString(), file.size ?: 0, file.modified ?: 0)) {
             unchanged.add(file.uri.toString())
         } else {
-            tracks.add(file.track(tags()))
+            // A transient tag read failure must not earn an unchanged stamp.
+            val metadata = tags()
+            tracks.add(if (metadata == null) file.copy(modified = null).track(Tags()) else file.track(metadata))
         }
         if (tracks.size + unchanged.size >= 100) flush()
     }
@@ -235,7 +237,7 @@ private inline fun <T> metadata(context: Context, uri: Uri, read: MediaMetadataR
     }
 }
 
-private fun readTags(context: Context, uri: Uri): Tags = try {
+private fun readTags(context: Context, uri: Uri): Tags? = try {
     metadata(context, uri) {
         fun number(key: Int) = extractMetadata(key)?.substringBefore('/')?.trim()?.toIntOrNull()
         Tags(
@@ -254,7 +256,7 @@ private fun readTags(context: Context, uri: Uri): Tags = try {
     throw denied
 } catch (_: Exception) {
     // Media3 can play formats that the system tag reader does not understand.
-    Tags()
+    null
 }
 
 internal fun embeddedMusicCover(context: Context, uri: Uri): ByteArray? = runCatching {
