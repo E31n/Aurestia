@@ -6,7 +6,7 @@ use au_contracts::ids::{AlbumId, CoverId};
 use au_contracts::model::{Playlist, Track};
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::backdrop::{FrostLevel, frosted};
-use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, Selectable as _, icon_button, navigation_button};
+use au_ui_kit::controls::{ButtonVariants as _, ContextMenuExt as _, Selectable as _, navigation_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::playlist::Artwork;
 use au_ui_kit::{IconName, Tokens, UiCx, follow, follow_when, t, type_size};
@@ -25,6 +25,10 @@ const ALBUMS: usize = 8;
 /// Played songs are asked for, and several can come from one album.
 const PLAYED: u32 = 40;
 
+pub(super) fn label_opacity(width: f32) -> f32 {
+    ((width - 100.0) / 120.0).clamp(0.0, 1.0)
+}
+
 /// `panel` is how much of the window it covers, `width` how far it has opened.
 pub(super) fn draw(
     ui: &UiCx,
@@ -35,8 +39,7 @@ pub(super) fn draw(
     frosted_frame: bool,
     tokens: &Tokens,
 ) -> impl IntoElement + use<> {
-    // While it opens the words come when there is room for them.
-    let icons_only = width < 150.0;
+    let reveal = label_opacity(width);
     let edge = tokens.border;
     let mut rail = div()
         .id("shell-rail")
@@ -54,23 +57,18 @@ pub(super) fn draw(
         rail = rail.bg(tokens.surface);
     }
     // In a short window the destinations scroll independently of the shelf.
-    let places = div()
+    let mut places = div()
         .id("shell-places")
         .w_full()
+        .px(px(2.0))
         .min_h_0()
         .overflow_y_scroll()
         .flex()
         .flex_col()
+        .items_stretch()
         .gap_1();
-    // Stretch the animated hitbox as well as its button. A centred wrapper
-    // otherwise sizes itself to the label and moves the icons from row to row.
-    let mut places = if icons_only {
-        places.items_center()
-    } else {
-        places.items_stretch()
-    };
     for index in 0..nav::RAIL.len() {
-        places = places.child(place(ui, index, route, width, tokens));
+        places = places.child(place(ui, index, route, reveal, tokens));
     }
     let content = div()
         .flex()
@@ -80,22 +78,28 @@ pub(super) fn draw(
         .overflow_hidden()
         .items_center()
         .gap_1()
-        .px_2()
+        .px(px(8.0))
         .py_3()
         .child(places)
-        .child(
-            div()
-                .w(px(if icons_only { 24.0 } else { width - 32.0 }))
-                .h(px(1.0))
-                .my_2()
-                .flex_shrink_0()
-                .bg(edge),
-        )
+        .child(div().w(px(width - 32.0)).h(px(1.0)).my_2().flex_shrink_0().bg(edge))
         .child(div().flex_1().min_h(px(72.0)).w_full().child(shelf));
     rail.child(content)
 }
 
-fn place(ui: &UiCx, index: usize, route: &Route, width: f32, tokens: &Tokens) -> AnyElement {
+// Only the trailing space grows. The icon stays centred on the collapsed rail throughout.
+fn icon_column(id: impl Into<ElementId>, width: f32, icon: impl IntoElement) -> impl IntoElement {
+    div()
+        .id(id)
+        .test_support()
+        .flex()
+        .flex_shrink_0()
+        .w(px(width))
+        .items_center()
+        .justify_center()
+        .child(icon)
+}
+
+fn place(ui: &UiCx, index: usize, route: &Route, reveal: f32, tokens: &Tokens) -> AnyElement {
     let (kind, icon) = nav::RAIL[index];
     let selected = nav::rail_place(route.kind) == kind;
     let label = nav::title(kind);
@@ -105,43 +109,44 @@ fn place(ui: &UiCx, index: usize, route: &Route, width: f32, tokens: &Tokens) ->
     } else {
         tokens.ink_muted
     };
-    let mut button = if width < 150.0 {
-        icon_button(("shell-nav", index), icon, label).sized_for_rail()
-    } else {
-        // A label of its own would be centred, and the icons would not stand in one line.
-        let content = div()
-            .w_full()
-            .min_w_0()
-            .flex()
-            .justify_start()
-            .items_center()
-            .gap_3()
-            .px_1()
-            .text_color(fg)
-            .child(Icon::new(icon).with_size(px(18.0)).flex_shrink_0())
-            .child(
-                div()
-                    .opacity(((width - 150.0) / 70.0).clamp(0.0, 1.0))
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_base()
-                    .font_weight(if selected {
-                        FontWeight::SEMIBOLD
-                    } else {
-                        FontWeight::MEDIUM
-                    })
-                    .child(label.clone()),
-            );
-        Button::new(("shell-nav", index))
-            .ghost()
-            .accessibility_label(label)
-            .child(content)
-            .justify_start()
-            .w_full()
-            .h(px(36.0))
-    };
+    let mut button = Button::new(("shell-nav", index))
+        .ghost()
+        .accessibility_label(label.clone())
+        .p_0()
+        .w_full()
+        .h(px(36.0));
+    if reveal == 0.0 {
+        button = button.tooltip(label.clone());
+    }
+    let content = div()
+        .w_full()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .text_color(fg)
+        .child(icon_column(
+            ("shell-nav-icon", index),
+            36.0,
+            Icon::new(icon).with_size(px(18.0)),
+        ))
+        .children((reveal > 0.0).then(|| {
+            div()
+                .opacity(reveal)
+                .flex_1()
+                .min_w_0()
+                .ml(px(4.0))
+                .mr(px(8.0))
+                .truncate()
+                .text_base()
+                .font_weight(if selected {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                })
+                .child(label)
+        }));
     button = button
+        .child(content)
         .flex_shrink_0()
         .rounded(px(10.0))
         .text_color(fg)
@@ -151,19 +156,11 @@ fn place(ui: &UiCx, index: usize, route: &Route, width: f32, tokens: &Tokens) ->
     navigation_button(("rail-highlight", index), button, selected, tokens).into_any_element()
 }
 
-trait ForRail {
-    fn sized_for_rail(self) -> Self;
-}
-
-impl ForRail for Button {
-    fn sized_for_rail(self) -> Self {
-        use au_ui_kit::controls::IconSized as _;
-        self.sized(px(36.0), px(18.0))
-    }
-}
-
 /// One line about the sources: what is being read or what is wrong, else how many songs there are.
-fn status(ui: &UiCx, tokens: &Tokens) -> Option<AnyElement> {
+fn status(ui: &UiCx, tokens: &Tokens, reveal: f32) -> Option<AnyElement> {
+    if reveal == 0.0 {
+        return None;
+    }
     let slices = ui.engine.slices();
     let sources = slices.sources.borrow().clone();
     let mut line = None;
@@ -195,8 +192,10 @@ fn status(ui: &UiCx, tokens: &Tokens) -> Option<AnyElement> {
             .test_support()
             .w_full()
             .flex_shrink_0()
+            .opacity(reveal)
+            .max_h(type_size(28.0 * reveal))
             .px(px(14.0))
-            .py_1()
+            .py(type_size(4.0 * reveal))
             .truncate()
             .cursor_pointer()
             .text_size(type_size(12.0))
@@ -234,6 +233,7 @@ impl Played {
 
 /// The playlists changed last and the albums played last.
 pub(super) struct Shelf {
+    pub(super) reveal: f32,
     ui: UiCx,
     playlists: Vec<Playlist>,
     artwork: Artwork,
@@ -275,6 +275,7 @@ impl Shelf {
         );
         let revision = slices.library.borrow().revision;
         let mut shelf = Self {
+            reveal: 0.0,
             ui,
             playlists: Vec::new(),
             artwork: Artwork::default(),
@@ -338,21 +339,20 @@ impl Shelf {
         to: Route,
         picture: Picture<'_>,
         words: (SharedString, SharedString),
-        icons_only: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let tokens = *Tokens::get(cx);
         let selected = self.ui.nav.current(cx) == to;
         let (title, below) = words;
-        let detail_id = if to.kind == RouteKind::Playlist {
-            "shell-playlist-detail"
+        let (art_id, detail_id) = if to.kind == RouteKind::Playlist {
+            ("shell-playlist-art", "shell-playlist-detail")
         } else {
-            "shell-album-detail"
+            ("shell-album-art", "shell-album-detail")
         };
-        let detail_id = (detail_id, to.id.unwrap_or_default() as u64);
+        let item = to.id.unwrap_or_default() as u64;
         let show_detail =
             !below.is_empty() && crate::settings::sidebar_details(&self.ui.engine.slices().settings.borrow());
-        let side = px(if icons_only { 36.0 } else { 34.0 });
+        let side = px(36.0);
         let picture = match picture {
             Picture::Playlist(list) => self.artwork.picture(list, side),
             Picture::Cover(id) => cover(Some(id), side).round(px(7.0)).into_any_element(),
@@ -378,6 +378,11 @@ impl Shelf {
             .ghost()
             .accessibility_label(tooltip.clone())
             .flex_shrink_0()
+            .p_0()
+            .w_full()
+            .h(px(40.0 + 4.0 * self.reveal))
+            .mb(px(2.0))
+            .min_h(type_size(40.))
             .rounded(px(10.0))
             .selected(selected)
             .aria_selected(selected)
@@ -385,54 +390,47 @@ impl Shelf {
         if selected {
             row = row.bg(tokens.accent_soft_fill());
         }
-        if icons_only {
-            return row
-                .size(px(40.0))
-                .p_0()
-                .tooltip(tooltip)
-                .child(picture)
-                .into_any_element();
+        if self.reveal == 0.0 {
+            row = row.tooltip(tooltip);
         }
-        row.w_full()
-            .h(px(44.0))
-            .min_h(type_size(40.))
-            .child(
-                div()
-                    .w_full()
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.0))
-                    .child(picture)
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w_0()
-                            .items_start()
-                            .child(
-                                div()
-                                    .w_full()
-                                    .truncate()
-                                    .text_size(type_size(13.0))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
-                                    .child(title),
-                            )
-                            .children(show_detail.then(|| {
-                                div()
-                                    .id(detail_id)
-                                    .test_support()
-                                    .w_full()
-                                    .truncate()
-                                    .text_size(type_size(11.5))
-                                    .text_color(tokens.ink_muted)
-                                    .child(below)
-                            })),
-                    ),
-            )
-            .into_any_element()
+        row.child(
+            div()
+                .w_full()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .child(icon_column((art_id, item), 40.0, picture))
+                .children((self.reveal > 0.0).then(|| {
+                    div()
+                        .opacity(self.reveal)
+                        .mx(px(8.0))
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_w_0()
+                        .items_start()
+                        .child(
+                            div()
+                                .w_full()
+                                .truncate()
+                                .text_size(type_size(13.0))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(if selected { tokens.accent_soft_ink } else { tokens.ink })
+                                .child(title),
+                        )
+                        .children(show_detail.then(|| {
+                            div()
+                                .id((detail_id, item))
+                                .test_support()
+                                .w_full()
+                                .truncate()
+                                .text_size(type_size(11.5))
+                                .text_color(tokens.ink_muted)
+                                .child(below)
+                        }))
+                })),
+        )
+        .into_any_element()
     }
 }
 
@@ -449,17 +447,21 @@ impl Picture<'_> {
 }
 
 impl Render for Shelf {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let icons_only = !super::frame::wide(cx) || f32::from(window.viewport_size().width) < 1100.0;
+        let reveal = self.reveal;
         let heading = |id: &'static str, words: SharedString| {
-            (!icons_only).then(|| {
+            (reveal > 0.0).then(|| {
                 div()
                     .w_full()
                     .px(px(8.0))
                     .flex_shrink_0()
-                    .pt_3()
-                    .pb_1()
+                    .h(type_size(34.0 * reveal))
+                    .opacity(reveal)
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .flex()
+                    .items_center()
                     .text_size(type_size(12.0))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(tokens.ink_subtle)
@@ -475,8 +477,7 @@ impl Render for Shelf {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .items_center()
-            .gap(px(2.0));
+            .items_stretch();
         if !self.playlists.is_empty() {
             shelf = shelf.children(heading("shell-shelf-playlists", t!("shell.rail-playlists")));
             for list in &self.playlists {
@@ -493,15 +494,14 @@ impl Render for Shelf {
                         list.name.clone().into(),
                         t!("shell.rail-songs", count = list.track_count),
                     ),
-                    icons_only,
                     cx,
                 );
                 let menu = self.artwork.menu(&self.ui, list);
                 let wrapper = div()
                     .id(("shell-playlist-context", list.id.0 as u64))
+                    .w_full()
                     .flex_shrink_0()
                     .child(row);
-                let wrapper = if icons_only { wrapper } else { wrapper.w_full() };
                 shelf = shelf
                     .child(wrapper.context_menu(move |popup, window, cx| menu.apply(popup, window, cx, |menu| menu)));
             }
@@ -519,7 +519,6 @@ impl Render for Shelf {
                     to,
                     Picture::of(one.cover, IconName::MusicNote),
                     (one.title.clone(), one.artist.clone()),
-                    icons_only,
                     cx,
                 ));
             }
@@ -529,6 +528,6 @@ impl Render for Shelf {
             .flex()
             .flex_col()
             .child(shelf)
-            .children((!icons_only).then(|| status(&self.ui, &tokens)).flatten())
+            .children(status(&self.ui, &tokens, reveal))
     }
 }

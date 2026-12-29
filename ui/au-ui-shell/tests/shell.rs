@@ -1332,10 +1332,32 @@ fn the_sidebar_holds_playlists_and_what_was_played(cx: &mut TestAppContext) {
             QueryResult::Recent(vec![played(1, 7), played(2, 7), played(3, 8)]),
         );
     });
-    cx.update(|_, cx| assert!(Registry::run("sidebar", None, &session.ui, cx).is_ok()));
-    for _ in 0..60 {
-        cx.executor().advance_clock(Duration::from_millis(16));
+    let mut colors = theme(ThemeMode::Dark);
+    colors.reduce_motion = false;
+    session.engine.set_theme(colors);
+    frame(cx);
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    let column = bounds_of(cx, "shell-rail").center().x;
+    for opening in [true, false, true] {
+        cx.update(|_, cx| assert!(Registry::run("sidebar", None, &session.ui, cx).is_ok()));
         frame(cx);
+        let mut moving = false;
+        for _ in 0..30 {
+            cx.executor().advance_clock(Duration::from_millis(16));
+            cx.update(|window, cx| window.simulate_next_frame(cx));
+            frame(cx);
+            let width = width_of(bounds_of(cx, ("shell-nav", 0_usize)));
+            moving |= (50.0..180.0).contains(&width);
+            for x in [
+                center_of(cx, ("shell-nav-icon", 0_usize)).x,
+                center_of(cx, ("shell-playlist-art", 2_u64)).x,
+                center_of(cx, ("shell-album-art", 7_u64)).x,
+            ] {
+                assert!((x - column).abs() <= px(1.), "icon moved to {x:?} at width {width}");
+            }
+        }
+        assert!(moving, "sample the rail between its two resting widths");
+        assert_eq!(present(cx, ("shell-playlist-detail", 1_u64)), opening);
     }
     let shown = tree_nodes(cx); // no two texts may have one name
     assert!(labelled(&shown, "Recently played albums"));

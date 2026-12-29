@@ -478,6 +478,7 @@ impl Render for Shell {
             // rail covers its place from the start, a closing one lies over the page until it is gone.
             let closes = rail_width > target + 0.5;
             let panel = rail_width.max(target);
+            shelf.update(cx, |shelf, _| shelf.reveal = rail::label_opacity(rail_width));
             let rail = rail::draw(&self.ui, shelf, &route, panel, rail_width, frosted_frame, &tokens);
             let body = div().relative().flex().flex_1().min_h_0().w_full();
             root = root.child(if closes {
