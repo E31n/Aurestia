@@ -4147,33 +4147,21 @@
     "phone-instrument-1229": {
       "id": "phone-instrument-1229",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_UMC5OWlU6xeMmTYM9LKjN1AH",
       "runId": "run_a0b5d95fd44e99ae",
       "resources": [
         "android/app/build.gradle.kts"
       ],
       "claimedAt": "2026-12-29T08:38:47Z",
-      "updatedAt": "2026-12-29T08:38:47Z",
-      "featureId": "android-hub-1229"
+      "updatedAt": "2026-12-29T08:56:49Z",
+      "featureId": "android-hub-1229",
+      "releasedAt": "2026-12-29T08:56:49Z",
+      "releaseReason": "Changes integrated and verified locally, no merge requested"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:50:53Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "FAILOVER-05",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_6ae4c9c25c02f96e",
-      "resources": [
-        "crates/au-engine/src/handlers/home/pictures.rs",
-        "crates/au-engine/tests/home.rs"
-      ]
-    },
     {
       "at": "2026-12-27T01:58:05Z",
       "type": "release",
@@ -6782,6 +6770,15 @@
       "type": "release",
       "kind": "task",
       "id": "phone-input-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Changes integrated and verified locally, no merge requested"
+    },
+    {
+      "at": "2026-12-29T08:56:49Z",
+      "type": "release",
+      "kind": "task",
+      "id": "phone-instrument-1229",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Changes integrated and verified locally, no merge requested"
