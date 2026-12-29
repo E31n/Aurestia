@@ -678,10 +678,9 @@
     "music29": {
       "id": "music29",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_dVzmg6u3FTkNUOq2usfnLtAO",
       "runId": "run_22fcb110c54f4a4d",
       "resources": [
         "crates/au-audio/",
@@ -706,7 +705,9 @@
         "vendor/"
       ],
       "claimedAt": "2026-12-29T09:55:11Z",
-      "updatedAt": "2026-12-29T09:55:11Z"
+      "updatedAt": "2026-12-29T10:52:57Z",
+      "releasedAt": "2026-12-29T10:52:57Z",
+      "releaseReason": "Merged into develop at 18fe8ae1 after verification"
     }
   },
   "tasks": {
@@ -4461,15 +4462,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T03:58:37Z",
-      "type": "release",
-      "kind": "task",
-      "id": "BROWSE-08",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed selection, statistics and animations"
-    },
-    {
       "at": "2026-12-27T03:58:44Z",
       "type": "release",
       "kind": "task",
@@ -7125,6 +7117,15 @@
       "type": "release",
       "kind": "task",
       "id": "music29-widgets",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 18fe8ae1 after verification"
+    },
+    {
+      "at": "2026-12-29T10:52:57Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "music29",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 18fe8ae1 after verification"
