@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/E31n/Aurestia/security/advisories/new
+    about: If unavailable, use the setup or usage form to request a private channel. Include no details.
   - name: Installation & troubleshooting
     url: https://github.com/E31n/Aurestia/blob/HEAD/docs/INSTALL.md
     about: Check checksums, platform prerequisites, portable mode, Android HTTPS, and relay setup.

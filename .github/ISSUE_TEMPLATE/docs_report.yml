@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Help keep Aurestia's documentation accurate across desktop, Android, web, and self-hosting guides.
+        **Could these instructions put users at risk?** Follow the [private reporting instructions](https://github.com/E31n/Aurestia/blob/HEAD/SECURITY.md). Keep all security report details out of public issues.
 
   - type: input
     id: doc_path

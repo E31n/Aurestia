@@ -181,6 +181,8 @@ ListenBrainz and Last.fm scrobbling are separate opt-ins. **Offline only** disab
 
 ## Build and contribute
 
+See [Contributing](CONTRIBUTING.md) for local setup and pull requests. Report sensitive issues through the [security policy](SECURITY.md).
+
 The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.0.3 release notes](docs/releases/v0.0.3.md) for packaging details.
 
 On Windows, run these in the same PowerShell session with Visual Studio C++ tools and Rust installed.

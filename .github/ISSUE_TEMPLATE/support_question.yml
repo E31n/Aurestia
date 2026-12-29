@@ -6,7 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this form if you are unsure whether something is a bug or need help with installation, profiles, music servers, Android HTTPS, plugins, or the self-hosted relay.
+        **This form is public.** For suspected vulnerabilities, follow the [private reporting instructions](https://github.com/E31n/Aurestia/blob/HEAD/SECURITY.md) first.
+
+        If private reporting is unavailable, choose **Request a private channel** and **Not applicable**. Use “Request for a private channel” as the title and ask only for a private contact. Leave the version blank and include **no details or attachments**.
 
         **Privacy check:** Never post passwords, API tokens, real server URLs/IPs, signing keys, or personal file paths.
 
@@ -22,6 +24,7 @@ body:
         - Lobby customization, themes, widgets, or optional packs
         - Plugins & permitted domains
         - Building from source or packaging (Windows, Linux, macOS, Arch)
+        - Request a private channel
         - Other
     validations:
       required: true
@@ -37,7 +40,8 @@ body:
         - Android
         - Web (browser + relay)
         - Self-hosted relay / Docker
-        - Multiple / not applicable
+        - Multiple platforms
+        - Not applicable
     validations:
       required: true
 
@@ -53,7 +57,7 @@ body:
     id: question
     attributes:
       label: Question and context
-      description: Share what you are trying to do, what documentation you already followed, and any redacted error output.
+      description: For a private channel request, write only “Could a maintainer provide a private channel for a security report?” For ordinary questions, include what you tried and any relevant redacted errors.
     validations:
       required: true
 

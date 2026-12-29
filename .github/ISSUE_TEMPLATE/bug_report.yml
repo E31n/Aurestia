@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting an issue with Aurestia.
+        **Suspect a security issue?** Stop here and follow the [private reporting instructions](https://github.com/E31n/Aurestia/blob/HEAD/SECURITY.md). Keep all details out of public issues.
 
         **Privacy check before submitting:** Please redact or remove passwords, tokens, API keys, server addresses/IPs, personal file paths or usernames, private playlists, copyrighted lyrics/artwork, and Discord user details from any text, logs, or screenshots.
 

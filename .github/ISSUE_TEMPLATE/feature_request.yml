@@ -6,7 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping shape Aurestia! Please keep examples free of personal paths, server addresses, credentials, and copyrighted media.
+        **Does this proposal address a suspected vulnerability?** Follow the [private reporting instructions](https://github.com/E31n/Aurestia/blob/HEAD/SECURITY.md). Keep all security report details out of public issues.
+
+        Please keep examples free of personal paths, server addresses, credentials, and copyrighted media.
 
   - type: dropdown
     id: target_platforms
