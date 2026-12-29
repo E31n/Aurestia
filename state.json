@@ -4042,18 +4042,27 @@
       "claimedAt": "2026-12-29T08:25:14Z",
       "updatedAt": "2026-12-29T08:25:14Z",
       "featureId": "android-hub-1229"
+    },
+    "phone-nav-1229": {
+      "id": "phone-nav-1229",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_36nUH3hb-vGrRZtDZlu7cZMx",
+      "runId": "run_8e59f51a0a486f0b",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Scaffold.kt",
+        "android/app/src/main/res/values/strings.xml",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/ShellTest.kt",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/PicturesTest.kt"
+      ],
+      "claimedAt": "2026-12-29T08:25:51Z",
+      "updatedAt": "2026-12-29T08:25:51Z",
+      "featureId": "android-hub-1229"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:18:48Z",
-      "type": "release",
-      "kind": "task",
-      "id": "FONT-WIRE-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:18:55Z",
       "type": "release",
@@ -6655,6 +6664,21 @@
         "android/home-stage/",
         "android/home-blocks/",
         "android/app/src/test/kotlin/dev/aurestia/aurestia/PhoneLobbyTest.kt"
+      ]
+    },
+    {
+      "at": "2026-12-29T08:25:51Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "phone-nav-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_8e59f51a0a486f0b",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Scaffold.kt",
+        "android/app/src/main/res/values/strings.xml",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/ShellTest.kt",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/PicturesTest.kt"
       ]
     }
   ]
