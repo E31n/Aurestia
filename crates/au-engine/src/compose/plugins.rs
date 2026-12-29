@@ -53,6 +53,7 @@ struct Now {
     found: Vec<Found>,
     copies: BTreeMap<String, updates::Copies>,
     updater: Option<TaskHandle>,
+    update_generation: u64,
     book: Book,
     /// Plugin and setting of the secrets that are kept.
     secrets: BTreeSet<(String, String)>,
@@ -91,6 +92,7 @@ impl PluginHost for Plugins {
                 PluginChange::Set { id, key, value } => self.set(cx, &id, &key, value).await,
                 PluginChange::UpdateAccess { value } => {
                     let store = cx.platform.secrets();
+                    let changed = store.get(updates::ACCESS).await.map_or(true, |old| old != value);
                     match value {
                         Some(value) => {
                             let raw = value.expose();
@@ -101,7 +103,13 @@ impl PluginHost for Plugins {
                         }
                         None => store.delete(updates::ACCESS).await?,
                     }
-                    drop(self.0.now().updater.take());
+                    {
+                        let mut now = self.0.now();
+                        now.updater = None;
+                        if changed {
+                            updates::forget_private_check(&self.0.data);
+                        }
+                    }
                     self.reload(cx).await;
                     Ok(())
                 }
@@ -158,7 +166,8 @@ impl Plugins {
             }
             now.book = Book::load(&shared.folder);
             now.copies = copies;
-            now.updater = updates::watch(cx, &shared.data, targets);
+            now.update_generation = now.update_generation.wrapping_add(1);
+            now.updater = updates::watch(cx, shared, now.update_generation, targets);
             now.secrets = secrets;
             let on: Vec<String> = found
                 .iter()

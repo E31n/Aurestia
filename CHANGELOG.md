@@ -36,6 +36,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Correcting the GitHub token lets plugin updates retry immediately instead of waiting for the previous daily check to expire.
 - Keep Android folder access when a slow source update finishes after the picker stops waiting.
 - Keep distinct untagged Android recordings with the same filename separate and retry unreadable metadata on the next scan.
 - Android only confirms saved credentials after a manual source edit, avoiding notifications when plugins reconnect.

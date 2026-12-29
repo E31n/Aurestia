@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use au_contracts::engine::SettingsSlice;
 use au_contracts::platform::SecretStore;
@@ -18,11 +18,34 @@ use au_platform::plugins::{Found, Manifest};
 
 use self::archive::{MAX_ZIP, Script, official, read, unpack};
 use self::github::Release;
-use super::{EngineCx, Job};
+use super::{EngineCx, Job, Now, Shared};
 
 const DAY: i64 = 86_400_000;
 pub(super) const ACCESS: &str = "aurestia:plugin-release-access";
 const DIGEST: usize = 71; // "sha256:" and 64 hex digits
+const PRIVATE_CHECK: &str = "checked-private";
+
+pub(super) fn forget_private_check(data: &Path) {
+    let root = data.with_file_name("plugin-updates");
+    if fs::symlink_metadata(&root).is_ok_and(|m| m.is_dir()) {
+        let _ = fs::remove_file(root.join(PRIVATE_CHECK));
+    }
+}
+
+// Dropping a task requests cancellation. A response may already be ready,
+// so serialize writes with reload, credential changes and uninstallation.
+struct Session {
+    shared: Weak<Shared>,
+    generation: u64,
+}
+
+impl Session {
+    fn current<T>(&self, work: impl FnOnce(&Now) -> T) -> Option<T> {
+        let shared = self.shared.upgrade()?;
+        let now = shared.now();
+        (now.updater.is_some() && now.update_generation == self.generation).then(|| work(&now))
+    }
+}
 
 #[derive(Clone, Default)]
 pub(super) struct Copies {
@@ -101,12 +124,16 @@ pub(super) fn prepare(data: &Path, found: &mut [Found]) -> (BTreeMap<String, Cop
     (copies, targets)
 }
 
-pub(super) fn watch(cx: &EngineCx, data: &Path, targets: Vec<Target>) -> Option<TaskHandle> {
+pub(super) fn watch(cx: &EngineCx, shared: &Arc<Shared>, generation: u64, targets: Vec<Target>) -> Option<TaskHandle> {
     if targets.is_empty() {
         return None;
     }
     let net = cx.net().ok()?.clone();
-    let root = data.with_file_name("plugin-updates");
+    let root = shared.data.with_file_name("plugin-updates");
+    let session = Session {
+        shared: Arc::downgrade(shared),
+        generation,
+    };
     let store = cx.platform.secrets();
     let rt = cx.rt.clone();
     let mut settings = cx.slices.settings.watch();
@@ -128,7 +155,7 @@ pub(super) fn watch(cx: &EngineCx, data: &Path, targets: Vec<Target>) -> Option<
                         }
                     }
                     () = async {
-                        check(&net, &root, &mut targets, rt.unix_ms(), store.as_ref()).await;
+                        check(&net, &root, &mut targets, rt.unix_ms(), store.as_ref(), &session).await;
                         rt.sleep_ms(DAY as u64).await;
                     } => {}
                 }
@@ -137,16 +164,19 @@ pub(super) fn watch(cx: &EngineCx, data: &Path, targets: Vec<Target>) -> Option<
     ))
 }
 
-async fn check(net: &Net, root: &Path, targets: &mut [Target], now: i64, store: &dyn SecretStore) {
+async fn check(net: &Net, root: &Path, targets: &mut [Target], now: i64, store: &dyn SecretStore, session: &Session) {
     let Ok(access) = store.get(ACCESS).await else { return };
-    let stamp = root.join(if access.is_some() { "checked-private" } else { "checked" });
+    let stamp = root.join(if access.is_some() { PRIVATE_CHECK } else { "checked" });
     if let Some(last) = read(&stamp, 8).and_then(|s| s.try_into().ok()).map(i64::from_le_bytes)
         && (0..DAY).contains(&now.saturating_sub(last))
     {
         return;
     }
     // Count attempts as well as successes. Restarting offline should not hammer GitHub.
-    if fs::create_dir_all(root).is_err() || save(&stamp, &now.to_le_bytes()).is_err() {
+    if !matches!(
+        session.current(|_| fs::create_dir_all(root).and_then(|()| save(&stamp, &now.to_le_bytes()))),
+        Some(Ok(()))
+    ) {
         return;
     }
     let Some(release) = Release::latest(net, access.as_ref()).await else {
@@ -169,7 +199,7 @@ async fn check(net: &Net, root: &Path, targets: &mut [Target], now: i64, store: 
         };
         let mut record = digest.as_bytes().to_vec();
         record.extend_from_slice(&bytes);
-        if save(&target.next, &record).is_err() {
+        if !matches!(session.current(|_| save(&target.next, &record)), Some(Ok(()))) {
             tracing::warn!("could not stage a plugin update");
         } else {
             target.current = update.manifest;
