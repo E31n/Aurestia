@@ -789,6 +789,7 @@ fn item_from_mix(mix: &MixCard) -> Item {
         ),
         MixKind::RecentlyAdded => ("recentlyAdded".to_string(), "Recently added".to_string(), None),
         MixKind::OnThisDay => ("onThisDay".to_string(), "On this day".to_string(), None),
+        MixKind::ForYou => ("forYou".to_string(), "For you".to_string(), None),
         MixKind::MostPlayed => ("mostPlayed".to_string(), "Most played".to_string(), None),
         _ => ("mix".to_string(), "Mix".to_string(), None),
     };
@@ -800,6 +801,7 @@ fn item_from_mix(mix: &MixCard) -> Item {
         MixKind::ForgottenFavorites => "Loved once, not heard for a while".to_string(),
         MixKind::RecentlyAdded => "New in your library".to_string(),
         MixKind::OnThisDay => "What you played around this day".to_string(),
+        MixKind::ForYou => "A daily selection from your library".to_string(),
         MixKind::MostPlayed => "What you come back to".to_string(),
         _ => String::new(),
     };

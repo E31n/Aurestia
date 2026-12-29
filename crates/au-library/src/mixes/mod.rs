@@ -1,5 +1,6 @@
 //! Everyday mixes. The cards and their play targets use the same selection and the same local day.
 
+mod for_you;
 mod radio;
 
 use std::collections::BTreeSet;
@@ -41,6 +42,16 @@ pub async fn list(cx: &Context<'_>) -> Result<Vec<MixCard>, CoreError> {
     let today = cx.today();
     let mut cards = Vec::new();
     let mut sets = Vec::new();
+    // Include the personal mix in the same overlap checks as other cards.
+    // Continue to derive the radio seed from the existing daily lists.
+    let (because, songs) = for_you::select(cx, today).await?;
+    add_card(
+        &mut cards,
+        &mut sets,
+        MixKind::ForYou,
+        because.as_deref().unwrap_or_default(),
+        &songs,
+    );
     let mut seed = None;
     for kind in [
         MixKind::MostPlayed,
@@ -115,6 +126,12 @@ async fn daily(cx: &Context<'_>, kind: MixKind, today: i64) -> Result<Vec<MixSon
 
 pub async fn build(kind: MixKind, cx: &Context<'_>) -> Result<Vec<TrackId>, CoreError> {
     match kind {
+        MixKind::ForYou => Ok(for_you::select(cx, cx.today())
+            .await?
+            .1
+            .into_iter()
+            .map(|s| s.id)
+            .collect()),
         MixKind::SongRadio { seed } | MixKind::VibeRadio { seed } => {
             extend(
                 &Session {

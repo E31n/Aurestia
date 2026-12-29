@@ -17,6 +17,8 @@ mixes-empty-help = As you add and play songs, mixes made from your own listening
 mix-play = Play { $name }
 because-you-like = Because you like { $name }
 
+mix-for-you = For you
+mix-for-you-why = A daily selection from your library
 mix-song-radio = Song radio
 mix-song-radio-why = Songs that feel like this one
 mix-vibe-radio = Vibe radio

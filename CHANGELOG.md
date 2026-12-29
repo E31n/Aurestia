@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Added
+
+- Find a daily For you mix on desktop and Android. It uses your library, plays, likes, ratings and skips on this device, and works before you have any listening history.
+
 ### Changed
 
 - Expand the Now Playing visualizer with its fullscreen button or F. Escape returns to the panel and preserves the previous window mode.

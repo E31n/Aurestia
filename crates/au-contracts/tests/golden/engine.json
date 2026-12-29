@@ -113,7 +113,8 @@
 {"kind":"forgottenFavorites"},
 {"kind":"recentlyAdded"},
 {"kind":"onThisDay"},
-{"kind":"mostPlayed"}
+{"kind":"mostPlayed"},
+{"kind":"forYou"}
 ],
 "LibraryIntent": [
 {"kind":"setLiked","on":true,"what":{"kind":"tracks","value":[9]}},

@@ -286,6 +286,7 @@ impl MixesView {
 
 fn mix_title(kind: MixKind) -> SharedString {
     match kind {
+        MixKind::ForYou => t!("discover.mix-for-you"),
         MixKind::SongRadio { .. } => t!("discover.mix-song-radio"),
         MixKind::VibeRadio { .. } => t!("discover.mix-vibe-radio"),
         MixKind::ForgottenFavorites => t!("discover.mix-forgotten-favorites"),
@@ -301,6 +302,7 @@ fn mix_reason(kind: MixKind, because: Option<&str>) -> SharedString {
         return t!("discover.because-you-like", name = name.to_owned());
     }
     match kind {
+        MixKind::ForYou => t!("discover.mix-for-you-why"),
         MixKind::SongRadio { .. } => t!("discover.mix-song-radio-why"),
         MixKind::VibeRadio { .. } => t!("discover.mix-vibe-radio-why"),
         MixKind::ForgottenFavorites => t!("discover.mix-forgotten-favorites-why"),

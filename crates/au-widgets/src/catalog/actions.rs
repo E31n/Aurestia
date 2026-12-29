@@ -676,6 +676,7 @@ fn folder_target(raw: &Value, app: &dyn AppData) -> Result<PlayTarget, ActionErr
 fn mix_target(raw: &Value) -> Result<PlayTarget, ActionError> {
     let kind = match raw {
         Value::String(text) => match text.as_str() {
+            "forYou" => MixKind::ForYou,
             "mostPlayed" => MixKind::MostPlayed,
             "forgottenFavorites" => MixKind::ForgottenFavorites,
             "recentlyAdded" => MixKind::RecentlyAdded,

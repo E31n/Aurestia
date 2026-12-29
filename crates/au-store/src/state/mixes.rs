@@ -1,5 +1,9 @@
 //! Small sets of songs for discovery. Never decode a track's tags or load its versions for a mix.
 
+mod for_you;
+
+pub use for_you::RecommendationCandidate;
+
 use au_contracts::engine::MixKind;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{ArtistId, CoverId, SourceId, TrackId, UnixMs};

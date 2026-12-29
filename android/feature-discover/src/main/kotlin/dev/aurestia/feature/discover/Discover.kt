@@ -108,6 +108,7 @@ private fun Mixes(core: CoreClient, mixes: List<MixCard>) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         items(mixes) { mix ->
             val title = when (mix.kind) {
+                MixKind.ForYou -> R.string.disc_for_you
                 MixKind.ForgottenFavorites -> R.string.disc_forgotten
                 MixKind.MostPlayed -> R.string.disc_most
                 MixKind.OnThisDay -> R.string.disc_today
@@ -125,7 +126,12 @@ private fun Mixes(core: CoreClient, mixes: List<MixCard>) {
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(stringResource(title), style = Tokens.type.titleLarge)
-                    mix.because?.let { Text(stringResource(R.string.disc_because, it), color = Tokens.colors.inkMuted) }
+                    val because = mix.because
+                    if (because != null) {
+                        Text(stringResource(R.string.disc_because, because), color = Tokens.colors.inkMuted)
+                    } else if (mix.kind == MixKind.ForYou) {
+                        Text(stringResource(R.string.disc_for_you_why), color = Tokens.colors.inkMuted)
+                    }
                     Text(stringResource(R.string.disc_songs, mix.count), color = Tokens.colors.inkMuted)
                 }
                 AppIcon("play", stringResource(R.string.disc_play), tint = Tokens.colors.accent)

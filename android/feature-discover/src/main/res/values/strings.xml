@@ -7,6 +7,8 @@
     <string name="disc_played">Played</string>
     <string name="disc_added">Added</string>
     <string name="disc_today">On this day</string>
+    <string name="disc_for_you">For you</string>
+    <string name="disc_for_you_why">A daily selection from your library</string>
     <string name="disc_most">Most played</string>
     <string name="disc_forgotten">Forgotten favourites</string>
     <string name="disc_radio">Song radio</string>

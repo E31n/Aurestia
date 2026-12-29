@@ -301,6 +301,70 @@ fn most_played() {
 }
 
 #[test]
+fn for_you_learns_from_likes_and_plays_but_gives_recent_songs_a_break() {
+    let kit = Kit::new(72);
+    let repo = StateRepo::new(kit.db.clone());
+    kit.rt
+        .block_on(repo.set_state(vec![kit.ids[0]], StateField::Liked { on: true }, vec![], START))
+        .unwrap();
+    kit.play(1, START);
+    kit.rt
+        .block_on(repo.record_play(PlayRecord {
+            track: kit.ids[24],
+            source: Some(kit.source),
+            started_at: START - 14 * DAY,
+            played_ms: 1_000,
+            completed: false,
+            device: "desk".into(),
+        }))
+        .unwrap();
+
+    let ids = kit.build(MixKind::ForYou);
+    // Band 0 has one unskipped alternative. Band 1 comes from history, and Song 2 shares only a genre.
+    assert!(ids.contains(&kit.ids[48]));
+    assert!(ids.contains(&kit.ids[25]) || ids.contains(&kit.ids[49]));
+    assert!(ids.contains(&kit.ids[2]));
+    assert!(!ids.contains(&kit.ids[1]));
+    assert!(!ids.contains(&kit.ids[24]));
+    assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(), ids.len());
+    assert_eq!(ids, kit.build(MixKind::ForYou));
+}
+
+#[test]
+fn for_you_rechecks_playability_even_for_liked_songs() {
+    let kit = Kit::new(2);
+    let library = LibraryRepo::new(kit.db.clone());
+    kit.rt
+        .block_on(StateRepo::new(kit.db.clone()).set_state(
+            kit.ids.clone(),
+            StateField::Liked { on: true },
+            vec![],
+            START,
+        ))
+        .unwrap();
+    kit.rt
+        .block_on(library.missing(kit.source, vec!["item-00000000".into()], START))
+        .unwrap();
+    assert_eq!(kit.build(MixKind::ForYou), [kit.ids[1]]);
+    kit.rt.block_on(library.set_enabled(kit.source, false)).unwrap();
+    assert!(kit.build(MixKind::ForYou).is_empty());
+}
+
+#[test]
+fn for_you_rotates_without_history_and_keeps_the_other_mixes() {
+    let kit = Kit::new(80);
+    let cards = kit.rt.block_on(mixes::list(&kit.cx())).unwrap();
+    let card = cards.iter().find(|card| card.kind == MixKind::ForYou).unwrap();
+    assert!(card.because.is_none());
+    assert!(cards.iter().any(|card| card.kind == MixKind::RecentlyAdded));
+    let ids = kit.build(card.kind);
+    assert!(!ids.is_empty());
+    assert_eq!(card.count as usize, ids.len());
+    kit.rt.advance_ms(DAY as u64);
+    assert_ne!(ids, kit.build(card.kind));
+}
+
+#[test]
 fn mixes_stay_the_same_for_a_day() {
     let kit = Kit::new(80);
     kit.play(1, START);

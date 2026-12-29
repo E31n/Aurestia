@@ -234,4 +234,5 @@ pub enum MixKind {
     RecentlyAdded,
     OnThisDay,
     MostPlayed,
+    ForYou,
 }

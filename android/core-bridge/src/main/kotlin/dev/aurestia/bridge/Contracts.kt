@@ -1303,6 +1303,8 @@ sealed interface MixKind {
     data object OnThisDay : MixKind
     @Serializable @SerialName("mostPlayed")
     data object MostPlayed : MixKind
+    @Serializable @SerialName("forYou")
+    data object ForYou : MixKind
 }
 
 @Serializable
