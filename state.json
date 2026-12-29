@@ -4022,18 +4022,29 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T11:58:24Z",
       "releaseReason": "Android repairs tested locally and QA build delivered"
+    },
+    "phone-lobby-1229": {
+      "id": "phone-lobby-1229",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_lS-iMCqbR62Md_8xjg6QAksW",
+      "runId": "run_4dec5b4a6da1b9dd",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/PhoneLobby.kt",
+        "android/app/src/main/res/values/lobby_phone.xml",
+        "android/home-stage/",
+        "android/home-blocks/",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/PhoneLobbyTest.kt"
+      ],
+      "claimedAt": "2026-12-29T08:25:14Z",
+      "updatedAt": "2026-12-29T08:25:14Z",
+      "featureId": "android-hub-1229"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:18:41Z",
-      "type": "release",
-      "kind": "task",
-      "id": "EXTRA-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:18:48Z",
       "type": "release",
@@ -6627,6 +6638,23 @@
       "resources": [
         "android/",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T08:25:14Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "phone-lobby-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4dec5b4a6da1b9dd",
+      "resources": [
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
+        "android/app/src/main/kotlin/dev/aurestia/aurestia/PhoneLobby.kt",
+        "android/app/src/main/res/values/lobby_phone.xml",
+        "android/home-stage/",
+        "android/home-blocks/",
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/PhoneLobbyTest.kt"
       ]
     }
   ]
