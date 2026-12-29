@@ -4299,19 +4299,29 @@
       "claimedAt": "2026-12-29T09:58:17Z",
       "updatedAt": "2026-12-29T09:58:17Z",
       "featureId": "music29"
+    },
+    "music29-widgets": {
+      "id": "music29-widgets",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_9LcgTyvwMKDVI3wB2RCra6j7",
+      "runId": "run_27775f3ffd1337a7",
+      "resources": [
+        "assets/widgets/recent-likes/",
+        "assets/widgets/new-releases/",
+        "crates/au-store/src/state/likes.rs",
+        "crates/au-engine/src/query/recent.rs",
+        "ui/au-ui-player/i18n/en/now_playing.ftl",
+        "ui/au-ui-player/tests/now_playing.rs"
+      ],
+      "claimedAt": "2026-12-29T10:00:25Z",
+      "updatedAt": "2026-12-29T10:00:25Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:01:50Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "DETAIL-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_df4bf8aa4751868b",
-      "resources": []
-    },
     {
       "at": "2026-12-27T03:01:59Z",
       "type": "claim",
@@ -6969,6 +6979,23 @@
         "crates/au-store/src/media/artist_pictures.rs",
         "crates/au-store/src/sources/mod.rs",
         "crates/au-store/tests/library/cases_sources.rs"
+      ]
+    },
+    {
+      "at": "2026-12-29T10:00:25Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-widgets",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_27775f3ffd1337a7",
+      "resources": [
+        "assets/widgets/recent-likes/",
+        "assets/widgets/new-releases/",
+        "crates/au-store/src/state/likes.rs",
+        "crates/au-engine/src/query/recent.rs",
+        "ui/au-ui-player/i18n/en/now_playing.ftl",
+        "ui/au-ui-player/tests/now_playing.rs"
       ]
     }
   ]
