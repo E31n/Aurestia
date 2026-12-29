@@ -158,6 +158,7 @@ impl Control {
         {
             let old = self.output.info.sample_rate_hz;
             self.output.info = info;
+            self.publish_rate();
             self.cursor = self.cursor.map(|c| c.at_rate(old, info.sample_rate_hz));
             self.rebuild(self.mode());
         }
@@ -303,6 +304,12 @@ impl Control {
         self.begin();
     }
 
+    fn publish_rate(&self) {
+        if let Some(devices) = self.output.publish_rate() {
+            self.emit(AudioEvent::OutputsChanged { devices });
+        }
+    }
+
     fn begin(&mut self) {
         let Some(cursor) = self.cursor else { return };
         if self.playing {
@@ -312,6 +319,7 @@ impl Control {
                 self.failed(cursor.token, error);
                 return;
             }
+            self.publish_rate();
             self.ambient_suspended = false;
             self.cursor = Some(cursor.at_rate(old, self.output.info.sample_rate_hz));
         }
@@ -447,6 +455,7 @@ impl Control {
         if busy && !self.output.running() {
             let old = self.output.info.sample_rate_hz;
             if self.output.start(self.rt.clone(), None).is_ok() {
+                self.publish_rate();
                 self.cursor = self.cursor.map(|c| c.at_rate(old, self.output.info.sample_rate_hz));
                 self.ambient_suspended = false;
                 // Starting an effect must not open or seek a paused track.

@@ -933,6 +933,9 @@ fn stereo_is_folded_down_or_padded_at_the_device() {
 fn the_first_song_can_choose_the_output_rate() {
     let clock = FakeRuntime::new();
     let device = NullSink::new(clock.clone());
+    let mut advertised = device.devices();
+    advertised[0].sample_rate_hz = Some(48_000);
+    device.set_devices(advertised);
     let audio = RustAudio::new(clock.clone(), Box::new(device.clone()), Arc::new(Files));
     let ears = FakeEars::new();
     audio.start(ears.clone());
@@ -947,6 +950,9 @@ fn the_first_song_can_choose_the_output_rate() {
     clock.advance_ms(100);
     let tap = audio.tap().expect("native tap");
     assert_eq!(tap.latest(&mut [0.0; 32]).sample_rate_hz, 96_000);
+    assert_eq!(audio.outputs()[0].sample_rate_hz, Some(96_000));
+    assert!(ears.take().iter().any(|event| matches!(event,
+        AudioEvent::OutputsChanged { devices } if devices[0].sample_rate_hz == Some(96_000))));
     assert!(device.recorded().len() >= 2 * 9_600);
     clock.advance_ms(400);
     assert!(ears.take().contains(&AudioEvent::Ended {

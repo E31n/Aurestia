@@ -8,6 +8,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 - Restore the original Arknights: Endfield waterfall and cherry blossom screenshot as the offline Lobby background.
 
+### Fixed
+
+- Report the actual desktop output stream rate so a device’s default rate cannot falsely label a track as resampled.
+
 ## [0.0.4] - 2026-12-30
 
 ### Added

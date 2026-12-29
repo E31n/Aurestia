@@ -75,12 +75,34 @@ impl Output {
         Ok(())
     }
 
+    // Enumeration describes the device default. The opened stream may have
+    // negotiated the recording's rate instead, or kept the preceding song's.
+    fn annotate_rate(&self, devices: &mut [OutputDevice]) -> bool {
+        let Some(key) = &self.key else { return false };
+        let Some(device) = devices.iter_mut().find(|device| &device.key == key) else {
+            return false;
+        };
+        let rate = Some(self.info.sample_rate_hz);
+        if device.sample_rate_hz == rate {
+            return false;
+        }
+        device.sample_rate_hz = rate;
+        true
+    }
+
+    pub fn publish_rate(&self) -> Option<Vec<OutputDevice>> {
+        self.devices
+            .send_if_modified(|devices| self.annotate_rate(devices))
+            .then(|| self.devices.borrow().clone())
+    }
+
     pub fn refresh(&mut self) -> Vec<OutputDevice> {
-        let devices = self.sink.devices();
-        self.devices.send_replace(devices.clone());
+        let mut devices = self.sink.devices();
         if let Some(key) = self.sink.device() {
             self.key = Some(key);
         }
+        self.annotate_rate(&mut devices);
+        self.devices.send_replace(devices.clone());
         devices
     }
 
