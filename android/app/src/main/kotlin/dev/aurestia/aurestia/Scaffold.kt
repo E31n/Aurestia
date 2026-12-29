@@ -23,6 +23,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -208,10 +209,14 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
                 if (mini && track != null) MiniPlayer(core, playback, track,
-                    Modifier.testTag("mini-player").then(slide).clickable(role = Role.Button, onClickLabel = stringResource(R.string.shell_page_player)) {
-                        initial = RouteKind.Player
-                        expanded = true
-                    }, Modifier.onGloballyPositioned { miniRect = it.boundsInRoot() }.graphicsLayer { alpha = if (shared) 0f else 1f })
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        .clip(CircleShape).background(c.surfaceRaised)
+                        .testTag("mini-player").then(slide)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.shell_page_player)) {
+                            initial = RouteKind.Player
+                            expanded = true
+                        },
+                    Modifier.onGloballyPositioned { miniRect = it.boundsInRoot() }.graphicsLayer { alpha = if (shared) 0f else 1f })
                 BottomTabs(tab) {
                     tab = it
                     history = arrayListOf()
@@ -291,21 +296,23 @@ private fun BottomTabs(current: Tab, select: (Tab) -> Unit) {
 
 @Composable
 private fun MiniPlayer(core: CoreClient, playback: PlaybackSlice, track: Track, modifier: Modifier, cover: Modifier) {
-    Column(modifier.fillMaxWidth()) {
-        LinearProgressIndicator(progress = { (playback.positionMs.toFloat() / playback.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(3.dp), color = Tokens.colors.accent,
-            trackColor = Tokens.colors.accent.copy(alpha = .14f), drawStopIndicator = {})
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Cover(core, track.cover, Modifier.size(48.dp).then(cover))
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(track.title, style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artists.joinToString { it.name }, color = Tokens.colors.inkMuted, style = Tokens.type.bodyMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            LikeButton(core, track)
-            PlayButton(core, playback.status in listOf(PlayStatus.Playing, PlayStatus.Buffering, PlayStatus.Loading), large = false)
-            IconButton({ core.control(PlaybackIntent.Next) }) { AppIcon("skip-next", stringResource(R.string.shell_next)) }
+    val c = Tokens.colors
+    Row(modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { (playback.positionMs.toFloat() / playback.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxSize(), color = c.accent, trackColor = c.accent.copy(alpha = .14f),
+                strokeWidth = 2.dp,
+            )
+            Cover(core, track.cover, Modifier.size(44.dp).then(cover).clip(CircleShape))
         }
+        Column(Modifier.weight(1f).padding(start = 10.dp, end = 2.dp)) {
+            Text(track.title, style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artists.joinToString { it.name }, color = c.inkMuted, style = Tokens.type.bodyMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        LikeButton(core, track)
+        PlayButton(core, playback.status in listOf(PlayStatus.Playing, PlayStatus.Buffering, PlayStatus.Loading), large = false)
+        IconButton({ core.control(PlaybackIntent.Next) }) { AppIcon("skip-next", stringResource(R.string.shell_next)) }
     }
 }
