@@ -114,6 +114,7 @@ class Core(context: Context, audio: AudioBackend, private val platform: Platform
     override val notices = messages.items
     override val requests = actions.items
     init {
+        scope.launch(Dispatchers.IO) { watchMusicGrants(context.applicationContext) }
         scope.launch { messages.collect { contractJson.decodeFromString<Notice>(crossing { native.nextNotice() }) } }
         scope.launch { actions.collect { contractJson.decodeFromString<UiRequest>(crossing { native.nextRequest() }) } }
         platform.listen { network, battery ->

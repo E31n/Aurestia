@@ -42,6 +42,14 @@ A source owns its files and remote IDs. Temporarily disable it when you want to 
 
 Press **Ctrl+K** to search or jump to a page. Use the song context menu for queue and playlist actions. For a new playlist, choose a destination first. Check the source next to an existing playlist before editing it.
 
+### Music access on Android
+
+In **Sources → Add source → On this phone**, choose **All device audio** for audio Android has indexed on shared storage, including mounted SD cards. To limit the library to particular folders, choose **Choose one folder** or **Choose multiple folders**. Pick folders one at a time, then tap **Save** for a multi-folder selection. Android may require a subfolder instead of the storage or Downloads root.
+
+Aurestia scans subfolders in the background and plays the original files. **Edit** changes the current selection. **Scan again** picks up changes without restarting. If a folder becomes inaccessible, reconnect the storage or grant access again in **Edit**. Switching to folders limits what Aurestia scans. You can revoke a previous device-wide audio permission in Android settings.
+
+Existing private imports stay in place. **Import files** remains available when you want separate private copies.
+
 ### Script plugins on Android
 
 Extract a plugin ZIP into its own folder. In **Settings → Plugins → Import plugin folder**, select the folder containing `plugin.json` and the script it names, usually `main.js`. Review the plugin ID, version and requested network hosts before importing. Turn on the plugin to start it and add its source. Search-only sources appear under **Search → Sources**.

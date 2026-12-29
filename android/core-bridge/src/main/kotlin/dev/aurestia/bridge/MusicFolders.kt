@@ -2,9 +2,9 @@ package dev.aurestia.bridge
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,12 +33,11 @@ enum class ImportProblem { Limit, Storage, Read, Source }
 
 class MusicImportException(val problem: ImportProblem) : IOException(problem.name)
 
-private const val MAX_ENTRIES = 50_000
 private const val MAX_FILES = 10_000
 private const val MAX_BYTES = 4L * 1024 * 1024 * 1024
 private const val RESERVE = 64L * 1024 * 1024
 private val imports = Mutex()
-private val extensions = setOf("flac", "mp3", "m4a", "mp4", "m4b", "opus", "ogg", "oga", "wav", "aiff", "aif", "aac")
+internal val extensions = setOf("flac", "mp3", "m4a", "mp4", "m4b", "opus", "ogg", "oga", "wav", "aiff", "aif", "aac")
 
 /** Register during onCreate, then invoke the returned function from the add-folder button. */
 fun ComponentActivity.registerMusicFolderPicker(
@@ -72,47 +71,111 @@ private fun Uri.importId() = UUID.nameUUIDFromBytes(toString().toByteArray()).to
 private fun safeName(name: String) = name.isNotBlank() && !name.startsWith('.') &&
     '/' !in name && '\\' !in name && '\u0000' !in name && name.toByteArray().size <= 255
 
-/** Consume the temporary SAF grant. No provider URI or shared path goes to the engine. */
-suspend fun CoreClient.importMusicFolder(context: Context, tree: Uri): Int = withContext(Dispatchers.IO) {
-    if (tree.scheme != ContentResolver.SCHEME_CONTENT) throw MusicImportException(ImportProblem.Read)
-    val resolver = context.contentResolver
-    val root = File(context.noBackupFilesDir, "music/" + tree.importId())
-    val doc = DocumentsContract.getTreeDocumentId(tree)
-    val name = doc.substringAfterLast('/').substringAfterLast(':').ifBlank { root.name }
-    val columns = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE)
-    stageMusic(root, populate = {
-        val queue = ArrayDeque<Pair<String, String>>()
-        val seen = mutableSetOf(doc)
-        queue.add(doc to "")
-        var entries = 0
-        while (queue.isNotEmpty()) {
+private const val MUSIC_ROOT = "android-audio"
+
+private fun SourceConfig.musicPaths(): List<String> {
+    if (kind != SourceKind.Local) return emptyList()
+    val roots = (options as? JsonObject)?.get("roots") as? JsonArray ?: return emptyList()
+    return roots.mapNotNull {
+        val root = it as? JsonObject ?: return@mapNotNull null
+        if ((root["id"] as? JsonPrimitive)?.content != MUSIC_ROOT) return@mapNotNull null
+        (root["path"] as? JsonPrimitive)?.content
+    }
+}
+
+val SourceConfig.isAndroidMusic get() = musicPaths().isNotEmpty()
+
+fun SourceConfig.musicTrees(): List<Uri> = musicPaths().filterNot { it == deviceAudio }.map(Uri::parse)
+
+private fun Context.releaseTrees(trees: Collection<Uri>) {
+    for (tree in trees) runCatching {
+        contentResolver.releasePersistableUriPermission(tree, FLAG_GRANT_READ_URI_PERMISSION)
+    }
+}
+
+// The core publishes the new selection only after the source write succeeds.
+// Keep grants for disabled sources and ignore grants taken by other features.
+internal suspend fun CoreClient.watchMusicGrants(context: Context) {
+    var previous = sources.value.sources.flatMap { it.config.musicTrees() }.toSet()
+    sources.collect { slice ->
+        val current = slice.sources.flatMap { it.config.musicTrees() }.toSet()
+        val dropped = previous - current
+        previous = current
+        if (dropped.isNotEmpty()) imports.withLock {
+            context.releaseTrees(dropped - sources.value.sources.flatMap { it.config.musicTrees() }.toSet())
+        }
+    }
+}
+
+suspend fun CoreClient.indexDeviceAudio(context: Context, name: String): Int = withContext(Dispatchers.IO) {
+    context.requireDeviceAudio()
+    imports.withLock { saveMusicSelection(listOf(deviceAudio), name) }
+}
+
+/** Keep a single, editable selection. An empty tree list can never widen access to device audio. */
+suspend fun CoreClient.indexMusicTrees(context: Context, trees: List<Uri>, name: String): Int = withContext(Dispatchers.IO) {
+    val roots = trees.distinct()
+    if (roots.isEmpty() || roots.any { it.scheme != ContentResolver.SCHEME_CONTENT || !DocumentsContract.isTreeUri(it) }) {
+        throw MusicImportException(ImportProblem.Read)
+    }
+    imports.withLock {
+        val granted = context.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }.toSet()
+        val added = roots - granted
+        try {
+            for (root in added) {
+                context.contentResolver.takePersistableUriPermission(root, FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.requireTrees(roots)
             currentCoroutineContext().ensureActive()
-            val (folder, dir) = queue.removeFirst()
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder)
-            val cursor = resolver.query(children, columns, null, null, null) ?: throw MusicImportException(ImportProblem.Read)
-            cursor.use {
-                while (it.moveToNext()) {
-                    currentCoroutineContext().ensureActive()
-                    if (++entries > MAX_ENTRIES) throw MusicImportException(ImportProblem.Limit)
-                    val child = it.getString(0) ?: continue
-                    val title = it.getString(1) ?: continue
-                    if (!safeName(title) || !seen.add(child)) continue
-                    val mime = it.getString(2)
-                    if (mime == Document.MIME_TYPE_DIR) {
-                        if (dir.count { ch -> ch == '/' } >= 32) throw MusicImportException(ImportProblem.Limit)
-                        queue.add(child to if (dir.isEmpty()) title else "$dir/$title")
-                    } else {
-                        copy(dir, title, mime, if (it.isNull(3)) null else it.getLong(3)) {
-                            resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, child))
-                        }
-                    }
-                }
-                if (it.extras.getBoolean(DocumentsContract.EXTRA_LOADING) || it.extras.containsKey(DocumentsContract.EXTRA_ERROR)) {
-                    throw MusicImportException(ImportProblem.Read)
-                }
+            saveMusicSelection(roots.map(Uri::toString), name)
+        } catch (failure: Exception) {
+            val saved = sources.value.sources.flatMap { it.config.musicTrees() }.toSet()
+            context.releaseTrees(added - saved)
+            throw failure
+        }
+    }
+}
+
+/** Activity shortcut for one folder. The result counts selected roots, before the asynchronous scan. */
+suspend fun CoreClient.importMusicFolder(context: Context, tree: Uri): Int =
+    indexMusicTrees(context, listOf(tree), DocumentsContract.getTreeDocumentId(tree).substringAfterLast('/').ifBlank { "Music" })
+
+private suspend fun CoreClient.saveMusicSelection(paths: List<String>, name: String): Int = withContext(NonCancellable) {
+    val options = buildJsonObject {
+        putJsonArray("roots") {
+            for (path in paths) addJsonObject {
+                put("id", MUSIC_ROOT)
+                put("path", path)
             }
         }
-    }) { acceptMusic(root, name) }
+    }
+    val old = sources.value.sources.firstOrNull { it.config.isAndroidMusic }?.config
+    val config = old?.copy(name = name, options = options)
+        ?: SourceConfig(0, SourceKind.Local, name, true, 0, null, null, options)
+    try {
+        if (old == null) {
+            dispatch(Intent.Source(SourceIntent.Add(config, null)))
+        } else if (old != config) {
+            dispatch(Intent.Source(SourceIntent.Update(config, null)))
+        }
+        // Update preserves the old enabled flag. Wait for the new options before
+        // enabling so a rejected edit cannot restart the previous selection.
+        withTimeoutOrNull(15_000) {
+            sources.first { slice ->
+                slice.sources.any { it.config.musicPaths() == paths && (old == null || it.config.id == old.id) }
+            }
+            if (old != null && !old.enabled) {
+                dispatch(Intent.Source(SourceIntent.SetEnabled(old.id, true)))
+                sources.first { slice -> slice.sources.any { it.config.id == old.id && it.config.enabled } }
+            }
+            if (old != null && (!old.enabled || old == config)) {
+                dispatch(Intent.Source(SourceIntent.Rescan(old.id, true)))
+            }
+        } ?: throw MusicImportException(ImportProblem.Source)
+    } catch (_: CoreException) {
+        throw MusicImportException(ImportProblem.Source)
+    }
+    paths.size
 }
 
 /** One source for individual documents, including picks from Downloads and volume roots. */

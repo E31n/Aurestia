@@ -23,6 +23,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlinx.serialization.encodeToString
 import uniffi.au_ffi.Device
+import uniffi.au_ffi.MusicSink
 
 class Platform(context: Context) : Device, AutoCloseable {
     private val app = context.applicationContext
@@ -85,6 +86,11 @@ class Platform(context: Context) : Device, AutoCloseable {
             out.toByteArray()
         }
     }.getOrNull()
+
+    override fun scanMusic(roots: List<String>, sink: MusicSink): String? =
+        sink.use { scanAndroidMusic(app, roots, it) }
+
+    override fun musicCover(uri: String): ByteArray? = embeddedMusicCover(app, Uri.parse(uri))
 
     internal fun network(): String {
         val state = when {

@@ -161,7 +161,9 @@ private fun SourceRow(core: CoreClient, status: SourceStatus, edit: () -> Unit) 
             is SourceState.Syncing -> stringResource(R.string.pref_sync, state.done)
             SourceState.Offline -> stringResource(R.string.pref_network)
             SourceState.NeedsLogin -> stringResource(R.string.pref_wrong_password)
-            is SourceState.Failed -> stringResource(problem(state.error.code))
+            is SourceState.Failed -> stringResource(
+                if (config.isAndroidMusic) R.string.pref_music_unavailable else problem(state.error.code)
+            )
             SourceState.Idle -> stringResource(R.string.pref_ok)
         }
         Text(stringResource(R.string.pref_source_status, stringResource(R.string.pref_count, status.tracks), note),
@@ -172,7 +174,7 @@ private fun SourceRow(core: CoreClient, status: SourceStatus, edit: () -> Unit) 
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (state is SourceState.Syncing) Action(R.string.pref_stop) { send(SourceIntent.CancelScan(id)) }
             else Action(R.string.pref_rescan, config.enabled) { send(SourceIntent.Rescan(id, false)) }
-            if (config.kind != SourceKind.Local) Action(R.string.pref_edit, onClick = edit)
+            if (config.kind != SourceKind.Local || config.isAndroidMusic) Action(R.string.pref_edit, onClick = edit)
             IconButton({ remove = true }) { AppIcon("trash-bin-trash", stringResource(R.string.pref_remove)) }
         }
     }
@@ -200,7 +202,7 @@ internal fun Sources(core: CoreClient, back: () -> Unit) {
                 }
                 if (existing == null) Segmented(listOf(stringResource(R.string.pref_phone), stringResource(R.string.pref_server)),
                     if (phone) 0 else 1) { phone = it == 0 }
-                if (phone) FolderPicker(core, close) else ServerForm(core, existing, close)
+                if (phone || existing?.isAndroidMusic == true) FolderPicker(core, close) else ServerForm(core, existing, close)
             }
         } else {
             PageHeader(stringResource(R.string.pref_sources), back)

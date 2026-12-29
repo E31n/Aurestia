@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Play original Android audio files without copying them. Index all shared device audio or select one or more folders, including subfolders, and edit the selection later.
 - Remove a disabled Android plugin’s imported files and import a corrected copy without clearing the app’s data.
 - Import script plugin folders on Android, review requested network hosts and enable plugins individually in Settings.
 - Show regular YouTube videos alongside songs in search results and group them under Videos in the source view. Automatic song matching stays music-only.

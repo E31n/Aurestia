@@ -88,6 +88,12 @@ impl Device for TestDevice {
     fn chosen(&self, _: String, _: i64) -> Option<Vec<u8>> {
         None
     }
+    fn scan_music(&self, _: Vec<String>, _: Arc<MusicSink>) -> Option<String> {
+        None
+    }
+    fn music_cover(&self, _: String) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 #[tokio::test]

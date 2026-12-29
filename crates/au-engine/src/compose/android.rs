@@ -1,10 +1,14 @@
 //! Android supplies the application directories and Media3 player.
+
+mod music;
+
+pub use music::{AndroidMedia, MusicRows};
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use au_contracts::audio::AudioBackend;
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::platform::{Platform, Secret};
+use au_contracts::platform::Secret;
 use au_contracts::provider::{MediaProvider, SourceConfig, SourceKind};
 use au_contracts::rt::Runtime;
 use au_net::http::{Net, NetConfig, install_crypto_provider};
@@ -19,7 +23,7 @@ use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
 
 /// Run after setting up the platform verifier, on the engine runtime.
 pub async fn android(
-    platform: Arc<dyn Platform>,
+    platform: Arc<dyn AndroidMedia>,
     audio: Arc<dyn AudioBackend>,
     rt: Arc<dyn Runtime>,
 ) -> Result<Engine, CoreError> {
@@ -40,6 +44,7 @@ pub async fn android(
     factories.insert(
         SourceKind::Local,
         Arc::new(Folders {
+            device: platform.clone(),
             rt: rt.clone(),
             music: data.join("music"),
         }),
@@ -72,6 +77,7 @@ pub async fn android(
 }
 
 struct Folders {
+    device: Arc<dyn AndroidMedia>,
     rt: Arc<dyn Runtime>,
     music: PathBuf,
 }
@@ -81,7 +87,7 @@ impl ProviderFactory for Folders {
         #[derive(Deserialize)]
         struct Folder {
             id: String,
-            path: PathBuf,
+            path: String,
         }
 
         let invalid = || CoreError::new(ErrorCode::InvalidInput, "choose a music folder");
@@ -89,10 +95,14 @@ impl ProviderFactory for Folders {
         if folders.is_empty() {
             return Err(invalid());
         }
+        if folders.iter().all(|folder| folder.id == "android-audio") {
+            let paths = folders.into_iter().map(|folder| folder.path).collect();
+            return music::provider(config.id, config.name, paths, self.device.clone());
+        }
         let base = self.music.canonicalize().map_err(|_| invalid())?;
         let mut roots = Vec::new();
         for folder in folders {
-            let path = folder.path.canonicalize().map_err(|_| invalid())?;
+            let path = PathBuf::from(folder.path).canonicalize().map_err(|_| invalid())?;
             if folder.id.is_empty() || !path.starts_with(&base) || !path.is_dir() {
                 return Err(invalid());
             }

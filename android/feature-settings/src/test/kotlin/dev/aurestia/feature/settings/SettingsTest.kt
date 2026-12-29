@@ -321,11 +321,13 @@ class SettingsTest {
         ui.onNodeWithText("Save").assertDoesNotExist()
     }
 
-    @Test fun phone_setup_offers_tree_and_multiple_files_without_storage_permission() {
+    @Test fun phone_setup_offers_in_place_audio_and_separate_file_import() {
         show(RouteKind.Onboarding.route())
         tap("On this phone")
-        ui.onNodeWithText("app storage", substring = true).assertIsDisplayed()
-        ui.onNodeWithText("Import a folder").assertIsDisplayed()
+        ui.onNodeWithText("All device audio").assertIsDisplayed()
+        ui.onNodeWithText("Choose one folder").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Choose multiple folders").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("private copies", substring = true).performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Import files").performScrollTo().performClick()
         val intent = org.robolectric.Shadows.shadowOf(ui.activity as android.app.Activity).nextStartedActivity
         assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT, intent.action)

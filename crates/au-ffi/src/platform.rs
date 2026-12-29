@@ -3,6 +3,7 @@ use au_contracts::engine::SystemWarning;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::{Battery, Dirs, Network, Platform, Secret, SecretStore};
 use au_contracts::rt::BoxFut;
+use au_engine::compose::android::{AndroidMedia, MusicRows};
 use std::sync::Arc;
 use tokio::sync::watch;
 
@@ -14,6 +15,26 @@ pub trait Device: Send + Sync {
     fn secret(&self, key: String) -> Option<String>;
     fn save(&self, key: String, value: Option<String>) -> bool;
     fn chosen(&self, uri: String, limit: i64) -> Option<Vec<u8>>;
+    fn scan_music(&self, roots: Vec<String>, sink: Arc<MusicSink>) -> Option<String>;
+    fn music_cover(&self, uri: String) -> Option<Vec<u8>>;
+}
+
+#[derive(uniffi::Object)]
+pub struct MusicSink(MusicRows);
+
+#[uniffi::export]
+impl MusicSink {
+    pub fn cancelled(&self) -> bool {
+        self.0.cancelled()
+    }
+
+    pub fn unchanged(&self, uri: String, size: i64, modified: i64) -> bool {
+        self.0.unchanged(&uri, size, modified)
+    }
+
+    pub fn batch(&self, tracks: String, unchanged: Vec<String>) -> bool {
+        serde_json::from_str(&tracks).is_ok_and(|rows| self.0.batch(rows, unchanged))
+    }
 }
 
 struct Vault(Box<dyn Device>);
@@ -59,6 +80,24 @@ impl Phone {
             battery: watch::channel(serde_json::from_str(battery)?).0,
             warnings: watch::channel(Vec::new()).0,
         }))
+    }
+}
+
+impl AndroidMedia for Phone {
+    fn scan_music(&self, roots: Vec<String>, rows: MusicRows) -> Result<(), CoreError> {
+        match self.vault.0.scan_music(roots, Arc::new(MusicSink(rows))).as_deref() {
+            None => Ok(()),
+            Some("permission") => Err(CoreError::new(ErrorCode::PermissionDenied, "music access denied")),
+            Some("cancelled") => Err(CoreError::new(ErrorCode::Cancelled, "music scan stopped")),
+            Some(_) => Err(CoreError::new(
+                ErrorCode::DeviceUnavailable,
+                "cannot read music selection",
+            )),
+        }
+    }
+
+    fn music_cover(&self, uri: String) -> Option<Vec<u8>> {
+        self.vault.0.music_cover(uri)
     }
 }
 

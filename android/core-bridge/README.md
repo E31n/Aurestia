@@ -7,28 +7,30 @@ Use contractJson when serializing a contract. After changes to au-contracts run
 
 ## Local music
 
-Use the system document picker and explain that import stores private copies before opening
-it. Pass a non-null `OpenDocumentTree` result to `core.importMusicFolder(applicationContext, uri)`.
-For Downloads, volume roots or individual tracks, pass a nonempty `OpenMultipleDocuments`
-result to `core.importMusicFiles(applicationContext, uris, localizedSourceName)`. Call either
-from a coroutine while the temporary grant is valid. In an activity, the folder shortcut is
-`val pick = registerMusicFolderPicker(core, lifecycleScope) { result -> … }` during onCreate.
+The phone has one editable in-place source. For all device audio, request
+`audioPermission` at runtime and call `core.indexDeviceAudio(context, localizedName)`.
+This indexes MediaStore audio on the available volumes. For one or more folders,
+collect `OpenDocumentTree` results one at a time and pass the complete nonempty list
+to `core.indexMusicTrees(context, uris, localizedName)` while the temporary grants
+are valid. Android may require picking a subfolder. The bridge persists read access,
+including for disabled sources, and releases dropped trees after a source edit or
+removal. The one-folder shortcut `core.importMusicFolder(context, uri)` also indexes
+in place.
 
-The native provider reads only directories under `noBackupFilesDir/music`. No broad storage
-permission or persistent URI grant is needed. The originals are untouched. Reimporting a tree
-replaces its snapshot, including subdirectories. Individual file picks accumulate in one
-source, keyed by document URI so equal display names can coexist. Picking the same document
-again replaces its copy. Removing a source leaves its files in app storage until app data
-is cleared or that snapshot is replaced.
+The returned count is the number of selected roots. The source worker scans in the
+background after registration, on restart and on request. It follows subfolders,
+deduplicates documents within a provider and sends metadata in batches to Rust.
+Media3 opens original content URIs. Reconnect unavailable storage or reselect folders
+after access is revoked. Editing this source leaves older private imports alone.
 
-Each selection is staged separately. Allow room for all new bytes alongside the previous
-copies and 64 MiB free. A batch may contain up to 10,000 audio files and 4 GiB. Tree traversal
-also limits entries and depth. Cancelling during the copy discards staging. Once registration
-starts, the bridge finishes the swap or restores the previous snapshot on failure. A new or
-re-enabled source must appear in the source list within 15 seconds. An existing enabled
-source gets a full rescan. The returned count measures copied files, not indexed tracks.
-Zero means no supported files. Handle `MusicImportException`, other I/O or provider errors
-and security failures, and propagate coroutine cancellation.
+For an explicit copy, pass an `OpenMultipleDocuments` selection to
+`core.importMusicFiles(context, uris, localizedName)`. Picks accumulate in a separate
+private source, keyed by document URI. A batch may contain up to 10,000 audio files
+and 4 GiB. Allow room for new copies alongside old ones and 64 MiB free. Cancelling
+during copying discards staging. Once registration starts, the bridge finishes the
+swap or restores the previous snapshot. The result counts copied files. Zero means
+no supported files. Handle `MusicImportException`, I/O and security failures, and
+propagate coroutine cancellation.
 
 ## Building
 
