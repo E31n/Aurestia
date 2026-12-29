@@ -4404,22 +4404,35 @@
       "claimedAt": "2026-12-29T10:19:41Z",
       "updatedAt": "2026-12-29T10:19:41Z",
       "featureId": "music29"
+    },
+    "music29-regressions": {
+      "id": "music29-regressions",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_ahY-XgrrvmHGizS07UOLgREQ",
+      "runId": "run_be9d127fe338647b",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/desk.rs",
+        "crates/au-engine/tests/bus/intents.rs",
+        "crates/au-engine/tests/compose_desktop.rs",
+        "crates/au-engine/tests/cover_search.rs",
+        "crates/au-engine/tests/discovery.rs",
+        "crates/au-engine/tests/queues.rs",
+        "ui/au-ui-player/tests/shots/",
+        "ui/au-ui-player/tests/trim.rs",
+        "ui/au-ui-shell/tests/mini.rs",
+        "ui/au-ui-shell/tests/palette.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-shell/tests/shots/"
+      ],
+      "claimedAt": "2026-12-29T10:36:30Z",
+      "updatedAt": "2026-12-29T10:36:30Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:02:57Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "COMMON-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_9e1406f0f7c0a9fb",
-      "resources": [
-        "ui/au-ui-kit/src/track_list/menu.rs",
-        "ui/au-ui-kit/src/track_list/mod.rs"
-      ]
-    },
     {
       "at": "2026-12-27T03:04:51Z",
       "type": "claim",
@@ -7085,6 +7098,29 @@
         "plan/architecture.md",
         "tools/ci/check_layers.py",
         "tools/ci/test_ci.py"
+      ]
+    },
+    {
+      "at": "2026-12-29T10:36:30Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-regressions",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_be9d127fe338647b",
+      "resources": [
+        "crates/au-engine/src/handlers/playback/desk.rs",
+        "crates/au-engine/tests/bus/intents.rs",
+        "crates/au-engine/tests/compose_desktop.rs",
+        "crates/au-engine/tests/cover_search.rs",
+        "crates/au-engine/tests/discovery.rs",
+        "crates/au-engine/tests/queues.rs",
+        "ui/au-ui-player/tests/shots/",
+        "ui/au-ui-player/tests/trim.rs",
+        "ui/au-ui-shell/tests/mini.rs",
+        "ui/au-ui-shell/tests/palette.rs",
+        "ui/au-ui-shell/tests/settings.rs",
+        "ui/au-ui-shell/tests/shots/"
       ]
     }
   ]
