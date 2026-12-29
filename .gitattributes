@@ -19,3 +19,12 @@
 *.db binary
 
 Cargo.lock linguist-generated=true
+
+# Source distributions omit the maintainer's local orchestration setup.
+/.tri export-ignore
+/.agents export-ignore
+/.claude export-ignore
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/t3.json export-ignore
+/.github/workflows/tri-validate.yml export-ignore
