@@ -49,6 +49,69 @@ pub(super) async fn handle(
     Ok(())
 }
 
+/// Resolve the source in the same queue as add/update. A toggle that cancels a
+/// plugin task cannot cancel an edit that has already reached this queue.
+#[cfg(not(target_family = "wasm"))]
+pub(super) async fn plugin(
+    cx: &EngineCx,
+    repo: &SourceRepo,
+    worker: &SyncWorker,
+    change: super::PluginEdit,
+) -> Result<(), CoreError> {
+    let Some(host) = &cx.hooks.plugins else {
+        return unfilled();
+    };
+    let slice = cx.slices.sources.get();
+    let mut managed = slice.sources.iter().filter_map(|status| {
+        let config = &status.config;
+        if config.kind != SourceKind::HttpPlugin {
+            return None;
+        }
+        Some((config.options["plugin"].as_str()?, config))
+    });
+    match change {
+        super::PluginEdit::Reconcile => {
+            for (id, config) in managed {
+                if config.enabled && host.current_run(id).is_none() {
+                    enable(cx, repo, worker, config.id, false).await?;
+                }
+            }
+        }
+        super::PluginEdit::Connect {
+            id,
+            run,
+            name,
+            base,
+            token,
+        } => {
+            if host.current_run(&id) != Some(run) {
+                return Ok(());
+            }
+            if let Some((_, old)) = managed.find(|(plugin, _)| *plugin == id) {
+                let mut config = old.clone();
+                config.base_url = Some(base);
+                update(cx, repo, worker, config, Some(token)).await?;
+                if !old.enabled && host.current_run(&id) == Some(run) {
+                    enable(cx, repo, worker, old.id, true).await?;
+                }
+            } else {
+                let config = SourceConfig {
+                    id: SourceId(0),
+                    kind: SourceKind::HttpPlugin,
+                    name,
+                    enabled: true,
+                    priority: 0,
+                    base_url: Some(base),
+                    username: None,
+                    options: serde_json::json!({ "plugin": id }),
+                };
+                add(cx, repo, worker, config, Some(token)).await?;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// The store owns id allocation. Stage the credential under the unassigned id before inserting
 /// anything, then bind it to the allocated id before publishing or allowing work on the source.
 async fn add(

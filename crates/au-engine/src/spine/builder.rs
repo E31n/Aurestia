@@ -48,6 +48,7 @@ pub struct Hooks {
 
 pub trait PluginHost: MaybeSend + MaybeSync {
     fn stop(&self);
+    fn current_run(&self, id: &str) -> Option<u64>;
     fn change<'a>(&'a self, cx: &'a EngineCx, change: PluginChange) -> BoxFut<'a, Result<(), CoreError>>;
 }
 

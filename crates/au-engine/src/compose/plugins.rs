@@ -8,7 +8,7 @@ use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use au_contracts::engine::{PluginChange, PluginOption, PluginState, PluginStatus, SourceIntent};
+use au_contracts::engine::{PluginChange, PluginOption, PluginState, PluginStatus};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, WidgetId};
 use au_contracts::platform::{Secret, Service};
@@ -67,6 +67,10 @@ struct Run {
 }
 
 impl PluginHost for Plugins {
+    fn current_run(&self, id: &str) -> Option<u64> {
+        self.0.now().runs.get(id).map(|run| run.number)
+    }
+
     fn stop(&self) {
         let mut now = self.0.now();
         now.stopped = true;
@@ -138,12 +142,8 @@ impl Plugins {
             }
         }
         shared.publish(cx);
-        // A plugin that was taken away, or that was on when the app crashed.
-        for config in sources_of_plugins(cx) {
-            let id = config.options["plugin"].as_str().unwrap_or_default();
-            if config.enabled && !on.iter().any(|on| on == id) {
-                switch(cx, config.id, false).await;
-            }
+        if let Err(error) = sources::plugin_edit(cx, sources::PluginEdit::Reconcile).await {
+            cx.report(&error);
         }
     }
 
@@ -162,8 +162,8 @@ impl Plugins {
             self.start(cx, id);
         }
         shared.publish(cx);
-        if !on && let Some(config) = source_of(cx, id) {
-            switch(cx, config.id, false).await;
+        if !on {
+            sources::plugin_edit(cx, sources::PluginEdit::Reconcile).await?;
         }
         Ok(())
     }
@@ -594,30 +594,17 @@ impl Job {
     }
 
     async fn connect(&self, port: u16, token: Secret) -> Result<(), CoreError> {
-        let base = address(port);
-        let Some(mut config) = source_of(&self.cx, &self.manifest.id) else {
-            let config = SourceConfig {
-                id: SourceId(0),
-                kind: SourceKind::HttpPlugin,
+        sources::plugin_edit(
+            &self.cx,
+            sources::PluginEdit::Connect {
+                id: self.manifest.id.clone(),
+                run: self.number,
                 name: self.manifest.name.clone(),
-                enabled: true,
-                priority: 0,
-                base_url: Some(base),
-                username: None,
-                options: serde_json::json!({ "plugin": self.manifest.id }),
-            };
-            let secret = Some(token);
-            return sources::handle(&self.cx, SourceIntent::Add { config, secret }).await;
-        };
-        let (id, enabled) = (config.id, config.enabled);
-        // Also at the same address: the token may be another one, and what the plugin can do as well.
-        config.base_url = Some(base);
-        let secret = Some(token);
-        sources::handle(&self.cx, SourceIntent::Update { config, secret }).await?;
-        if enabled {
-            return Ok(());
-        }
-        sources::handle(&self.cx, SourceIntent::SetEnabled { id, on: true }).await
+                base: address(port),
+                token,
+            },
+        )
+        .await
     }
 }
 
@@ -631,25 +618,4 @@ fn secret_key(plugin: &str, key: &str) -> String {
 
 fn not_there(message: &str) -> CoreError {
     CoreError::new(ErrorCode::NotFound, message)
-}
-
-fn sources_of_plugins(cx: &EngineCx) -> Vec<SourceConfig> {
-    let sources = cx.slices.sources.get();
-    let configs = sources.sources.iter().map(|status| &status.config);
-    configs
-        .filter(|config| config.kind == SourceKind::HttpPlugin && config.options["plugin"].is_string())
-        .cloned()
-        .collect()
-}
-
-fn source_of(cx: &EngineCx, plugin: &str) -> Option<SourceConfig> {
-    sources_of_plugins(cx)
-        .into_iter()
-        .find(|config| config.options["plugin"] == plugin)
-}
-
-async fn switch(cx: &EngineCx, id: SourceId, on: bool) {
-    if let Err(error) = sources::handle(cx, SourceIntent::SetEnabled { id, on }).await {
-        cx.report(&error);
-    }
 }

@@ -27,7 +27,21 @@ use crate::spine::{EngineCx, Event, Hold, unfilled};
 #[derive(Default)]
 struct Inbox(OnceLock<mpsc::UnboundedSender<Message>>);
 
+#[cfg(not(target_family = "wasm"))]
+pub(crate) enum PluginEdit {
+    Connect {
+        id: String,
+        run: u64,
+        name: String,
+        base: String,
+        token: au_contracts::platform::Secret,
+    },
+    Reconcile,
+}
+
 enum Message {
+    #[cfg(not(target_family = "wasm"))]
+    Plugin(PluginEdit, oneshot::Sender<Result<(), CoreError>>),
     Edit(Box<SourceIntent>, oneshot::Sender<Result<(), CoreError>>),
     Restore(backup::Preferences, oneshot::Sender<Result<(), CoreError>>),
     Finished(SourceId),
@@ -102,11 +116,23 @@ pub(crate) async fn handle(cx: &EngineCx, intent: SourceIntent) -> Result<(), Co
             None => unfilled(),
         };
     }
+    enqueue(cx, |done| Message::Edit(Box::new(intent), done)).await
+}
+
+#[cfg(not(target_family = "wasm"))]
+pub(crate) async fn plugin_edit(cx: &EngineCx, edit: PluginEdit) -> Result<(), CoreError> {
+    enqueue(cx, |done| Message::Plugin(edit, done)).await
+}
+
+async fn enqueue(
+    cx: &EngineCx,
+    make: impl FnOnce(oneshot::Sender<Result<(), CoreError>>) -> Message,
+) -> Result<(), CoreError> {
     let inbox = cx.state::<Inbox>();
     let Some(to) = inbox.0.get() else { return unfilled() };
     let stopped = || CoreError::new(ErrorCode::Cancelled, "source manager stopped");
     let (done, result) = oneshot::channel();
-    to.send(Message::Edit(Box::new(intent), done)).map_err(|_| stopped())?;
+    to.send(make(done)).map_err(|_| stopped())?;
     result.await.map_err(|_| stopped())?.map_err(config::safe)
 }
 
@@ -155,6 +181,10 @@ async fn listen(
                 }
             }
             Some(message) = messages.recv() => match message {
+                #[cfg(not(target_family = "wasm"))]
+                Message::Plugin(change, done) => {
+                    let _ = done.send(edit::plugin(cx, repo, worker, change).await);
+                }
                 Message::Edit(intent, done) => {
                     let _ = done.send(edit::handle(cx, repo, worker, *intent).await);
                 }

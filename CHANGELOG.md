@@ -32,6 +32,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Switching off a plugin while it starts also disables its source, even if its first connection was already queued.
 - Stop plugin workers when Aurestia exits, even if a plugin was starting or reloading during shutdown.
 - Keep video results when searching a plugin added by address, including on Android.
 - Stop After Current removes any song queued by autoplay. Subsonic scans follow short pages to an empty result, including on servers with low page limits.
