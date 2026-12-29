@@ -4479,18 +4479,27 @@
       "featureId": "music29",
       "releasedAt": "2026-12-29T10:52:21Z",
       "releaseReason": "Merged into develop at 18fe8ae1 after verification"
+    },
+    "backup29-desktop": {
+      "id": "backup29-desktop",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_N3AmCprAo32W04CsD6xvrDNq",
+      "runId": "run_fc1f16feff629330",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/settings.rs",
+        "apps/desktop/src/window.rs"
+      ],
+      "claimedAt": "2026-12-29T14:53:34Z",
+      "updatedAt": "2026-12-29T14:53:34Z",
+      "featureId": "backup29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:58:52Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "LIBRARY-08",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed selection, statistics and animations"
-    },
     {
       "at": "2026-12-27T04:13:14Z",
       "type": "claim",
@@ -7159,6 +7168,21 @@
         "apps/desktop/",
         "docs/FEATURES.md",
         "CHANGELOG.md"
+      ]
+    },
+    {
+      "at": "2026-12-29T14:53:34Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "backup29-desktop",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_fc1f16feff629330",
+      "resources": [
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-shell/tests/settings.rs",
+        "apps/desktop/src/window.rs"
       ]
     }
   ]
