@@ -6,6 +6,12 @@ This guide follows the desktop interface in 0.0.3. Android has its own Compose s
 
 ## Desktop changes in development
 
+- In **Sources**, choose which music libraries to include on each Jellyfin or Subsonic server. All libraries are included by default. Subsonic needs music folder filtering support. Open **Biography** on an artist page to request text from the server.
+- In **Scrobbling**, turn on **Share playback status with music servers** to report the current track, position, pauses and stops. It starts off. Offline-only mode disables live reporting. Completed listens use the existing separate mechanism.
+- In Now Playing, open **More → Audio information** for the recording, output and active sound settings. The desktop mixer also exposes the latest ReplayGain and limiter levels. Choose **Visualiser panel** to keep the controls beside the visualiser, or **Customise** to stack the artwork above them.
+- **Recently liked** orders tracks by the time you liked them. **New releases** uses album years from your library. Add these widgets to a desktop Lobby through the editor.
+- **Sound** lets you adjust untagged tracks by up to 15 dB in either direction while ReplayGain is enabled. It defaults to 0 dB. The desktop decoder mixes labeled surround speakers into stereo, including center vocals and excluding the dedicated bass channel. AAC-LC supports standard 3.0, 4.0, 5.0 and 5.1 configurations.
+
 - Open Settings in the titlebar. Packaged desktop builds show update status there. Choose **Restart to update** after the download is ready. In **Appearance**, drag the font size from 8 to 24 px. Reset it to 14 px without changing the font family or window zoom.
 - Choose **Gradient** or **Single colour** in Appearance or the visualizer options. The two controls stay in sync.
 - Hover over the current song in the player bar to highlight its artwork, details and heart. The bar slides out on the lobby and Now Playing screens.
@@ -51,6 +57,8 @@ On desktop, reopening Aurestia resumes an unfinished song at its saved position,
 In **Settings → Appearance**, turn off **Show sidebar details** to hide playlist song counts and album artists. Now Playing shows the Visualiser shortcut by default. Change it under **More → Customise**.
 
 ## Lyrics, bookmarks and practice
+
+Use **Adjust timing** to shift all the lines by a fixed delay or change how quickly lyrics progress when they gradually drift. Reset restores the source timestamps. Adjustments are remembered for each version and leave audio playback speed unchanged.
 
 Aurestia uses embedded lyrics or a neighbouring LRC file first. A sidecar for `Butterflies.mp3` should be named `Butterflies.lrc`. When local lyrics are missing, Aurestia can ask the music server and LRCLIB if allowed under Privacy.
 

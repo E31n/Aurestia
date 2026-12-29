@@ -1,6 +1,33 @@
 //! Stable names of choices and where each place ranks.
 
-use au_contracts::lyrics::{LyricsFormat, LyricsOrigin};
+use au_contracts::lyrics::{LyricsDoc, LyricsFormat, LyricsOrigin, SyncLevel};
+
+/// A choice such as "user" can be replaced in place. Identify its actual text
+/// and timestamps independently of readings, translations and search order.
+pub fn timing_key(doc: &LyricsDoc) -> Option<String> {
+    if doc.sync == SyncLevel::None {
+        return None;
+    }
+    let mut hash = Fnv::new();
+    for line in &doc.lines {
+        hash.write(&line.start_ms.to_le_bytes());
+        hash.write(&line.end_ms.to_le_bytes());
+        hash.write(&(line.text.len() as u64).to_le_bytes());
+        hash.write(line.text.as_bytes());
+        hash.write(&(line.words.len() as u64).to_le_bytes());
+        for word in &line.words {
+            for value in [word.start_ms, word.end_ms, word.from, word.to] {
+                hash.write(&value.to_le_bytes());
+            }
+        }
+    }
+    Some(format!(
+        "{}:{}:{:016x}",
+        origin_tag(&doc.origin),
+        doc.lang.as_deref().unwrap_or_default(),
+        hash.finish()
+    ))
+}
 
 /// A short name for log lines and for the identity of a stored row.
 pub(super) fn origin_tag(origin: &LyricsOrigin) -> String {

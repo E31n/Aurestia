@@ -44,6 +44,7 @@
 {"kind":"setPitch","semitones":2.5},
 {"kind":"setLoop","range":{"endMs":400,"startMs":300}},
 {"curve":{"bands":[],"preampDb":5.5},"kind":"setEq"},
+{"kind":"setUntaggedGain","db":0.0},
 {"kind":"setGainMode","mode":"off"},
 {"kind":"setCrossfade","ms":600},
 {"kind":"setBalance","value":7.5},
@@ -160,6 +161,7 @@
 {"key":"key","kind":"select"},
 {"body":"body","kind":"setText"},
 {"kind":"setOffset","ms":-80},
+{"driftPercent":2,"key":"version","kind":"setTiming","offsetMs":-80,"track":9},
 {"kind":"setLayers","layers":{"reading":true,"romanized":true,"translation":true}},
 {"kind":"translate"}
 ],
@@ -242,7 +244,7 @@
 {"kind":"bytes","value":[1,2,3]}
 ],
 "PlaybackSlice": [
-{"ambient":[{"sound":"sound","volume":3.5}],"atMonoMs":6000,"buffered":[{"endMs":100,"startMs":900}],"downloadPercent":42,"dsp":{"balance":8.5,"crossfadeMs":500,"crossfadeOnSkip":true,"eq":{"bands":[],"preampDb":4.5},"fadeOnPause":true,"gainMode":"off","mono":true,"muted":true,"pitchSemitones":7.5,"preampDb":3.5,"skipSilence":true,"speed":6.5,"volume":2.5},"durationMs":800,"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":null},"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"loopRange":{"endMs":100,"startMs":900},"output":{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null},"outputs":[{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null}],"play":6000,"positionMs":500,"seekSequence":7000,"sleep":{"endsAtMonoMs":null,"mode":{"kind":"after","minutes":200}},"status":"loading","stopAfterCurrent":true,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null},"transcoded":true,"version":4}
+{"ambient":[{"sound":"sound","volume":3.5}],"atMonoMs":6000,"buffered":[{"endMs":100,"startMs":900}],"downloadPercent":42,"dsp":{"balance":8.5,"crossfadeMs":500,"crossfadeOnSkip":true,"eq":{"bands":[],"preampDb":4.5},"fadeOnPause":true,"gainMode":"off","mono":true,"muted":true,"pitchSemitones":7.5,"preampDb":3.5,"skipSilence":true,"speed":6.5,"untaggedDb":0.0,"volume":2.5},"durationMs":800,"error":{"code":{"kind":"offline"},"message":"message","retryable":true,"source":null},"format":{"bitDepth":null,"bitrateKbps":null,"channels":null,"codec":"flac","sampleRateHz":null},"loopRange":{"endMs":100,"startMs":900},"output":{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null},"outputs":[{"isDefault":true,"key":"key","kind":"speakers","name":"name","sampleRateHz":null}],"play":6000,"positionMs":500,"seekSequence":7000,"sleep":{"endsAtMonoMs":null,"mode":{"kind":"after","minutes":200}},"status":"loading","stopAfterCurrent":true,"track":{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":800,"genres":[],"id":7,"key":null,"state":{"addedAt":1766500000002,"lastPlayedAt":null,"liked":true,"playCount":900,"rating":null,"skipCount":100},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":300},"versions":[],"year":null},"transcoded":true,"version":4}
 ],
 "PlayStatus": [
 "idle",
@@ -311,7 +313,7 @@
 {"kind":"choice","options":["low","high"]}
 ],
 "LyricsSlice": [
-{"choices":[{"foundAs":null,"key":"key","lang":null,"origin":{"kind":"embedded"},"sync":"none"}],"doc":{"credits":[],"lang":null,"lines":[],"origin":{"kind":"embedded"},"sync":"none"},"layers":{"reading":true,"romanized":true,"translation":true},"offsetMs":-10,"state":"loading","track":9,"translating":false}
+{"choices":[{"foundAs":null,"key":"key","lang":null,"origin":{"kind":"embedded"},"sync":"none"}],"doc":{"credits":[],"lang":null,"lines":[],"origin":{"kind":"embedded"},"sync":"none"},"layers":{"reading":true,"romanized":true,"translation":true},"driftPercent":0,"offsetMs":-10,"state":"loading","timingKey":null,"track":9,"translating":false}
 ],
 "ThemeSlice": [
 {"accent":"#E9B44C","backdrop":3,"contrast":2,"mode":"light","reduceMotion":true,"tokens":{"accent":"#E9B44C","accentInk":"#E9B44C","accentSoft":"#E9B44C","accentSoftInk":"#E9B44C","background":"#E9B44C","border":"#E9B44C","borderStrong":"#E9B44C","danger":"#E9B44C","focus":"#E9B44C","hover":"#E9B44C","ink":"#E9B44C","inkMuted":"#E9B44C","inkSubtle":"#E9B44C","lyricActive":"#E9B44C","lyricIdle":"#E9B44C","overlay":"#E9B44C","positive":"#E9B44C","press":"#E9B44C","scrim":"#E9B44C","selection":"#E9B44C","sheet":"#E9B44C","sheetEdge":"#E9B44C","sheetStrong":"#E9B44C","surface":"#E9B44C","surfaceRaised":"#E9B44C","veil":"#E9B44C","viz1":"#E9B44C","viz2":"#E9B44C","viz3":"#E9B44C","warning":"#E9B44C"}}
@@ -387,6 +389,8 @@
 {"host":true,"id":"id","me":true,"name":"name"}
 ],
 "Query": [
+{"kind":"sourceLibraries","source":5},
+{"id":1,"kind":"artistBio"},
 {"ids":[7,8],"kind":"playlistArtwork"},
 {"config":{"baseUrl":"baseUrl","enabled":true,"id":5,"kind":"local","name":"name","options":{"rows":4},"priority":-60,"username":"username"},"kind":"testSource","secret":"hunter2"},
 {"filter":{"kind":"liked"},"kind":"tracks","limit":800,"offset":700,"sort":{"by":"artist","descending":true}},
@@ -422,6 +426,8 @@
 {"custom":3,"firstOnly":false,"id":7,"readOnly":false,"tracks":[null,2]}
 ],
 "QueryResult": [
+{"kind":"sourceLibraries","value":[["1","Music"]]},
+{"kind":"artistBio","value":"A short biography."},
 {"kind":"playlistArtwork","value":[{"custom":null,"firstOnly":true,"id":8,"readOnly":true,"tracks":[1]}]},
 {"kind":"sourceHealth","value":{"capabilities":41,"latencyMs":100,"serverName":"serverName","serverVersion":null,"warning":null}},
 {"kind":"tracks","value":{"items":[{"album":null,"artists":[],"bpm":null,"cover":null,"discNo":null,"durationMs":300,"genres":[],"id":2,"key":null,"state":{"addedAt":1766500000006,"lastPlayedAt":null,"liked":true,"playCount":400,"rating":null,"skipCount":500},"title":"title","trackNo":null,"trim":{"endMs":null,"startMs":700},"versions":[],"year":null}],"offset":900,"total":800}},
@@ -492,7 +498,8 @@
 "RecentKind": [
 "added",
 "played",
-"onThisDay"
+"onThisDay",
+"liked"
 ],
 "StatsRange": [
 "week",
@@ -661,6 +668,7 @@
 "theme.reduce_motion",
 "scrobble.listenbrainz",
 "scrobble.lastfm",
+"scrobble.server_status",
 "art.zerochan_user",
 "home.show_on_start",
 "connect.relay",

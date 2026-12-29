@@ -647,6 +647,25 @@ fn click_seeks_to_line(cx: &mut TestAppContext) {
     assert_eq!(ms, 9_000);
     assert_eq!(play, 3);
     assert!(sequence >= 1);
+
+    let original = invented_word_doc();
+    let mut doc = original.clone();
+    au_lyrics::timing::retime(Arc::make_mut(&mut doc), &original, 25);
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Ready,
+        doc: Some(doc),
+        offset_ms: 150,
+        drift_percent: 25,
+        ..LyricsSlice::default()
+    });
+    frame(view);
+    view.update(|window, cx| window.click(("lyrics-line", 2usize), cx));
+    frame(view);
+    assert!(matches!(
+        engine.intents().last(),
+        Some(Intent::Playback(PlaybackIntent::SeekTo { ms: 7_050, .. }))
+    ));
 }
 
 #[gpui_kit::test]
@@ -1231,26 +1250,49 @@ fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
         track: Some(TRACK_ID),
         state: LyricsState::Ready,
         doc: Some(invented_word_doc()),
+        timing_key: Some("version".into()),
         ..Default::default()
     });
     prepare_cover(&engine);
     let (_, view) = open(cx, engine.clone(), true);
     view.update(|window, cx| window.click("lyrics-timing", cx));
     frame(view);
-    for (id, ms) in [
-        ("lyrics-step-1000", 1000),
-        ("lyrics-step-100", 1100),
-        ("lyrics-step--100", 1000),
-        ("lyrics-step--1000", 0),
-        ("lyrics-step--1000", -1000),
-        ("lyrics-timing-reset", 0),
+    for (id, offset_ms, drift_percent) in [
+        ("lyrics-step-1000", 1000, 0),
+        ("lyrics-step-100", 1100, 0),
+        ("lyrics-step--100", 1000, 0),
+        ("lyrics-speed-faster", 1000, 1),
+        ("lyrics-speed-faster", 1000, 2),
+        ("lyrics-speed-slower", 1000, 1),
+        ("lyrics-step--1000", 0, 1),
+        ("lyrics-step--1000", -1000, 1),
+        ("lyrics-timing-reset", 0, 0),
     ] {
         view.update(|w, cx| w.click(id, cx));
         frame(view);
         assert_eq!(
             engine.intents().last(),
-            Some(&Intent::Lyrics(LyricsIntent::SetOffset { ms }))
+            Some(&Intent::Lyrics(LyricsIntent::SetTiming {
+                track: TRACK_ID,
+                key: "version".into(),
+                offset_ms,
+                drift_percent,
+            }))
         );
+        if drift_percent == 1 && offset_ms == 1000 {
+            let mut doc = invented_word_doc();
+            au_lyrics::timing::retime(Arc::make_mut(&mut doc), &invented_word_doc(), drift_percent);
+            engine.set_lyrics(LyricsSlice {
+                track: Some(TRACK_ID),
+                state: LyricsState::Ready,
+                doc: Some(doc),
+                timing_key: Some("version".into()),
+                offset_ms,
+                drift_percent,
+                ..Default::default()
+            });
+            frame(view);
+        }
         assert!(present(view, "lyrics-step-1000"));
     }
     engine.set_lyrics(LyricsSlice::default());

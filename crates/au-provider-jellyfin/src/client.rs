@@ -141,6 +141,17 @@ impl JellyfinProvider {
     }
 
     pub(crate) async fn music_views(&self, auth: &AuthInfo) -> Result<Vec<ItemDto>, CoreError> {
+        let mut views = self.all_music_views(auth).await?;
+        if let Some(ids) = &self.config.libraries {
+            views.retain(|view| view.id.as_ref().is_some_and(|id| ids.contains(id)));
+            if views.len() != ids.len() {
+                return Err(invalid(self.id, "a selected music library is unavailable"));
+            }
+        }
+        Ok(views)
+    }
+
+    pub(crate) async fn all_music_views(&self, auth: &AuthInfo) -> Result<Vec<ItemDto>, CoreError> {
         let mut url = self.url_for(&["UserViews"])?;
         url.query_pairs_mut().append_pair("userId", &auth.user_id);
         let result: ItemsResult = self.get_json(url, Some(&auth.token)).await?;
@@ -150,8 +161,10 @@ impl JellyfinProvider {
                 .collection_type
                 .as_deref()
                 .is_some_and(|kind| kind.eq_ignore_ascii_case("music"));
-            let has_id = view.id.as_deref().is_some_and(|id| !id.trim().is_empty());
-            if is_music && has_id {
+            if is_music
+                && view.id.as_deref().is_some_and(au_contracts::provider::valid_library_id)
+                && !views.iter().any(|other: &ItemDto| other.id == view.id)
+            {
                 views.push(view);
             }
         }

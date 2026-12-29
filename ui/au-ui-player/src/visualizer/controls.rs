@@ -10,7 +10,7 @@ use gpui_kit::{
     TestSupportExt as _, div, hsla, point, px, text,
 };
 
-use super::Visualizer;
+use super::{Mode, Visualizer};
 
 impl Visualizer {
     pub(super) fn controls(&self, full: bool, compact: bool, height: f32, cx: &Context<Self>) -> AnyElement {
@@ -114,7 +114,7 @@ impl Visualizer {
             .child(info)
             .child(lyrics)
             .child(options)
-            .child(fullscreen);
+            .children((self.mode == Mode::Standalone).then_some(fullscreen));
         div()
             .id("visualizer-controls")
             .w_full()

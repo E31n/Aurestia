@@ -52,6 +52,72 @@ fn basic_item(id: &str, name: &str) -> Value {
 }
 
 #[test]
+fn selected_views_scope_scans_search_pictures_and_bios() {
+    let (rt, _, net) = fake_net(|request| {
+        if request.path() == "/UserViews" {
+            return Answer::json(page(vec![
+                json!({"Id":"first","Name":"First","CollectionType":"music"}),
+                json!({"Id":"other","Name":"Other","CollectionType":"music"}),
+                json!({"Id":"film","Name":"Film","CollectionType":"movies"}),
+            ]));
+        }
+        assert_eq!(request.query("parentId").as_deref(), Some("first"));
+        match request.path() {
+            "/Items" => Answer::json(page(vec![basic_item("one", "One")])),
+            "/Artists" => Answer::json(page(vec![
+                json!({"Id":"two","Name":"Another","Overview":"Wrong artist"}),
+                json!({"Id":"art","Name":"Fable","ImageTags":{"Primary":"a"},"Overview":"<b>From here</b>"}),
+            ])),
+            _ => panic!("unexpected request"),
+        }
+    });
+    let mut cfg = crate::support::config();
+    cfg.options["libraryIds"] = json!(["first"]);
+    let provider = au_provider_jellyfin::JellyfinProvider::with_token(
+        cfg,
+        au_contracts::platform::Secret::new(TOKEN),
+        net,
+        rt.clone(),
+    )
+    .unwrap();
+    assert_eq!(rt.block_on(provider.libraries()).unwrap().len(), 2);
+    let mut sink = FakeSink::new();
+    rt.block_on(provider.scan(None, &mut sink)).unwrap();
+    assert_eq!(sink.batches()[0].upserts[0].item, "one");
+    assert_eq!(rt.block_on(provider.search("one", 10)).unwrap().len(), 1);
+    assert_eq!(rt.block_on(provider.artist_pictures()).unwrap()["fable"], "art");
+    assert_eq!(
+        rt.block_on(provider.artist_bio("Fable")).unwrap().as_deref(),
+        Some("From here")
+    );
+    assert_eq!(rt.block_on(provider.artist_bio("Missing")).unwrap(), None);
+}
+
+#[test]
+fn stale_view_selection_cannot_fall_back_to_all_music() {
+    let (rt, fake, net) = fake_net(|seen| {
+        assert_eq!(seen.path(), "/UserViews");
+        Answer::json(music_views())
+    });
+    let mut cfg = crate::support::config();
+    cfg.options["libraryIds"] = json!(["view-music", "gone"]);
+    let provider = au_provider_jellyfin::JellyfinProvider::with_token(
+        cfg,
+        au_contracts::platform::Secret::new(TOKEN),
+        net,
+        rt.clone(),
+    )
+    .unwrap();
+    let mut sink = FakeSink::new();
+    assert!(rt.block_on(provider.scan(None, &mut sink)).is_err());
+    assert!(sink.batches().is_empty());
+    assert!(rt.block_on(provider.search("one", 10)).is_err());
+    assert!(rt.block_on(provider.artist_pictures()).is_err());
+    assert!(rt.block_on(provider.artist_bio("Fable")).is_err());
+    assert_eq!(fake.seen().len(), 4);
+}
+
+#[test]
 fn incremental_scan() {
     let rt = FakeRuntime::new();
 

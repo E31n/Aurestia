@@ -6,6 +6,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Choose music libraries per Subsonic or Jellyfin source, read available artist biographies and opt into live server playback updates separately from completed listens.
+- Adjust the speed of drifting lyrics independently of playback. Desktop Now Playing can stack artwork above the controls, show a visualiser panel and display audio path details. Add Recently liked and New releases to the Lobby.
+- Mix supported surround recordings down to stereo, including AAC-LC through 5.1. Set a separate loudness adjustment for songs without ReplayGain tags.
+
 - Choose local or online lyrics during playback. Settings can prefer online matches automatically, or you can search manually while using lyrics from a file.
 - Data Saver can request a lower bitrate recording through the YouTube Music plugin. It checks the title, artist and duration and falls back to the original source.
 - Slow streams show download progress and resume when the whole song is ready. The desktop player uses the selected playback cache.

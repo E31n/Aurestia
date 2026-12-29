@@ -1,4 +1,4 @@
-//! The visualiser fills the page, or covers the shell while the window is fullscreen.
+//! Only the standalone visualiser can cover the shell in fullscreen.
 
 mod chooser;
 mod controls;
@@ -18,7 +18,9 @@ use au_contracts::nav::RouteKind;
 use au_ui_kit::visualizer::Kind;
 use au_ui_kit::{Registry, UiCx, follow_when};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{AppContext as _, Context, KeyDownEvent, Keystroke, PlatformInput, Subscription, Task, Window};
+use gpui_kit::{
+    AnyView, App, AppContext as _, Context, KeyDownEvent, Keystroke, PlatformInput, Subscription, Task, Window,
+};
 
 use self::options::Options;
 use self::prefs::Prefs;
@@ -30,9 +32,20 @@ const HIDE_POINTER: &str = "visualizer-hide-pointer";
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Visualizer, |route, ui, window, cx| {
-        let (style, prefs) = prefs::load(&ui, route.text.as_deref());
-        cx.new(|cx| Visualizer::new(ui, style, prefs, window, cx)).into()
+        cx.new(|cx| Visualizer::new(ui, Mode::Standalone, route.text.as_deref(), window, cx))
+            .into()
     });
+}
+
+pub(crate) fn embedded(ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
+    cx.new(|cx| Visualizer::new(ui, Mode::Embedded, None, window, cx))
+        .into()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Standalone,
+    Embedded,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -68,6 +81,7 @@ impl PlaybackKey {
 
 struct Visualizer {
     ui: UiCx,
+    mode: Mode,
     style: Kind,
     prefs: Prefs,
     gradient: bool,
@@ -93,11 +107,24 @@ struct Visualizer {
 }
 
 impl Visualizer {
-    fn new(ui: UiCx, style: Kind, prefs: Prefs, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn on_current_route(&self, cx: &App) -> bool {
+        let route = match self.mode {
+            Mode::Standalone => RouteKind::Visualizer,
+            Mode::Embedded => RouteKind::Player,
+        };
+        self.ui.nav.current(cx).kind == route
+    }
+
+    fn fullscreen(&self, window: &Window) -> bool {
+        self.mode == Mode::Standalone && window.is_fullscreen()
+    }
+
+    fn new(ui: UiCx, mode: Mode, route_style: Option<&str>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let (style, prefs) = prefs::load(&ui, route_style);
         let handle = window.window_handle();
         let weak = cx.weak_entity();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
-            if window.window_handle() != handle {
+            if mode == Mode::Embedded || window.window_handle() != handle {
                 return;
             }
             let key = &event.keystroke;
@@ -114,7 +141,7 @@ impl Visualizer {
                 return;
             }
             let handled = weak.update(cx, |view, cx| {
-                if view.ui.nav.current(cx).kind != RouteKind::Visualizer {
+                if !view.on_current_route(cx) {
                     return false;
                 }
                 // There the arrows move a slider.
@@ -145,7 +172,7 @@ impl Visualizer {
                     "f" => view.toggle(window, cx),
                     "i" => view.toggle_info(window, cx),
                     "l" => view.toggle_lyrics(window, cx),
-                    "escape" if window.is_fullscreen() => view.toggle(window, cx),
+                    "escape" if view.fullscreen(window) => view.toggle(window, cx),
                     _ => return false,
                 }
                 true
@@ -206,7 +233,7 @@ impl Visualizer {
                     }
                     let lyrics_moved =
                         view.prefs.lyrics && (next.still_position != old.still_position || next.track != old.track);
-                    let transport_moved = window.is_fullscreen()
+                    let transport_moved = view.fullscreen(window)
                         && (!view.hidden || view.prefs.keep_playback)
                         && (position_changed || next.play != old.play);
                     if window.is_visible()
@@ -254,6 +281,7 @@ impl Visualizer {
             scene: stage::Scene::default(),
             gradient,
             ui,
+            mode,
             style,
             prefs,
             choosing: false,
@@ -294,11 +322,7 @@ impl Visualizer {
                     let playing = view.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
                     let on =
                         view.prefs.lyrics && window.is_visible() && playing && overlay::has_synced_lyrics(&view.ui);
-                    if !on {
-                        view.lyric_tick = None;
-                        return false;
-                    }
-                    if view.ui.nav.current(cx).kind != RouteKind::Visualizer {
+                    if !on || !view.on_current_route(cx) {
                         view.lyric_tick = None;
                         return false;
                     }
@@ -369,7 +393,7 @@ impl Visualizer {
     }
 
     fn reveal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !(window.is_fullscreen() || self.prefs.watermark) || !window.is_visible() {
+        if !(self.fullscreen(window) || self.prefs.watermark) || !window.is_visible() {
             return;
         }
         self.last_input_ms = self.ui.engine.mono_ms();
@@ -405,7 +429,7 @@ impl Visualizer {
                 remaining = IDLE.saturating_sub(Duration::from_millis(now.saturating_sub(latest)));
             };
             let _ = view.update_in(cx, |view, window, cx| {
-                if window.is_fullscreen() || view.prefs.watermark {
+                if view.fullscreen(window) || view.prefs.watermark {
                     view.dimming = true;
                     cx.notify();
                 }
@@ -415,17 +439,16 @@ impl Visualizer {
                 if !window.is_visible() {
                     return;
                 }
-                let full = window.is_fullscreen();
-                let hide = view.update(cx, |view, cx| {
-                    if (!full && !view.prefs.watermark) || view.ui.nav.current(cx).kind != RouteKind::Visualizer {
+                let hide_cursor = view.update(cx, |view, cx| {
+                    let full = view.fullscreen(window);
+                    if (!full && !view.prefs.watermark) || !view.on_current_route(cx) {
                         return false;
                     }
                     view.hidden = true;
                     cx.notify();
-                    true
+                    full
                 });
-                if full
-                    && matches!(hide, Ok(true))
+                if matches!(hide_cursor, Ok(true))
                     && !window.has_focused_input(cx)
                     && cx.active_window().is_none_or(|active| active == window.window_handle())
                 {

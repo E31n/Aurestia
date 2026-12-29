@@ -183,6 +183,40 @@ fn changes_do_not_click() {
 }
 
 #[test]
+fn fallback_gain_only_applies_when_the_selected_tag_is_absent() {
+    for (mode, tag, expected) in [
+        (GainMode::Track, None, 0.5),
+        (GainMode::Track, Some(0.0), 1.0),
+        (GainMode::Off, None, 1.0),
+    ] {
+        let dsp = DspSettings {
+            gain_mode: mode,
+            untagged_db: -6.0206,
+            volume: 1.,
+            ..DspSettings::default()
+        };
+        let mut chain = Chain::new(&dsp, RATE, 2);
+        chain.set_track(
+            ReplayGain {
+                track_db: tag,
+                ..ReplayGain::default()
+            },
+            false,
+        );
+        let mut quiet = [0.25; 64];
+        chain.process(Block {
+            samples: &mut quiet,
+            channels: 2,
+            sample_rate: RATE,
+        });
+        let (gain, limiter) = chain.levels();
+        assert!((quiet[63] - 0.25 * expected).abs() < 1e-5);
+        assert!((gain - expected).abs() < 1e-5);
+        assert_eq!(limiter, 1.);
+    }
+}
+
+#[test]
 fn gain_uses_peak() {
     // +9 dB is 10^(9/20) = 2.81838298. With peak 0.9 that would be 2.53654468, but the ceiling allows only
     // 0.89125094 / 0.9 = 0.99027884 (-0.0848 dB). Gain must use the peak from the tags, not wait for the limiter.

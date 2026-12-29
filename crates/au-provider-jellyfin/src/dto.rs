@@ -42,6 +42,7 @@ pub(crate) struct ItemsResult {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub(crate) struct ItemDto {
+    pub(crate) overview: Option<String>,
     pub(crate) id: Option<String>,
     pub(crate) name: Option<String>,
     pub(crate) collection_type: Option<String>,

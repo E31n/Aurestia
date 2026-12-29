@@ -31,7 +31,6 @@ pub(crate) struct Source {
     decoder: Decoder,
     reopen: Option<Reopen>,
     native: u32,
-    channels: usize,
     rate: u32,
     next: u64,
     seek: bool,
@@ -50,12 +49,10 @@ impl Source {
     pub fn new(decoder: Decoder, reopen: Option<Reopen>) -> Self {
         let format = decoder.format();
         let native = format.sample_rate_hz.unwrap_or(48_000).max(1);
-        let channels = usize::from(format.channels.unwrap_or(2)).max(1);
         Self {
             decoder,
             reopen,
             native,
-            channels,
             rate: native,
             next: 0,
             seek: false,
@@ -72,7 +69,7 @@ impl Source {
     }
 
     pub fn format(&self) -> AudioFormat {
-        self.decoder.format()
+        self.decoder.source_format()
     }
 
     pub fn duration_ms(&self, hint: u32) -> u32 {
@@ -157,10 +154,11 @@ impl Source {
             return self.finish(batch);
         };
         let n = self.stop.map_or(n, |end| (end - self.next).min(n as u64) as usize);
-        let mut stereo = Vec::with_capacity(n * 2);
-        for frame in self.scratch.chunks_exact(self.channels).take(n) {
-            stereo.extend_from_slice(&[frame[0], frame[1.min(self.channels - 1)]]);
-        }
+        let stereo = match self.decoder.format().channels {
+            Some(1) => self.scratch[..n].iter().flat_map(|&sample| [sample; 2]).collect(),
+            Some(2) => self.scratch[..2 * n].to_vec(),
+            _ => return Err(CoreError::new(ErrorCode::Unsupported, "expected mono or stereo PCM")),
+        };
         self.next += n as u64;
         if self.rate == self.native {
             self.push(batch, stereo);

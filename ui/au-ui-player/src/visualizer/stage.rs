@@ -96,7 +96,7 @@ impl Visualizer {
 
 impl Render for Visualizer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let full = window.is_fullscreen();
+        let full = self.fullscreen(window);
         if !full && !self.prefs.watermark {
             self.timeout = None;
             self.hidden = false;

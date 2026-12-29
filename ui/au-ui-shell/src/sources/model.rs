@@ -240,6 +240,11 @@ pub(crate) fn build_server_options(kind: SourceKind, existing: &Value, cert_sha2
             }
             _ => {}
         }
+        if matches!(kind, SourceKind::Jellyfin | SourceKind::Subsonic)
+            && let Some(ids) = obj.get("libraryIds")
+        {
+            map.insert("libraryIds".to_owned(), ids.clone());
+        }
         if cert_sha256.is_none()
             && let Some(pin) = obj.get("certificateSha256").and_then(Value::as_str)
             && !pin.is_empty()

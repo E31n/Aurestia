@@ -282,7 +282,17 @@ impl SourceForm {
             .filter(|s| !s.is_empty());
         let (id, enabled, priority, existing_opts) = match &self.mode {
             FormMode::Create => (SourceId(0), true, 0, &serde_json::Value::Null),
-            FormMode::Edit(cfg) => (cfg.id, cfg.enabled, cfg.priority, &cfg.options),
+            FormMode::Edit(cfg) => {
+                let same_account = cfg.kind == self.kind
+                    && cfg.base_url.as_deref() == Some(normalized_url.as_str())
+                    && cfg.username == username;
+                let options = if same_account {
+                    &cfg.options
+                } else {
+                    &serde_json::Value::Null
+                };
+                (cfg.id, cfg.enabled, cfg.priority, options)
+            }
         };
         SourceConfig {
             id,

@@ -286,7 +286,20 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
     )
     .await;
     assert_eq!(s2_back, own, "gone, expired and back: still the split one");
+    let media = au_store::media::MediaRepo::new(db.clone());
+    let origin = au_contracts::lyrics::LyricsOrigin::Sidecar;
+    media.save_lyrics_timing(own, "a".into(), 10, 2, 1).await.unwrap();
+    media.save_lyrics_timing(own, "b".into(), 30, 3, 1).await.unwrap();
+    media.save_lyrics_timing(main, "b".into(), 40, 4, 1).await.unwrap();
     assert!(harness::join(repo, main, own).await, "joining the split song works");
+    assert_eq!(
+        media.lyrics_timing(main, "a".into(), &origin, None).await.unwrap(),
+        (10, 2)
+    );
+    assert_eq!(
+        media.lyrics_timing(main, "b".into(), &origin, None).await.unwrap(),
+        (40, 4)
+    );
     harness::leave_item(db, repo, "s1").await;
     let joined_b = harness::upsert(
         db,

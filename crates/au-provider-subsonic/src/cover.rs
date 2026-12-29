@@ -46,17 +46,67 @@ fn placeholder(bytes: &[u8]) -> bool {
     crate::auth::hex(&Md5::digest(bytes)) == expected
 }
 
+pub(crate) async fn bio(provider: &SubsonicProvider, name: &str) -> Result<Option<String>, CoreError> {
+    let wanted = name.trim().to_lowercase();
+    for folder in provider.folders().await? {
+        let reply = provider
+            .in_folder(
+                folder,
+                "search3",
+                &[
+                    ("query", name),
+                    ("artistCount", "25"),
+                    ("albumCount", "0"),
+                    ("songCount", "0"),
+                ],
+            )
+            .await?;
+        let Some(page) = reply.search_result3 else { continue };
+        for artist in page.artist {
+            if artist.name.trim().to_lowercase() == wanted
+                && let Some(id) = artist.id.and_then(crate::libraries::server_id)
+            {
+                let info = provider
+                    .api_json("getArtistInfo2", &[("id", &id), ("count", "0")])
+                    .await?
+                    .artist_info;
+                if let Some(text) = info
+                    .and_then(|info| info.biography)
+                    .as_deref()
+                    .and_then(au_contracts::provider::biography_text)
+                {
+                    return Ok(Some(text));
+                }
+            }
+        }
+    }
+    Ok(None)
+}
+
 pub(crate) async fn artists(
     provider: &SubsonicProvider,
 ) -> Result<std::collections::BTreeMap<String, String>, CoreError> {
     provider.ensure_extensions().await;
     let mut pictures = std::collections::BTreeMap::new();
-    let mut previous = None;
+    for folder in provider.folders().await? {
+        pictures.extend(folder_artists(provider, folder).await?);
+    }
+    Ok(pictures)
+}
+
+async fn folder_artists(
+    provider: &SubsonicProvider,
+    folder: Option<&str>,
+) -> Result<std::collections::BTreeMap<String, String>, CoreError> {
+    let mut pictures = std::collections::BTreeMap::new();
+    let mut first_artists = std::collections::BTreeSet::new();
     // getArtists can omit song-only credits. The quoted empty query asks for
     // all artists on servers that don't accept an empty string.
-    for offset in (0..1_000_000).step_by(500) {
+    let mut offset = 0;
+    while offset < 1_000_000 {
         let result = provider
-            .api_json(
+            .in_folder(
+                folder,
                 "search3",
                 &[
                     ("query", "\"\""),
@@ -75,19 +125,20 @@ pub(crate) async fn artists(
         let Some(page) = page else {
             break;
         };
-        let first = page.artist.first().map(|a| a.name.clone());
-        if previous == first {
+        let Some(first) = page.artist.first() else { break };
+        let key = first.id.clone().and_then(crate::libraries::server_id);
+        if !first_artists.insert((key, first.name.clone())) {
             break;
         }
-        previous = first;
         let count = page.artist.len();
         add(&mut pictures, page.artist);
-        if count < 500 {
+        if folder.is_none() && count < 500 {
             break;
         }
+        offset += count;
     }
     if pictures.is_empty()
-        && let Some(index) = provider.api_json("getArtists", &[]).await?.artists
+        && let Some(index) = provider.in_folder(folder, "getArtists", &[]).await?.artists
     {
         add(&mut pictures, index.index.into_iter().flat_map(|group| group.artist));
     }

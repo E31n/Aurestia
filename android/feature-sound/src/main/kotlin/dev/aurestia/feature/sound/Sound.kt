@@ -174,6 +174,9 @@ internal fun SoundScreen(core: CoreClient, back: () -> Unit, ambient: () -> Unit
                 for ((mode, name) in modes) FilterChip(mode == dsp.gainMode,
                     { core.send(PlaybackIntent.SetGainMode(mode)) }, { Text(stringResource(name)) })
             }
+            if (dsp.gainMode != GainMode.Off) Level(stringResource(R.string.snd_untagged), dsp.untaggedDb, -15f..15f, R.string.snd_db) {
+                core.send(PlaybackIntent.SetUntaggedGain(it))
+            }
             Text(stringResource(R.string.snd_sleep))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val modes = listOf(SleepMode.Off, SleepMode.After(15), SleepMode.After(30), SleepMode.After(60),

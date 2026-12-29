@@ -60,6 +60,8 @@ songs-filter-liked = Liked songs
 songs-filter-source = One source
 
 artist-overview = Overview
+artist-bio = Biography
+artist-no-bio = No biography is available from your music servers.
 no-artists-title = No artists yet
 no-artists-help = Artists appear here when your songs have artist credits.
 play-disc = Play disc { $number }

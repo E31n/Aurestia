@@ -11,6 +11,7 @@ use symphonia::core::units::{Duration, Time, TimeBase, Timestamp};
 
 use super::Decoded;
 use super::deliver::{Deliver, copy_interleaved};
+use super::downmix::ChannelMix;
 use super::errors::sym_error;
 use super::opus;
 
@@ -46,7 +47,7 @@ pub(super) struct ReaderConfig {
     pub decoder: Box<dyn AudioDecoder>,
     pub codec_id: AudioCodecId,
     pub rate: u32,
-    pub channels: usize,
+    pub mix: ChannelMix,
     pub opus_head: bool,
     pub head_offset: i64,
     pub backoff_frames: i64,
@@ -69,7 +70,7 @@ pub(super) struct ReaderStream {
     decoder: Box<dyn AudioDecoder>,
     codec_id: AudioCodecId,
     rate: u32,
-    channels: usize,
+    mix: ChannelMix,
     opus_head: bool,
     head_offset: i64,
     backoff_frames: i64,
@@ -88,6 +89,7 @@ pub(super) struct ReaderStream {
 impl ReaderStream {
     pub(super) fn new(config: ReaderConfig) -> Self {
         let remaining_frames = if config.cap_to_total { config.total_frames } else { None };
+        let channels = config.mix.output_channels();
         Self {
             format: config.format,
             track_id: config.track_id,
@@ -95,21 +97,25 @@ impl ReaderStream {
             decoder: config.decoder,
             codec_id: config.codec_id,
             rate: config.rate,
-            channels: config.channels,
+            mix: config.mix,
             opus_head: config.opus_head,
             head_offset: config.head_offset,
             backoff_frames: config.backoff_frames,
             seekable: config.seekable,
             total_frames: config.total_frames,
             cap_to_total: config.cap_to_total,
-            deliver: Deliver::new(config.channels, config.initial_skip, remaining_frames),
+            deliver: Deliver::new(channels, config.initial_skip, remaining_frames),
             pending_seek: None,
             scratch: Vec::new(),
-            padding_samples: config.mp3_padding as usize * config.channels,
+            padding_samples: config.mp3_padding as usize * channels,
             tail: Vec::new(),
             finished: false,
             consecutive_demux_errors: 0,
         }
+    }
+
+    pub(super) fn input_channels(&self) -> usize {
+        self.mix.input_channels()
     }
 
     pub(super) fn next(&mut self, out: &mut Vec<f32>) -> Result<Decoded, CoreError> {
@@ -132,7 +138,7 @@ impl ReaderStream {
                 self.deliver.take(&self.scratch, &mut self.tail);
                 let ready = self.tail.len().saturating_sub(self.padding_samples);
                 out.extend(self.tail.drain(..ready));
-                ready / self.channels
+                ready / self.deliver.channels()
             };
             if appended > 0 {
                 return Ok(Decoded::Frames(appended));
@@ -241,8 +247,10 @@ impl ReaderStream {
             }
             match self.decoder.decode(&packet) {
                 Ok(buffer) => {
-                    let frames = copy_interleaved(&buffer, self.channels, &mut self.scratch)?;
+                    self.mix.validate(buffer.spec().channels())?;
+                    let frames = copy_interleaved(&buffer, self.mix.input_channels(), &mut self.scratch)?;
                     if frames > 0 {
+                        self.mix.apply(&mut self.scratch);
                         return Ok(true);
                     }
                 }
@@ -271,21 +279,21 @@ impl ReaderStream {
                 "a chained audio stream changes codec",
             ));
         }
-        let channels = params.channels.as_ref().map(|layout| layout.count()).unwrap_or(0);
-        if channels != self.channels {
-            return Err(CoreError::new(
-                ErrorCode::Unsupported,
-                "a chained audio stream changes channel count",
-            ));
-        }
-        let rate = params.sample_rate.unwrap_or(0);
+        let decoder = make_decoder(&params)?;
+        let decoded = decoder.codec_params();
+        let layout = decoded
+            .channels
+            .as_ref()
+            .or(params.channels.as_ref())
+            .ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "chained stream has no channel layout"))?;
+        self.mix.validate(layout)?;
+        let rate = decoded.sample_rate.or(params.sample_rate).unwrap_or(0);
         if rate != 0 && rate != self.rate {
             return Err(CoreError::new(
                 ErrorCode::Unsupported,
                 "a chained audio stream changes sample rate",
             ));
         }
-        let decoder = make_decoder(&params)?;
         let head_offset = if self.opus_head {
             i64::from(opus::parse_opus_head(&params)?.pre_skip)
         } else {

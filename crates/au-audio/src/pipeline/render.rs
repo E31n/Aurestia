@@ -247,6 +247,7 @@ impl Pipeline {
                 self.sounds.mix(block);
             },
         );
+        self.tap.meter(self.chain.levels());
         if fade && self.fade_left == 0 {
             self.mode = Mode::Idle;
         }

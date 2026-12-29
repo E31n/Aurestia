@@ -12,6 +12,7 @@ pub(crate) const CLIENT_NAME: &str = "Aurestia";
 pub(crate) const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(crate) struct Config {
+    pub(crate) libraries: Option<Vec<String>>,
     pub(crate) base: Url,
     pub(crate) username: Option<String>,
     pub(crate) user_id: Option<String>,
@@ -47,6 +48,7 @@ impl Config {
         });
         let device_id = option("deviceId").unwrap_or_else(|| format!("aurestia-{}", cfg.id.0));
         Ok(Self {
+            libraries: cfg.library_ids()?,
             base,
             username,
             user_id,

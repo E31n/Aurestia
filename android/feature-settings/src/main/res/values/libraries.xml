@@ -1,0 +1,12 @@
+<resources>
+    <string name="pref_libraries_all">All music libraries</string>
+    <string name="pref_libraries_count">Music libraries selected · %1$d</string>
+    <string name="pref_libraries_choose">Choose libraries</string>
+    <string name="pref_libraries_apply">Apply</string>
+    <string name="pref_libraries_reset">Use all libraries</string>
+    <string name="pref_libraries_hint">Choose at least one library to scan. Selecting all includes future libraries too.</string>
+    <string name="pref_libraries_failed">Could not load music libraries.</string>
+    <string name="pref_libraries_empty">This server returned no music libraries.</string>
+    <string name="pref_libraries_stale">Some saved libraries are unavailable. Applying your selection will remove them from the list.</string>
+    <string name="pref_libraries_limit">Choose up to %1$d libraries or select all.</string>
+</resources>

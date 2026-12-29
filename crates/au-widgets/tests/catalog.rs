@@ -710,7 +710,6 @@ fn full_app() -> TestApp {
         revision: 3,
     });
     engine.set_lyrics(LyricsSlice {
-        translating: false,
         track: Some(TrackId(10)),
         state: LyricsState::Ready,
         doc: Some(Arc::new(lyrics_doc())),
@@ -721,6 +720,7 @@ fn full_app() -> TestApp {
             romanized: true,
             translation: true,
         },
+        ..LyricsSlice::default()
     });
     engine.set_theme(ThemeSlice {
         mode: ThemeMode::Dark,
@@ -2227,6 +2227,34 @@ fn ids(items: &[Value]) -> Vec<i64> {
         .iter()
         .map(|item| item["id"].as_i64().expect("a numeric id"))
         .collect()
+}
+
+#[tokio::test]
+async fn new_lobby_lists_use_heart_time_and_release_year() {
+    let app = full_app();
+    for (id, key) in [("recent-likes", "track"), ("new-releases", "album")] {
+        let widget = au_widgets::builtin::find(id).unwrap();
+        widget.manifest().unwrap();
+        let json: Value = serde_json::from_slice(widget.file("widget.json").unwrap()).unwrap();
+        let spec: DataSpec = serde_json::from_value(json["data"]["last"].clone()).unwrap();
+        let (items, query) = run_list(&app, spec).await;
+        assert!(!items.is_empty());
+        if key == "track" {
+            assert!(matches!(
+                query,
+                Query::Recent {
+                    what: au_contracts::engine::RecentKind::Liked,
+                    ..
+                }
+            ));
+        } else {
+            assert!(
+                matches!(query, Query::Albums {sort, ..} if sort.descending && sort.by == au_contracts::engine::AlbumSortKey::Year)
+            );
+        }
+        let cover = &json["views"][0]["view"]["children"][0]["children"][1]["children"][0]["show"];
+        assert_eq!(cover["press"]["args"][key], "{item.id}");
+    }
 }
 
 #[tokio::test]

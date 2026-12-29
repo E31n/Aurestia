@@ -220,6 +220,7 @@ private fun Detail(model: LibraryModel, route: Route, back: () -> Unit) {
             val detail = (result as QueryResult.Artist).value
             SongList(model, detail.artist.name, back, PlayTarget.Artist(id), detail.top.size,
                 { detail.top[it] }, header = {
+                    ArtistBio(model.core, detail.artist)
                     for ((label, albums) in listOf(R.string.lib_albums to detail.albums, R.string.lib_appears to detail.appearsOn)) {
                         if (albums.isNotEmpty()) {
                             Text(stringResource(label), style = Tokens.type.titleLarge, modifier = Modifier.padding(16.dp))

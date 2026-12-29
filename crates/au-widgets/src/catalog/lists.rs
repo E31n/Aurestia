@@ -286,12 +286,19 @@ fn build_query(spec: &DataSpec, app: &dyn AppData, fetch: u32) -> Result<(Query,
             ))
         }
         DataFrom::Recent => {
-            if any_filter(spec) {
-                return Err(invalid("recent songs take no filters"));
+            if any_filter(&DataSpec {
+                liked: None,
+                ..spec.clone()
+            }) {
+                return Err(invalid("recent songs only accept a liked filter"));
             }
             Ok((
                 Query::Recent {
-                    what: RecentKind::Played,
+                    what: if spec.liked == Some(true) {
+                        RecentKind::Liked
+                    } else {
+                        RecentKind::Played
+                    },
                     limit: fetch,
                 },
                 Answer::Recent,

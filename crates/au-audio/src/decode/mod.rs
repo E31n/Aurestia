@@ -15,6 +15,7 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{Duration, TimeBase};
 
 mod deliver;
+mod downmix;
 mod errors;
 mod he_aac;
 mod mp3;
@@ -24,6 +25,7 @@ mod reader;
 mod source;
 mod tag;
 
+use downmix::ChannelMix;
 pub use errors::is_not_yet;
 pub(crate) use errors::not_yet;
 use errors::sym_error;
@@ -135,13 +137,27 @@ impl Decoder {
             .or(params.sample_rate)
             .filter(|&rate| rate > 0)
             .ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "audio track has no sample rate"))?;
-        let channels = decoded_params
+        let layout = decoded_params
             .channels
             .as_ref()
-            .map(|layout| layout.count())
-            .or_else(|| params.channels.as_ref().map(|layout| layout.count()))
-            .filter(|&channels| channels > 0)
+            .or(params.channels.as_ref())
             .ok_or_else(|| CoreError::new(ErrorCode::Unsupported, "audio track has no channel layout"))?;
+        let mix = ChannelMix::new(layout)?;
+        if layout.count() > 2 {
+            // In particular, Symphonia maps auxiliary MP4 LPCM channels to
+            // consecutive speaker bits without an actual speaker assignment.
+            if codec == Codec::Other {
+                return Err(CoreError::new(
+                    ErrorCode::Unsupported,
+                    "unverified multichannel audio layout",
+                ));
+            }
+            if codec == Codec::Wav {
+                downmix::validate_wave(source.at_start(), layout)?;
+            }
+            tracing::debug!(?codec, %layout, "mixing decoded audio to stereo");
+        }
+        let channels = mix.output_channels();
         let is_opus = params.codec == CODEC_ID_OPUS;
         let (head_offset, initial_skip): (i64, u64) = if is_opus {
             let head = opus::parse_opus_head(&params)?;
@@ -183,7 +199,7 @@ impl Decoder {
             decoder,
             codec_id: params.codec,
             rate,
-            channels,
+            mix,
             opus_head: is_opus,
             head_offset,
             backoff_frames: reader::seek_backoff(params.codec),
@@ -214,8 +230,18 @@ impl Decoder {
         })
     }
 
+    /// Format of the samples returned by [`Self::next`], after any stereo downmix.
     pub fn format(&self) -> AudioFormat {
         self.format
+    }
+
+    /// Original decoded channel count for track information, before the stereo downmix.
+    pub fn source_format(&self) -> AudioFormat {
+        let mut format = self.format;
+        if let Backend::Reader(stream) = &self.backend {
+            format.channels = u8::try_from(stream.input_channels()).ok();
+        }
+        format
     }
 
     pub fn frames(&self) -> Option<u64> {

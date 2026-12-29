@@ -36,14 +36,24 @@ fn open_with<'a>(
     style: Option<&str>,
     engine: Arc<FakeEngine>,
 ) -> (Arc<FakeEngine>, &'a mut VisualTestContext) {
+    open_route(cx, RouteKind::Visualizer, style, engine)
+}
+
+fn open_route<'a>(
+    cx: &'a mut TestAppContext,
+    kind: RouteKind,
+    style: Option<&str>,
+    engine: Arc<FakeEngine>,
+) -> (Arc<FakeEngine>, &'a mut VisualTestContext) {
     let route = Route {
-        kind: RouteKind::Visualizer,
+        kind,
         id: None,
         text: style.map(str::to_owned),
     };
     let ui = cx.update(|cx| {
         au_ui_kit::init(cx);
         let mut registry = Registry::default();
+        au_ui_player::now_playing::register(&mut registry);
         au_ui_player::visualizer::register(&mut registry);
         registry.install(cx);
         let ui = UiCx {
@@ -247,6 +257,69 @@ fn seeking_while_paused_updates_the_lyric_overlay(cx: &mut TestAppContext) {
     });
     draw(view);
     assert!(!shown(view, "visualizer-lyric"));
+
+    let mut lyrics = sample_lyrics(SyncLevel::Line);
+    let original = lyrics.doc.clone().unwrap();
+    lyrics.drift_percent = 25;
+    lyrics.offset_ms = 100;
+    au_lyrics::timing::retime(
+        Arc::make_mut(lyrics.doc.as_mut().unwrap()),
+        &original,
+        lyrics.drift_percent,
+    );
+    engine.set_lyrics(lyrics);
+    for (position_ms, visible) in [(7_899, true), (7_900, false)] {
+        engine.set_playback(PlaybackSlice {
+            position_ms,
+            ..sample_playback()
+        });
+        draw(view);
+        assert_eq!(shown(view, "visualizer-lyric"), visible);
+    }
+}
+
+#[gpui_kit::test]
+fn now_playing_keeps_the_visualizer_in_its_panel_in_a_fullscreen_window(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(PlaybackSlice {
+        status: PlayStatus::Playing,
+        position_ms: 9_900,
+        ..sample_playback()
+    });
+    engine.set_lyrics(sample_lyrics(SyncLevel::Line));
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(BTreeMap::from([(
+            SettingKey::Ui("now-playing".into()),
+            json!({ "panel": "visualizer" }),
+        )])),
+        logins: Vec::new(),
+    });
+    let (engine, view) = open_route(cx, RouteKind::Player, None, engine);
+    assert!(shown(view, "visualizer-lyric"));
+    assert!(!shown(view, "visualizer-fullscreen"));
+    view.simulate_keystrokes("f");
+    assert!(!view.update(|window, _| window.is_fullscreen()));
+    view.update(|window, _| window.toggle_fullscreen());
+    draw(view);
+    view.update(|window, _| {
+        let panel = window.find("now-playing-visualizer-panel").bounds();
+        let picture = window.find("visualizer-picture").bounds();
+        assert!(picture.left() >= panel.left() && picture.right() <= panel.right());
+        assert!(picture.top() >= panel.top() && picture.bottom() <= panel.bottom());
+    });
+    assert!(!shown(view, "visualizer-transport"));
+    engine.set_mono_ms(160);
+    view.executor().advance_clock(Duration::from_millis(160));
+    draw(view);
+    assert!(!shown(view, "visualizer-lyric"));
+    view.executor().advance_clock(Duration::from_secs(3));
+    draw(view);
+    assert!(shown(view, "visualizer-watermark"));
+    assert!(!shown(view, "visualizer-controls"));
+    view.simulate_keystrokes("escape");
+    draw(view);
+    assert!(!shown(view, "visualizer-picture"));
+    assert!(view.update(|window, _| window.is_fullscreen()));
 }
 
 #[gpui_kit::test]

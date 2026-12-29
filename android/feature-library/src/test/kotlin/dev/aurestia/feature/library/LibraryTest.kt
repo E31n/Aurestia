@@ -75,6 +75,48 @@ class LibraryTest {
         assertEquals(RouteKind.Artist.route(1), visits.single())
     }
 
+    @Test fun biography_is_requested_only_on_tap_and_shown_as_plain_text() {
+        val answer = core.answer
+        val requests = mutableListOf<Query>()
+        val bio = "One <b>band</b> & two records"
+        core.answer = { query ->
+            if (query is Query.ArtistBio) {
+                requests += query
+                QueryResult.ArtistBio(bio)
+            } else answer(query)
+        }
+        show(RouteKind.Artist.route(1))
+        ui.onNodeWithText("Artist biography").assertIsDisplayed()
+        assertTrue(requests.isEmpty())
+        tap("Artist biography")
+        ui.onNodeWithText(bio).assertIsDisplayed()
+        core.library.value = core.library.value.copy(revision = 2)
+        ui.waitForIdle()
+        assertEquals(listOf(Query.ArtistBio(1)), requests)
+        tap("Close")
+        ui.onNodeWithText(bio).assertDoesNotExist()
+    }
+
+    @Test fun biography_failure_can_retry_and_an_absent_biography_does_not_block_playback() {
+        val answer = core.answer
+        var fail = true
+        core.answer = { query ->
+            if (query is Query.ArtistBio) {
+                if (fail) error("unavailable")
+                QueryResult.ArtistBio(null)
+            } else answer(query)
+        }
+        show(RouteKind.Artist.route(1))
+        tap("Artist biography")
+        ui.onNodeWithText("Could not load the biography.").assertIsDisplayed()
+        fail = false
+        tap("Try again")
+        ui.onNodeWithText("No biography is available.").assertIsDisplayed()
+        tap("Close")
+        ui.onNodeWithContentDescription("Play").performClick()
+        expectPlay(PlayTarget.Artist(1))
+    }
+
     @Test fun artist() {
         show(RouteKind.Artist.route(1))
         ui.onAllNodesWithText(song.artists.first().name).onFirst().assertIsDisplayed()

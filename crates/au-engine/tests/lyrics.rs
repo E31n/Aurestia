@@ -590,12 +590,29 @@ async fn offset_is_remembered_per_song() {
     play(&kit, &engine, Some(one.clone())).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     dispatch(&kit, &engine, Intent::Lyrics(LyricsIntent::SetOffset { ms: 350 })).await;
+    until(&kit, || lyrics(&engine).offset_ms == 350).await;
     assert_eq!(lyrics(&engine).offset_ms, 350);
+
+    let adjust = LyricsIntent::SetTiming {
+        track: one.id,
+        key: lyrics(&engine).timing_key.unwrap(),
+        offset_ms: 350,
+        drift_percent: 25,
+    };
+    dispatch(&kit, &engine, Intent::Lyrics(adjust)).await;
+    until(&kit, || lyrics(&engine).drift_percent == 25).await;
+    assert_eq!(lyrics(&engine).doc.unwrap().lines[0].words[1].start_ms, 1_200);
+    dispatch(&kit, &engine, Intent::Lyrics(LyricsIntent::SetOffset { ms: 250 })).await;
+    until(&kit, || lyrics(&engine).offset_ms == 250).await;
+    assert_eq!(lyrics(&engine).drift_percent, 25);
+    dispatch(&kit, &engine, Intent::Lyrics(LyricsIntent::SetOffset { ms: 350 })).await;
+    until(&kit, || lyrics(&engine).offset_ms == 350).await;
 
     play(&kit, &engine, Some(two.clone())).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&engine).track, Some(two.id));
     assert_eq!(lyrics(&engine).offset_ms, 0);
+    assert_eq!(lyrics(&engine).drift_percent, 0);
 
     play(&kit, &engine, Some(one.clone())).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
@@ -607,6 +624,55 @@ async fn offset_is_remembered_per_song() {
     play(&kit, &restarted, Some(one)).await;
     until(&kit, || lyrics(&restarted).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&restarted).offset_ms, 350);
+    assert_eq!(lyrics(&restarted).drift_percent, 25);
+    assert_eq!(lyrics(&restarted).doc.unwrap().lines[0].start_ms, 800);
+}
+
+#[tokio::test]
+async fn timing_follows_the_exact_version_and_resets_both_controls() {
+    let kit = Kit::new().await;
+    let provider = TestProvider::new(kit.source, SourceKind::Subsonic, kit.rt.clone());
+    provider.reply("one", Reply::ok(0, word_lyrics("one")));
+    let song = kit.seed(kit.source, "one", "First Song", 200_000, 1);
+    let engine = kit.engine(&[provider]);
+    play(&kit, &engine, Some(song.clone())).await;
+    until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
+    let paste = |body: &str| Intent::Lyrics(LyricsIntent::SetText { body: body.to_owned() });
+    let first = "[00:03.01]first\n[00:06.01]second";
+    dispatch(&kit, &engine, paste(first)).await;
+    until(&kit, || {
+        lyrics(&engine).doc.is_some_and(|doc| doc.origin == LyricsOrigin::User)
+    })
+    .await;
+    let original = lyrics(&engine).doc.unwrap();
+    let key = lyrics(&engine).timing_key.unwrap();
+    let adjust = |offset_ms, drift_percent| {
+        Intent::Lyrics(LyricsIntent::SetTiming {
+            track: song.id,
+            key: key.clone(),
+            offset_ms,
+            drift_percent,
+        })
+    };
+    dispatch(&kit, &engine, adjust(-200, 50)).await;
+    until(&kit, || lyrics(&engine).drift_percent == 50).await;
+    assert_eq!(lyrics(&engine).doc.unwrap().lines[0].start_ms, 2_007);
+    dispatch(&kit, &engine, paste("[00:04.01]first\n[00:07.01]second")).await;
+    until(&kit, || {
+        lyrics(&engine).timing_key.as_ref().is_some_and(|other| other != &key)
+    })
+    .await;
+    dispatch(&kit, &engine, adjust(300, -25)).await;
+    assert_eq!((lyrics(&engine).offset_ms, lyrics(&engine).drift_percent), (0, 0));
+    dispatch(&kit, &engine, paste(first)).await;
+    until(&kit, || lyrics(&engine).timing_key.as_ref() == Some(&key)).await;
+    assert_eq!((lyrics(&engine).offset_ms, lyrics(&engine).drift_percent), (-200, 50));
+    dispatch(&kit, &engine, adjust(0, 0)).await;
+    until(&kit, || lyrics(&engine).drift_percent == 0).await;
+    assert_eq!(lyrics(&engine).doc.unwrap(), original);
+    dispatch(&kit, &engine, Intent::Lyrics(LyricsIntent::Refetch)).await;
+    until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
+    assert_eq!((lyrics(&engine).offset_ms, lyrics(&engine).drift_percent), (0, 0));
 }
 
 fn search_hit(plain: &str) -> Value {

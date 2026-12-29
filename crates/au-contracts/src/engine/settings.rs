@@ -124,6 +124,7 @@ settings! {
     theme_reduce_motion: Option<bool> = None, ThemeReduceMotion "theme.reduce_motion", any;
     scrobble_listenbrainz: bool = false, ScrobbleListenbrainz "scrobble.listenbrainz", any;
     scrobble_lastfm: bool = false, ScrobbleLastfm "scrobble.lastfm", any;
+    server_status: bool = false, ServerStatus "scrobble.server_status", any;
     /// Zerochan wants the name of an account in every request.
     art_zerochan_user: String = String::new(), ArtZerochanUser "art.zerochan_user", |name| short(name, 64);
     /// The lobby is the first page.
@@ -346,6 +347,7 @@ fn translate_service(service: &TranslateService) -> Checked {
 fn sound(dsp: &DspSettings) -> Checked {
     within(dsp.volume, 0.0, 1.0)?;
     within(dsp.preamp_db, -15.0, 15.0)?;
+    within(dsp.untagged_db, -15.0, 15.0)?;
     within(dsp.crossfade_ms as f32, 0.0, 12_000.0)?;
     within(dsp.speed, 0.5, 2.0)?;
     within(dsp.pitch_semitones, -12.0, 12.0)?;

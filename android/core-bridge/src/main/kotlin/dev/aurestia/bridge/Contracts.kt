@@ -52,6 +52,7 @@ typealias EqProfileId = Long
         val ThemeReduceMotion = SettingKey("theme.reduce_motion")
         val ScrobbleListenbrainz = SettingKey("scrobble.listenbrainz")
         val ScrobbleLastfm = SettingKey("scrobble.lastfm")
+        val ServerStatus = SettingKey("scrobble.server_status")
         val ArtZerochanUser = SettingKey("art.zerochan_user")
         val HomeShowOnStart = SettingKey("home.show_on_start")
         val ConnectRelay = SettingKey("connect.relay")
@@ -215,6 +216,7 @@ data class DspSettings(
     @EncodeDefault val skipSilence: Boolean = false,
     @EncodeDefault val crossfadeOnSkip: Boolean = false,
     @EncodeDefault val fadeOnPause: Boolean = true,
+    @EncodeDefault val untaggedDb: Float = 0.0f,
 )
 
 @Serializable
@@ -627,6 +629,13 @@ sealed interface LyricsIntent {
     @Serializable @SerialName("setOffset")
     data class SetOffset(
         val ms: Int,
+    ) : LyricsIntent
+    @Serializable @SerialName("setTiming")
+    data class SetTiming(
+        val track: TrackId,
+        val key: String,
+        val offsetMs: Int,
+        val driftPercent: Int,
     ) : LyricsIntent
     @Serializable @SerialName("setLayers")
     data class SetLayers(
@@ -1049,6 +1058,10 @@ sealed interface PlaybackIntent {
     data class SetEq(
         val curve: EqCurve?,
     ) : PlaybackIntent
+    @Serializable @SerialName("setUntaggedGain")
+    data class SetUntaggedGain(
+        val db: Float,
+    ) : PlaybackIntent
     @Serializable @SerialName("setGainMode")
     data class SetGainMode(
         val mode: GainMode,
@@ -1285,6 +1298,10 @@ sealed interface Query {
         val config: SourceConfig,
         val secret: Secret?,
     ) : Query
+    @Serializable @SerialName("sourceLibraries")
+    data class SourceLibraries(
+        val source: SourceId,
+    ) : Query
     @Serializable @SerialName("tracks")
     data class Tracks(
         val filter: TrackFilter,
@@ -1310,6 +1327,10 @@ sealed interface Query {
     ) : Query
     @Serializable @SerialName("artist")
     data class Artist(
+        val id: ArtistId,
+    ) : Query
+    @Serializable @SerialName("artistBio")
+    data class ArtistBio(
         val id: ArtistId,
     ) : Query
     @Serializable @SerialName("playlists")
@@ -1432,6 +1453,10 @@ sealed interface QueryResult {
     data class SourceHealth(
         val value: Health,
     ) : QueryResult
+    @Serializable @SerialName("sourceLibraries")
+    data class SourceLibraries(
+        val value: kotlin.collections.List<kotlin.collections.List<String>>,
+    ) : QueryResult
     @Serializable @SerialName("tracks")
     data class Tracks(
         val value: TrackPage,
@@ -1451,6 +1476,10 @@ sealed interface QueryResult {
     @Serializable @SerialName("artist")
     data class Artist(
         val value: ArtistDetail,
+    ) : QueryResult
+    @Serializable @SerialName("artistBio")
+    data class ArtistBio(
+        val value: String?,
     ) : QueryResult
     @Serializable @SerialName("playlists")
     data class Playlists(
@@ -1627,6 +1656,7 @@ enum class RecentKind {
     @SerialName("added") Added,
     @SerialName("played") Played,
     @SerialName("onThisDay") OnThisDay,
+    @SerialName("liked") Liked,
 }
 
 @Serializable
@@ -1944,6 +1974,8 @@ data class LyricsSlice(
     val offsetMs: Int,
     val layers: LyricLayers,
     @EncodeDefault val translating: Boolean = false,
+    @EncodeDefault val timingKey: String? = null,
+    @EncodeDefault val driftPercent: Int = 0,
 )
 
 @Serializable

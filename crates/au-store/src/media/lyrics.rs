@@ -169,7 +169,7 @@ pub(crate) fn move_own_lyrics(tx: &Transaction<'_>, keep: i64, gone: i64) -> rus
         tx.execute("UPDATE lyrics SET chosen = 0 WHERE track_id = ?1", [gone])?;
     }
     tx.execute(
-        "UPDATE OR IGNORE lyrics SET track_id = ?1 WHERE track_id = ?2 AND origin = 'user'",
+        "UPDATE OR IGNORE lyrics SET track_id = ?1 WHERE track_id = ?2 AND origin IN ('user', 'timing')",
         params![keep, gone],
     )?;
     tx.execute(
@@ -189,7 +189,7 @@ impl MediaRepo {
                 .read(move |conn| {
                     let mut stmt = conn.prepare(
                         "SELECT track_id, origin, lang, format, body, lines, chosen, offset_ms, fetched_at \
-                         FROM lyrics WHERE track_id = ?1 AND format <> ?2 AND origin <> 'translation' \
+                         FROM lyrics WHERE track_id = ?1 AND format <> ?2 AND origin NOT IN ('translation', 'timing') \
                          ORDER BY chosen DESC, fetched_at DESC, origin, lang",
                     )?;
                     let rows = stmt.query_map(params![track.0, MISS_FORMAT], raw_lyrics)?;
@@ -224,8 +224,8 @@ impl MediaRepo {
         })
     }
 
-    /// Saves lyrics in place of those with the same track, origin and language, which pass on their offset and that
-    /// they are chosen. The search changes in the same transaction.
+    /// Replacements keep the choice, but only identical lyrics inherit a legacy offset.
+    /// The search changes in the same transaction.
     pub fn save_lyrics(&self, lyrics: StoredLyrics) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
@@ -260,6 +260,8 @@ impl MediaRepo {
                     "INSERT INTO lyrics(track_id, origin, lang, format, body, lines, chosen, offset_ms, fetched_at) \
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) \
                      ON CONFLICT(track_id, origin, lang) DO UPDATE SET format = excluded.format, \
+                     offset_ms = CASE WHEN body = excluded.body AND format = excluded.format \
+                                      THEN offset_ms ELSE excluded.offset_ms END, \
                      body = excluded.body, lines = excluded.lines, chosen = max(chosen, excluded.chosen), \
                      fetched_at = excluded.fetched_at",
                     params![track, origin, lang, format, body, lines, chosen, offset_ms, fetched_at],
@@ -329,13 +331,13 @@ impl MediaRepo {
         })
     }
 
-    /// Clears the lookup and search rows. Translations are keyed by text and survive a refetch.
+    /// Clears lookup and search rows. Translations and version-specific timing survive a refetch.
     pub fn clear_lyrics(&self, track: TrackId) -> BoxFut<'static, Result<(), CoreError>> {
         let db = self.db.clone();
         Box::pin(async move {
             db.write::<()>("media.clear_lyrics", move |tx| {
                 tx.execute(
-                    "DELETE FROM lyrics WHERE track_id = ?1 AND origin <> 'translation'",
+                    "DELETE FROM lyrics WHERE track_id = ?1 AND origin NOT IN ('translation', 'timing')",
                     [track.0],
                 )?;
                 refresh_fts(tx, track.0)?;

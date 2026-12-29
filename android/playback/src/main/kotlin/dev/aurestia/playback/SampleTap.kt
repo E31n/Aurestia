@@ -41,7 +41,7 @@ internal class SampleTap : BaseAudioProcessor() {
         val album = settings.gainMode == GainMode.Album || settings.gainMode == GainMode.Auto && sameAlbum
         val db = if (album) tags?.albumDb else tags?.trackDb
         val peak = if (album) tags?.albumPeak else tags?.trackPeak
-        val total = (db?.takeIf { it.isFinite() } ?: 0f) + settings.preampDb
+        val total = (db?.takeIf { it.isFinite() } ?: settings.untaggedDb) + settings.preampDb
         val linear = 10f.pow(total.coerceIn(-120f, 120f) / 20f)
         val gain = when {
             settings.gainMode == GainMode.Off || !linear.isFinite() -> 1f

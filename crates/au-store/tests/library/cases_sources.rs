@@ -7,6 +7,71 @@ use rusqlite::types::Value;
 
 use super::harness;
 
+#[tokio::test]
+async fn selecting_libraries_keeps_favorites_and_downloads_and_limits_artist_lookups() {
+    let (db, repo) = harness::open().await;
+    let sources = au_store::sources::SourceRepo::new(db.clone());
+    let media = au_store::media::MediaRepo::new(db.clone());
+    let source = harness::add_source(&db, "A", "subsonic").await;
+    let other = harness::add_source(&db, "B", "jellyfin").await;
+    for item in ["hidden", "kept", "offline", "present"] {
+        harness::upsert(
+            &db,
+            &repo,
+            source,
+            crate::song_args!(
+                item,
+                item,
+                item,
+                120_000,
+                None,
+                None,
+                None,
+                &[("Artist", "artist")],
+                &[],
+                None,
+                "flac",
+                "",
+                0
+            ),
+        )
+        .await;
+    }
+    let favorite = harness::track_of(&db, source, "kept").await;
+    harness::like(&db, favorite).await;
+    let download = harness::version_of(&db, source, "offline").await;
+    harness::download(&db, download, "done").await;
+    harness::missing(&repo, source, &["offline"], 5).await;
+    let artist = media.artist_credits(source).await.unwrap()[0].0;
+    let mut cfg = sources.get(source).await.unwrap().config;
+    cfg.options = serde_json::json!({"libraryIds":["one"]});
+    sources.update(cfg).await.unwrap();
+    assert_eq!(media.artist_credit(source, artist).await.unwrap(), None);
+    harness::missing(&repo, source, &["hidden", "kept", "offline"], 10).await;
+    sources
+        .scanned(
+            source,
+            Some(au_contracts::provider::SyncCursor("folders-v1".into())),
+            15,
+        )
+        .await
+        .unwrap();
+    assert!(harness::find(&db, "hidden").await.is_empty());
+    assert_eq!(harness::find(&db, "kept").await, vec![favorite]);
+    assert_eq!(
+        media.artist_credit(source, artist).await.unwrap().as_deref(),
+        Some("Artist")
+    );
+    assert_eq!(media.artist_credit(other, artist).await.unwrap(), None);
+    harness::missing(&repo, source, &["offline"], 20).await;
+    repo.expire(100).await.unwrap();
+    assert_eq!(harness::version_of(&db, source, "offline").await, download);
+    assert_eq!(
+        harness::scalar(&db, "SELECT count(*) FROM downloads WHERE state='done'", vec![]).await,
+        1
+    );
+}
+
 fn custom_track(
     args: harness::Args<'_>,
     album: Option<KeyedAlbum>,

@@ -184,6 +184,14 @@ impl Sound {
                     })),
                 ),
             )
+            .child(slider_row(
+                &self.untagged,
+                self.untagged_db,
+                "sound.untagged",
+                t!("sound.db", value = format!("{:+.1}", self.untagged_db)),
+                window,
+                cx,
+            ))
             .child(slider_row(&self.balance, self.pan, "sound.balance", pan, window, cx))
             .child(slider_row(
                 &self.speed,

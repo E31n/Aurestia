@@ -232,7 +232,7 @@ impl LyricsView {
                 icon_button("lyrics-timing", IconName::ClockCircle, t!("lyrics.offset-adjust"))
                     .sized(px(32.), px(18.))
                     .rounded_full()
-                    .text_color(if self.tuning || slice.offset_ms != 0 {
+                    .text_color(if self.tuning || slice.offset_ms != 0 || slice.drift_percent != 0 {
                         tokens.accent
                     } else {
                         tokens.ink_muted

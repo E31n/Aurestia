@@ -33,7 +33,7 @@ impl From<&SettingsSlice> for Options {
 
 pub(super) struct Translation {
     options: Options,
-    original: Option<Arc<LyricsDoc>>,
+    pub(super) original: Option<Arc<LyricsDoc>>,
     #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
     raw: Option<LyricsDoc>,
     pending: Option<BoxFut<'static, Outcome>>,
@@ -67,7 +67,7 @@ impl Translation {
         }
     }
 
-    pub(super) fn annotate(&mut self, shared: &Shared, mut doc: LyricsDoc) -> Arc<LyricsDoc> {
+    pub(super) fn annotate(&mut self, shared: &Shared, mut doc: LyricsDoc, drift: i32) -> Arc<LyricsDoc> {
         #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
         {
             self.raw = Some(doc.clone());
@@ -75,7 +75,13 @@ impl Translation {
         if let Some(reader) = &shared.readings {
             reader.annotate(&mut doc);
         }
-        Arc::new(doc)
+        let mut display = Arc::new(doc);
+        let original = display.clone();
+        if drift != 0 {
+            au_lyrics::timing::retime(Arc::make_mut(&mut display), &original, drift);
+        }
+        self.original = Some(original);
+        display
     }
 
     #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]
@@ -84,9 +90,11 @@ impl Translation {
         if let Some(reader) = &shared.readings {
             reader.annotate(&mut doc);
         }
-        self.original = Some(Arc::new(doc.clone()));
+        let original = Arc::new(doc.clone());
+        self.original = Some(original.clone());
         cx.slices.lyrics.update(|slice| {
             if let Some(current) = &slice.doc {
+                au_lyrics::timing::retime(&mut doc, &original, slice.drift_percent);
                 for (new, old) in doc.lines.iter_mut().zip(&current.lines) {
                     new.translation.clone_from(&old.translation);
                 }
@@ -105,8 +113,10 @@ impl Translation {
         self.pending = None;
         cx.slices.lyrics.update(|slice| {
             slice.translating = false;
-            if new_target && self.original.is_some() {
-                slice.doc = self.original.clone();
+            if new_target && let (Some(source), Some(doc)) = (&self.original, &mut slice.doc) {
+                for (line, original) in Arc::make_mut(doc).lines.iter_mut().zip(&source.lines) {
+                    line.translation.clone_from(&original.translation);
+                }
                 slice.layers.translation = settings.lyrics_layers().translation;
             }
         });
@@ -123,7 +133,6 @@ impl Translation {
         if self.pending.is_some() && (!button || slice.translating) {
             return;
         }
-        self.original.get_or_insert_with(|| doc.clone());
         let requested = button || self.options.always;
         if requested {
             cx.slices.lyrics.update(|slice| slice.translating = true);

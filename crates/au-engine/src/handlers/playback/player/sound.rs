@@ -66,6 +66,7 @@ impl Player {
             PlaybackIntent::SetEq { .. } if self.sound.output().is_some_and(crate::handlers::sound::cast) => return,
             PlaybackIntent::SetEq { curve } => dsp.eq = curve,
             PlaybackIntent::SetGainMode { mode } => dsp.gain_mode = mode,
+            PlaybackIntent::SetUntaggedGain { db } => dsp.untagged_db = db.clamp(-15.0, 15.0),
             PlaybackIntent::SetCrossfade { ms } => dsp.crossfade_ms = ms.min(12_000),
             PlaybackIntent::SetBalance { value } => dsp.balance = value.clamp(-1.0, 1.0),
             PlaybackIntent::SetMono { on } => dsp.mono = on,

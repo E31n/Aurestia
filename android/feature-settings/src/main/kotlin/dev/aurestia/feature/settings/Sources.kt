@@ -53,7 +53,7 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
             saveFailed = false
             scope.launch {
                 try {
-                    if (core.saveSource(tested, secret)) {
+                    if (core.saveSource(tested, secret, existing)) {
                         password = ""
                         done()
                     } else saveFailed = true
@@ -83,13 +83,16 @@ private fun ServerForm(core: CoreClient, existing: SourceConfig?, done: () -> Un
             Field(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(stringResource(R.string.pref_name_optional)) })
             val complete = plugin || username.isNotBlank() && (password.isNotEmpty() || sameAccount)
-            if (config == null || insecure || !complete) {
+            // Library discovery uses the saved account. Never mix it with pending form edits.
+            val canChoose = existing != null && existing.enabled && !plugin && config == existing && password.isEmpty()
+            if (config == null || insecure || (!complete && !canChoose)) {
                 Button({}, Modifier.fillMaxWidth(), enabled = false) { Text(stringResource(R.string.pref_test_server)) }
             } else {
                 val secret = password.takeIf { it.isNotEmpty() }?.let { Secret(it) }
                 LocalNetworkAccess(config.baseUrl) {
                     key(config, secret) {
-                        CheckedServer(core, config, secret, labels[kinds.indexOf(kind)]) { save(it, secret) }
+                        if (canChoose) LibraryPicker(core, config) { save(it, null) }
+                        if (complete) CheckedServer(core, config, secret, labels[kinds.indexOf(kind)]) { save(it, secret) }
                     }
                 }
             }

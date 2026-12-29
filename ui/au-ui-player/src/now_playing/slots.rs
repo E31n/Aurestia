@@ -1,4 +1,4 @@
-//! The lyrics and queue side panel views, opened lazily from the Registry.
+//! Now Playing side panels are created lazily. Closing the visualiser drops its timers.
 
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::{Registry, UiCx};
@@ -9,6 +9,7 @@ use super::layout::Panel;
 
 #[derive(Default)]
 pub(super) struct Slots {
+    visualizer: Slot,
     lyrics: Slot,
     queue: Slot,
 }
@@ -22,6 +23,7 @@ struct Slot {
 impl Slots {
     fn for_panel(&mut self, panel: Panel) -> Option<&mut Slot> {
         match panel {
+            Panel::Visualizer => Some(&mut self.visualizer),
             Panel::Lyrics => Some(&mut self.lyrics),
             Panel::Queue => Some(&mut self.queue),
             Panel::None => None,
@@ -32,7 +34,11 @@ impl Slots {
 impl NowPlaying {
     /// The view of the open side panel, created once if registered for its route.
     pub(super) fn slot(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyView> {
+        if panel != Panel::Visualizer {
+            self.slots.visualizer = Slot::default();
+        }
         let kind = match panel {
+            Panel::Visualizer => RouteKind::Visualizer,
             Panel::Lyrics => RouteKind::Lyrics,
             Panel::Queue => RouteKind::Queue,
             Panel::None => return None,
@@ -55,6 +61,11 @@ fn route(kind: RouteKind) -> Route {
 }
 
 fn open(kind: RouteKind, ui: &UiCx, window: &mut Window, cx: &mut App) -> Option<AnyView> {
-    (cx.has_global::<Registry>() && Registry::get(cx).has_view(kind))
-        .then(|| Registry::open(route(kind), ui, window, cx))
+    if !cx.has_global::<Registry>() || !Registry::get(cx).has_view(kind) {
+        return None;
+    }
+    Some(match kind {
+        RouteKind::Visualizer => crate::visualizer::embedded(ui.clone(), window, cx),
+        _ => Registry::open(route(kind), ui, window, cx),
+    })
 }

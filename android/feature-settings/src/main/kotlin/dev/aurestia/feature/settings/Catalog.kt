@@ -49,6 +49,7 @@ internal val sections = mapOf(
         Preference("covers.online", R.string.pref_covers, true, R.string.pref_covers_help),
         Preference("scrobble.listenbrainz", R.string.pref_lb, false, R.string.pref_history_help),
         Preference("scrobble.lastfm", R.string.pref_lfm, false, R.string.pref_history_help),
+        Preference("scrobble.server_status", R.string.pref_server_status, false, R.string.pref_server_status_help),
         Preference("art.zerochan_user", R.string.pref_zerochan, "", R.string.pref_zerochan_help),
         Preference("lyrics.translate_service", R.string.pref_service, null, R.string.pref_service_help),
         Preference("connect.relay", R.string.pref_relay, "", R.string.pref_relay_help),

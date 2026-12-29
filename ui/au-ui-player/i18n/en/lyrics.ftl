@@ -48,6 +48,9 @@ offset-later = Later
 offset-close = Close timing controls
 offset-step = { $direction } by { $amount }
 offset-reset = Reset timing
+speed-current = Lyric speed { $value }
+speed-slower = Slow lyrics by one percent
+speed-faster = Speed up lyrics by one percent
 
 search = Search lyrics…
 search-action = Search

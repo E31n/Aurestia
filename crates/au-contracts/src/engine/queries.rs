@@ -24,6 +24,9 @@ pub enum Query {
         config: SourceConfig,
         secret: Option<Secret>,
     },
+    SourceLibraries {
+        source: SourceId,
+    },
     Tracks {
         filter: TrackFilter,
         sort: TrackSort,
@@ -44,6 +47,10 @@ pub enum Query {
         id: AlbumId,
     },
     Artist {
+        id: ArtistId,
+    },
+    /// Optional server text, loaded independently of the local artist page.
+    ArtistBio {
         id: ArtistId,
     },
     Playlists,
@@ -153,12 +160,14 @@ pub struct PlaylistArtwork {
 #[non_exhaustive]
 pub enum QueryResult {
     SourceHealth(Health),
+    SourceLibraries(Vec<(String, String)>),
     /// Also for `PlaylistItems` and `TracksByIds`.
     Tracks(TrackPage),
     Albums(AlbumPage),
     Artists(ArtistPage),
     Album(AlbumDetail),
     Artist(ArtistDetail),
+    ArtistBio(Option<String>),
     Playlists(Vec<Playlist>),
     PlaylistSources(Vec<(PlaylistId, Vec<SourceId>)>),
     PlaylistArtwork(Vec<PlaylistArtwork>),
@@ -262,6 +271,7 @@ pub enum RecentKind {
     Added,
     Played,
     OnThisDay,
+    Liked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -137,6 +137,13 @@ impl SourceRepo {
                 {
                     tx.execute("UPDATE sources SET sync_cursor = NULL WHERE id = ?1", [config.id.0])?;
                 }
+                if old.options.get("libraryIds") != config.options.get("libraryIds") {
+                    // A portrait from a deselected library must not outlive its directory.
+                    tx.execute(
+                        "UPDATE artists SET cover_id=NULL WHERE cover_id IN (SELECT id FROM covers WHERE source_id=?1)",
+                        [config.id.0],
+                    )?;
+                }
                 if old.priority != config.priority {
                     renew_source_tracks(tx, config.id.0)?;
                 }

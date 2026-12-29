@@ -19,6 +19,7 @@ pub(super) enum Panel {
     None,
     Lyrics,
     Queue,
+    Visualizer,
 }
 
 impl Panel {
@@ -27,12 +28,14 @@ impl Panel {
             Self::None => "now-playing-panel-none",
             Self::Lyrics => "now-playing-lyrics",
             Self::Queue => "now-playing-queue",
+            Self::Visualizer => "now-playing-visualizer-panel",
         }
     }
 
     pub(super) fn title_key(self) -> &'static str {
         match self {
             Self::Queue => "now_playing.queue",
+            Self::Visualizer => "now_playing.visualiser-panel",
             _ => "now_playing.lyrics",
         }
     }
@@ -102,6 +105,7 @@ pub(super) struct Config {
     pub(super) show_quality: bool,
     pub(super) show_visualiser: bool,
     pub(super) cover_small: bool,
+    pub(super) stacked: bool,
     pub(super) background: BackgroundMode,
     pub(super) seek_look: SeekStyle,
 }
@@ -115,6 +119,7 @@ impl Default for Config {
             show_quality: false,
             show_visualiser: true,
             cover_small: false,
+            stacked: false,
             background: BackgroundMode::default(),
             seek_look: SeekStyle::default(),
         }
@@ -185,6 +190,12 @@ impl NowPlaying {
             return;
         }
         self.config.show_visualiser = show;
+        self.save_config();
+        cx.notify();
+    }
+
+    pub(super) fn set_stacked(&mut self, stacked: bool, cx: &mut Context<Self>) {
+        self.config.stacked = stacked;
         self.save_config();
         cx.notify();
     }

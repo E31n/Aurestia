@@ -259,6 +259,42 @@ async fn not_found_lyrics_expire() {
 }
 
 #[tokio::test]
+async fn version_timing_survives_refetch_without_entering_the_lyrics_list() {
+    let db = open().await;
+    let track = seed(&db).await.track;
+    let repo = MediaRepo::new(db.clone());
+    let origin = LyricsOrigin::Sidecar;
+    let mut row = StoredLyrics {
+        track,
+        origin: origin.clone(),
+        lang: None,
+        format: LyricsFormat::Lrc,
+        body: "[00:01]first".into(),
+        lines: lines(&[(Some(1_000), "first")]),
+        chosen: true,
+        offset_ms: 120,
+        fetched_at: 1,
+    };
+    repo.save_lyrics(row.clone()).await.unwrap();
+    let timing = |key: &str| repo.lyrics_timing(track, key.into(), &origin, None);
+    assert_eq!(timing("first").await.unwrap(), (120, 0));
+    repo.save_lyrics_timing(track, "first".into(), 0, 0, 2).await.unwrap();
+    assert_eq!(timing("first").await.unwrap(), (0, 0));
+    repo.save_lyrics_timing(track, "first".into(), -300, 10, 3)
+        .await
+        .unwrap();
+    row.body = "[00:02]second".into();
+    row.offset_ms = 0;
+    row.lines = lines(&[(Some(2_000), "second")]);
+    repo.save_lyrics(row).await.unwrap();
+    assert_eq!(timing("second").await.unwrap(), (0, 0));
+    assert_eq!(repo.lyrics(track).await.unwrap().len(), 1);
+    repo.clear_lyrics(track).await.unwrap();
+    assert!(repo.lyrics(track).await.unwrap().is_empty());
+    assert_eq!(timing("first").await.unwrap(), (-300, 10));
+}
+
+#[tokio::test]
 async fn chosen_lyrics_are_searchable() {
     let db = open().await;
     let seeded = seed(&db).await;

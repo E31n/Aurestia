@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.Json
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -67,6 +68,80 @@ class SettingsTest {
         ui.onNodeWithText("Music").assertIsDisplayed()
         tap("Scan again")
         assertEquals(Intent.Source(SourceIntent.Rescan(config.id, false)), core.intents.single())
+    }
+
+    @Test fun library_picker_applies_only_visible_ids_without_replacing_credentials() {
+        val config = server(SourceKind.Subsonic, "Music", "music.invalid", "listener", null)!!.copy(
+            id = 7,
+            options = Json.parseToJsonElement("""{"apiKey":true,"libraryIds":["gone"]}"""),
+        )
+        core.sources.value = SourcesSlice(listOf(SourceStatus(config, SourceState.Idle, 1, null, 1)), emptyList(), null)
+        val queries = mutableListOf<Query>()
+        core.answer = { query ->
+            queries += query
+            QueryResult.SourceLibraries(listOf(listOf("01", "Studio"), listOf("02", "Concerts")))
+        }
+        show(RouteKind.Sources.route())
+        tap("Edit")
+        ui.onNodeWithText("Choose libraries").performScrollTo().assertIsDisplayed()
+        assertTrue(queries.isEmpty())
+        tap("Choose libraries")
+        assertEquals(listOf(Query.SourceLibraries(7)), queries)
+        ui.onNodeWithText("Some saved libraries", substring = true).assertExists()
+        ui.onNodeWithText("Apply").assertIsNotEnabled()
+        tap("Studio")
+        tap("Cancel")
+        assertTrue(core.intents.isEmpty())
+        tap("Choose libraries")
+        ui.onNodeWithText("Apply").assertIsNotEnabled()
+        tap("Concerts")
+        tap("Apply")
+        val expected = config.copy(options = Json.parseToJsonElement("""{"apiKey":true,"libraryIds":["02"]}"""))
+        assertEquals(Intent.Source(SourceIntent.Update(expected, null)), core.intents.single())
+        core.sources.value = SourcesSlice(listOf(SourceStatus(expected, SourceState.Idle, 1, null, 1)), emptyList(), null)
+        ui.onNodeWithText("Saving source…").assertDoesNotExist()
+    }
+
+    @Test fun library_picker_can_clear_a_filter_even_when_discovery_fails() {
+        val config = server(SourceKind.Jellyfin, "Music", "music.invalid", "listener", null)!!.copy(
+            id = 9,
+            options = Json.parseToJsonElement("""{"userId":"u","libraryIds":["old"]}"""),
+        )
+        core.sources.value = SourcesSlice(listOf(SourceStatus(config, SourceState.Idle, 1, null, 1)), emptyList(), null)
+        core.answer = { error("unavailable") }
+        show(RouteKind.Sources.route())
+        tap("Edit")
+        ui.onNodeWithText("Choose libraries").performScrollTo().performClick()
+        ui.onNodeWithText("Could not load music libraries.").assertIsDisplayed()
+        core.answer = { QueryResult.SourceLibraries(emptyList()) }
+        tap("Try again")
+        ui.onNodeWithText("This server returned no music libraries.").assertIsDisplayed()
+        tap("Use all libraries")
+        val expected = config.copy(options = Json.parseToJsonElement("""{"userId":"u"}"""))
+        assertEquals(Intent.Source(SourceIntent.Update(expected, null)), core.intents.single())
+    }
+
+    @Test fun library_save_waits_for_selection_and_rejects_a_stale_editor() = runTest {
+        val config = server(SourceKind.Jellyfin, "Music", "music.invalid", "listener", null)!!.copy(
+            id = 9,
+            options = Json.parseToJsonElement("""{"userId":"u"}"""),
+        )
+        val available = setOf("a", "b")
+        assertNull(config.selectLibraries(available, setOf("gone")))
+        val filtered = config.selectLibraries(available, setOf("b"))!!
+        assertEquals(config, filtered.selectLibraries(available, available))
+        fun publish(source: SourceConfig, count: Int) {
+            core.sources.value = SourcesSlice(listOf(SourceStatus(source, SourceState.Idle, count, null, 1)), emptyList(), null)
+        }
+        publish(config, 1)
+        val saving = async(start = CoroutineStart.UNDISPATCHED) { core.saveSource(filtered, null, config) }
+        publish(config, 2)
+        yield()
+        assertFalse(saving.isCompleted)
+        publish(filtered, 2)
+        assertTrue(saving.await())
+        assertFalse(core.saveSource(config, null, config))
+        assertEquals(1, core.intents.size)
     }
 
     @Test fun add_plugin_after_connection_test() {

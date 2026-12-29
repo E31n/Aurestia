@@ -3,10 +3,10 @@
 use std::sync::atomic::{AtomicI64, Ordering};
 
 use au_contracts::engine::{LiveHit, Query, QueryResult};
-use au_contracts::error::CoreError;
-use au_contracts::ids::SourceId;
+use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::ids::{ArtistId, SourceId};
 use au_contracts::platform::Secret;
-use au_contracts::provider::{Capabilities, Providers, SourceConfig};
+use au_contracts::provider::{Capabilities, Providers, SourceConfig, SourceKind};
 use au_store::library::LibraryRepo;
 use au_store::media::MediaRepo;
 
@@ -16,7 +16,9 @@ use crate::spine::{EngineCx, unfilled};
 
 pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
     let source = match &query {
-        Query::SearchSource { source, .. } | Query::RemoteCover { source, .. } => *source,
+        Query::SourceLibraries { source } | Query::SearchSource { source, .. } | Query::RemoteCover { source, .. } => {
+            *source
+        }
         _ => return run(cx, query).await.map_err(config::safe),
     };
     let mut stop = cx.source_work(source)?;
@@ -30,6 +32,14 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
 async fn run(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
     match query {
         Query::TestSource { config, secret } => probe(cx, config, secret).await,
+        Query::SourceLibraries { source } => {
+            if cx.slices.settings.get().privacy_offline_only() {
+                return Err(CoreError::new(ErrorCode::Offline, "offline only"));
+            }
+            let provider = cx.providers.get(source).ok_or_else(|| work::cancelled(source))?;
+            Ok(QueryResult::SourceLibraries(provider.libraries().await?))
+        }
+        Query::ArtistBio { id } => artist_bio(cx, id).await,
         Query::SearchSource { source, text, limit } => search(cx, source, &text, limit.min(500)).await,
         Query::RemoteCover { source, key, px } => {
             let id = MediaRepo::new(cx.db()?.clone()).ensure_cover(source, &key).await?;
@@ -37,6 +47,45 @@ async fn run(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
         }
         _ => unfilled(),
     }
+}
+
+async fn artist_bio(cx: &EngineCx, id: ArtistId) -> Result<QueryResult, CoreError> {
+    if cx.slices.settings.get().privacy_offline_only() {
+        return Ok(QueryResult::ArtistBio(None));
+    }
+    let repo = MediaRepo::new(cx.db()?.clone());
+    let mut failure = None;
+    let mut answered = false;
+    for source in cx.providers.enabled().into_iter().map(|p| p.source()) {
+        let Ok(mut stop) = cx.source_work(source) else { continue };
+        let Some(provider) = cx.providers.get(source) else {
+            continue;
+        };
+        if !matches!(provider.kind(), SourceKind::Subsonic | SourceKind::Jellyfin) {
+            continue;
+        }
+        let Some(name) = repo.artist_credit(source, id).await? else {
+            continue;
+        };
+        if cx.slices.settings.get().privacy_offline_only() {
+            break;
+        }
+        tokio::select! {
+            biased;
+            _ = stop.changed() => continue,
+            result = provider.artist_bio(&name) => {
+                match result {
+                    Ok(Some(text)) => return Ok(QueryResult::ArtistBio(Some(text))),
+                    Ok(None) => answered = true,
+                    Err(error) => failure = Some(error),
+                }
+            }
+        }
+    }
+    if !answered && let Some(error) = failure {
+        return Err(error);
+    }
+    Ok(QueryResult::ArtistBio(None))
 }
 
 // Never let a test change the certificate policy of an installed source or another test.

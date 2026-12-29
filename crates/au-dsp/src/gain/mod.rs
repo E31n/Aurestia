@@ -11,6 +11,7 @@ pub(crate) struct GainStage {
     ramp_frames: u32,
     mode: GainMode,
     preamp_db: f32,
+    untagged_db: f32,
     tags: ReplayGain,
     same_album: bool,
 }
@@ -21,12 +22,13 @@ impl GainStage {
         let preamp_db = dsp.preamp_db;
         let tags = ReplayGain::default();
         let same_album = false;
-        let target = target_gain(mode, preamp_db, tags, same_album);
+        let target = target_gain(mode, preamp_db, dsp.untagged_db, tags, same_album);
         Self {
             ramp: Ramp::new(target),
             ramp_frames,
             mode,
             preamp_db,
+            untagged_db: dsp.untagged_db,
             tags,
             same_album,
         }
@@ -35,6 +37,7 @@ impl GainStage {
     pub(crate) fn update(&mut self, dsp: &DspSettings, snap: bool, ramp_frames: u32) {
         self.mode = dsp.gain_mode;
         self.preamp_db = dsp.preamp_db;
+        self.untagged_db = dsp.untagged_db;
         self.ramp_frames = ramp_frames;
         self.refresh(snap);
     }
@@ -45,8 +48,12 @@ impl GainStage {
         self.refresh(snap);
     }
 
+    pub(crate) fn current(&self) -> f32 {
+        self.ramp.current()
+    }
+
     fn refresh(&mut self, snap: bool) {
-        let target = target_gain(self.mode, self.preamp_db, self.tags, self.same_album);
+        let target = target_gain(self.mode, self.preamp_db, self.untagged_db, self.tags, self.same_album);
         self.ramp.set_target(target, self.ramp_frames, snap);
     }
 
@@ -127,7 +134,7 @@ impl VolumeStage {
     }
 }
 
-fn target_gain(mode: GainMode, preamp_db: f32, tags: ReplayGain, same_album: bool) -> f32 {
+fn target_gain(mode: GainMode, preamp_db: f32, untagged_db: f32, tags: ReplayGain, same_album: bool) -> f32 {
     let (db, peak) = match mode {
         GainMode::Off => return 1.0,
         GainMode::Track => (tags.track_db, tags.track_peak),
@@ -143,6 +150,7 @@ fn target_gain(mode: GainMode, preamp_db: f32, tags: ReplayGain, same_album: boo
     };
     let db = match db {
         Some(value) if value.is_finite() => value,
+        _ if untagged_db.is_finite() => untagged_db.clamp(-15.0, 15.0),
         _ => 0.0,
     };
     let preamp = if preamp_db.is_finite() { preamp_db } else { 0.0 };

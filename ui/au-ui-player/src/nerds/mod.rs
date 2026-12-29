@@ -5,6 +5,9 @@ use au_contracts::model::{AudioFormat, Availability, Codec, Track};
 use au_ui_kit::Registry;
 use au_ui_kit::t;
 
+mod info;
+pub(crate) use info::open;
+
 pub fn register(_: &mut Registry) {}
 
 /// What the line is made from. Something unknown is `None` and is left out.

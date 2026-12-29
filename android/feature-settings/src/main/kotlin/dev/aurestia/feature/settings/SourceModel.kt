@@ -28,10 +28,11 @@ internal fun server(
 }
 
 /** Dispatch queues a command. Only a matching published source confirms that the core accepted it. */
-internal suspend fun CoreClient.saveSource(config: SourceConfig, secret: Secret?): Boolean {
+internal suspend fun CoreClient.saveSource(config: SourceConfig, secret: Secret?, original: SourceConfig? = null): Boolean {
     if (config.baseUrl?.startsWith("https://") != true) return false
     val before = sources.value.sources.associateBy { it.config.id }
     val add = config.id == 0L
+    if (original != null && before[config.id]?.config != original) return false
     if (!add && before[config.id] == null) return false
     if (!add && before[config.id]?.config == config && secret == null) return true
     val lastNotice = notices.value.maxOfOrNull { it.id } ?: 0L
@@ -52,7 +53,8 @@ internal suspend fun CoreClient.saveSource(config: SourceConfig, secret: Secret?
                 val saved = status.config
                 val matchesId = if (add) saved.id !in before && saved.id > 0 else saved.id == config.id
                 matchesId && status != before[saved.id] && saved.kind == config.kind && saved.name == config.name &&
-                    saved.username == config.username && saved.baseUrl?.let(::serverAddress) == config.baseUrl
+                    saved.username == config.username && saved.baseUrl?.let(::serverAddress) == config.baseUrl &&
+                    saved.libraryIds() == config.libraryIds()
             }
         }
     } != null

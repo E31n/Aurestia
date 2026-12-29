@@ -11,8 +11,8 @@ use au_ui_kit::track_list::Column;
 use au_ui_kit::{Tokens, UiCx, follow, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, IntoElement, ParentElement, Render, Styled, Task,
-    Window, div, px,
+    AnyElement, AnyView, App, AppContext as _, ClickEvent, Context, InteractiveElement as _, IntoElement,
+    ParentElement, Render, StatefulInteractiveElement as _, Styled, Task, Window, div, px, text,
 };
 
 use super::overview::Overview;
@@ -27,12 +27,13 @@ enum Section {
     Overview,
     Songs,
     Albums,
+    Bio,
 }
 
 impl Section {
     fn available(self, detail: &ArtistDetail) -> bool {
         match self {
-            Self::Overview => true,
+            Self::Overview | Self::Bio => true,
             Self::Songs => detail.artist.track_count > 0 || !detail.top.is_empty(),
             Self::Albums => !detail.albums.is_empty() || !detail.appears_on.is_empty(),
         }
@@ -52,6 +53,8 @@ struct ArtistView {
     width: f32,
     section: Section,
     overview: Overview,
+    bio: Option<Load<String>>,
+    bio_task: Option<Task<()>>,
     top: Entity<SongTable>,
     filter: Entity<InputState>,
     search: String,
@@ -82,6 +85,8 @@ impl ArtistView {
             width: 0.,
             section: Section::Overview,
             overview: Overview::default(),
+            bio: None,
+            bio_task: None,
             _task: None,
         };
         let slice = view.ui.engine.slices().library.clone();
@@ -122,6 +127,28 @@ impl ArtistView {
         self._task = Some(task);
     }
 
+    fn load_bio(&mut self, cx: &mut Context<Self>) {
+        let Some(id) = self.id else { return };
+        if matches!(self.bio, Some(Load::Loading | Load::Ready(_))) {
+            return;
+        }
+        self.bio = Some(Load::Loading);
+        let engine = self.ui.engine.clone();
+        self.bio_task = Some(cx.spawn(async move |view, cx| {
+            let result = match engine.query(Query::ArtistBio { id }).await {
+                Ok(QueryResult::ArtistBio(Some(bio))) if !bio.trim().is_empty() => Load::Ready(bio),
+                Ok(_) => Load::Missing,
+                Err(_) => Load::Failed,
+            };
+            let _ = view.update(cx, |view, cx| {
+                if view.id == Some(id) {
+                    view.bio = Some(result);
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     fn sections(&self, detail: &ArtistDetail, tokens: &Tokens, cx: &Context<Self>) -> AnyElement {
         let mut row = h_flex()
             .max_w_full()
@@ -134,6 +161,7 @@ impl ArtistView {
             (Section::Overview, "artist-overview", t!("library.artist-overview")),
             (Section::Songs, "artist-all-songs", t!("library.songs-filter-all")),
             (Section::Albums, "artist-all-albums", t!("library.albums-filter-all")),
+            (Section::Bio, "artist-bio", t!("library.artist-bio")),
         ] {
             if !section.available(detail) {
                 continue;
@@ -147,6 +175,9 @@ impl ArtistView {
                 .aria_selected(selected)
                 .accessibility_label(label)
                 .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                    if section == Section::Bio {
+                        view.load_bio(cx);
+                    }
                     view.section = section;
                     cx.notify();
                 }));
@@ -159,7 +190,7 @@ impl ArtistView {
         div().flex().flex_shrink_0().w_full().child(row).into_any_element()
     }
 
-    fn content(&self, detail: &ArtistDetail, narrow: bool, tokens: &Tokens, cx: &Context<Self>) -> AnyElement {
+    fn content(&self, detail: &ArtistDetail, narrow: bool, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
         let artist = &detail.artist;
         let albums = t!("kit.albums", count = artist.album_count);
         let songs = t!("kit.songs", count = artist.track_count);
@@ -172,7 +203,14 @@ impl ArtistView {
             format!("{albums} · {songs}").into(),
             narrow,
         );
-        let mut page = v_flex().size_full().gap_4().child(header);
+        let banner = div()
+            .w_full()
+            .flex_shrink_0()
+            .rounded(px(16.))
+            .bg(tokens.surface)
+            .p(px(if narrow { 10. } else { 18. }))
+            .child(header);
+        let mut page = v_flex().size_full().gap_4().child(banner);
         if !Section::Songs.available(detail) && !Section::Albums.available(detail) {
             return page
                 .child(div().flex_1().min_h_0().w_full().child(empty_state(
@@ -190,6 +228,26 @@ impl ArtistView {
                 self.overview
                     .render(&self.ui, detail, tokens, compact, self.top.clone().into_any_element())
             }
+            Section::Bio => match self.bio.as_ref() {
+                Some(Load::Ready(bio)) => div()
+                    .id("artist-biography")
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(
+                        div()
+                            .max_w(px(760.))
+                            .text_color(tokens.ink)
+                            .line_height(px(24.))
+                            .child(text!(bio.clone())),
+                    )
+                    .into_any_element(),
+                Some(Load::Missing) => div()
+                    .text_color(tokens.ink_muted)
+                    .child(text!(t!("library.artist-no-bio")))
+                    .into_any_element(),
+                Some(Load::Failed) => crate::page::retry("artist-bio-retry", cx, |view, cx| view.load_bio(cx)),
+                _ => detail_loading(),
+            },
             Section::Songs => {
                 let filter = if self.search.is_empty() {
                     TrackFilter::Artist(artist.id)

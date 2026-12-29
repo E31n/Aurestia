@@ -8,7 +8,7 @@ use au_contracts::engine::{LyricsSlice, PlayStatus, PlaybackSlice, QueueItem, Qu
 use au_contracts::ids::TrackId;
 use au_contracts::lyrics::{LyricLayers, LyricsState};
 use au_contracts::model::Track;
-use au_lyrics::pipeline::FindCtx;
+use au_lyrics::pipeline::{FindCtx, FindResult};
 use au_store::settings::SettingsRepo;
 use tokio::sync::{mpsc, watch};
 
@@ -82,7 +82,7 @@ pub(super) async fn run(
                 let slice = settings.borrow_and_update().clone();
                 follow.on_settings(&cx, &slice);
             }
-            Some(message) = results.recv() => follow.on_message(&cx, message),
+            Some(message) = results.recv() => follow.on_message(&cx, message).await,
             outcome = follow.translation.wait() => follow.translation.finish(&cx, outcome),
             _ = timer, if wait_ms.is_some() => follow.on_tick(&cx),
         }
@@ -166,13 +166,10 @@ impl Follow {
         self.prepared.retain(|(play, _)| *play == slice.play);
         let seq = self.shared.next_seq();
         cx.slices.lyrics.set(LyricsSlice {
-            translating: false,
             track: Some(track.id),
             state: LyricsState::Loading,
-            doc: None,
-            choices: Vec::new(),
-            offset_ms: 0,
             layers: self.layers,
+            ..LyricsSlice::default()
         });
         let shared = self.shared.clone();
         let song = track.clone();
@@ -240,19 +237,27 @@ impl Follow {
         .detach();
     }
 
-    fn on_message(&mut self, cx: &EngineCx, message: Message) {
-        let (seq, play, track, result, offset_ms) = match message {
+    async fn on_message(&mut self, cx: &EngineCx, message: Message) {
+        let (seq, play, track, result, preview) = match message {
             Message::Preview { seq, play, track, doc } => {
-                if self.shared.is_latest(seq)
-                    && self.current_play == play
-                    && self.current_track == Some(track)
-                    && cx.slices.lyrics.get().doc.is_none()
-                {
-                    let doc = self.translation.annotate(&self.shared, doc);
-                    cx.slices.lyrics.update(|slice| {
-                        slice.doc = Some(doc);
-                        slice.state = LyricsState::Ready;
-                    });
+                if cx.slices.lyrics.get().doc.is_some() {
+                    return;
+                }
+                let result = FindResult {
+                    chosen: Some(doc),
+                    state: LyricsState::Ready,
+                    choices: Vec::new(),
+                };
+                (seq, play, track, result, true)
+            }
+            Message::Adjust {
+                track,
+                key,
+                offset_ms,
+                drift_percent,
+            } => {
+                if let Some(source) = self.translation.original.as_deref() {
+                    super::timing::adjust(cx, &self.shared, source, track, key, offset_ms, drift_percent).await;
                 }
                 return;
             }
@@ -272,27 +277,32 @@ impl Follow {
                 play,
                 track,
                 result,
-                offset_ms,
-            } => (seq, play, track, result, offset_ms),
+            } => (seq, play, track, result, false),
         };
-        if !self.shared.is_latest(seq) {
+        if !self.shared.is_latest(seq) || play != self.current_play || Some(track) != self.current_track {
             return;
         }
-        if play != self.playback.play || self.playback.track.as_ref().map(|song| song.id) != Some(track) {
-            return;
-        }
-        self.translation.reset();
-        let doc = result.chosen.map(|doc| self.translation.annotate(&self.shared, doc));
-        cx.slices.lyrics.set(LyricsSlice {
-            translating: false,
+        let mut slice = LyricsSlice {
             track: Some(track),
             state: result.state,
-            doc,
             choices: result.choices,
-            offset_ms,
             layers: self.layers,
-        });
-        self.translation.start(cx, &self.shared, false);
+            ..LyricsSlice::default()
+        };
+        if let Some(doc) = result.chosen.as_ref() {
+            super::timing::restore(&self.shared, track, doc, &mut slice).await;
+            if !self.shared.is_latest(seq) || cx.slices.playback.get().play != play {
+                return;
+            }
+        }
+        self.translation.reset();
+        slice.doc = result
+            .chosen
+            .map(|doc| self.translation.annotate(&self.shared, doc, slice.drift_percent));
+        cx.slices.lyrics.set(slice);
+        if !preview {
+            self.translation.start(cx, &self.shared, false);
+        }
     }
 
     fn on_tick(&mut self, cx: &EngineCx) {
@@ -382,13 +392,8 @@ impl Follow {
 
     fn publish_idle(&self, cx: &EngineCx) {
         cx.slices.lyrics.set(LyricsSlice {
-            translating: false,
-            track: None,
-            state: LyricsState::None,
-            doc: None,
-            choices: Vec::new(),
-            offset_ms: 0,
             layers: self.layers,
+            ..LyricsSlice::default()
         });
     }
 }

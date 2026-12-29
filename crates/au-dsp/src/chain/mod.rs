@@ -153,6 +153,11 @@ impl Chain {
         self.started = true;
     }
 
+    /// Linear gain applied by the primary track and the shared output limiter.
+    pub fn levels(&self) -> (f32, f32) {
+        (self.gain.current(), self.limiter.current())
+    }
+
     pub fn reset(&mut self) {
         self.started = false;
         self.gain.reset();

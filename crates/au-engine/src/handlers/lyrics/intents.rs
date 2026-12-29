@@ -16,7 +16,32 @@ pub(super) async fn handle(cx: &EngineCx, intent: LyricsIntent) -> Result<(), Co
         LyricsIntent::Search { artist, title } => search(cx, &shared, &artist, &title).await,
         LyricsIntent::Select { key } => select(cx, &shared, &key).await,
         LyricsIntent::SetText { body } => set_text(cx, &shared, &body).await,
-        LyricsIntent::SetOffset { ms } => set_offset(cx, &shared, ms).await,
+        LyricsIntent::SetOffset { ms } => {
+            let slice = cx.slices.lyrics.get();
+            if let (Some(track), Some(key)) = (slice.track, slice.timing_key.clone()) {
+                shared.send(Message::Adjust {
+                    track,
+                    key,
+                    offset_ms: ms,
+                    drift_percent: None,
+                });
+            }
+            Ok(())
+        }
+        LyricsIntent::SetTiming {
+            track,
+            key,
+            offset_ms,
+            drift_percent,
+        } => {
+            shared.send(Message::Adjust {
+                track,
+                key,
+                offset_ms,
+                drift_percent: Some(drift_percent.clamp(-50, 50)),
+            });
+            Ok(())
+        }
         LyricsIntent::SetLayers { layers } => set_layers(cx, layers).await,
         LyricsIntent::Translate => {
             if let Some((play, track)) = current(cx)
@@ -91,38 +116,6 @@ async fn set_text(cx: &EngineCx, shared: &Shared, body: &str) -> Result<(), Core
     shared.finder.set_text(&track, text).await?;
     let seq = shared.next_seq();
     lookup(shared, &track, play, seq).await;
-    Ok(())
-}
-
-async fn set_offset(cx: &EngineCx, shared: &Shared, ms: i32) -> Result<(), CoreError> {
-    let Some((_, track)) = current(cx) else {
-        return Ok(());
-    };
-    let slice = cx.slices.lyrics.get();
-    let showing = slice.track == Some(track.id);
-    if let Some(row) = shared.media.chosen_lyrics(track.id).await? {
-        match shared
-            .media
-            .set_lyrics_offset(track.id, &row.origin, row.lang.as_deref(), ms)
-            .await
-        {
-            Ok(()) => {}
-            Err(error) if error.code == ErrorCode::NotFound => {
-                tracing::debug!(track = track.id.0, "no stored lyrics row for the offset");
-            }
-            Err(error) => return Err(error),
-        }
-    } else if let Some(doc) = slice.doc.as_deref()
-        && let Err(error) = shared
-            .media
-            .set_lyrics_offset(track.id, &doc.origin, doc.lang.as_deref(), ms)
-            .await
-    {
-        tracing::debug!(track = track.id.0, code = ?error.code, "could not store the offset");
-    }
-    if showing {
-        cx.slices.lyrics.update(|value| value.offset_ms = ms);
-    }
     Ok(())
 }
 

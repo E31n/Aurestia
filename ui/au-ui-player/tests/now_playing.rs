@@ -440,7 +440,13 @@ fn player_is_simple(cx: &mut TestAppContext) {
     frame(view);
     frame(view);
     let menu = tree_nodes(view);
-    for item in ["Add bookmark", "Visualiser", "Customise"] {
+    for item in [
+        "Add bookmark",
+        "Visualiser panel",
+        "Visualiser",
+        "Audio information",
+        "Customise",
+    ] {
         assert!(
             menu.iter().any(|node| node["aria"]["label"].as_str() == Some(item)),
             "More menu should contain {item}: {menu:#?}"
@@ -1053,13 +1059,18 @@ fn customise_saves_both_utility_switches_and_artwork_choices(cx: &mut TestAppCon
         view.update(|window, cx| window.within(id).click(1usize, cx));
         frame(view);
     }
-    for id in ["customise-quality-slot", "customise-visualiser-slot"] {
+    for id in [
+        "customise-stack-slot",
+        "customise-quality-slot",
+        "customise-visualiser-slot",
+    ] {
         view.update(|window, cx| window.click(id, cx));
         frame(view);
     }
     let Some(Intent::Settings(SettingsIntent::Set { value, .. })) = engine.intents().pop() else {
         panic!("expected player settings");
     };
+    assert_eq!(value["stacked"], true);
     assert_eq!(value["coverSmall"], true);
     assert_eq!(value["background"], "plain");
     assert_eq!(value["showQuality"], true);

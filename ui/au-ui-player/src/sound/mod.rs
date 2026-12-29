@@ -46,6 +46,8 @@ struct Sound {
     original_volume: Option<f32>,
     gain: Entity<SliderState>,
     crossfade: Entity<SliderState>,
+    untagged: Entity<SliderState>,
+    untagged_db: f32,
     balance: Entity<SliderState>,
     speed: Entity<SliderState>,
     pitch: Entity<SliderState>,
@@ -67,6 +69,7 @@ fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     let curve = dsp.eq.clone().unwrap_or_else(EqCurve::flat);
     let gain = slider_state(-15.0, 15.0, curve.preamp_db, cx);
     let crossfade = slider_state(0.0, 12_000.0, dsp.crossfade_ms as f32, cx);
+    let untagged = slider_state(-15.0, 15.0, dsp.untagged_db, cx);
     let balance = slider_state(-1.0, 1.0, dsp.balance, cx);
     let speed = slider_state(-1.0, 1.0, dsp.speed.log2(), cx);
     let pitch = slider_state(-12.0, 12.0, dsp.pitch_semitones, cx);
@@ -86,6 +89,13 @@ fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
                 if ms != view.crossfade_ms {
                     view.crossfade_ms = ms;
                     view.send(PlaybackIntent::SetCrossfade { ms }, true, cx);
+                }
+            }),
+            cx.subscribe(&untagged, |view, _, event: &SliderEvent, cx| {
+                let db = (value(event) * 10.).round() / 10.;
+                if db != view.untagged_db {
+                    view.untagged_db = db;
+                    view.send(PlaybackIntent::SetUntaggedGain { db }, true, cx);
                 }
             }),
             cx.subscribe(&balance, |view, _, event: &SliderEvent, cx| {
@@ -147,6 +157,8 @@ fn open(route: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
             original_volume: None,
             gain,
             crossfade,
+            untagged,
+            untagged_db: dsp.untagged_db,
             balance,
             speed,
             pitch,
@@ -206,6 +218,12 @@ impl Sound {
                 && !matches!(self.pending, Some(PlaybackIntent::SetCrossfade { .. })))
         {
             self.crossfade_ms = dsp.crossfade_ms;
+        }
+        if switched
+            || (self.previous.untagged_db != dsp.untagged_db
+                && !matches!(self.pending, Some(PlaybackIntent::SetUntaggedGain { .. })))
+        {
+            self.untagged_db = dsp.untagged_db;
         }
         if switched
             || (self.previous.balance != dsp.balance

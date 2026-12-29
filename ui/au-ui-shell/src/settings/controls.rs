@@ -113,6 +113,7 @@ impl KeyControl {
                 | SettingKey::LyricsTranslateAlways
                 | SettingKey::ScrobbleListenbrainz
                 | SettingKey::ScrobbleLastfm
+                | SettingKey::ServerStatus
                 | SettingKey::HomeShowOnStart
                 | SettingKey::DiscordPresence
                 | SettingKey::ThemeReduceMotion

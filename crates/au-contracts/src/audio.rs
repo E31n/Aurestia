@@ -196,6 +196,12 @@ pub struct AmbientLayer {
 pub trait PcmTap: MaybeSend + MaybeSync {
     /// Never waits.
     fn latest(&self, out: &mut [f32]) -> TapInfo;
+
+    /// Linear ReplayGain and limiter multipliers at the end of the latest rendered music block.
+    /// Backends without metering omit the reading.
+    fn levels(&self) -> Option<(f32, f32)> {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -230,6 +236,8 @@ pub struct DspSettings {
     pub skip_silence: bool,
     pub crossfade_on_skip: bool,
     pub fade_on_pause: bool,
+    /// Additional adjustment for songs without the selected ReplayGain tag, -15 to 15 dB.
+    pub untagged_db: f32,
 }
 
 impl Default for DspSettings {
@@ -248,6 +256,7 @@ impl Default for DspSettings {
             skip_silence: false,
             crossfade_on_skip: false,
             fade_on_pause: true,
+            untagged_db: 0.0,
         }
     }
 }

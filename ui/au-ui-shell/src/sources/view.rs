@@ -26,6 +26,8 @@ use super::model::{
     kind_label, parse_roots, reorder_intents, sorted_indices,
 };
 
+mod libraries;
+
 enum Panel {
     None,
     PickKind,
@@ -46,6 +48,7 @@ pub(super) struct SourcesView {
     confirm_remove: Option<RemoveConfirm>,
     picker_error: Option<SharedString>,
     expanded: Vec<SourceId>,
+    libraries: Option<libraries::Picker>,
 }
 
 impl SourcesView {
@@ -58,6 +61,7 @@ impl SourcesView {
                 confirm_remove: None,
                 picker_error: None,
                 expanded: Vec::new(),
+                libraries: None,
             }
         })
     }
@@ -539,6 +543,9 @@ impl SourcesView {
         .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
             if expanded {
                 view.expanded.retain(|item| *item != id);
+                if view.libraries.as_ref().is_some_and(|picker| picker.source() == id) {
+                    view.libraries = None;
+                }
             } else {
                 view.expanded.push(id);
             }
@@ -806,6 +813,9 @@ impl SourcesView {
                     .text_color(tokens.ink_subtle)
                     .child(text!(SharedString::from(username.to_owned()))),
             );
+        }
+        if status.config.enabled && matches!(status.config.kind, SourceKind::Jellyfin | SourceKind::Subsonic) {
+            details = details.child(self.library_picker(&status.config, tokens, cx));
         }
         // Always read live capabilities from SourcesSlice so plugin capabilities appear once reported.
         if status.config.kind == SourceKind::HttpPlugin && !status.capabilities.is_empty() {

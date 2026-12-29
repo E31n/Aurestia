@@ -3,6 +3,7 @@
 mod intents;
 mod listen;
 mod places;
+mod timing;
 mod translate;
 
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -62,7 +63,12 @@ pub(super) enum Message {
         play: u64,
         track: TrackId,
         result: FindResult,
+    },
+    Adjust {
+        track: TrackId,
+        key: String,
         offset_ms: i32,
+        drift_percent: Option<i32>,
     },
 }
 
@@ -143,28 +149,12 @@ pub(super) async fn lookup(shared: &Shared, track: &Track, play: u64, seq: u64) 
             },
         )
         .await;
-    let offset_ms = stored_offset(shared, track.id, result.chosen.as_ref()).await;
     shared.send(Message::Found {
         seq,
         play,
         track: track.id,
         result,
-        offset_ms,
     });
-}
-
-async fn stored_offset(shared: &Shared, track: TrackId, chosen: Option<&LyricsDoc>) -> i32 {
-    if chosen.is_none() {
-        return 0;
-    }
-    match shared.media.chosen_lyrics(track).await {
-        Ok(Some(row)) => row.offset_ms,
-        Ok(None) => 0,
-        Err(error) => {
-            tracing::debug!(track = track.0, code = ?error.code, "could not read the lyrics offset");
-            0
-        }
-    }
 }
 
 /// Re-annotate the current song locally, without triggering another lookup.

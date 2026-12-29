@@ -15,28 +15,22 @@ pub(crate) async fn search(
         return Ok(Vec::new());
     }
     provider.ensure_extensions().await;
-    let song_count = limit.to_string();
-    let reply = provider
-        .api_json(
-            "search3",
-            &[
-                ("query", query),
-                ("artistCount", "0"),
-                ("albumCount", "0"),
-                ("songCount", song_count.as_str()),
-                ("songOffset", "0"),
-            ],
-        )
-        .await?;
-    let songs = reply.search_result3.map(|result| result.song).unwrap_or_default();
     let take = usize::try_from(limit).unwrap_or(usize::MAX);
     let mut tracks = Vec::new();
-    for song in songs.iter().take(take) {
-        if song.id.is_empty() {
-            continue;
+    let mut seen = std::collections::BTreeSet::new();
+    for folder in provider.folders().await? {
+        let reply = provider.songs(folder, query, limit, 0).await?;
+        let songs = reply.search_result3.map(|result| result.song).unwrap_or_default();
+        for song in songs {
+            if song.id.is_empty() || (folder.is_some() && !seen.insert(song.id.clone())) {
+                continue;
+            }
+            provider.remember_song(&song);
+            tracks.push(map_track(None, &song));
+            if tracks.len() == take {
+                return Ok(tracks);
+            }
         }
-        provider.remember_song(song);
-        tracks.push(map_track(None, song));
     }
     Ok(tracks)
 }

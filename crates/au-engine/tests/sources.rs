@@ -201,6 +201,39 @@ impl App {
 }
 
 #[test]
+fn library_selection_preserves_credentials_and_rejects_invalid_scopes() {
+    let app = App::new();
+    let id = app.add("Music");
+    let mut cfg = app.status(id).config;
+    for invalid in [json!([]), json!([""]), json!(["a", "a"]), json!([1]), json!("all")] {
+        cfg.options["libraryIds"] = invalid;
+        assert_eq!(app.probe(cfg.clone()).unwrap_err().code, ErrorCode::InvalidInput);
+    }
+    cfg.options["libraryIds"] = json!(["1", "2"]);
+    app.send(SourceIntent::Update {
+        config: cfg.clone(),
+        secret: None,
+    });
+    assert_eq!(app.status(id).config, cfg);
+    assert_eq!(app.secret(id).unwrap().expose(), "sample");
+    assert_eq!(
+        app.rt
+            .block_on(app.engine.query(Query::SourceLibraries { source: id }))
+            .unwrap_err()
+            .code,
+        ErrorCode::Unsupported
+    );
+    assert_eq!(
+        app.rt
+            .block_on(app.engine.query(Query::ArtistBio {
+                id: au_contracts::ids::ArtistId(9999)
+            }))
+            .unwrap(),
+        QueryResult::ArtistBio(None)
+    );
+}
+
+#[test]
 fn test_does_not_save_anything() {
     let app = App::new();
     assert!(matches!(app.probe(config("probe")), Ok(QueryResult::SourceHealth(_))));

@@ -168,6 +168,29 @@ impl MediaProvider for JellyfinProvider {
         Box::pin(async move { search::search(self, query, limit).await })
     }
 
+    fn libraries(&self) -> BoxFut<'_, Result<au_contracts::provider::MusicLibraries, CoreError>> {
+        Box::pin(async move {
+            let auth = self.auth_info().await?;
+            Ok(self
+                .all_music_views(&auth)
+                .await?
+                .into_iter()
+                .filter_map(|view| {
+                    let id = view.id?;
+                    let name = view
+                        .name
+                        .filter(|name| !name.trim().is_empty())
+                        .unwrap_or_else(|| id.clone());
+                    Some((id, name))
+                })
+                .collect())
+        })
+    }
+
+    fn artist_bio<'a>(&'a self, name: &'a str) -> BoxFut<'a, Result<Option<String>, CoreError>> {
+        Box::pin(cover::bio(self, name))
+    }
+
     fn artist_pictures(&self) -> BoxFut<'_, Result<std::collections::BTreeMap<String, String>, CoreError>> {
         Box::pin(cover::artists(self))
     }

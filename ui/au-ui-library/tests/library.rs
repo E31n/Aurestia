@@ -614,6 +614,13 @@ fn artist_page_sections(cx: &mut TestAppContext) {
     assert!(contains_text(&shown, "Late Collaborations"));
     assert!(named(&shown, "Button", "Play"));
 
+    engine.answer(
+        Query::ArtistBio { id: ArtistId(1) },
+        QueryResult::ArtistBio(Some("A coastal quartet.".into())),
+    );
+    cx.update(|window, cx| window.click("artist-bio", cx));
+    frame(cx);
+    assert!(contains_text(&tree_nodes(cx), "A coastal quartet."));
     cx.update(|window, cx| window.click("artist-play", cx));
     frame(cx);
     assert_eq!(

@@ -167,7 +167,16 @@ impl Panel {
                 )
             },
         );
-        self.pair(cover, background)
+        v_flex()
+            .gap(px(8.))
+            .child(self.pair(cover, background))
+            .child(self.toggle(
+                "customise-stack",
+                "customise-stack-slot",
+                t!("now_playing.opt-stack"),
+                config.stacked,
+                NowPlaying::set_stacked,
+            ))
     }
 
     fn miniature(&self, side: f32, blurred: bool) -> AnyElement {

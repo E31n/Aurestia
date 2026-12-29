@@ -5,6 +5,24 @@ use std::sync::Arc;
 use au_contracts::audio::Span;
 use au_contracts::lyrics::{Cursor, LyricLine, LyricsDoc, SyncLevel};
 
+/// Recompute from the original stamps so rounding never accumulates across nudges.
+/// Keep annotations and translations on the displayed copy. Offset stays in playback milliseconds.
+pub fn retime(display: &mut LyricsDoc, source: &LyricsDoc, drift_percent: i32) {
+    if source.sync == SyncLevel::None {
+        return;
+    }
+    let speed = (100 + drift_percent.clamp(-50, 50)) as u64;
+    let scale = |ms: u32| u32::try_from((u64::from(ms) * 100 + speed / 2) / speed).unwrap_or(u32::MAX);
+    for (line, original) in display.lines.iter_mut().zip(&source.lines) {
+        line.start_ms = scale(original.start_ms);
+        line.end_ms = scale(original.end_ms);
+        for (word, stamp) in line.words.iter_mut().zip(&original.words) {
+            word.start_ms = scale(stamp.start_ms);
+            word.end_ms = scale(stamp.end_ms);
+        }
+    }
+}
+
 /// A timing index over a lyrics document.
 ///
 /// `offset_ms` shifts the lyrics like the user setting in the engine: a

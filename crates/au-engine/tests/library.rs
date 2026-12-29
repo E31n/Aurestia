@@ -446,6 +446,33 @@ impl LikeHook for ConflictOnce {
 }
 
 #[test]
+fn recent_likes_follow_heart_time_not_import_order() {
+    let kit = Kit::new();
+    let source = add_source(&kit, "Generated");
+    let ids = seed(&kit, source, &[Song::new("a", "A"), Song::new("b", "B")]);
+    let state = StateRepo::new(kit.db.clone());
+    for (id, at) in [(ids[1], 100), (ids[0], 200)] {
+        kit.rt
+            .block_on(state.set_state(vec![id], StateField::Liked { on: true }, Vec::new(), at))
+            .unwrap();
+    }
+    let engine = kit.engine();
+    let QueryResult::Recent(items) = ask(
+        &kit,
+        &engine,
+        Query::Recent {
+            what: RecentKind::Liked,
+            limit: 1,
+        },
+    ) else {
+        panic!("expected likes")
+    };
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].at, 200);
+    assert_eq!(items[0].track.as_ref().unwrap().id, ids[0]);
+}
+
+#[test]
 fn every_own_query_answers() {
     let kit = Kit::new();
     let source = add_source(&kit, "Generated");

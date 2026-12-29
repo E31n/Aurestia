@@ -1,7 +1,11 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "ui/*", "apps/*"]
-exclude = ["android", "sdk", "spikes", "tools"]
+exclude = ["android", "sdk", "spikes", "tools", "vendor"]
+
+[patch.crates-io]
+# AAC-LC channel routing. See vendor/symphonia-codec-aac/NOTICE.md.
+symphonia-codec-aac = { path = "vendor/symphonia-codec-aac" }
 
 [workspace.package]
 version = "0.0.3"

@@ -47,12 +47,51 @@ fn tidy_tracks(tx: &Transaction<'_>, tracks: &[i64]) -> rusqlite::Result<()> {
 }
 
 pub(super) fn missing(tx: &Transaction<'_>, source_id: i64, items: &[String], began_at: i64) -> rusqlite::Result<()> {
-    {
-        let mut mark = tx.prepare_cached(
-            "UPDATE track_versions SET missing_since = ?1 WHERE source_id = ?2 AND item = ?3 AND missing_since IS NULL",
+    // A settings change clears the cursor. Reconcile only once a complete listing
+    // has succeeded. A later ordinary scan still gets the usual missing-file grace.
+    let scope: Option<bool> = tx
+        .query_row(
+            "SELECT sync_cursor IS NULL FROM sources WHERE id=?1 AND kind IN ('subsonic','jellyfin')
+             AND json_type(options_json, '$.libraryIds')='array'",
+            [source_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if scope == Some(true) {
+        let mut changed = HashSet::new();
+        // A download already in the missing grace period must survive expiry too.
+        let mut downloads = tx.prepare_cached(
+            "UPDATE track_versions SET missing_since=NULL WHERE source_id=?1 AND missing_since IS NOT NULL
+             AND id IN (SELECT version_id FROM downloads) RETURNING track_id",
+        )?;
+        for track in downloads.query_map([source_id], |row| row.get::<_, i64>(0))? {
+            changed.insert(track?);
+        }
+        let mut remove = tx.prepare_cached(
+            "DELETE FROM track_versions WHERE source_id=?1 AND item=?2
+             AND NOT EXISTS(SELECT 1 FROM downloads WHERE version_id=track_versions.id)
+             RETURNING track_id",
         )?;
         for item in items {
-            mark.execute(params![began_at, source_id, item])?;
+            if let Some(track) = remove
+                .query_row((source_id, item), |row| row.get::<_, i64>(0))
+                .optional()?
+            {
+                changed.insert(track);
+            }
+        }
+        for track in changed {
+            tidy(tx, track)?;
+        }
+        return Ok(());
+    }
+    {
+        let mut mark = tx.prepare_cached(
+            "UPDATE track_versions SET missing_since = ?1 WHERE source_id = ?2 AND item = ?3 AND missing_since IS NULL
+             AND (?4 OR NOT EXISTS(SELECT 1 FROM downloads WHERE version_id=track_versions.id))",
+        )?;
+        for item in items {
+            mark.execute(params![began_at, source_id, item, scope.is_none()])?;
         }
     }
     let pairs: Vec<(i64, i64)> = {

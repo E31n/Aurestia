@@ -74,6 +74,7 @@ pub(super) fn is_network_key(key: &SettingKey) -> bool {
             | SettingKey::LyricsTranslateService
             | SettingKey::ScrobbleListenbrainz
             | SettingKey::ScrobbleLastfm
+            | SettingKey::ServerStatus
             | SettingKey::ArtZerochanUser
             | SettingKey::ConnectRelay
             | SettingKey::DiscordPresence
@@ -162,6 +163,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
         | SettingKey::LyricsTranslateAlways
         | SettingKey::ScrobbleListenbrainz
         | SettingKey::ScrobbleLastfm
+        | SettingKey::ServerStatus
         | SettingKey::HomeShowOnStart
         | SettingKey::DiscordPresence
         | SettingKey::PrivacyOfflineOnly => bool_label(value.as_bool().unwrap_or(false)),

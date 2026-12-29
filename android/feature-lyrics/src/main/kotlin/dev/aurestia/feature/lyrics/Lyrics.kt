@@ -95,6 +95,53 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
             }
         }
         LayerMenu(core, slice, Modifier.align(Alignment.TopEnd))
+        if (doc.sync != SyncLevel.None) TimingMenu(core, slice, Modifier.align(Alignment.TopStart))
+    }
+}
+
+@Composable
+private fun TimingMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier) {
+    val track = slice.track ?: return
+    val key = slice.timingKey ?: return
+    var open by remember(track, key) { mutableStateOf(false) }
+    var pending by remember(track, key) { mutableStateOf<LyricsIntent.SetTiming?>(null) }
+    LaunchedEffect(pending, slice.offsetMs, slice.driftPercent) {
+        val request = pending ?: return@LaunchedEffect
+        if (request.offsetMs != slice.offsetMs || request.driftPercent != slice.driftPercent) delay(3000)
+        pending = null
+    }
+    val offset = pending?.offsetMs ?: slice.offsetMs
+    val drift = pending?.driftPercent ?: slice.driftPercent
+    fun adjust(ms: Int, percent: Int) {
+        val request = LyricsIntent.SetTiming(track, key, ms, percent)
+        pending = request
+        core.dispatch(Intent.Lyrics(request))
+    }
+    Box(modifier) {
+        TextButton({ open = true }) { Text(stringResource(R.string.lyrics_offset_section)) }
+        DropdownMenu(open, { open = false }) {
+            Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(R.string.lyrics_offset_current, stringResource(R.string.lyrics_offset_ms, offset)))
+                Row {
+                    TextButton({ adjust(offset + 100, drift) }, enabled = offset <= Int.MAX_VALUE - 100) {
+                        Text(stringResource(R.string.lyrics_offset_earlier))
+                    }
+                    TextButton({ adjust(offset - 100, drift) }, enabled = offset >= Int.MIN_VALUE + 100) {
+                        Text(stringResource(R.string.lyrics_offset_later))
+                    }
+                }
+                Text(stringResource(R.string.lyrics_speed_current, (100 + drift) / 100.0))
+                Row {
+                    TextButton({ adjust(offset, drift - 1) }, enabled = drift > -50) {
+                        Text(stringResource(R.string.lyrics_speed_slower))
+                    }
+                    TextButton({ adjust(offset, drift + 1) }, enabled = drift < 50) {
+                        Text(stringResource(R.string.lyrics_speed_faster))
+                    }
+                }
+                TextButton({ adjust(0, 0) }) { Text(stringResource(R.string.lyrics_offset_reset)) }
+            }
+        }
     }
 }
 

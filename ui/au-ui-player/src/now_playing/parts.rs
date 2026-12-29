@@ -573,6 +573,7 @@ impl Page<'_> {
         let trim_menu = self.trim_menu();
         let weak_bookmark = self.weak.clone();
         let weak_customise = self.weak.clone();
+        let audio_ui = self.ui.clone();
         let album_id = self.track.album.as_ref().map(|album| album.id.0);
         let nav_album = self.ui.nav.clone();
         let nav_viz = self.ui.nav.clone();
@@ -613,6 +614,14 @@ impl Page<'_> {
                                 },
                             ));
                         }
+                        let weak_panel = weak_customise.clone();
+                        menu = menu.item(menu_item(
+                            t!("now_playing.visualiser-panel"),
+                            IconName::Soundwave,
+                            move |_, cx| {
+                                let _ = weak_panel.update(cx, |view, cx| view.toggle_panel(Panel::Visualizer, cx));
+                            },
+                        ));
                         let nav_viz = nav_viz.clone();
                         menu = menu
                             .item(menu_item(
@@ -630,6 +639,12 @@ impl Page<'_> {
                                 },
                             ))
                             .separator();
+                        let ui = audio_ui.clone();
+                        menu = menu.item(menu_item(
+                            t!("now_playing.audio-info"),
+                            IconName::InfoCircle,
+                            move |window, cx| crate::nerds::open(ui.clone(), window, cx),
+                        ));
                         let weak_customise = weak_customise.clone();
                         menu = menu.item(menu_item(
                             t!("now_playing.customise"),

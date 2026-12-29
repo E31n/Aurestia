@@ -191,6 +191,13 @@ pub enum LyricsIntent {
     SetOffset {
         ms: i32,
     },
+    /// Set both controls for the displayed version. Zero for both restores the source timing.
+    SetTiming {
+        track: TrackId,
+        key: String,
+        offset_ms: i32,
+        drift_percent: i32,
+    },
     SetLayers {
         layers: LyricLayers,
     },

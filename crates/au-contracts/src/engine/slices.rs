@@ -298,6 +298,7 @@ pub enum SourceState {
 pub struct LyricsSlice {
     pub track: Option<TrackId>,
     pub state: LyricsState,
+    /// Line and word timestamps already include drift. Subtract offset_ms to seek.
     pub doc: Option<Arc<LyricsDoc>>,
     pub choices: Vec<LyricsChoice>,
     pub offset_ms: i32,
@@ -305,6 +306,12 @@ pub struct LyricsSlice {
     /// A translation is in progress for the displayed lyrics.
     #[serde(default)]
     pub translating: bool,
+    /// Opaque version identifier for SetTiming, available only for synced lyrics.
+    #[serde(default)]
+    pub timing_key: Option<String>,
+    /// Percentage points relative to normal lyric speed, from -50 to +50.
+    #[serde(default)]
+    pub drift_percent: i32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

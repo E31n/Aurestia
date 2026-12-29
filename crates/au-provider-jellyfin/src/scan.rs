@@ -56,6 +56,7 @@ async fn full(
 ) -> Result<(), CoreError> {
     let id = provider.id;
     let mut done: u32 = 0;
+    let mut seen = BTreeSet::new();
     for view in views {
         let view_id = view.id.as_deref().unwrap_or_default();
         let mut start: u32 = 0;
@@ -82,7 +83,12 @@ async fn full(
             }
             check_page(id, start, &page, &mut first_ids)?;
             let returned = page.items.len();
-            let upserts: Vec<RemoteTrack> = page.items.iter().filter_map(map_track).collect();
+            let upserts = page
+                .items
+                .iter()
+                .filter_map(map_track)
+                .filter(|track| views.len() == 1 || seen.insert(track.item.clone()))
+                .collect();
             send_upserts(sink, id, upserts, &mut done).await?;
             let next = start.saturating_add(u32::try_from(returned).unwrap_or(u32::MAX));
             if !has_more(next, returned, page.total_record_count) {

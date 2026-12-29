@@ -38,6 +38,61 @@ pub struct SourceConfig {
     pub options: serde_json::Value,
 }
 
+impl SourceConfig {
+    /// Omitted means all current and future libraries. Never widen malformed options to all.
+    pub fn library_ids(&self) -> Result<Option<Vec<String>>, CoreError> {
+        let Some(value) = self.options.get("libraryIds") else {
+            return Ok(None);
+        };
+        let invalid = || CoreError::new(ErrorCode::InvalidInput, "invalid music library selection");
+        let ids = value.as_array().ok_or_else(invalid)?;
+        if !matches!(self.kind, SourceKind::Jellyfin | SourceKind::Subsonic) || ids.is_empty() || ids.len() > 256 {
+            return Err(invalid());
+        }
+        let mut selected = Vec::with_capacity(ids.len());
+        for value in ids {
+            let id = value.as_str().ok_or_else(invalid)?;
+            if !valid_library_id(id) || selected.iter().any(|other| other == id) {
+                return Err(invalid());
+            }
+            selected.push(id.to_owned());
+        }
+        Ok(Some(selected))
+    }
+}
+
+pub fn valid_library_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 256 && id.trim() == id && !id.contains(char::is_control)
+}
+
+/// Server biographies can include HTML links. Render just the bounded plain text.
+pub fn biography_text(raw: &str) -> Option<String> {
+    let mut text = String::new();
+    let mut in_tag = false;
+    for ch in raw.chars().take(32_768) {
+        match ch {
+            '<' => in_tag = true,
+            '>' if in_tag => {
+                in_tag = false;
+                text.push(' ');
+            }
+            _ if in_tag => {}
+            _ if ch.is_control() => text.push(' '),
+            _ => text.push(ch),
+        }
+    }
+    let decoded = text
+        .replace("&nbsp;", " ")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&");
+    let plain = decoded.split_whitespace().collect::<Vec<_>>().join(" ");
+    (!plain.is_empty()).then(|| plain.chars().take(4096).collect())
+}
+
 bitflags::bitflags! {
     /// What a source can do. Crosses borders as its number.
     #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -84,6 +139,9 @@ fn unsupported<'a, T: 'a>() -> BoxFut<'a, Result<T, CoreError>> {
     Box::pin(async { Err(CoreError::new(ErrorCode::Unsupported, "this source cannot do that")) })
 }
 
+/// Stable provider IDs and their display names, in server order.
+pub type MusicLibraries = Vec<(String, String)>;
+
 pub trait MediaProvider: MaybeSend + MaybeSync {
     fn source(&self) -> SourceId;
     fn kind(&self) -> SourceKind;
@@ -100,6 +158,14 @@ pub trait MediaProvider: MaybeSend + MaybeSync {
 
     fn search<'a>(&'a self, _query: &'a str, _limit: u32) -> BoxFut<'a, Result<Vec<RemoteTrack>, CoreError>> {
         unsupported()
+    }
+    /// All accessible music libraries (stable provider ID and display name), including deselected ones.
+    fn libraries(&self) -> BoxFut<'_, Result<MusicLibraries, CoreError>> {
+        unsupported()
+    }
+    /// Optional plain text for an exact credit from this source.
+    fn artist_bio<'a>(&'a self, _name: &'a str) -> BoxFut<'a, Result<Option<String>, CoreError>> {
+        Box::pin(async { Ok(None) })
     }
     /// Artist names and provider cover keys, fetched independently of the track scan.
     fn artist_pictures(&self) -> BoxFut<'_, Result<BTreeMap<String, String>, CoreError>> {

@@ -84,7 +84,7 @@ async fn load(open: &dyn ByteOpener, path: String) -> Option<Clip> {
     if decoder.frames().is_some_and(|n| n > limit) {
         return None;
     }
-    let channels = usize::from(format.channels?).max(1);
+    let channels = usize::from(format.channels?);
     let mut frames = Vec::new();
     let mut packet = Vec::new();
     while let Decoded::Frames(n) = decoder.next(&mut packet).ok()? {
@@ -92,8 +92,11 @@ async fn load(open: &dyn ByteOpener, path: String) -> Option<Clip> {
             return None;
         }
         for frame in packet.chunks_exact(channels) {
-            let left = frame[0];
-            let right = frame[1.min(channels - 1)];
+            let (left, right) = match *frame {
+                [mono] => (mono, mono),
+                [left, right] => (left, right),
+                _ => return None,
+            };
             if !left.is_finite() || !right.is_finite() {
                 return None;
             }

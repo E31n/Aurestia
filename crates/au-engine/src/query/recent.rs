@@ -22,6 +22,21 @@ pub(super) async fn recent(cx: &EngineCx, db: &Db, what: RecentKind, limit: u32)
     match what {
         RecentKind::Added => added(db, limit).await,
         RecentKind::Played => played(db, limit).await,
+        RecentKind::Liked => {
+            let likes = StateRepo::new(db.clone()).recent_likes(limit).await?;
+            let ids: Vec<_> = likes.iter().map(|&(id, _)| id).collect();
+            let mut tracks = tracks_by_id(db, &ids).await?;
+            Ok(likes
+                .into_iter()
+                .filter_map(|(id, at)| {
+                    Some(RecentItem {
+                        track: Some(tracks.remove(&id)?),
+                        at,
+                        album: None,
+                    })
+                })
+                .collect())
+        }
         RecentKind::OnThisDay => on_this_day(cx, db, limit).await,
         _ => Err(CoreError::new(
             ErrorCode::Unsupported,

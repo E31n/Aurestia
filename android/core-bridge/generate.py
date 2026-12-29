@@ -44,6 +44,9 @@ def kotlin(t, shadow):
     t = t.strip().replace("serde_json::", "")
     if t == "Result<ArtPreview, ArtProblem>":
         return "ArtResult"
+    if t == "(String, String)":
+        # The server library picker sends each id and label as a two-string array.
+        return "kotlin.collections.List<String>"
     if t == "(PlaylistId, Vec<SourceId>)":
         return "PlaylistSourceEntry"
     if t.startswith("["):
@@ -73,7 +76,8 @@ def default(expr):
 
 # These fields accept older input, but Rust still writes them at their default.
 always = {"SourcesSlice.plugins": "emptyList()", "SourcesSlice.pluginFolder": "null",
-          "LyricsSlice.translating": "false", "Text.max": "200", "Number.min": "0.0",
+          "LyricsSlice.translating": "false", "LyricsSlice.timingKey": "null",
+          "LyricsSlice.driftPercent": "0", "Text.max": "200", "Number.min": "0.0",
           "Number.max": "100.0", "Number.step": "1.0"}
 for path, owner in [("audio.rs", "DspSettings"), ("engine/settings.rs", "ShuffleRules")]:
     implementation = (src / path).read_text(encoding="utf8").split("impl Default for " + owner)[1]
@@ -91,7 +95,7 @@ def fields(raw, shadow, owner):
         typ = kotlin(t, shadow)
         ident = f"`{key}`" if key in ("in", "is", "object", "when", "as", "val", "fun", "class", "for") else key
         fallback = {"Action.args": "JsonObject(emptyMap())", "Action.grants": "null",
-                    "Spectrum.look": "SpectrumLook()"}.get(f"{owner}.{key}")
+                    "PlaybackSlice.downloadPercent": "null", "Spectrum.look": "SpectrumLook()"}.get(f"{owner}.{key}")
         if expr:
             fallback = default(expr)
         if value := always.get(f"{owner}.{key}"):
@@ -105,6 +109,9 @@ def record(name, body, shadow=(), parent="", nested=False):
     if not body:
         return f"data object {name}{base}"
     props = list(fields(body, shadow, name))
+    if name == "PlaybackSlice":
+        # Keep the optional progress hint last for existing positional callers.
+        props.sort(key=lambda p: p[0] == "downloadPercent")
     if name in ("Point", "Rect", "Size"):
         props = [(n, t, " = 0f") for n, t, _ in props]
     params = ""

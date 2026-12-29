@@ -268,6 +268,11 @@ fn scrobbling() -> SettingsPage {
         70,
         vec![
             row(
+                "settings.privacy.server-status-label",
+                "settings.privacy.server-status-help",
+                Control::Key(SettingKey::ServerStatus),
+            ),
+            row(
                 "settings.privacy.listenbrainz-label",
                 "settings.privacy.listenbrainz-help",
                 Control::Key(SettingKey::ScrobbleListenbrainz),

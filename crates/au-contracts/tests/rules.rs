@@ -31,6 +31,7 @@ fn dsp_defaults_match_table() {
         muted: false,
         gain_mode: GainMode::Auto,
         preamp_db: 0.0,
+        untagged_db: 0.0,
         eq: None,
         crossfade_ms: 0,
         speed: 1.0,

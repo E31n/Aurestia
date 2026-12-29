@@ -907,6 +907,185 @@ async fn stream_request() {
     assert_eq!(requests_to(&server, DECISION).len(), 2);
 }
 
+// FixtureServer matches paths only. Route later search pages by their actual offset.
+struct PageTransport(Arc<Net>);
+
+impl Transport for PageTransport {
+    fn execute(&self, request: TransportRequest) -> BoxFut<'_, Result<BodyStream, CoreError>> {
+        Box::pin(async move {
+            let mut url = request.url;
+            if url.path() == SEARCH3 {
+                let page = url
+                    .query_pairs()
+                    .find(|(key, offset)| {
+                        matches!(key.as_ref(), "songOffset" | "artistOffset") && offset.as_ref() != "0"
+                    })
+                    .map(|(key, offset)| format!("/{key}/{offset}"));
+                if let Some(page) = page {
+                    url.set_path(&page);
+                }
+            }
+            let mut forwarded = au_net::http::Request::new(request.method, url, request.service);
+            forwarded.headers = request.headers;
+            forwarded.body = request.body;
+            self.0.open(forwarded).await
+        })
+    }
+}
+
+fn paged_provider(cfg: SourceConfig) -> SubsonicProvider {
+    let rt = tokio_rt();
+    let inner = Net::new(NetConfig::default(), rt.clone());
+    let net = Net::new(
+        NetConfig {
+            certificates: Arc::new(CertificateRules::new()),
+            transport: Some(Arc::new(PageTransport(inner))),
+        },
+        rt.clone(),
+    );
+    SubsonicProvider::new(cfg, Some(Secret::new("fixture")), net, rt)
+}
+
+#[tokio::test]
+async fn capped_pages_keep_selected_album_metadata_without_importing_siblings() {
+    let songs = (0..100)
+        .map(|n| json!({"id":format!("song-{n}"),"title":"First","albumId":"selected"}))
+        .collect();
+    let album = album_value("selected", "Shared album", "2024-01-01T00:00:00Z", 102);
+    let server = FixtureServer::start(vec![
+        json_route(EXTENSIONS, extensions_reply(&[])),
+        json_route(SCAN_STATUS, scan_status_reply(false)),
+        json_route(
+            "/rest/getMusicFolders.view",
+            ok_reply(json!({"musicFolders":{"musicFolder":{"id":1,"name":"First"}}})),
+        ),
+        json_route(SEARCH3, search_reply(songs)),
+        json_route(
+            "/songOffset/100",
+            search_reply(vec![json!({"id":"last","title":"Last","albumId":"selected"})]),
+        ),
+        json_route("/songOffset/101", search_reply(vec![])),
+        json_route(
+            ALBUM,
+            album_detail_reply(album, vec![simple_song("not-selected", "Hidden")]),
+        ),
+    ])
+    .await;
+    let mut cfg = config(&server.url(), Some("listener"));
+    cfg.options["libraryIds"] = json!(["1"]);
+    let mut sink = FakeSink::new();
+    paged_provider(cfg).scan(None, &mut sink).await.unwrap();
+    let tracks: Vec<_> = sink.batches().iter().flat_map(|batch| &batch.upserts).collect();
+    assert_eq!(tracks.len(), 101);
+    assert_eq!(tracks[100].item, "last");
+    assert!(tracks.iter().all(|track| track.item != "not-selected"));
+    assert_eq!(tracks[100].compilation, Some(true));
+    assert_eq!(tracks[100].mbid_album.as_deref(), Some("album-mbid"));
+    assert_eq!(tracks[100].album.as_deref(), Some("Shared album"));
+    assert_eq!(tracks[100].album_artist.as_deref(), Some("Album Artist"));
+    assert_eq!(tracks[100].cover_key.as_deref(), Some("cover-selected"));
+    assert_eq!(tracks[100].year, Some(2024));
+    assert_eq!(requests_to(&server, ALBUM).len(), 1);
+    assert_eq!(
+        param(&all_params(&request_to(&server, ALBUM)), "id").as_deref(),
+        Some("selected")
+    );
+    assert_eq!(requests_to(&server, "/songOffset/101").len(), 1);
+}
+
+#[tokio::test]
+async fn selected_folders_scope_songs_portraits_and_exact_artist_bios() {
+    let folders = "/rest/getMusicFolders.view";
+    let info = "/rest/getArtistInfo2.view";
+    let server = FixtureServer::start(vec![
+        json_route(EXTENSIONS, extensions_reply(&[])),
+        json_route(SCAN_STATUS, scan_status_reply(false)),
+        json_route(
+            folders,
+            ok_reply(json!({"musicFolders":{"musicFolder":[
+                {"id":1,"name":"First"},{"id":"2","name":"Second"},{"id":3,"name":"Other"}
+            ]}})),
+        ),
+        json_route(
+            SEARCH3,
+            ok_reply(json!({"searchResult3":{
+                "song":[simple_song("song", "Song")],
+                "artist":[{"id":"other","name":"Fable Duo"},{"id":"art","name":"Fable","coverArt":"photo"}]
+            }})),
+        ),
+        json_route("/songOffset/1", search_reply(vec![])),
+        json_route(
+            "/artistOffset/2",
+            ok_reply(json!({"searchResult3":{"artist":[{"id":"more","name":"Later","coverArt":"next"}]}})),
+        ),
+        json_route("/artistOffset/3", ok_reply(json!({"searchResult3":{}}))),
+        json_route(
+            info,
+            ok_reply(json!({"artistInfo2":{"biography":"  <i>Two</i> &amp; one  "}})),
+        ),
+    ])
+    .await;
+    let mut cfg = config(&server.url(), Some("listener"));
+    cfg.options["libraryIds"] = json!(["1", "2"]);
+    let provider = paged_provider(cfg.clone());
+    assert_eq!(provider.libraries().await.unwrap().len(), 3);
+    let mut sink = FakeSink::new();
+    provider.scan(None, &mut sink).await.unwrap();
+    assert_eq!(sink.batches().iter().map(|b| b.upserts.len()).sum::<usize>(), 1);
+    assert_eq!(provider.search("Song", 5).await.unwrap().len(), 1);
+    let pictures = provider.artist_pictures().await.unwrap();
+    assert_eq!(pictures["fable"], "photo");
+    assert_eq!(pictures["later"], "next");
+    assert_eq!(requests_to(&server, "/artistOffset/3").len(), 2);
+    assert_eq!(provider.artist_bio("Unknown").await.unwrap(), None);
+    assert_eq!(
+        provider.artist_bio("Fable").await.unwrap().as_deref(),
+        Some("Two & one")
+    );
+    assert_eq!(requests_to(&server, info).len(), 1);
+    assert_eq!(
+        param(&all_params(&requests_to(&server, info)[0]), "id").as_deref(),
+        Some("art")
+    );
+    let calls = requests_to(&server, SEARCH3);
+    assert!(
+        calls
+            .iter()
+            .all(|r| matches!(param(&all_params(r), "musicFolderId").as_deref(), Some("1" | "2")))
+    );
+    cfg.options["libraryIds"] = json!(["gone"]);
+    let stale = make_provider(cfg, Some("fixture"));
+    assert!(stale.scan(None, &mut FakeSink::new()).await.is_err());
+    assert_eq!(requests_to(&server, SEARCH3).len(), calls.len());
+}
+
+#[tokio::test]
+async fn a_repeated_folder_page_cannot_finish_or_remove_anything() {
+    let page = (0..500).map(|n| simple_song(&n.to_string(), "Name")).collect();
+    let server = FixtureServer::start(vec![
+        json_route(EXTENSIONS, extensions_reply(&[])),
+        json_route(SCAN_STATUS, scan_status_reply(false)),
+        json_route(
+            "/rest/getMusicFolders.view",
+            ok_reply(json!({"musicFolders":{"musicFolder":{"id":1,"name":"First"}}})),
+        ),
+        json_route(SEARCH3, search_reply(page)),
+    ])
+    .await;
+    let mut cfg = config(&server.url(), Some("listener"));
+    cfg.options["libraryIds"] = json!(["1"]);
+    let provider = make_provider(cfg, Some("fixture"));
+    let mut sink = FakeSink::new();
+    assert_eq!(
+        provider.scan(None, &mut sink).await.unwrap_err().code,
+        ErrorCode::Corrupt
+    );
+    assert!(sink.batches().iter().all(|batch| batch.removed.is_empty()));
+    let calls = requests_to(&server, SEARCH3);
+    assert_eq!(calls.len(), 2);
+    assert_eq!(param(&all_params(&calls[1]), "songOffset").as_deref(), Some("500"));
+}
+
 #[tokio::test]
 async fn portraits_page_song_only_credits_and_stop_repeated_pages() {
     let artists: Vec<_> = (0..500)

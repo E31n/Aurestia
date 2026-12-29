@@ -43,9 +43,11 @@ pub struct LyricsView {
     track: Option<TrackId>,
     manual_search: bool,
     offset_ms: i32,
+    drift_percent: i32,
+    timing_key: Option<String>,
     tuning: bool,
-    pending_offset: Option<i32>,
-    offset_timeout: Option<Task<()>>,
+    pending_timing: Option<(i32, i32)>,
+    timing_timeout: Option<Task<()>>,
     pub(super) following: bool,
     pause_timer: Option<Task<()>>,
     scroll_epoch: usize,
@@ -90,9 +92,11 @@ impl LyricsView {
                 track: initial_lyrics.track,
                 manual_search: false,
                 offset_ms: initial_lyrics.offset_ms,
+                drift_percent: initial_lyrics.drift_percent,
+                timing_key: initial_lyrics.timing_key.clone(),
                 tuning: false,
-                pending_offset: None,
-                offset_timeout: None,
+                pending_timing: None,
+                timing_timeout: None,
                 following: true,
                 pause_timer: None,
                 scroll_epoch: 0,
@@ -193,15 +197,21 @@ impl LyricsView {
             (None, None) => false,
             _ => true,
         };
-        if track_changed || doc_changed || self.pending_offset == Some(slice.offset_ms) {
-            self.pending_offset = None;
-            self.offset_timeout = None;
+        // A speed nudge republishes the same version with new timestamps.
+        let version_changed =
+            track_changed || self.timing_key != slice.timing_key || (doc_changed && slice.timing_key.is_none());
+        if version_changed || self.pending_timing == Some((slice.offset_ms, slice.drift_percent)) {
+            self.pending_timing = None;
+            self.timing_timeout = None;
         }
-        if track_changed || doc_changed {
+        if version_changed {
             self.tuning = false;
         }
-        let offset_changed = self.offset_ms != slice.offset_ms;
-        if !track_changed && !doc_changed && !offset_changed {
+        if !version_changed
+            && !doc_changed
+            && self.offset_ms == slice.offset_ms
+            && self.drift_percent == slice.drift_percent
+        {
             return;
         }
         self.track = slice.track;
@@ -212,10 +222,12 @@ impl LyricsView {
         }
         self.doc_ptr = slice.doc.clone();
         self.offset_ms = slice.offset_ms;
+        self.drift_percent = slice.drift_percent;
+        self.timing_key.clone_from(&slice.timing_key);
         self.timing = slice.doc.as_ref().map(|doc| Timing::new(doc.clone(), slice.offset_ms));
         self.scheduled_for = None;
         self._tick = None;
-        if track_changed || doc_changed {
+        if version_changed {
             self.following = true;
             self.pause_timer = None;
             self.last_active = None;

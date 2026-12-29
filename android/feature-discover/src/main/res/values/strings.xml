@@ -1,4 +1,5 @@
 <resources>
+    <string name="disc_liked">Recently liked</string>
     <string name="disc_mixes">Mixes</string>
     <string name="disc_recent">Recent</string>
     <string name="disc_stats">Statistics</string>

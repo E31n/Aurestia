@@ -3,6 +3,7 @@
 mod auth;
 mod client;
 mod cover;
+mod libraries;
 mod likes;
 mod lyrics;
 mod mapping;
@@ -33,6 +34,7 @@ use crate::client::State;
 
 /// A Subsonic or OpenSubsonic server, such as Navidrome.
 pub struct SubsonicProvider {
+    libraries: Result<Option<Vec<String>>, CoreError>,
     id: SourceId,
     base: Option<Url>,
     username: Option<String>,
@@ -46,6 +48,7 @@ pub struct SubsonicProvider {
 impl SubsonicProvider {
     /// `secret` is the password or, when `username` is empty or the server offers API key login, the API key.
     pub fn new(cfg: SourceConfig, secret: Option<Secret>, net: Arc<Net>, rt: Arc<dyn Runtime>) -> Self {
+        let libraries = cfg.library_ids();
         let base = parse_base(cfg.base_url.as_deref());
         if let (Some(url), Some(fingerprint)) = (
             &base,
@@ -70,6 +73,7 @@ impl SubsonicProvider {
             || username.is_none()
             || secret.as_ref().is_some_and(|value| value.expose().starts_with("nds_"));
         Self {
+            libraries,
             id: cfg.id,
             base,
             username,
@@ -138,6 +142,14 @@ impl MediaProvider for SubsonicProvider {
 
     fn search<'a>(&'a self, query: &'a str, limit: u32) -> BoxFut<'a, Result<Vec<RemoteTrack>, CoreError>> {
         Box::pin(async move { search::search(self, query, limit).await })
+    }
+
+    fn libraries(&self) -> BoxFut<'_, Result<au_contracts::provider::MusicLibraries, CoreError>> {
+        Box::pin(self.music_folders())
+    }
+
+    fn artist_bio<'a>(&'a self, name: &'a str) -> BoxFut<'a, Result<Option<String>, CoreError>> {
+        Box::pin(cover::bio(self, name))
     }
 
     fn artist_pictures(&self) -> BoxFut<'_, Result<std::collections::BTreeMap<String, String>, CoreError>> {

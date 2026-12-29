@@ -21,6 +21,23 @@ struct PreparedOutgoing {
 }
 
 impl StateRepo {
+    /// Sort by when the listener tapped the heart, independent of play and import order.
+    pub fn recent_likes(&self, limit: u32) -> BoxFut<'static, Result<Vec<(TrackId, UnixMs)>, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(move |conn| {
+                let mut stmt = conn.prepare(
+                    "SELECT t.id, COALESCE(st.liked_at, t.added_at) FROM tracks t
+                     JOIN track_state st ON st.track_id=t.id WHERE t.hidden=0 AND t.liked=1
+                     ORDER BY st.liked_at DESC, t.added_at DESC, t.id DESC LIMIT ?1",
+                )?;
+                let rows = stmt.query_map([limit], |row| Ok((TrackId(row.get(0)?), row.get(1)?)))?;
+                Ok(rows.collect::<Result<Vec<_>, _>>()?)
+            })
+            .await
+        })
+    }
+
     /// Sets `field` on every track in `tracks` and queues `out`, in one transaction.
     pub fn set_state(
         &self,

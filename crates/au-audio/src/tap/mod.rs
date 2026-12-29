@@ -11,6 +11,8 @@ pub(crate) struct Tap {
     samples: Box<[AtomicU32]>,
     version: AtomicUsize,
     rate: AtomicU32,
+    gain: AtomicU32,
+    limiter: AtomicU32,
     end: AtomicUsize,
     available: AtomicUsize,
 }
@@ -21,6 +23,8 @@ impl Tap {
             samples: (0..CAPACITY).map(|_| AtomicU32::new(0)).collect(),
             version: AtomicUsize::new(0),
             rate: AtomicU32::new(0),
+            gain: AtomicU32::new(f32::NAN.to_bits()),
+            limiter: AtomicU32::new(1f32.to_bits()),
             end: AtomicUsize::new(0),
             available: AtomicUsize::new(0),
         }
@@ -31,6 +35,11 @@ impl Tap {
             let index = (start as usize).wrapping_add(offset) % CAPACITY;
             self.samples[index].store(((left + right) * 0.5).to_bits(), Ordering::Relaxed);
         }
+    }
+
+    pub(crate) fn meter(&self, (gain, limiter): (f32, f32)) {
+        self.limiter.store(limiter.to_bits(), Ordering::Relaxed);
+        self.gain.store(gain.to_bits(), Ordering::Release);
     }
 
     pub(crate) fn publish(&self, rate: u32, end: u64, available: u64) {
@@ -44,6 +53,12 @@ impl Tap {
 }
 
 impl PcmTap for Tap {
+    fn levels(&self) -> Option<(f32, f32)> {
+        let gain = f32::from_bits(self.gain.load(Ordering::Acquire));
+        let limiter = f32::from_bits(self.limiter.load(Ordering::Relaxed));
+        (gain.is_finite() && self.available.load(Ordering::Relaxed) > 0).then_some((gain, limiter))
+    }
+
     fn latest(&self, out: &mut [f32]) -> TapInfo {
         // A visualiser can miss a frame. It must never wait for the producer, even on a seek.
         for _ in 0..2 {

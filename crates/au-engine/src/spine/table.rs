@@ -67,7 +67,11 @@ pub(super) fn owner(intent: &Intent) -> Option<(Domain, Part)> {
 pub(super) fn answerer(query: &Query) -> Part {
     match query {
         Query::Queue { .. } => Part::Queue,
-        Query::TestSource { .. } | Query::SearchSource { .. } | Query::RemoteCover { .. } => Part::Sources,
+        Query::TestSource { .. }
+        | Query::SourceLibraries { .. }
+        | Query::ArtistBio { .. }
+        | Query::SearchSource { .. }
+        | Query::RemoteCover { .. } => Part::Sources,
         Query::Mixes
         | Query::Waveform { .. }
         | Query::Tracks {

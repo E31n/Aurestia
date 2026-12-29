@@ -10,6 +10,9 @@ use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::model::{AudioFormat, Codec};
 use au_testkit::audio_files::{fixture, sine};
 
+#[path = "decode/multichannel.rs"]
+mod multichannel;
+
 struct MemorySource(Cursor<Vec<u8>>, bool);
 
 impl MemorySource {

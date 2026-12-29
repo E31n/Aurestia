@@ -42,6 +42,7 @@ crossfade-on-skip = Also crossfade when I skip
 fade-on-pause = Fade when pausing
 off = Off
 seconds = { $value } s
+untagged = Gain without ReplayGain tags
 balance = Balance
 center = Center
 left = { $value }% L

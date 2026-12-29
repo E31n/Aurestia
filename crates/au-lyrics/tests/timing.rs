@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 use au_contracts::lyrics::{Cursor, LyricLine, LyricWord, LyricsDoc, LyricsOrigin, SyncLevel, Voice};
-use au_lyrics::timing::Timing;
+use au_lyrics::timing::{Timing, retime};
 use proptest::prelude::*;
 
 fn cursor_order(left: &Cursor, right: &Cursor) -> Ordering {
@@ -129,6 +129,54 @@ fn word_doc() -> LyricsDoc {
         }],
         credits: Vec::new(),
     }
+}
+
+#[cfg(feature = "finder")]
+#[test]
+fn timing_keys_distinguish_source_language_and_edited_word_times() {
+    use au_lyrics::pipeline::timing_key;
+    let original = word_doc();
+    let key = timing_key(&original).unwrap();
+    let mut other = original.clone();
+    other.origin = LyricsOrigin::Sidecar;
+    assert_ne!(timing_key(&other).unwrap(), key);
+    other = original.clone();
+    other.lang = Some("en".into());
+    assert_ne!(timing_key(&other).unwrap(), key);
+    other = original;
+    other.lines[0].words[1].start_ms += 10;
+    assert_ne!(timing_key(&other).unwrap(), key);
+    other.sync = SyncLevel::None;
+    assert!(timing_key(&other).is_none());
+}
+
+#[test]
+fn drift_scales_endpoints_before_applying_offset_and_always_uses_source_times() {
+    let original = word_doc();
+    let mut adjusted = original.clone();
+    retime(&mut adjusted, &original, 25);
+    let line = &adjusted.lines[0];
+    assert_eq!((line.start_ms, line.end_ms), (800, 2_400));
+    assert_eq!((line.words[1].start_ms, line.words[1].end_ms), (1_600, 2_400));
+    let timing = Timing::new(Arc::new(adjusted.clone()), 100);
+    assert_eq!(timing.next_change(0), Some(700));
+    assert_eq!(timing.at(1_100).word_progress, 0.5);
+    assert_eq!(timing.at(1_500).word, Some(1));
+    retime(&mut adjusted, &original, -50);
+    assert_eq!(adjusted.lines[0].start_ms, 2_000);
+    retime(&mut adjusted, &original, 0);
+    assert_eq!(adjusted, original);
+}
+
+#[test]
+fn drift_rounds_and_saturates_at_timestamp_limits() {
+    let mut doc = word_doc();
+    doc.lines[0].end_ms = u32::MAX;
+    let mut adjusted = doc.clone();
+    retime(&mut adjusted, &doc, i32::MAX);
+    assert_eq!(adjusted.lines[0].start_ms, 667);
+    retime(&mut adjusted, &doc, i32::MIN);
+    assert_eq!(adjusted.lines[0].end_ms, u32::MAX);
 }
 
 #[test]

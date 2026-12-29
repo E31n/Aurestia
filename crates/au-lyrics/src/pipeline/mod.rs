@@ -24,6 +24,7 @@ use self::candidates::Candidate;
 use self::rate::Background;
 use crate::lrclib::{HttpClient, Lrclib};
 
+pub use self::keys::timing_key;
 pub use self::places::{FindCtx, Places, ServerLyrics};
 
 /// What a lookup found.

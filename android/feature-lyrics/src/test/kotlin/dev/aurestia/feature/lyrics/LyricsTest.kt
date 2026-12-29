@@ -54,6 +54,18 @@ class LyricsTest {
         ui.onNodeWithText("Meaning 21").assertExists()
     }
 
+    @Test fun timing_keeps_the_displayed_version_and_resets_both_controls() {
+        show()
+        ui.runOnIdle { core.lyrics.value = core.lyrics.value.copy(timingKey = "version") }
+        ui.onNodeWithText("Timing").performClick()
+        ui.onNodeWithText("Faster").performClick()
+        ui.onNodeWithText("Earlier (+0.1 s)").performClick()
+        fun last() = (core.intents.last() as Intent.Lyrics).value as LyricsIntent.SetTiming
+        assertEquals(LyricsIntent.SetTiming(core.lyrics.value.track!!, "version", 200, 1), last())
+        ui.onNodeWithText("Reset timing").performClick()
+        assertEquals(LyricsIntent.SetTiming(core.lyrics.value.track!!, "version", 0, 0), last())
+    }
+
     @Test fun scroll_pauses_following() {
         show()
         ui.onNodeWithText("Verse 21").performTouchInput { swipeUp() }

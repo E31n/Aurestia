@@ -10,6 +10,10 @@ pub(crate) struct Envelope {
 
 #[derive(Deserialize)]
 pub(crate) struct Reply {
+    #[serde(rename = "musicFolders")]
+    pub(crate) music_folders: Option<MusicFolders>,
+    #[serde(rename = "artistInfo2")]
+    pub(crate) artist_info: Option<ArtistInfo>,
     pub(crate) artists: Option<ArtistIndex>,
     #[serde(default)]
     pub(crate) status: String,
@@ -120,6 +124,8 @@ pub(crate) struct Song {
     #[serde(default)]
     pub(crate) album: Option<String>,
     #[serde(default)]
+    pub(crate) album_id: Option<serde_json::Value>,
+    #[serde(default)]
     pub(crate) artist: Option<String>,
     #[serde(default)]
     pub(crate) track: Option<u32>,
@@ -185,6 +191,7 @@ pub(crate) struct ItemGenre {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 pub(crate) struct Artist {
+    pub(crate) id: Option<serde_json::Value>,
     #[serde(rename = "coverArt")]
     pub(crate) cover_art: Option<String>,
     #[serde(default)]
@@ -295,4 +302,21 @@ where
 pub(crate) struct ArtistIndex {
     #[serde(default, deserialize_with = "one_or_many")]
     pub(crate) index: Vec<SearchResult3>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct MusicFolders {
+    #[serde(rename = "musicFolder", default, deserialize_with = "one_or_many")]
+    pub(crate) folders: Vec<MusicFolder>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct MusicFolder {
+    pub(crate) id: serde_json::Value,
+    pub(crate) name: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ArtistInfo {
+    pub(crate) biography: Option<String>,
 }

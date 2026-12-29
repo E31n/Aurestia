@@ -30,11 +30,64 @@ pub(crate) async fn cover(provider: &JellyfinProvider, key: &str, px: u32) -> Re
     Ok(response.body)
 }
 
+// The unrestricted directory remains a single request even on servers with many views.
+async fn parents(provider: &JellyfinProvider, auth: &crate::auth::AuthInfo) -> Result<Vec<Option<String>>, CoreError> {
+    if provider.config.libraries.is_none() {
+        return Ok(vec![None]);
+    }
+    Ok(provider
+        .music_views(auth)
+        .await?
+        .into_iter()
+        .map(|view| view.id)
+        .collect())
+}
+
+pub(crate) async fn bio(provider: &JellyfinProvider, name: &str) -> Result<Option<String>, CoreError> {
+    let auth = provider.auth_info().await?;
+    let wanted = name.trim().to_lowercase();
+    for parent in parents(provider, &auth).await? {
+        let mut url = provider.url_for(&["Artists"])?;
+        url.query_pairs_mut()
+            .append_pair("userId", &auth.user_id)
+            .append_pair("searchTerm", name)
+            .append_pair("fields", "Overview")
+            .append_pair("limit", "25");
+        if let Some(parent) = parent {
+            url.query_pairs_mut().append_pair("parentId", &parent);
+        }
+        let page: crate::dto::ItemsResult = provider.get_json(url, Some(&auth.token)).await?;
+        for artist in page.items {
+            if artist.name.is_some_and(|n| n.trim().to_lowercase() == wanted)
+                && let Some(bio) = artist
+                    .overview
+                    .as_deref()
+                    .and_then(au_contracts::provider::biography_text)
+            {
+                return Ok(Some(bio));
+            }
+        }
+    }
+    Ok(None)
+}
+
 pub(crate) async fn artists(
     provider: &JellyfinProvider,
 ) -> Result<std::collections::BTreeMap<String, String>, CoreError> {
     let auth = provider.auth_info().await?;
     let mut pictures = std::collections::BTreeMap::new();
+    for parent in parents(provider, &auth).await? {
+        add_artists(provider, &auth, parent.as_deref(), &mut pictures).await?;
+    }
+    Ok(pictures)
+}
+
+async fn add_artists(
+    provider: &JellyfinProvider,
+    auth: &crate::auth::AuthInfo,
+    parent: Option<&str>,
+    pictures: &mut std::collections::BTreeMap<String, String>,
+) -> Result<(), CoreError> {
     let mut offset = 0;
     let mut previous = None;
     while offset < 1_000_000 {
@@ -45,6 +98,9 @@ pub(crate) async fn artists(
             .append_pair("limit", "500")
             .append_pair("enableImages", "true")
             .append_pair("enableImageTypes", "Primary");
+        if let Some(parent) = parent {
+            url.query_pairs_mut().append_pair("parentId", parent);
+        }
         let page: crate::dto::ItemsResult = provider.get_json(url, Some(&auth.token)).await?;
         let first = page.items.first().and_then(|item| item.id.clone());
         if previous == first {
@@ -67,5 +123,5 @@ pub(crate) async fn artists(
             break;
         }
     }
-    Ok(pictures)
+    Ok(())
 }

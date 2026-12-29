@@ -23,6 +23,37 @@ impl CoverRecord {
 }
 
 impl MediaRepo {
+    /// A merged track's displayed name may have come from a different server.
+    /// Only send back a name present in this version's own metadata, after sync.
+    pub async fn artist_credit(&self, source: SourceId, artist: ArtistId) -> Result<Option<String>, CoreError> {
+        use rusqlite::OptionalExtension as _;
+
+        self.db
+            .read(move |conn| {
+                conn.query_row(
+                    "SELECT json_extract(credit.value, '$.name')
+                 FROM artists a JOIN artist_credits ac ON ac.artist_id=a.id
+                 JOIN track_versions v ON v.track_id=ac.track_id
+                 JOIN sources s ON s.id=v.source_id
+                 JOIN json_each(v.meta_json, '$.artists') credit
+                 WHERE a.id=?1 AND s.id=?2 AND s.enabled AND s.sync_cursor IS NOT NULL
+                   AND v.missing_since IS NULL AND json_extract(credit.value, '$.key')=a.match_key
+                 UNION ALL
+                 SELECT json_extract(v.meta_json, '$.albumArtist.name')
+                 FROM artists a JOIN albums al ON al.artist_id=a.id
+                 JOIN track_versions v ON v.album_id=al.id
+                 JOIN sources s ON s.id=v.source_id
+                 WHERE a.id=?1 AND s.id=?2 AND s.enabled AND s.sync_cursor IS NOT NULL
+                   AND v.missing_since IS NULL AND json_extract(v.meta_json, '$.albumArtist.key')=a.match_key
+                 LIMIT 1",
+                    (artist.0, source.0),
+                    |row| row.get(0),
+                )
+                .optional()
+            })
+            .await
+    }
+
     /// Restrict the server directory to artists actually credited by this source.
     pub async fn artist_credits(&self, source: SourceId) -> Result<Vec<(ArtistId, String)>, CoreError> {
         self.db

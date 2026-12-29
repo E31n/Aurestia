@@ -45,6 +45,9 @@ pub enum PlaybackIntent {
     SetEq {
         curve: Option<EqCurve>,
     },
+    SetUntaggedGain {
+        db: f32,
+    },
     SetGainMode {
         mode: GainMode,
     },

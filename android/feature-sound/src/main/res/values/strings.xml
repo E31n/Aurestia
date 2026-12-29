@@ -42,6 +42,7 @@
     <string name="snd_queue">End of queue</string>
     <string name="snd_off">Off</string>
     <string name="snd_mins">%1$d min</string>
+    <string name="snd_untagged">Gain without ReplayGain tags</string>
     <string name="snd_gain">Match loudness</string>
     <string name="snd_track">Song</string>
     <string name="snd_album">Album</string>

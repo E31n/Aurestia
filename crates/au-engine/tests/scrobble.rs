@@ -581,6 +581,65 @@ async fn offline_plays_are_sent_later() {
 }
 
 #[tokio::test]
+async fn live_status_is_opt_in_and_drops_updates_in_private_mode() {
+    use au_contracts::engine::PlayStatus;
+    let kit = Kit::new().await;
+    let engine = kit.build(&[]);
+    let source = kit.add_source("Server", SourceKind::Subsonic);
+    let provider = Arc::new(
+        FakeProvider::with(Vec::new())
+            .id(source)
+            .capabilities(Capabilities::REPORT),
+    );
+    engine.cx(Part::Scrobble).providers.put(provider.clone());
+    let (id, version) = kit.seed(source, "timeline", "Timeline", 200_000);
+    let track = kit.rt.block_on(LibraryRepo::new(kit.db.clone()).track(id)).unwrap();
+    let cx = engine.cx(Part::Playback);
+    let reports = || {
+        provider
+            .calls()
+            .iter()
+            .filter(|s| s.as_str() == "report timeline")
+            .count()
+    };
+    cx.slices.playback.update(|p| {
+        p.track = Some(track);
+        p.version = Some(version);
+        p.play = 1;
+        p.status = PlayStatus::Playing;
+    });
+    settle(&kit).await;
+    assert_eq!(reports(), 0);
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::ServerStatus,
+        value: Value::Bool(true),
+    }));
+    until(&kit, 5000, |_| reports() == 1).await;
+    assert_eq!(reports(), 1);
+    kit.rt.advance_ms(15_000);
+    settle(&kit).await;
+    assert_eq!(reports(), 2);
+    cx.slices.playback.update(|p| p.status = PlayStatus::Paused);
+    settle(&kit).await;
+    kit.rt.advance_ms(30_000);
+    settle(&kit).await;
+    assert_eq!(reports(), 3);
+    cx.slices.playback.update(|p| p.status = PlayStatus::Playing);
+    settle(&kit).await;
+    cx.slices.playback.update(|p| p.status = PlayStatus::Idle);
+    settle(&kit).await;
+    assert_eq!(reports(), 5);
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::PrivacyOfflineOnly,
+        value: Value::Bool(true),
+    }));
+    until(&kit, 5000, |_| engine.slices().settings.borrow().privacy_offline_only()).await;
+    cx.slices.playback.update(|p| p.status = PlayStatus::Playing);
+    settle(&kit).await;
+    assert_eq!(reports(), 5);
+}
+
+#[tokio::test]
 async fn server_track_is_not_scrobbled_twice() {
     let kit = Kit::new().await;
     let engine = kit.build(&[

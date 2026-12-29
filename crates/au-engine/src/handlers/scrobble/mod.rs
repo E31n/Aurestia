@@ -2,6 +2,7 @@
 
 mod keys;
 mod listen;
+mod live;
 mod login;
 mod send;
 mod state;
@@ -32,6 +33,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     let db = cx.db().ok()?.clone();
     cx.net().ok()?;
     let events = cx.listen();
+    cx.spawn(live::run(cx.clone())).detach();
     let state = state::of(cx);
     let queue = Queue::new(db);
     let hold = cx.hold();

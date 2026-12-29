@@ -1,4 +1,6 @@
 <resources>
+    <string name="pref_server_status">Share playback status with music servers</string>
+    <string name="pref_server_status_help">Send the current song, position and pauses to its server. Completed plays are reported separately.</string>
     <string name="pref_settings">Settings</string>
     <string name="pref_sources">Sources</string>
     <string name="pref_playback">Playback</string>

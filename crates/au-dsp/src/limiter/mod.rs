@@ -36,6 +36,10 @@ impl Limiter {
         }
     }
 
+    pub(crate) fn current(&self) -> f32 {
+        self.gain
+    }
+
     pub(crate) fn reset(&mut self) {
         self.gain = 1.0;
         self.head = 0;

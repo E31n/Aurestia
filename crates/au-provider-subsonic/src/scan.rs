@@ -17,7 +17,7 @@ use crate::model::{Album, ScanStatus};
 const PAGE_SIZE: usize = 500;
 const PAGE_SIZE_TEXT: &str = "500";
 const BATCH_SIZE: usize = 500;
-const FETCH_WINDOW: usize = 4;
+pub(crate) const FETCH_WINDOW: usize = 4;
 const CURSOR_VERSION: u32 = 1;
 
 #[derive(Serialize, Deserialize)]
@@ -139,7 +139,7 @@ impl<T: Unpin> Future for JoinAll<'_, T> {
     }
 }
 
-async fn join_all<'a, T: Unpin>(futures: Vec<BoxFut<'a, T>>) -> Vec<T> {
+pub(crate) async fn join_all<'a, T: Unpin>(futures: Vec<BoxFut<'a, T>>) -> Vec<T> {
     let count = futures.len();
     JoinAll {
         futures,
@@ -173,9 +173,12 @@ pub(crate) async fn run(
     if sink.cancelled() {
         return Err(cancelled(provider.id));
     }
-    let old = match &since {
-        Some(cursor) => Some(parse_cursor(cursor, provider.id)?),
-        None => None,
+    let old = match (&since, provider.libraries.as_ref().map_err(Clone::clone)?) {
+        (Some(cursor), None) => Some(parse_cursor(cursor, provider.id)?),
+        (Some(cursor), Some(_)) if cursor.0 != crate::libraries::FOLDER_CURSOR => {
+            return Err(CoreError::new(ErrorCode::InvalidInput, "invalid folder cursor").from_source(provider.id));
+        }
+        _ => None,
     };
     provider.ensure_extensions().await;
     let status = provider.get_scan_status().await?;
@@ -186,6 +189,9 @@ pub(crate) async fn run(
                 Err(CoreError::new(ErrorCode::Conflict, "the server is scanning its library").from_source(provider.id))
             }
         };
+    }
+    if let Some(ids) = provider.selected_folders().await? {
+        return crate::libraries::scan(provider, ids, since.is_some(), sink).await;
     }
     let mut current_ids = BTreeSet::new();
     let albums = provider.list_albums(sink, &mut current_ids).await?;
@@ -355,7 +361,7 @@ impl SubsonicProvider {
         Ok(albums)
     }
 
-    fn get_album<'a>(&'a self, id: &'a str) -> BoxFut<'a, Result<Album, CoreError>> {
+    pub(crate) fn get_album<'a>(&'a self, id: &'a str) -> BoxFut<'a, Result<Album, CoreError>> {
         Box::pin(async move {
             let reply = self.api_json("getAlbum", &[("id", id)]).await?;
             reply.album.ok_or_else(|| {

@@ -76,7 +76,11 @@ impl Render for NowPlaying {
         let height = f32::from(size.height);
         let panel = self.config.panel;
         let split = panel != Panel::None;
-        let phone = f32::from(viewport.width) < 720.0 || width < if split { 648.0 } else { 500.0 };
+        // The compact layout already stacks the cover above controls. Preserve the side
+        // panel on wide screens when a listener explicitly asks for lyrics or the queue.
+        let phone = (!split && self.config.stacked)
+            || f32::from(viewport.width) < 720.0
+            || width < if split { 648.0 } else { 500.0 };
         let stage = !(phone && split) && slice.track.is_some();
         let show_seek = stage && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
         let show_quality = stage && self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds);
@@ -339,6 +343,9 @@ impl Page<'_> {
             lyrics.track == Some(self.track.id) && lyrics.state == au_contracts::lyrics::LyricsState::Instrumental
         };
         let body: AnyElement = match &self.slot {
+            Some(view) if panel == Panel::Visualizer => {
+                div().size_full().pt(px(52.)).child(view.clone()).into_any_element()
+            }
             Some(view) => div()
                 .size_full()
                 .min_h_0()

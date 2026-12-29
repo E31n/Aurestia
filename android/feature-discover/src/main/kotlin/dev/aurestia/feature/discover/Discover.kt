@@ -64,7 +64,7 @@ private fun Discover(core: CoreClient, route: Route, open: (Route) -> Unit, back
         }
         when (route.kind) {
             RouteKind.Recent -> Dropdown(listOf(stringResource(R.string.disc_added), stringResource(R.string.disc_played),
-                stringResource(R.string.disc_today)), recent.ordinal, Modifier.padding(start = 12.dp)) { recent = RecentKind.entries[it] }
+                stringResource(R.string.disc_today), stringResource(R.string.disc_liked)), recent.ordinal, Modifier.padding(start = 12.dp)) { recent = RecentKind.entries[it] }
             RouteKind.Stats -> Dropdown(listOf(stringResource(R.string.disc_week), stringResource(R.string.disc_month),
                 stringResource(R.string.disc_year), stringResource(R.string.disc_all)), range.ordinal,
                 Modifier.padding(start = 12.dp)) { range = StatsRange.entries[it] }

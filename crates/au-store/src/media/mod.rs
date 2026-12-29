@@ -9,6 +9,7 @@ mod downloads;
 mod found;
 mod lyrics;
 mod lyrics_miss;
+mod lyrics_timing;
 mod text;
 mod translations;
 

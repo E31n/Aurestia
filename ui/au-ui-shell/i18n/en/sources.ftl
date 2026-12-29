@@ -7,6 +7,16 @@ settings-label = Music sources
 settings-help = Add, edit, scan, or remove folders, Navidrome / Subsonic servers, Jellyfin servers, and plugins.
 
 add-source = Add source
+libraries-all = All music libraries
+libraries-selected = Selected libraries ({ $count })
+libraries-choose = Choose libraries
+libraries-loading = Loading music libraries…
+libraries-failed = Could not load music libraries. Check the connection and try again.
+libraries-empty = No music libraries are available.
+libraries-apply = Apply and rescan
+libraries-reset = Use all libraries
+libraries-hint = Choose at least one library. Selecting all includes future libraries.
+libraries-stale = A saved library is unavailable. Choose again or use all libraries.
 add-source-title = Add a source
 choose-kind-help = Choose where your music lives.
 
