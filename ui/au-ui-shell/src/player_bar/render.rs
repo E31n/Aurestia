@@ -1,13 +1,14 @@
 //! Rendering of the classic, line, compact and phone player strips.
 
 use au_contracts::engine::PlayStatus;
+use au_contracts::nav::RouteKind;
 use au_ui_kit::Tokens;
 use au_ui_kit::controls::{ContextMenuExt as _, PopupMenu, hover_response};
 use au_ui_kit::motion::Category;
 use au_ui_kit::track_list::Menu;
 use gpui_kit::{
-    AnyElement, Context, InteractiveElement as _, IntoElement, ParentElement, Render, StatefulInteractiveElement as _,
-    Styled, TestSupportExt as _, Window, div, px,
+    AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement, Render,
+    StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px,
 };
 
 use super::layout::{BarButton, BarLayout, BarStyle};
@@ -198,7 +199,7 @@ impl Render for PlayerBar {
     }
 }
 
-/// One hover surface without a group click handler. The heart and the song keep independent actions.
+/// The hover surface owns the click, including the gaps between the song and the heart.
 fn song_group(
     view: &BarView<'_>,
     phone: bool,
@@ -208,6 +209,7 @@ fn song_group(
 ) -> AnyElement {
     let compact = view.layout.style == BarStyle::Compact;
     let pad = if phone { 2. } else { 4. };
+    let nav = view.ui.nav.clone();
     let mut group = div()
         .id("shell-now-playing")
         .flex()
@@ -222,6 +224,16 @@ fn song_group(
             12.
         }))
         .rounded(px(if phone || compact { 10. } else { 14. }))
+        .cursor_pointer()
+        .on_click(move |event, _, cx| {
+            // A release after dragging can still land inside this wide hit target.
+            if cx.has_active_drag()
+                || matches!(event, ClickEvent::Mouse(mouse) if (mouse.up.position - mouse.down.position).magnitude() > 2.)
+            {
+                return;
+            }
+            nav.go(crate::nav::route(RouteKind::Player), cx);
+        })
         .children(now_playing(view, phone, roomy));
     group = if phone {
         // The phone strip already has vertical padding around the artwork.
@@ -230,7 +242,13 @@ fn song_group(
         group.w_full().max_w(px(if roomy { 320. } else { 248. }))
     };
     if view.layout.shows(BarButton::Like) {
-        group = group.child(div().ml_auto().flex_shrink_0().child(like_button(view)));
+        group = group.child(
+            div()
+                .ml_auto()
+                .flex_shrink_0()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(like_button(view)),
+        );
     }
     if view.has_track {
         let (hover, update) = hover_response("shell-song-hover".into(), window, cx);

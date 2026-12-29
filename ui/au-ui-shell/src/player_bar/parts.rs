@@ -119,8 +119,12 @@ pub(super) fn cover_art(view: &BarView<'_>, size: f32, radius: f32) -> AnyElemen
         .role(Role::Button)
         .aria_label(t!("shell.page-player"))
         .rounded(px(radius))
-        .on_click(move |_: &ClickEvent, _, cx| {
-            open_ui.nav.go(nav::route(RouteKind::Player), cx);
+        .on_click(move |event, _, cx| {
+            // Keep the artwork as the keyboard stop without firing the parent click twice.
+            if matches!(event, ClickEvent::Keyboard(_)) {
+                cx.stop_propagation();
+                open_ui.nav.go(nav::route(RouteKind::Player), cx);
+            }
         })
         .child(inner)
         .into_any_element()
@@ -156,7 +160,6 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
     } else {
         view.tokens.ink_muted
     };
-    let open_ui = view.ui.clone();
     let mut meta = div()
         .id("shell-open-player-meta")
         .test_support()
@@ -164,11 +167,7 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
         .top(px(5.0 * view.song_left))
         .opacity(1.0 - 0.7 * view.song_left * view.song_left)
         .flex()
-        .min_w_0()
-        .cursor_pointer()
-        .on_click(move |_: &ClickEvent, _, cx| {
-            open_ui.nav.go(nav::route(RouteKind::Player), cx);
-        });
+        .min_w_0();
     if single_line {
         meta = meta.flex_row().items_center().gap(px(6.0)).flex_shrink_1();
         meta = meta.child(
@@ -230,7 +229,8 @@ pub(super) fn like_button(view: &BarView<'_>) -> AnyElement {
     let engine = view.ui.engine.clone();
     slot(
         "shell-like-slot",
-        icon_toggle("shell-like", IconName::Heart, t!("shell.like"), liked).on_click(move |_, _, _| {
+        icon_toggle("shell-like", IconName::Heart, t!("shell.like"), liked).on_click(move |_, _, cx| {
+            cx.stop_propagation();
             let change = {
                 let slice = engine.slices().playback.borrow();
                 slice.track.as_ref().map(|track| (track.id, !track.state.liked))

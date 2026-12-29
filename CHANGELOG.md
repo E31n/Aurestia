@@ -10,6 +10,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Open Now Playing from the entire highlighted song area. The heart still toggles favorites independently.
 - Round all four corners of the Now Playing visualizer panel, including its artwork and overlays.
 - Recover missing waveforms from completed streams in memory or on disk, including when buffering finishes during analysis.
 - Clicking **Back to now** immediately returns to the current lyric without activating the line behind it.

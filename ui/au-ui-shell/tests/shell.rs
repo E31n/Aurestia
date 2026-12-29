@@ -383,6 +383,8 @@ fn player_bar_reflects_slice(cx: &mut TestAppContext) {
 
     let like_at = center_of(cx, "shell-like-slot");
     cx.simulate_click(like_at, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Tracks));
     let play_at = center_of(cx, "shell-play-slot");
     cx.simulate_click(play_at, Modifiers::none());
     let next_at = center_of(cx, "shell-next-slot");
@@ -1144,6 +1146,31 @@ fn player_opens_from_player_bar(cx: &mut TestAppContext) {
     cx.simulate_click(meta_at, Modifiers::none());
     frame(cx);
     assert_eq!(current(&session, cx), route(RouteKind::Player));
+
+    go(&session, cx, RouteKind::Tracks);
+    let group = bounds_of(cx, "shell-now-playing");
+    let cover = bounds_of(cx, "shell-open-player");
+    let meta = bounds_of(cx, "shell-open-player-meta");
+    let gap = point((cover.right() + meta.left()) * 0.5, group.center().y);
+    let padding = point(group.left() + px(1.), group.center().y);
+    cx.simulate_mouse_down(padding, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(gap, Some(MouseButton::Left), Modifiers::none());
+    cx.simulate_mouse_up(gap, MouseButton::Left, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Tracks));
+
+    for at in [gap, padding, point(meta.center().x, meta.bottom() - px(4.))] {
+        cx.simulate_click(at, Modifiers::none());
+        frame(cx);
+        assert_eq!(current(&session, cx), route(RouteKind::Player), "click at {at:?}");
+        go(&session, cx, RouteKind::Tracks);
+    }
+
+    cx.simulate_mouse_down(meta_at, MouseButton::Right, Modifiers::none());
+    cx.simulate_mouse_up(meta_at, MouseButton::Right, Modifiers::none());
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Tracks));
+    assert!(tree_nodes(cx).iter().any(|node| node["aria"]["label"] == "Play next"));
 }
 
 fn sample_backdrop() -> Vec<u8> {
