@@ -4216,21 +4216,26 @@
       "claimedAt": "2026-12-29T09:55:18Z",
       "updatedAt": "2026-12-29T09:55:18Z",
       "featureId": "music29"
+    },
+    "music29-source": {
+      "id": "music29-source",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_LfuQGIorWcgYFEX5PADdTPRV",
+      "runId": "run_b95be356d839ad02",
+      "resources": [
+        "crates/au-provider-jellyfin/",
+        "crates/au-provider-subsonic/",
+        "ui/au-ui-shell/src/sources/"
+      ],
+      "claimedAt": "2026-12-29T09:55:25Z",
+      "updatedAt": "2026-12-29T09:55:25Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T02:37:16Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "PICK-SHOTS-06",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_e338e6baad436424",
-      "resources": [
-        "ui/au-ui-kit/src/testing.rs"
-      ]
-    },
     {
       "at": "2026-12-27T02:55:53Z",
       "type": "release",
@@ -6854,6 +6859,20 @@
         "vendor/",
         "Cargo.toml",
         "Cargo.lock"
+      ]
+    },
+    {
+      "at": "2026-12-29T09:55:25Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-source",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_b95be356d839ad02",
+      "resources": [
+        "crates/au-provider-jellyfin/",
+        "crates/au-provider-subsonic/",
+        "ui/au-ui-shell/src/sources/"
       ]
     }
   ]
