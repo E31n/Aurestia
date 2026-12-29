@@ -712,10 +712,9 @@
     "backup29": {
       "id": "backup29",
       "kind": "feature",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_5kKYOjFMA-ycCMVLSDOTjB6x",
       "runId": "run_4a666cd9a3d89271",
       "resources": [
         "crates/au-contracts/",
@@ -728,7 +727,9 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-29T14:53:26Z",
-      "updatedAt": "2026-12-29T14:53:26Z"
+      "updatedAt": "2026-12-29T15:15:20Z",
+      "releasedAt": "2026-12-29T15:15:20Z",
+      "releaseReason": "Integrated locally, builds complete. Pending owner decision on test execution."
     }
   },
   "tasks": {
@@ -4540,22 +4541,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T04:15:15Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SEARCH-09",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_ac5b408dabc90dcb",
-      "resources": [
-        "crates/au-contracts/src/engine/queries.rs",
-        "crates/au-store/src/library/filter.rs",
-        "crates/au-store/tests/library/filters.rs",
-        "ui/au-ui-library/src/stats/page.rs",
-        "ui/au-ui-library/src/mixes/mod.rs"
-      ]
-    },
-    {
       "at": "2026-12-27T04:16:44Z",
       "type": "claim",
       "kind": "task",
@@ -7190,6 +7175,15 @@
       "type": "release",
       "kind": "task",
       "id": "backup29-mobile",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated locally, builds complete. Pending owner decision on test execution."
+    },
+    {
+      "at": "2026-12-29T15:15:20Z",
+      "type": "release",
+      "kind": "feature",
+      "id": "backup29",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated locally, builds complete. Pending owner decision on test execution."
