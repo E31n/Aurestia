@@ -90,6 +90,8 @@ Aurestia uses embedded lyrics or a neighbouring LRC file first. A sidecar for `B
 
 Turn on **Settings → Lyrics → Prefer online lyrics** to look online even when the file has lyrics. Local lyrics stay visible while Aurestia looks for a match. Use **Search online for lyrics** to search by artist and title yourself. When both versions are available, choose **Local** or **Online** for this play. The lyrics menu lists individual matches and lets you paste your own text.
 
+Manual searches on desktop and Android use LRCLIB. The search tries the artist and title, then the title alone if there are no usable results. Pick the recording you want from the list. Automatic lookup still checks the artist, title and available duration. Lyrics posted only on a wiki will not appear in LRCLIB results.
+
 Select a timed line to seek. Word highlighting requires word timestamps. Plain text stays readable without synchronization. Use the earlier and later controls to correct an offset in tenths of a second. **Back to now** returns from manual scrolling to the current line.
 
 Turn on **Romanization** in the lyrics menu or **Settings → Lyrics**. Aurestia keeps romanization supplied with the lyrics. On desktop it can fill in missing readings using tone-marked Mandarin pinyin (音乐 → yīnyuè) or Korean Revised Romanization (같이 → gachi). Both work offline without a dictionary download.

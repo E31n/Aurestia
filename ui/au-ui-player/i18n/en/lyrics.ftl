@@ -6,7 +6,8 @@ instrumental-title = Instrumental
 not-found-title = No lyrics found
 searching = Searching for lyrics…
 search-not-found = No lyrics found on search
-not-found-help = Search for this song or paste your own text.
+not-found-help = Try a different title on LRCLIB or paste your own text.
+search-results = Choose lyrics from LRCLIB
 not-asked-help = They could not be looked up online. Search again or paste your own text.
 
 back-to-now = Back to now
@@ -54,7 +55,7 @@ speed-faster = Speed up lyrics by one percent
 
 search = Search lyrics…
 search-action = Search
-search-title = Search lyrics
+search-title = Search LRCLIB
 search-artist-label = Artist
 search-artist-placeholder = Artist name
 search-song-label = Title

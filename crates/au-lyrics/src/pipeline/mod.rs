@@ -184,19 +184,23 @@ impl Finder {
 
     /// A search the user started. Empty when online is off; an error answers empty and is not remembered.
     pub async fn search(&self, track: &Track, artist: &str, title: &str) -> Vec<LyricsChoice> {
+        // A fresh user query replaces the previous suggestions for this song.
+        // Keep saved selections, which live independently in the database.
+        lock(&self.search).remove(&track.id);
         if !self.online.load(Ordering::Relaxed) {
             return Vec::new();
         }
         let gate = Gated::new(self, false);
-        let album = track.album.as_ref().map(|album| album.title.as_str());
-        let hits = match self.lrclib.search(&gate, artist, title, album).await {
+        // The search dialog asks for title and artist only. Never silently
+        // constrain an edited query to the currently playing album.
+        let hits = match self.lrclib.search(&gate, artist, title, None).await {
             Ok(hits) => hits,
             Err(error) => {
                 tracing::warn!(code = ?error.code, "lrclib search failed");
                 return Vec::new();
             }
         };
-        let mut added = Vec::new();
+        let mut results: Vec<CachedHit> = Vec::new();
         for hit in hits {
             let Some(payload) = hit.lyrics else {
                 continue;
@@ -204,7 +208,11 @@ impl Finder {
             let Some(mut candidate) = candidates::from_payload(payload) else {
                 continue;
             };
-            let label = format!("{} - {}", hit.artist.trim(), hit.title.trim());
+            let label = [hit.artist.trim(), hit.title.trim()]
+                .into_iter()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" - ");
             candidate.found_as = Some(label.clone());
             let choice = LyricsChoice {
                 key: candidate.key.clone(),
@@ -213,20 +221,12 @@ impl Finder {
                 lang: candidate.doc.lang.clone(),
                 found_as: Some(label),
             };
-            let cached = CachedHit {
-                candidate,
-                choice: choice.clone(),
-            };
-            let mut cache = lock(&self.search);
-            let list = cache.entry(track.id).or_default();
-            if !list
-                .iter()
-                .any(|existing| existing.candidate.key == cached.candidate.key)
-            {
-                list.push(cached);
+            if !results.iter().any(|existing| existing.candidate.key == candidate.key) {
+                results.push(CachedHit { candidate, choice });
             }
-            added.push(choice);
         }
+        let added = results.iter().map(|result| result.choice.clone()).collect();
+        lock(&self.search).insert(track.id, results);
         added
     }
 

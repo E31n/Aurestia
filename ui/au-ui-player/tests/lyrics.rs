@@ -1090,6 +1090,37 @@ fn not_found_offers_search_and_paste(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn manual_hits_are_selectable_without_an_automatic_match(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(playback(PlayStatus::Paused, 0));
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::NotFound,
+        choices: vec![LyricsChoice {
+            key: "recording-17".into(),
+            origin: LyricsOrigin::Lrclib,
+            sync: SyncLevel::Line,
+            lang: None,
+            found_as: Some("Studio Ensemble - Paper Lanterns".into()),
+        }],
+        ..LyricsSlice::default()
+    });
+    prepare_cover(&engine);
+    let (_, view) = open(cx, engine.clone(), true);
+    assert!(!present(view, "lyrics-not-found"));
+    assert!(present(view, "lyrics-search-results"));
+    let at = bounds_of(view, ("lyrics-search-hit", 0usize)).center();
+    view.simulate_click(at, gpui_kit::Modifiers::none());
+    frame(view);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Lyrics(LyricsIntent::Select {
+            key: "recording-17".into()
+        }))
+    );
+}
+
+#[gpui_kit::test]
 fn instrumental_is_a_quiet_page(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(playback(PlayStatus::Paused, 0));

@@ -106,8 +106,10 @@ impl Lrclib {
         let mut url = self.url("/api/search")?;
         {
             let mut pairs = url.query_pairs_mut();
-            pairs.append_pair("artist_name", artist);
-            pairs.append_pair("track_name", title);
+            if !artist.trim().is_empty() {
+                pairs.append_pair("artist_name", artist.trim());
+            }
+            pairs.append_pair("track_name", title.trim());
             if let Some(album) = album.filter(|album| !album.trim().is_empty()) {
                 pairs.append_pair("album_name", album);
             }
@@ -186,7 +188,9 @@ impl Lrclib {
     }
 
     async fn search_after_miss(&self, http: &dyn HttpClient, query: &Query) -> Result<Lookup, CoreError> {
-        let request = Self::request(self.search_url(&query.artist, &query.title, query.album.as_deref())?);
+        // The exact lookup already tried the album. Compilations and singles
+        // can share a recording; still require artist, title and duration here.
+        let request = Self::request(self.search_url(&query.artist, &query.title, None)?);
         let response = http.send(request).await?;
         let entries: Vec<Entry> = response.json()?;
         let mut instrumental = false;
@@ -223,15 +227,17 @@ impl Lrclib {
         title: &str,
         album: Option<&str>,
     ) -> Result<Vec<SearchHit>, CoreError> {
-        let request = Self::request(self.search_url(artist, title, album)?);
-        let response = http.send(request).await?;
-        let entries: Vec<Entry> = response.json()?;
-        let mut hits = Vec::new();
-        for entry in entries {
-            let hit = parse::search_hit(entry);
-            if hit.lyrics.is_some() {
-                hits.push(hit);
-            }
+        let title = title.trim();
+        if title.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut artist = artist.trim();
+        let mut hits = self.manual_hits(http, artist, title, album).await?;
+        // Credits on soundtracks often differ from the artist in the file.
+        // Only broaden explicit searches: the listener chooses a recording.
+        if hits.is_empty() && (!artist.is_empty() || album.is_some_and(|a| !a.trim().is_empty())) {
+            artist = "";
+            hits = self.manual_hits(http, artist, title, None).await?;
         }
         // English search adapted from sympHH (Ichi-Kawaii, GPL-3.0-only). See NOTICE.md.
         // A normal search caps at 20 copies and can also be filtered by
@@ -257,5 +263,22 @@ impl Lrclib {
             }
         }
         Ok(hits)
+    }
+
+    async fn manual_hits(
+        &self,
+        http: &dyn HttpClient,
+        artist: &str,
+        title: &str,
+        album: Option<&str>,
+    ) -> Result<Vec<SearchHit>, CoreError> {
+        let url = self.search_url(artist, title, album)?;
+        let response = http.send(Self::request(url)).await?;
+        Ok(response
+            .json::<Vec<Entry>>()?
+            .into_iter()
+            .map(parse::search_hit)
+            .filter(|hit| hit.lyrics.is_some())
+            .collect())
     }
 }

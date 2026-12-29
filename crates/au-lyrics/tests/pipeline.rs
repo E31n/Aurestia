@@ -921,7 +921,7 @@ async fn background_requests_are_limited() {
     // A search the user started is not held back.
     let found = finder.search(&tracks[0], "Test Artist", "Made Up Title").await;
     assert!(found.is_empty());
-    assert_eq!(server.requests().len(), 6);
+    assert_eq!(server.requests().len(), 7); // Artist and title, then title alone.
 
     // Neither is the song that is playing.
     let foreground = finder
@@ -934,7 +934,7 @@ async fn background_requests_are_limited() {
         )
         .await;
     assert_eq!(foreground.state, LyricsState::NotFound);
-    assert_eq!(server.requests().len(), 8);
+    assert_eq!(server.requests().len(), 9);
 
     // A song whose lookup already reached lrclib is not asked again in the background.
     kit.rt.advance_ms(60_000);
@@ -948,7 +948,7 @@ async fn background_requests_are_limited() {
         )
         .await;
     assert_eq!(claimed.state, LyricsState::None);
-    assert_eq!(server.requests().len(), 8);
+    assert_eq!(server.requests().len(), 9);
 
     let after_window = finder
         .find(
@@ -960,5 +960,5 @@ async fn background_requests_are_limited() {
         )
         .await;
     assert_eq!(after_window.state, LyricsState::NotFound);
-    assert_eq!(server.requests().len(), 10);
+    assert_eq!(server.requests().len(), 11);
 }

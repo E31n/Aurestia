@@ -22,8 +22,8 @@ use super::LyricsView;
 use super::dialogs;
 use super::menu;
 use super::metrics::{
-    BlurTier, blur_tier, frame_wait_ms, horizontal_pad, line_gap, line_opacity, scaled_font_sizes, voice_font_size,
-    voice_opacity,
+    self, BlurTier, blur_tier, frame_wait_ms, horizontal_pad, line_gap, line_opacity, scaled_font_sizes,
+    voice_font_size, voice_opacity,
 };
 
 impl Render for LyricsView {
@@ -72,7 +72,15 @@ impl Render for LyricsView {
             None => self.cancel_tick(),
         }
 
+        // A manual LRCLIB search can return choices without an automatic
+        // match. Offer them before falling back to the empty state.
+        let results = slice.track.is_some()
+            && slice.track == playback.track.as_ref().map(|track| track.id)
+            && slice.state != LyricsState::Loading
+            && (self.manual_search || slice.doc.is_none())
+            && slice.choices.iter().any(|choice| choice.found_as.is_some());
         let content = match slice.state {
+            _ if results => self.render_results(&slice, &tokens),
             LyricsState::None if playback.track.is_none() => empty_state(
                 IconName::MusicNote,
                 t!("now_playing.empty-title"),
@@ -124,7 +132,7 @@ impl Render for LyricsView {
             None
         };
         root.child(self.render_header(slice.as_ref(), playback.as_ref(), &tokens, standalone, layout_width))
-            .children(self.source_controls(&slice, &tokens))
+            .children((!results).then(|| self.source_controls(&slice, &tokens)).flatten())
             .children(prompt)
             .children(self.tuning.then(|| self.tuning_bar(&tokens, cx)))
             .child(div().relative().flex_1().min_h_0().min_w_0().child(content))
@@ -371,6 +379,71 @@ impl LyricsView {
             col = col.child(div().id(("lyrics-skeleton", idx)).child(skeleton(px(capped), px(22.0))));
         }
         col.into_any_element()
+    }
+
+    fn render_results(&self, slice: &LyricsSlice, tokens: &Tokens) -> AnyElement {
+        let mut list = div()
+            .id("lyrics-search-results")
+            .test_support()
+            .size_full()
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .p(px(16.0))
+            .child(text!(t!("lyrics.search-results")));
+        for (index, choice) in slice
+            .choices
+            .iter()
+            .filter(|choice| choice.found_as.is_some())
+            .enumerate()
+        {
+            let track = slice.track;
+            let weak = self.weak.clone();
+            let key = choice.key.clone();
+            let sync = t!(metrics::sync_label_key(choice.sync));
+            let label = choice.found_as.clone().unwrap_or_default();
+            list = list.child(
+                div()
+                    .id(("lyrics-search-hit", index))
+                    .test_support()
+                    .tab_stop(true)
+                    .role(Role::Button)
+                    .aria_label(label.clone())
+                    .cursor_pointer()
+                    .flex_shrink_0()
+                    .rounded(px(10.0))
+                    .bg(tokens.pressable(0.06))
+                    .p(px(12.0))
+                    .child(text!(label))
+                    .child(div().text_size(px(12.)).text_color(tokens.ink_muted).child(text!(sync)))
+                    .on_click(move |_, _, cx| {
+                        let _ = weak.update(cx, |view, cx| {
+                            if view.track == track {
+                                view.dispatch_lyrics(LyricsIntent::Select { key: key.clone() }, cx);
+                            }
+                        });
+                    }),
+            );
+        }
+        let search = self.weak.clone();
+        let mut actions = div().flex().flex_shrink_0().gap(px(8.)).child(
+            button("lyrics-search", t!("lyrics.search-action"))
+                .icon(IconName::Search)
+                .on_click(move |_, window, cx| dialogs::open_search(search.clone(), window, cx)),
+        );
+        if slice.doc.is_some() {
+            let weak = self.weak.clone();
+            actions = actions.child(
+                button("lyrics-search-close", t!("lyrics.cancel")).on_click(move |_, _, cx| {
+                    let _ = weak.update(cx, |view, cx| {
+                        view.manual_search = false;
+                        cx.notify();
+                    });
+                }),
+            );
+        }
+        list.child(actions).into_any_element()
     }
 
     fn render_not_found(&self, help: &'static str, tokens: &Tokens) -> AnyElement {

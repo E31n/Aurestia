@@ -232,5 +232,35 @@ async fn translations_can_be_listed_on_another_album() {
             .unwrap()
             .is_empty()
     );
-    assert_eq!(miss.asked().len(), 1);
+    assert_eq!(miss.asked().len(), 2);
+    assert!(miss.asked()[1].ends_with("?track_name=Pebbles"));
+}
+
+#[tokio::test]
+async fn manual_search_relaxes_soundtrack_credits_without_auto_selecting_a_cover() {
+    let net = Net::new(vec![
+        ("artist_name=", json!([])),
+        ("Lanterns+English", json!([])),
+        (
+            "track_name=Paper+Lanterns",
+            json!([{"artistName":"Studio Ensemble","trackName":"Paper Lanterns",
+            "plainLyrics":"A paper boat carries the sun"}]),
+        ),
+    ]);
+    let hits = Lrclib::new()
+        .search(&net, "  Choir, Soloist ", " Paper Lanterns ", Some("Score"))
+        .await
+        .unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].artist, "Studio Ensemble");
+    assert!(net.asked()[1].ends_with("?track_name=Paper+Lanterns"));
+    let before = net.asked().len();
+    assert!(
+        Lrclib::new()
+            .search(&net, "Artist", "  ", None)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(net.asked().len(), before);
 }
