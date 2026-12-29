@@ -23,15 +23,37 @@ fn hex(bytes: &[u8]) -> String {
 // SHA-256(plugin.json || NUL || main.js) with LF endings from the official
 // v1.0.0 and v1.1.0 tags, plus the YouTube Music 1.1.0 source at 779d31a.
 // An imported folder supplies neither the trust decision nor a download address.
+pub(super) const PINS: &[(&str, &str, &str)] = &[
+    (
+        "metal-scar",
+        "1.0.0",
+        "fd557b35b7f07469e2b7c3df7a4c573336ad7e7deadcf420271459e7ce20179b",
+    ),
+    (
+        "monster-siren",
+        "1.0.0",
+        "9f386cae6fdedba6455c4d6d2af0af13488ad747b8dc3b6bae90c87826a3ab62",
+    ),
+    (
+        "spotify",
+        "1.0.0",
+        "fca1140e0ec84ec61de041086ef733ed49460a1bf9e16a8ee6e7c65449abb85c",
+    ),
+    (
+        "youtube-music",
+        "1.0.0",
+        "5dedad9c387ef49beef5355438303c46b48280330d02513c310718022749dab3",
+    ),
+    (
+        "youtube-music",
+        "1.1.0",
+        "2fca60cd149bc82a9c5f24344f21386826e68adfc61634411ba011869319eabf",
+    ),
+];
+
 fn pin(id: &str, version: &str) -> Option<&'static str> {
-    Some(match (id, version) {
-        ("metal-scar", "1.0.0") => "fd557b35b7f07469e2b7c3df7a4c573336ad7e7deadcf420271459e7ce20179b",
-        ("monster-siren", "1.0.0") => "9f386cae6fdedba6455c4d6d2af0af13488ad747b8dc3b6bae90c87826a3ab62",
-        ("spotify", "1.0.0") => "fca1140e0ec84ec61de041086ef733ed49460a1bf9e16a8ee6e7c65449abb85c",
-        ("youtube-music", "1.0.0") => "5dedad9c387ef49beef5355438303c46b48280330d02513c310718022749dab3",
-        ("youtube-music", "1.1.0") => "2fca60cd149bc82a9c5f24344f21386826e68adfc61634411ba011869319eabf",
-        _ => return None,
-    })
+    PINS.iter()
+        .find_map(|&(name, release, hash)| (name == id && release == version).then_some(hash))
 }
 
 pub(super) fn read(path: &Path, max: u64) -> Option<Vec<u8>> {

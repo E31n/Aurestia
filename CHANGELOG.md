@@ -36,6 +36,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Removing an Android plugin clears its active and pending updates so reimporting starts with the files you chose.
 - Keep the working plugin after an update fails to load and accept a corrected ZIP with the same version. Remember inspected releases to avoid downloading unchanged files every day.
 - Correcting the GitHub token lets plugin updates retry immediately instead of waiting for the previous daily check to expire.
 - Keep Android folder access when a slow source update finishes after the picker stops waiting.

@@ -210,7 +210,12 @@ impl Plugins {
         }
         let failed = |_| CoreError::new(ErrorCode::Internal, "could not remove plugin files");
         let trash = tempfile::tempdir_in(&shared.folder).map_err(failed)?;
+        updates::uninstall(&shared.data, id).map_err(failed)?;
         std::fs::rename(&folder, trash.path().join("removed")).map_err(failed)?;
+        // Invalidate pending downloads under the same lock as Session::current.
+        // Reload starts a new watcher for the remaining installations.
+        now.updater = None;
+        now.copies.remove(id);
         now.found.retain(|found| found.folder != folder);
         drop(now);
         shared.publish(cx);

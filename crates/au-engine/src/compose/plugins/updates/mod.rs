@@ -32,6 +32,34 @@ pub(super) fn forget_private_check(data: &Path) {
     }
 }
 
+/// Only remove updater-owned records for this plugin. The displayed version
+/// can be newer than the original import that determined the cache key.
+#[cfg(target_os = "android")]
+pub(super) fn uninstall(data: &Path, id: &str) -> std::io::Result<()> {
+    use std::io::ErrorKind;
+
+    let root = data.with_file_name("plugin-updates");
+    match fs::symlink_metadata(&root) {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => return Err(ErrorKind::InvalidInput.into()),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    }
+    for &(name, _, hash) in archive::PINS {
+        if name != id {
+            continue;
+        }
+        for extension in ["next", "seen", "active"] {
+            if let Err(error) = fs::remove_file(root.join(format!("{hash}.{extension}")))
+                && error.kind() != ErrorKind::NotFound
+            {
+                return Err(error);
+            }
+        }
+    }
+    Ok(())
+}
+
 // Dropping a task requests cancellation. A response may already be ready,
 // so serialize writes with reload, credential changes and uninstallation.
 struct Session {

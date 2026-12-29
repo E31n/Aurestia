@@ -12,7 +12,7 @@
     <string name="plugin_review_help">Only import plugins you trust. Aurestia saves a private copy. The script stays off until you enable it. A reinstalled plugin can use saved settings and credentials for the same ID.</string>
     <string name="plugin_remove_files">Remove plugin files</string>
     <string name="plugin_remove_title">Remove files for %1$s?</string>
-    <string name="plugin_remove_help">This removes the imported script and manifest. Your original folder, library, settings and credentials stay intact. You can import a corrected copy afterward.</string>
+    <string name="plugin_remove_help">This removes the imported script, manifest and cached updates. Your original folder, library, settings and credentials stay intact. You can import a corrected copy afterward.</string>
     <string name="plugin_install">Import</string>
     <string name="plugin_invalid">Choose a readable script plugin with a valid plugin.json and a script up to 2 MB. Desktop programs cannot run here.</string>
     <string name="plugin_install_failed">Could not save the plugin. Check available storage and try again.</string>
