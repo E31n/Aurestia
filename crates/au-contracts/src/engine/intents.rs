@@ -167,6 +167,8 @@ pub enum PluginChange {
         key: String,
         value: Option<Secret>,
     },
+    /// Remove an Android import after it has been disabled. Keep the source and settings.
+    RemoveFiles { id: String },
     /// Looks into the folder again.
     Reload,
 }

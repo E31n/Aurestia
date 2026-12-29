@@ -290,6 +290,7 @@
 ],
 "PluginChange": [
 {"id":"radio","kind":"toggle","on":true},
+{"id":"radio","kind":"removeFiles"},
 {"id":"radio","key":"quality","kind":"set","value":null},
 {"id":"radio","key":"key","kind":"set","value":"s3cret"},
 {"kind":"reload"}

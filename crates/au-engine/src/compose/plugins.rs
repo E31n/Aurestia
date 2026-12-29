@@ -84,6 +84,8 @@ impl PluginHost for Plugins {
             match change {
                 PluginChange::Toggle { id, on } => self.toggle(cx, &id, on).await,
                 PluginChange::Set { id, key, value } => self.set(cx, &id, &key, value).await,
+                #[cfg(target_os = "android")]
+                PluginChange::RemoveFiles { id } => self.remove_files(cx, &id),
                 PluginChange::Reload => {
                     self.reload(cx).await;
                     Ok(())
@@ -145,6 +147,32 @@ impl Plugins {
         if let Err(error) = sources::plugin_edit(cx, sources::PluginEdit::Reconcile).await {
             cx.report(&error);
         }
+    }
+
+    /// Only the two-file imports under the app's own directory are removable here.
+    /// Never follow a supplied path or touch the external folder the user picked.
+    #[cfg(target_os = "android")]
+    fn remove_files(&self, cx: &EngineCx, id: &str) -> Result<(), CoreError> {
+        let shared = &self.0;
+        let mut now = shared.now();
+        let manifest = now.manifest(id)?;
+        if manifest.main.is_none() || now.runs.contains_key(id) || now.book.0.get(id).is_some_and(|c| c.on) {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "disable the imported plugin first",
+            ));
+        }
+        let folder = shared.folder.join(format!("script-{}", manifest.id));
+        if !now.found.iter().any(|found| found.folder == folder && found.id() == id) || folder.is_symlink() {
+            return Err(not_there("no such imported script"));
+        }
+        let failed = |_| CoreError::new(ErrorCode::Internal, "could not remove plugin files");
+        let trash = tempfile::tempdir_in(&shared.folder).map_err(failed)?;
+        std::fs::rename(&folder, trash.path().join("removed")).map_err(failed)?;
+        now.found.retain(|found| found.folder != folder);
+        drop(now);
+        shared.publish(cx);
+        Ok(())
     }
 
     async fn toggle(&self, cx: &EngineCx, id: &str, on: bool) -> Result<(), CoreError> {

@@ -48,6 +48,8 @@ Extract a plugin ZIP into its own folder. In **Settings → Plugins → Import p
 
 The app stores a private copy of those two files. You can move or delete the extracted folder afterward. Imports reject duplicate IDs, desktop programs and scripts larger than 2 MiB. To connect to an already running plugin server, use **Sources → Plugin address**.
 
+To replace a broken import, turn it off and choose **Remove plugin files**. This keeps the disabled source, library entries, settings and credentials. Only reinstall from a trusted author because a script using the same ID can use those saved credentials after you enable it.
+
 ## Queues, playback and discovery
 
 Open the queue beside Now Playing. Played tracks, the current song, explicit requests and the remainder of an album or playlist appear in separate groups. Use **Play next** for a request that should interrupt the album order. Use **New queue** to start a second listening session without clearing the first. Switch back to resume it. Clearing a queue offers undo.

@@ -233,6 +233,22 @@ private fun PluginControls(core: CoreClient, plugin: PluginStatus) {
         Text(stringResource(R.string.plugin_hosts, it.joinToString()), color = Tokens.colors.inkMuted)
     }
     if (plugin.state is PluginState.Failed) Text(stringResource(R.string.plugin_retry), color = Tokens.colors.danger)
+    if (!plugin.on && plugin.reaches != null) {
+        var removing by remember(plugin.id) { mutableStateOf(false) }
+        Action(R.string.plugin_remove_files) { removing = true }
+        if (removing) AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text(stringResource(R.string.plugin_remove_title, plugin.name)) },
+            text = { Text(stringResource(R.string.plugin_remove_help)) },
+            confirmButton = {
+                Action(R.string.pref_remove) {
+                    removing = false
+                    send(PluginChange.RemoveFiles(plugin.id))
+                }
+            },
+            dismissButton = { Action(R.string.pref_cancel) { removing = false } },
+        )
+    }
     for (option in plugin.options) key(option.key) {
         fun save(input: String?) = send(PluginChange.Set(plugin.id, option.key, input?.let { Secret(it) }))
         Text(option.label, style = Tokens.type.titleSmall)

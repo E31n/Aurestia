@@ -606,6 +606,10 @@ sealed interface PluginChange {
         val key: String,
         val value: Secret?,
     ) : PluginChange
+    @Serializable @SerialName("removeFiles")
+    data class RemoveFiles(
+        val id: String,
+    ) : PluginChange
     @Serializable @SerialName("reload")
     data object Reload : PluginChange
 }

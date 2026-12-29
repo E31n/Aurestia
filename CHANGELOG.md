@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Remove a disabled Android plugin’s imported files and import a corrected copy without clearing the app’s data.
 - Import script plugin folders on Android, review requested network hosts and enable plugins individually in Settings.
 - Show regular YouTube videos alongside songs in search results and group them under Videos in the source view. Automatic song matching stays music-only.
 - Search shows indexed matches immediately and waits 300 ms after typing stops before querying live sources. Clearing the search cancels pending requests.
