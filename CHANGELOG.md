@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Changed
+
+- Restore the original Arknights: Endfield waterfall and cherry blossom screenshot as the offline Lobby background.
+
 ## [0.0.4] - 2026-12-30
 
 ### Added
