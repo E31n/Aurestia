@@ -4118,18 +4118,19 @@
     "phone-tools-1229": {
       "id": "phone-tools-1229",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_JO1asE5SQmga3LZoKVTZpTVb",
       "runId": "run_1645515b05c00728",
       "resources": [
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Tools.kt",
         "android/app/src/main/res/values/tools.xml"
       ],
       "claimedAt": "2026-12-29T08:30:04Z",
-      "updatedAt": "2026-12-29T08:30:04Z",
-      "featureId": "android-hub-1229"
+      "updatedAt": "2026-12-29T08:57:24Z",
+      "featureId": "android-hub-1229",
+      "releasedAt": "2026-12-29T08:57:24Z",
+      "releaseReason": "Changes integrated and verified locally, no merge requested"
     },
     "phone-edit-1229": {
       "id": "phone-edit-1229",
@@ -4166,15 +4167,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:58:36Z",
-      "type": "release",
-      "kind": "task",
-      "id": "BACKGROUND-05",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed bundled lobby default and release fixes"
-    },
     {
       "at": "2026-12-27T01:58:44Z",
       "type": "release",
@@ -6783,6 +6775,15 @@
       "type": "release",
       "kind": "task",
       "id": "phone-shelltest-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Changes integrated and verified locally, no merge requested"
+    },
+    {
+      "at": "2026-12-29T08:57:24Z",
+      "type": "release",
+      "kind": "task",
+      "id": "phone-tools-1229",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Changes integrated and verified locally, no merge requested"
