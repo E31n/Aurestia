@@ -1,6 +1,6 @@
 //! The compact Lyrics options menu: layers, source choices, timing offset, search, paste and refetch.
 
-use au_contracts::engine::{Intent, LyricsIntent, SettingKey, SettingsIntent};
+use au_contracts::engine::LyricsIntent;
 use au_contracts::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, SyncLevel};
 use au_ui_kit::controls::{
     DropdownMenu as _, IconSized as _, PopupMenu, icon_button, menu_choice, menu_item, popup_menu,
@@ -11,9 +11,7 @@ use gpui_kit::{AnyElement, IntoElement, Styled as _, WeakEntity, px};
 
 use super::LyricsView;
 use super::dialogs;
-use super::metrics::{
-    AvailableLayers, SIZE_PERCENT, active_choice_key, origin_label_key, size_percent, sync_label_key,
-};
+use super::metrics::{AvailableLayers, active_choice_key, origin_label_key, sync_label_key};
 
 /// Small quiet menu button that opens the lyrics options dropdown.
 pub(super) fn menu_button(weak: WeakEntity<LyricsView>, tokens: &Tokens) -> AnyElement {
@@ -61,19 +59,7 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, tokens: &Tokens) -> AnyE
                     });
                 }));
             }
-            let size = size_percent(&settings);
-            let select = weak.clone();
-            let sizes = PopupMenu::build(window, cx, move |submenu, window, _| {
-                size_menu(popup_menu(submenu, window), select.clone(), size)
-            });
-            build_menu(
-                menu,
-                weak.clone(),
-                slice.doc.as_deref(),
-                &slice.choices,
-                slice.layers,
-                sizes,
-            )
+            build_menu(menu, weak.clone(), slice.doc.as_deref(), &slice.choices, slice.layers)
         })
         .into_any_element()
 }
@@ -84,7 +70,6 @@ fn build_menu(
     doc: Option<&LyricsDoc>,
     choices: &[LyricsChoice],
     layers: LyricLayers,
-    sizes: gpui_kit::Entity<PopupMenu>,
 ) -> PopupMenu {
     // Keep checkmarks in the leading gutter, away from the scroll thumb.
 
@@ -134,11 +119,19 @@ fn build_menu(
     }
     menu = menu.separator();
 
-    menu = menu.item(au_ui_kit::controls::menu_submenu(
-        t!("lyrics.size"),
-        IconName::Text,
-        sizes,
-    ));
+    let style = weak.clone();
+    menu = menu.item(menu_item(t!("lyrics.style"), IconName::Text, move |window, cx| {
+        if let Some(view) = style.upgrade() {
+            let view = view.read(cx);
+            let width = f32::from(view.scroll.bounds().size.width);
+            let width = if width > 1. {
+                width
+            } else {
+                f32::from(window.viewport_size().width)
+            };
+            super::style::open(view.ui.clone(), width, view.is_standalone(cx), window, cx);
+        }
+    }));
     menu = menu.separator();
 
     if doc.is_some() || !choices.is_empty() {
@@ -217,40 +210,4 @@ fn choice_label(choice: &LyricsChoice) -> String {
         label.push_str(found);
     }
     label
-}
-
-fn size_menu(mut menu: PopupMenu, weak: WeakEntity<LyricsView>, size: u8) -> PopupMenu {
-    let labels = [
-        t!("lyrics.size-smaller"),
-        t!("lyrics.size-normal"),
-        t!("lyrics.size-larger"),
-        t!("lyrics.size-very-large"),
-    ];
-    for (percent, label) in SIZE_PERCENT.into_iter().zip(labels) {
-        let select = weak.clone();
-        menu = menu.item(menu_choice(label).checked(size == percent).on_click(move |_, _, cx| {
-            let _ = select.update(cx, |view, cx| {
-                let mut settings = view.ui.engine.slices().settings.clone();
-                let previous = size_percent(&settings.borrow_and_update());
-                if previous == percent {
-                    return;
-                }
-                view.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                    key: SettingKey::Ui("lyrics-size".into()),
-                    value: percent.into(),
-                }));
-                // A paused view has no playback ticks to redraw it after the engine replies.
-                cx.spawn(async move |this, cx| {
-                    while settings.changed().await.is_ok() {
-                        if size_percent(&settings.borrow_and_update()) != previous {
-                            let _ = this.update(cx, |_, cx| cx.notify());
-                            break;
-                        }
-                    }
-                })
-                .detach();
-            });
-        }));
-    }
-    menu
 }

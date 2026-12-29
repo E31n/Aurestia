@@ -19,10 +19,12 @@ translating = Translating
 translate = Translate into { $language }
 
 size = Text size
-size-smaller = Smaller
-size-normal = Normal
-size-larger = Larger
-size-very-large = Very large
+style = Text style
+style-auto = Fit to width
+style-bold = Bold
+style-italic = Italic
+style-roomy = Extra spacing
+style-reset = Restore defaults
 
 source-section = Source
 source-local = Local

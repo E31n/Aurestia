@@ -105,17 +105,51 @@ pub(super) fn size_percent(settings: &SettingsSlice) -> u8 {
         .unwrap_or(100)
 }
 
-/// Apply the listener's choice after fitting the text to the panel.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Typography {
+    pub root: u8,
+    pub scale: Option<u16>,
+    pub legacy: u8,
+    pub bold: bool,
+    pub italic: bool,
+    pub roomy: bool,
+}
+
+impl Typography {
+    pub fn read(settings: &SettingsSlice) -> Self {
+        Self {
+            root: settings
+                .ui::<u8>("font.size")
+                .unwrap_or(au_ui_kit::ROOT_FONT_SIZE)
+                .clamp(8, 24),
+            scale: settings.ui::<u16>("lyrics.scale").filter(|n| (50..=300).contains(n)),
+            legacy: size_percent(settings),
+            bold: settings.ui("lyrics.bold").unwrap_or(false),
+            italic: settings.ui("lyrics.italic").unwrap_or(false),
+            roomy: settings.ui("lyrics.roomy").unwrap_or(false),
+        }
+    }
+
+    pub fn sizes(self, width: f32, standalone: bool) -> (f32, f32) {
+        if let Some(percent) = self.scale {
+            let size = f32::from(self.root) * f32::from(percent) / 100.;
+            return (size, size);
+        }
+        let (base, active) = font_sizes(width, standalone);
+        let factor = f32::from(self.legacy) / 100.;
+        (base * factor, active * factor)
+    }
+}
+
+/// Keep the responsive size and legacy presets until a specific root scale is chosen.
 pub fn scaled_font_sizes(width: f32, standalone: bool, settings: &SettingsSlice) -> (f32, f32) {
-    let (base, active) = font_sizes(width, standalone);
-    let scale = f32::from(size_percent(settings)) / 100.0;
-    (base * scale, active * scale)
+    Typography::read(settings).sizes(width, standalone)
 }
 
 /// Adjusts a line's font size for secondary / background voices.
 pub fn voice_font_size(size: f32, voice: Voice) -> f32 {
     match voice {
-        Voice::Background => (size * 0.78).round().max(13.0),
+        Voice::Background => (size * 0.78).round().max(13.0).min(size),
         _ => size,
     }
 }

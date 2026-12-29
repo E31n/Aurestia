@@ -877,7 +877,7 @@ fn lyric_sizes_scale_both_lines_after_layout() {
 }
 
 #[gpui_kit::test]
-fn lyrics_menu_remembers_text_size(cx: &mut TestAppContext) {
+fn lyrics_menu_changes_weight_while_paused(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_settings(lyric_settings(85));
     engine.set_playback(playback(PlayStatus::Paused, 1_000));
@@ -889,32 +889,42 @@ fn lyrics_menu_remembers_text_size(cx: &mut TestAppContext) {
     });
     prepare_cover(&engine);
     let (_, view) = open(cx, engine.clone(), true);
-    let small = bounds_of(view, ("lyrics-line", 0usize)).size.height;
     view.update(|window, cx| window.click("lyrics-menu", cx));
     frame(view);
-    // Three layer switches precede the text size submenu.
-    view.simulate_keystrokes("down down down down");
+    assert!(has_menu_item(&tree_nodes(view), "Text style"));
+    view.simulate_keystrokes("down down down down enter");
     frame(view);
-    view.simulate_keystrokes("enter");
-    frame(view);
-    let nodes = tree_nodes(view);
-    for label in ["Smaller", "Normal", "Larger", "Very large"] {
-        assert!(has_menu_item(&nodes, label));
-    }
-    view.simulate_keystrokes("down down down");
-    frame(view);
-    view.simulate_keystrokes("enter");
+    view.update(|window, cx| window.click("lyrics.bold", cx));
     frame(view);
     assert_eq!(
         engine.intents().last(),
         Some(&Intent::Settings(SettingsIntent::Set {
-            key: SettingKey::Ui("lyrics-size".into()),
-            value: Value::from(145),
+            key: SettingKey::Ui("lyrics.bold".into()),
+            value: Value::from(true),
         }))
     );
-    engine.set_settings(lyric_settings(145));
-    frame(view);
-    assert!(bounds_of(view, ("lyrics-line", 0usize)).size.height > small);
+}
+
+#[test]
+fn custom_lyrics_follow_root_size_and_reject_invalid_scales() {
+    for (percent, expected) in [(50, 8.), (200, 32.), (300, 48.)] {
+        let settings = SettingsSlice {
+            values: Arc::new(
+                [
+                    (SettingKey::Ui("font.size".into()), Value::from(16)),
+                    (SettingKey::Ui("lyrics.scale".into()), Value::from(percent)),
+                ]
+                .into(),
+            ),
+            ..SettingsSlice::default()
+        };
+        assert_eq!(scaled_font_sizes(650., true, &settings), (expected, expected));
+    }
+    let invalid = SettingsSlice {
+        values: Arc::new([(SettingKey::Ui("lyrics.scale".into()), Value::from(301))].into()),
+        ..SettingsSlice::default()
+    };
+    assert_eq!(scaled_font_sizes(650., true, &invalid), font_sizes(650., true));
 }
 
 #[gpui_kit::test]

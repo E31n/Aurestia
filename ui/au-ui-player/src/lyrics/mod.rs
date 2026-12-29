@@ -4,6 +4,7 @@ mod dialogs;
 mod menu;
 pub mod metrics;
 mod page;
+mod style;
 mod tuning;
 
 use std::sync::Arc;
@@ -54,6 +55,7 @@ pub struct LyricsView {
     last_active: Option<usize>,
     last_viewport_h: f32,
     needs_snap: bool,
+    typography_changed: bool,
     resume_from_y: Option<f32>,
     scheduled_for: Option<u64>,
     _tick: Option<Task<()>>,
@@ -81,6 +83,12 @@ impl LyricsView {
                 view.sync_slice(&slice, cx);
             });
             follow(&playback_rx, cx, |_: &mut Self, _, _| {});
+            au_ui_kit::follow_when(
+                &ui.engine.slices().settings,
+                cx,
+                |before, after| metrics::Typography::read(before) != metrics::Typography::read(after),
+                |view: &mut Self, _, _| view.typography_changed = true,
+            );
             Self {
                 ui,
                 weak,
@@ -103,6 +111,7 @@ impl LyricsView {
                 last_active: None,
                 last_viewport_h: 0.0,
                 needs_snap: true,
+                typography_changed: false,
                 resume_from_y: None,
                 scheduled_for: None,
                 _tick: None,
@@ -254,13 +263,16 @@ impl LyricsView {
             return;
         }
         let resized = self.last_viewport_h > 1.0 && (self.last_viewport_h - container_h).abs() > 0.5;
-        if resized {
+        if std::mem::take(&mut self.typography_changed) || resized {
             self.last_viewport_h = container_h;
             self.needs_snap = true;
             // Re-run once after the resized prepaint updates child bounds so the active line stays anchored at 40%.
             let weak = self.weak.clone();
             window.on_next_frame(move |_, cx| {
-                let _ = weak.update(cx, |_, cx| cx.notify());
+                let _ = weak.update(cx, |view, cx| {
+                    view.needs_snap = true;
+                    cx.notify();
+                });
             });
         } else if self.last_viewport_h <= 1.0 {
             self.last_viewport_h = container_h;

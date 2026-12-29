@@ -14,6 +14,13 @@
     <string name="lyrics_translating">Translating</string>
     <string name="lyrics_translate">Translate into %1$s</string>
     <string name="lyrics_size">Text size</string>
+    <string name="lyrics_style">Text style</string>
+    <string name="lyrics_scale">Text size · %1$.2f×</string>
+    <string name="lyrics_bold">Bold</string>
+    <string name="lyrics_italic">Italic</string>
+    <string name="lyrics_roomy">Extra spacing</string>
+    <string name="lyrics_reset_style">Restore defaults</string>
+    <string name="lyrics_style_done">Done</string>
     <string name="lyrics_size_smaller">Smaller</string>
     <string name="lyrics_size_normal">Normal</string>
     <string name="lyrics_size_larger">Larger</string>

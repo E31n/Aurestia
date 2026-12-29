@@ -24,6 +24,9 @@ impl Global for JapaneseDictionaryPrompt {}
 pub struct SungLook {
     /// Font size of the lyric text.
     pub size: Pixels,
+    /// Shape all visible layers with the same face used to measure them.
+    pub bold: bool,
+    pub italic: bool,
     /// Colour of what is already sung.
     pub active: Hsla,
     /// Colour of what is not sung yet.

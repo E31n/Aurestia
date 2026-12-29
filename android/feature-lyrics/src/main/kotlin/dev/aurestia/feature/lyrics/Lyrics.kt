@@ -93,6 +93,12 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         view.keepScreenOn = true
         onPauseOrDispose { view.keepScreenOn = before }
     }
+    val settings by core.settings.collectAsStateWithLifecycle()
+    val style = remember(settings) { settings.lyricStyle() }
+    var editingStyle by remember { mutableStateOf(false) }
+    if (editingStyle) {
+        LyricStyleDialog(style, core) { editingStyle = false }
+    }
     val clock = rememberPlayhead(core, playback)
     val active by remember(doc, slice.offsetMs, clock) {
         derivedStateOf { doc.lineAt(clock.value + slice.offsetMs) }
@@ -112,7 +118,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         }
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        LaunchedEffect(active, manual, doc, maxHeight) {
+        LaunchedEffect(active, manual, doc, maxHeight, style) {
             if (active >= 0 && !manual) {
                 if (reduced || !list.layoutInfo.visibleItemsInfo.any { it.index == active }) list.scrollToItem(active)
                 else list.animateScrollToItem(active)
@@ -132,7 +138,8 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                     Modifier.clickable(enabled = doc.sync != SyncLevel.None, role = Role.Button) {
                         manual = false
                         core.seek(playback, line.startMs - slice.offsetMs)
-                    }.heightIn(min = 48.dp).padding(vertical = 12.dp).then(fade))
+                    }.heightIn(min = 48.dp).padding(vertical = if (style.roomy) 20.dp else 12.dp).then(fade),
+                    typography = style)
             }
         }
         if (manual && doc.sync != SyncLevel.None) {
@@ -140,7 +147,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.lyrics_back_to_now))
             }
         }
-        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd)) { search = true }
+        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd), { editingStyle = true }) { search = true }
         if (doc.sync != SyncLevel.None) TimingMenu(core, slice, Modifier.align(Alignment.TopStart))
     }
 }
@@ -212,7 +219,7 @@ private fun LyricsSearch(track: Track, modifier: Modifier, dismiss: () -> Unit, 
 }
 
 @Composable
-private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier, search: () -> Unit) {
+private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier, style: () -> Unit, search: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton({ open = true }) { AppIcon("tuning-3", stringResource(R.string.lyrics_menu)) }
@@ -220,6 +227,10 @@ private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier, 
             DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_search)) }, onClick = {
                 open = false
                 search()
+            })
+            DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_style)) }, onClick = {
+                open = false
+                style()
             })
             val layers = slice.layers
             val options = listOf(

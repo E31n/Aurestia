@@ -29,6 +29,8 @@ impl Part {
             reading: lyrics.layers.reading,
             romanized: lyrics.layers.romanized,
             translation,
+            bold: false,
+            italic: false,
             max_lines: Some(1),
         };
         base.children(

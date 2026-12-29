@@ -22,8 +22,8 @@ use super::LyricsView;
 use super::dialogs;
 use super::menu;
 use super::metrics::{
-    self, BlurTier, blur_tier, frame_wait_ms, horizontal_pad, line_gap, line_opacity, scaled_font_sizes,
-    voice_font_size, voice_opacity,
+    self, BlurTier, Typography, blur_tier, frame_wait_ms, horizontal_pad, line_gap, line_opacity, voice_font_size,
+    voice_opacity,
 };
 
 impl Render for LyricsView {
@@ -549,9 +549,9 @@ impl LyricsView {
         } else {
             None
         };
-        let (base_size, active_size) =
-            scaled_font_sizes(layout_width, standalone, &self.ui.engine.slices().settings.borrow());
-        let gap = line_gap(standalone, layout_width);
+        let style = Typography::read(&self.ui.engine.slices().settings.borrow());
+        let (base_size, active_size) = style.sizes(layout_width, standalone);
+        let gap = line_gap(standalone, layout_width) * if style.roomy { 1.6 } else { 1.0 };
         let pad_x = horizontal_pad(standalone, layout_width);
 
         let container_height = f32::from(self.scroll.bounds().size.height);
@@ -616,6 +616,7 @@ impl LyricsView {
                 layers,
                 base_size,
                 active_size,
+                style,
                 reduce_motion,
                 tokens,
             );
@@ -711,6 +712,7 @@ impl LyricsView {
         layers: LyricLayers,
         base_size: f32,
         active_size: f32,
+        style: Typography,
         reduce_motion: bool,
         tokens: &Tokens,
     ) -> AnyElement {
@@ -724,6 +726,8 @@ impl LyricsView {
         let line_cursor = if is_active { cursor } else { Cursor::default() };
         let look = SungLook {
             size: px(size_px),
+            bold: style.bold,
+            italic: style.italic,
             active: if !synced || is_active {
                 tokens.lyric_active
             } else {

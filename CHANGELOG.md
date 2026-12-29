@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Preview lyric text from 0.5× to 3× the root size on desktop and Android, toggle bold, italic and extra spacing, or restore the defaults. Settings backups include these preferences.
 - Find a daily For you mix on desktop and Android. It uses your library, plays, likes, ratings and skips on this device, and works before you have any listening history.
 
 ### Changed

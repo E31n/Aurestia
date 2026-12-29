@@ -75,6 +75,8 @@ fn look_for(size: f32) -> SungLook {
         reading: false,
         romanized: false,
         translation: false,
+        bold: false,
+        italic: false,
         max_lines: None,
     }
 }

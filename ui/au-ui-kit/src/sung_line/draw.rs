@@ -268,7 +268,13 @@ fn build(
     let secondary_line_height = px(size * SECONDARY_LINE_HEIGHT);
     let secondary_height = secondary_line_height.as_f32();
     let secondary_size = px(size * SECONDARY_SCALE);
-    let font = lyric_font();
+    let mut font = lyric_font();
+    if look.bold {
+        font.weight = gpui_kit::FontWeight::BOLD;
+    }
+    if look.italic {
+        font.style = gpui_kit::FontStyle::Italic;
+    }
     let text = line.text.as_str();
     let max_width = max_width.map(|width| width.max(0.0));
     let align = window.text_style().text_align;

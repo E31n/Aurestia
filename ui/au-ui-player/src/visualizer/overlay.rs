@@ -259,6 +259,8 @@ pub(super) fn lyric(
         reading,
         romanized: false,
         translation: false,
+        bold: false,
+        italic: false,
         max_lines: Some(1),
     };
     let padding = 16.0 + 12.0 * layout.scale;

@@ -10,7 +10,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -47,21 +51,53 @@ fun LyricsDoc.lineAt(now: Int): Int {
     return lo - 1
 }
 
+data class LyricStyle(
+    val percent: Int = 200,
+    val bold: Boolean? = null,
+    val italic: Boolean = false,
+    val roomy: Boolean = false,
+) {
+    // Preserve the relative sizes of the lead, second voice, readings and translations.
+    fun applyTo(base: TextStyle): TextStyle {
+        val factor = percent.coerceIn(50, 300) / 200f
+        return base.copy(
+            fontSize = base.fontSize * factor,
+            lineHeight = base.lineHeight * factor,
+            letterSpacing = base.letterSpacing * factor,
+            fontWeight = when (bold) {
+                true -> FontWeight.Bold
+                false -> FontWeight.Normal
+                null -> base.fontWeight
+            },
+            fontStyle = if (italic) FontStyle.Italic else base.fontStyle,
+        )
+    }
+}
+
 @Composable
-fun SungLine(line: LyricLine, active: Boolean, layers: LyricLayers, now: () -> Int, modifier: Modifier = Modifier) {
+fun SungLine(
+    line: LyricLine,
+    active: Boolean,
+    layers: LyricLayers,
+    now: () -> Int,
+    modifier: Modifier = Modifier,
+    typography: LyricStyle = LyricStyle(),
+) {
     val c = Tokens.colors
     val reduced = Tokens.reduceMotion
-    val style = if (line.voice == Voice.Background) Tokens.type.titleLarge else Tokens.type.headlineLarge
+    val style = typography.applyTo(if (line.voice == Voice.Background) Tokens.type.titleLarge else Tokens.type.headlineLarge)
+    val secondary = typography.applyTo(Tokens.type.bodyLarge)
     val measurer = rememberTextMeasurer()
     val readings = layers.reading && line.ruby.isNotEmpty()
-    val rubyStyle = Tokens.type.labelSmall
-    var layout by remember(line) { mutableStateOf<TextLayoutResult?>(null) }
+    val rubyStyle = typography.applyTo(Tokens.type.labelSmall)
+    val readingSpace = with(LocalDensity.current) { rubyStyle.lineHeight.toDp() }
+    var layout by remember(line, style, readings) { mutableStateOf<TextLayoutResult?>(null) }
     val right = line.voice == Voice.Second
     Column(modifier.fillMaxWidth(), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
         Text(line.text, color = if (active) c.lyricActive else c.lyricIdle,
-            style = if (readings) style.copy(lineHeight = 54.sp) else style,
+            style = if (readings) style.copy(lineHeight = (style.lineHeight.value + rubyStyle.lineHeight.value + 2f).sp) else style,
             onTextLayout = { layout = it },
-            modifier = Modifier.padding(top = if (readings) 12.dp else 0.dp).drawWithCache {
+            modifier = Modifier.padding(top = if (readings) readingSpace else 0.dp).drawWithCache {
                 val result = layout
                 if (result == null || line.text.isEmpty()) return@drawWithCache onDrawWithContent { drawContent() }
                 val ruby = if (!readings) emptyList() else line.ruby.mapNotNull { r ->
@@ -97,7 +133,7 @@ fun SungLine(line: LyricLine, active: Boolean, layers: LyricLayers, now: () -> I
                     }
                 }
             })
-        if (layers.romanized) line.romanized?.let { Text(it, style = Tokens.type.bodyLarge, color = c.inkMuted) }
-        if (layers.translation) line.translation?.let { Text(it, style = Tokens.type.bodyLarge, color = c.inkMuted) }
+        if (layers.romanized) line.romanized?.let { Text(it, style = secondary, color = c.inkMuted) }
+        if (layers.translation) line.translation?.let { Text(it, style = secondary, color = c.inkMuted) }
     }
 }
