@@ -1,4 +1,4 @@
-//! Only the standalone visualiser can cover the shell in fullscreen.
+//! The standalone visualiser and an explicitly expanded Now Playing panel can cover the shell.
 
 mod chooser;
 mod controls;
@@ -42,6 +42,13 @@ pub(crate) fn embedded(ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
         .into()
 }
 
+pub(crate) fn expanded(panel: &AnyView, window: &Window, cx: &App) -> bool {
+    panel
+        .clone()
+        .downcast::<Visualizer>()
+        .is_ok_and(|view| view.read(cx).fullscreen(window))
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode {
     Standalone,
@@ -82,6 +89,9 @@ impl PlaybackKey {
 struct Visualizer {
     ui: UiCx,
     mode: Mode,
+    /// Some only while the panel is expanded. Remember whether the app
+    /// was already fullscreen, so collapsing it restores the host window.
+    panel_fullscreen: Option<bool>,
     style: Kind,
     prefs: Prefs,
     gradient: bool,
@@ -104,6 +114,7 @@ struct Visualizer {
     _lyrics: Task<()>,
     _keys: Subscription,
     _visibility: Subscription,
+    _bounds: Subscription,
 }
 
 impl Visualizer {
@@ -116,7 +127,7 @@ impl Visualizer {
     }
 
     fn fullscreen(&self, window: &Window) -> bool {
-        self.mode == Mode::Standalone && window.is_fullscreen()
+        window.is_fullscreen() && (self.mode == Mode::Standalone || self.panel_fullscreen.is_some())
     }
 
     fn new(ui: UiCx, mode: Mode, route_style: Option<&str>, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -124,7 +135,7 @@ impl Visualizer {
         let handle = window.window_handle();
         let weak = cx.weak_entity();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
-            if mode == Mode::Embedded || window.window_handle() != handle {
+            if window.window_handle() != handle {
                 return;
             }
             let key = &event.keystroke;
@@ -142,6 +153,9 @@ impl Visualizer {
             }
             let handled = weak.update(cx, |view, cx| {
                 if !view.on_current_route(cx) {
+                    return false;
+                }
+                if mode == Mode::Embedded && !view.fullscreen(window) && key.key != "f" {
                     return false;
                 }
                 // There the arrows move a slider.
@@ -180,6 +194,15 @@ impl Visualizer {
             if matches!(handled, Ok(true)) {
                 window.prevent_default();
                 cx.stop_propagation();
+            }
+        });
+        let bounds = cx.observe_window_bounds(window, |view, window, cx| {
+            // The window manager can leave fullscreen independently of the pill.
+            if !window.is_fullscreen() && view.panel_fullscreen.take().is_some() {
+                view.timeout = None;
+                view.hidden = false;
+                view.dimming = false;
+                cx.notify();
             }
         });
         let visibility = cx.observe_window_visibility(window, |view, visibility, window, cx| {
@@ -282,6 +305,7 @@ impl Visualizer {
             gradient,
             ui,
             mode,
+            panel_fullscreen: None,
             style,
             prefs,
             choosing: false,
@@ -300,6 +324,7 @@ impl Visualizer {
             _lyrics: lyrics_task,
             _keys: keys,
             _visibility: visibility,
+            _bounds: bounds,
         };
         view.sync_lyric_tick(window, cx);
         view
@@ -388,7 +413,19 @@ impl Visualizer {
         self.timeout = None;
         self.hidden = false;
         self.dimming = false;
-        window.toggle_fullscreen();
+        if self.mode == Mode::Standalone {
+            window.toggle_fullscreen();
+        } else if self.fullscreen(window) {
+            if self.panel_fullscreen.take() == Some(false) {
+                window.toggle_fullscreen();
+            }
+        } else {
+            let already_full = window.is_fullscreen();
+            self.panel_fullscreen = Some(already_full);
+            if !already_full {
+                window.toggle_fullscreen();
+            }
+        }
         cx.notify();
     }
 

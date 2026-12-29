@@ -296,11 +296,24 @@ fn now_playing_keeps_the_visualizer_in_its_panel_in_a_fullscreen_window(cx: &mut
     });
     let (engine, view) = open_route(cx, RouteKind::Player, None, engine);
     assert!(shown(view, "visualizer-lyric"));
-    assert!(!shown(view, "visualizer-fullscreen"));
-    view.simulate_keystrokes("f");
+    assert!(shown(view, "visualizer-fullscreen"));
+    view.update(|window, cx| window.click("visualizer-fullscreen", cx));
+    draw(view);
+    assert!(view.update(|window, _| window.is_fullscreen()));
+    assert!(shown(view, "visualizer-transport"));
+    view.simulate_keystrokes("escape");
+    draw(view);
+    assert!(shown(view, "now-playing-visualizer-panel"));
     assert!(!view.update(|window, _| window.is_fullscreen()));
     view.update(|window, _| window.toggle_fullscreen());
     draw(view);
+    assert!(!shown(view, "visualizer-transport"));
+    view.simulate_keystrokes("f");
+    draw(view);
+    assert!(shown(view, "visualizer-transport"));
+    view.update(|window, cx| window.click("visualizer-fullscreen", cx));
+    draw(view);
+    assert!(view.update(|window, _| window.is_fullscreen()));
     view.update(|window, _| {
         let panel = window.find("now-playing-visualizer-panel").bounds();
         let picture = window.find("visualizer-picture").bounds();

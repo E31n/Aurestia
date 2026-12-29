@@ -107,7 +107,7 @@ impl Render for Visualizer {
         }
         let tokens = *Tokens::get(cx);
         // Overflow masks are rectangular. Every painted layer at the edge needs the panel's radius.
-        let radius = if self.mode == Mode::Embedded {
+        let radius = if self.mode == Mode::Embedded && !full {
             PANEL_RADIUS
         } else {
             px(0.)

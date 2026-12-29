@@ -21,9 +21,11 @@ pub(super) fn handle(
         return;
     }
     if stroke.modifiers.modified()
-        || view
-            .upgrade()
-            .is_none_or(|view| view.read(cx).ui.nav.current(cx).kind != au_contracts::nav::RouteKind::Player)
+        || view.upgrade().is_none_or(|view| {
+            let player = view.read(cx);
+            player.ui.nav.current(cx).kind != au_contracts::nav::RouteKind::Player
+                || player.slots.visualizer_expanded(window, cx)
+        })
     {
         return;
     }

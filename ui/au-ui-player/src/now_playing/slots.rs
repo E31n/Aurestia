@@ -21,6 +21,13 @@ struct Slot {
 }
 
 impl Slots {
+    pub(super) fn visualizer_expanded(&self, window: &Window, cx: &App) -> bool {
+        self.visualizer
+            .view
+            .as_ref()
+            .is_some_and(|view| crate::visualizer::expanded(view, window, cx))
+    }
+
     fn for_panel(&mut self, panel: Panel) -> Option<&mut Slot> {
         match panel {
             Panel::Visualizer => Some(&mut self.visualizer),
