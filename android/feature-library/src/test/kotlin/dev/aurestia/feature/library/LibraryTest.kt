@@ -162,6 +162,51 @@ class LibraryTest {
         expectPlay(PlayTarget.Folder(1, ""), Start.Song(song.id))
     }
 
+    @Test fun indexed_search_is_immediate_and_live_search_only_runs_after_typing_stops() {
+        val config = SourceConfig(1, SourceKind.HttpPlugin, "Live", true, 0, null, null,
+            kotlinx.serialization.json.JsonNull)
+        core.sources.value = SourcesSlice(listOf(
+            SourceStatus(config, SourceState.Idle, 0, null, 2),
+            SourceStatus(config.copy(id = 2), SourceState.Idle, 0, null, 3),
+        ), emptyList(), null)
+        val indexed = mutableListOf<String>()
+        val live = mutableListOf<Pair<SourceId, String>>()
+        val answer = core.answer
+        core.answer = { q ->
+            when (q) {
+                is Query.Search -> { indexed.add(q.text); answer(q) }
+                is Query.SearchSource -> {
+                    live.add(q.source to q.text)
+                    QueryResult.Live(emptyList())
+                }
+                else -> answer(q)
+            }
+        }
+        show(RouteKind.Search.route())
+        val field = ui.onNode(hasSetTextAction())
+        field.assertIsFocused()
+        ui.mainClock.autoAdvance = false
+        try {
+            field.performTextInput("Win")
+            ui.mainClock.advanceTimeBy(64)
+            assertEquals(listOf("Win"), indexed)
+            ui.onNodeWithText("Sources").performClick()
+            ui.mainClock.advanceTimeBy(160)
+            field.performTextInput("dow")
+            ui.mainClock.advanceTimeBy(240)
+            assertTrue(live.isEmpty())
+            ui.mainClock.advanceTimeBy(160)
+            assertEquals(listOf(config.id to "Window"), live)
+            field.performTextInput("s")
+            ui.mainClock.advanceTimeBy(96)
+            ui.onNodeWithContentDescription("Clear search").performClick()
+            ui.mainClock.advanceTimeBy(400)
+            assertEquals(1, live.size)
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
     @Test fun search() {
         show(RouteKind.Search.route(text = "Window"))
         ui.mainClock.advanceTimeBy(250)

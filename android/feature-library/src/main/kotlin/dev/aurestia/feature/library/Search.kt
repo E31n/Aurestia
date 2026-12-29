@@ -81,7 +81,7 @@ internal fun Search(model: LibraryModel, initial: String) {
                         }
                     }
                 }
-            } else model.Read(Query.Search(text, 80), 100) { answer ->
+            } else model.Read(Query.Search(text, 80)) { answer ->
                 val hits = (answer as QueryResult.Search).value
                 if (tab == 2) {
                     val scope = rememberCoroutineScope()

@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Search shows indexed matches immediately and waits 300 ms after typing stops before querying live sources. Clearing the search cancels pending requests.
 - Back up and restore portable settings and sources from Downloads and storage on desktop and Android. Review the changes before importing. Desktop can also save a separate SQLite archive.
 - Choose music libraries per Subsonic or Jellyfin source, read available artist biographies and opt into live server playback updates separately from completed listens.
 - Adjust the speed of drifting lyrics independently of playback. Desktop Now Playing can stack artwork above the controls, show a visualiser panel and display audio path details. Add Recently liked and New releases to the Lobby.

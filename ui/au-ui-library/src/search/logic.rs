@@ -21,69 +21,35 @@ impl super::SearchView {
         }
         self.text = text;
         self.preview = None;
-        self.queries.clear();
-        self.debounce = None;
-        self.debouncing = false;
-        self.generation = self.generation.wrapping_add(1);
         self.scroll.scroll_to_item(0, ScrollStrategy::Top);
-        if self.text.trim().is_empty() {
-            self.requested.clear();
-            self.filter = Filter::All;
-            self.library = LibraryState::default();
-            for section in &mut self.live {
-                section.hits = None;
-                section.error = None;
-                section.loading = false;
-            }
-            self.selected = None;
-            self.rebuild_rows();
-            cx.notify();
-            return;
-        }
         self.schedule_query(cx);
-        // Keep the previous rows dimmed while typing. Rebuilding a filtered
-        // list here would clone the same results on every keystroke.
-        if self.selectable.is_empty() {
-            self.rebuild_rows();
-        }
-        cx.notify();
     }
 
     pub(super) fn schedule_query(&mut self, cx: &mut Context<Self>) {
-        self.debounce = None;
-        if self.text.trim().is_empty() {
-            self.debouncing = false;
-            return;
-        }
-        self.debouncing = true;
-        self.debounce = Some(cx.spawn(async move |view, cx| {
-            cx.background_executor().timer(super::DEBOUNCE).await;
-            let _ = view.update(cx, |view, cx| {
-                view.debouncing = false;
-                view.start_query(cx);
-            });
-        }));
-    }
-
-    fn start_query(&mut self, cx: &mut Context<Self>) {
-        self.debouncing = false;
+        self.library_query = None;
+        self.live_queries.clear();
         let text = self.text.trim().to_owned();
-        if text.is_empty() {
-            return;
+        self.library = LibraryState::default();
+        self.selected = None;
+        for section in &mut self.live {
+            section.hits = None;
+            section.error = None;
+            section.loading = !text.is_empty();
         }
         self.requested = text.clone();
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
-        self.library.loading = true;
-        self.library.error = None;
-        for section in &mut self.live {
-            section.loading = true;
-            section.error = None;
+        if text.is_empty() {
+            self.filter = Filter::All;
+            self.rebuild_rows();
+            cx.notify();
+            return;
         }
+        self.library.loading = true;
 
         let ui = self.ui.clone();
         let query_text = text.clone();
-        self.queries.push(cx.spawn(async move |view, cx| {
+        self.library_query = Some(cx.spawn(async move |view, cx| {
             let answer = ui
                 .engine
                 .query(Query::Search {
@@ -126,43 +92,49 @@ impl super::SearchView {
     fn spawn_live(&mut self, source: SourceId, generation: u64, text: &str, cx: &mut Context<Self>) {
         let ui = self.ui.clone();
         let query_text = text.to_owned();
-        self.queries.push(cx.spawn(async move |view, cx| {
-            let answer = ui
-                .engine
-                .query(Query::SearchSource {
-                    source,
-                    text: query_text.clone(),
-                    limit: super::SEARCH_LIMIT,
-                })
-                .await;
-            let _ = view.update(cx, |view, cx| {
-                if view.generation != generation {
-                    return;
-                }
-                {
-                    let Some(section) = view.live.iter_mut().find(|section| section.source == source) else {
+        // One cancellable delay per source. Typing or disabling that source drops
+        // the task, including an in-flight request, without holding up the index.
+        self.live_queries.insert(
+            source,
+            cx.spawn(async move |view, cx| {
+                cx.background_executor().timer(super::LIVE_DEBOUNCE).await;
+                let answer = ui
+                    .engine
+                    .query(Query::SearchSource {
+                        source,
+                        text: query_text.clone(),
+                        limit: super::SEARCH_LIMIT,
+                    })
+                    .await;
+                let _ = view.update(cx, |view, cx| {
+                    if view.generation != generation {
                         return;
-                    };
-                    section.loading = false;
-                    match answer {
-                        Ok(QueryResult::Live(hits)) => {
-                            section.error = None;
-                            section.hits = Some(LiveHits { text: query_text, hits });
-                        }
-                        Ok(_) => {
-                            section.error = Some(CoreError::new(ErrorCode::Internal, "expected live results"));
-                            section.hits = None;
-                        }
-                        Err(error) => {
-                            section.error = Some(error);
-                            section.hits = None;
+                    }
+                    {
+                        let Some(section) = view.live.iter_mut().find(|section| section.source == source) else {
+                            return;
+                        };
+                        section.loading = false;
+                        match answer {
+                            Ok(QueryResult::Live(hits)) => {
+                                section.error = None;
+                                section.hits = Some(LiveHits { text: query_text, hits });
+                            }
+                            Ok(_) => {
+                                section.error = Some(CoreError::new(ErrorCode::Internal, "expected live results"));
+                                section.hits = None;
+                            }
+                            Err(error) => {
+                                section.error = Some(error);
+                                section.hits = None;
+                            }
                         }
                     }
-                }
-                view.rebuild_rows();
-                cx.notify();
-            });
-        }));
+                    view.rebuild_rows();
+                    cx.notify();
+                });
+            }),
+        );
     }
 
     pub(super) fn sync_sources(&mut self, sources: &SourcesSlice, cx: &mut Context<Self>) {
@@ -178,6 +150,7 @@ impl super::SearchView {
             .collect();
         let ids: Vec<SourceId> = live.iter().map(|(source, ..)| *source).collect();
         self.live.retain(|section| ids.contains(&section.source));
+        self.live_queries.retain(|id, _| ids.contains(id));
         if let Filter::Source(source) = self.filter
             && !ids.contains(&source)
         {
@@ -207,7 +180,7 @@ impl super::SearchView {
         });
         let requested = self.requested.clone();
         let generation = self.generation;
-        if !requested.is_empty() && !self.debouncing {
+        if !requested.is_empty() {
             for source in added {
                 if let Some(section) = self.live.iter_mut().find(|section| section.source == source) {
                     section.loading = true;
@@ -248,8 +221,7 @@ impl super::SearchView {
         let Some(key) = self.selected.clone() else {
             return false;
         };
-        if self.debouncing
-            || find_item(&self.rows, &key).is_some_and(|item| item.query.as_str() != self.text.trim())
+        if find_item(&self.rows, &key).is_some_and(|item| item.query.as_str() != self.text.trim())
             || !self.selectable.contains(&key)
         {
             return false;

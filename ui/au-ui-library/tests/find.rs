@@ -662,8 +662,25 @@ fn play_folder_recursively(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn typing_is_debounced_and_latest_wins(cx: &mut TestAppContext) {
+fn indexed_search_is_immediate_and_only_live_sources_wait(cx: &mut TestAppContext) {
     let engine = SlowEngine::new();
+    engine.set_sources(SourcesSlice {
+        sources: vec![
+            source_status(1, "Indexed", Capabilities::INDEXABLE | Capabilities::LIVE_SEARCH, true),
+            source_status(10, "Online", Capabilities::LIVE_SEARCH, true),
+        ],
+        ..Default::default()
+    });
+    let live = || {
+        engine
+            .asked()
+            .into_iter()
+            .filter_map(|q| match q {
+                Query::SearchSource { source, text, .. } => Some((source, text)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
     let (_, cx) = open(
         cx,
         engine.clone(),
@@ -677,23 +694,17 @@ fn typing_is_debounced_and_latest_wins(cx: &mut TestAppContext) {
 
     cx.simulate_input("a");
     frame(cx);
-    wait(cx, 20);
-    assert!(
-        engine.search_texts().is_empty(),
-        "nothing is asked while the user is still typing"
-    );
-
+    assert_eq!(engine.search_texts(), ["a"]);
+    wait(cx, 180);
+    assert!(live().is_empty());
     cx.simulate_input("b");
     frame(cx);
-    wait(cx, 39);
-    assert!(engine.search_texts().is_empty(), "the next key restarts the 40 ms wait");
-    wait(cx, 2);
-    assert_eq!(engine.search_texts(), vec!["ab".to_owned()]);
-
+    assert_eq!(engine.search_texts(), ["a", "ab"]);
+    wait(cx, 180);
+    assert!(live().is_empty());
     cx.simulate_input("c");
     frame(cx);
-    wait(cx, 41);
-    assert_eq!(engine.search_texts(), vec!["ab".to_owned(), "abc".to_owned()]);
+    assert_eq!(engine.search_texts(), ["a", "ab", "abc"]);
 
     engine.answer_search(
         "abc",
@@ -706,6 +717,16 @@ fn typing_is_debounced_and_latest_wins(cx: &mut TestAppContext) {
     frame(cx);
     assert!(present(cx, ("search-track", 30u64)));
     assert!(has_text(&tree(cx), "ABC Song"));
+    key(cx, "down");
+    key(cx, "enter");
+    assert!(matches!(
+        engine.intents().last(),
+        Some(Intent::Queue(QueueIntent::Play { .. }))
+    ));
+    wait(cx, 260);
+    assert!(live().is_empty());
+    wait(cx, 45);
+    assert_eq!(live(), [(SourceId(10), "abc".to_owned())]);
 
     engine.answer_search(
         "ab",
@@ -722,6 +743,49 @@ fn typing_is_debounced_and_latest_wins(cx: &mut TestAppContext) {
         !has_text(&tree(cx), "OLD WRONG"),
         "the slow answer of an older text never replaces the newer one"
     );
+}
+
+#[gpui_kit::test]
+fn clearing_or_disabling_a_source_cancels_pending_live_search(cx: &mut TestAppContext) {
+    let engine = SlowEngine::new();
+    let sources = SourcesSlice {
+        sources: vec![source_status(10, "Live", Capabilities::LIVE_SEARCH, true)],
+        ..Default::default()
+    };
+    engine.set_sources(sources.clone());
+    let (_, cx) = open(cx, engine.clone(), search_route(None));
+    click(cx, "search-input");
+    cx.simulate_input("night");
+    frame(cx);
+    wait(cx, 100);
+    key(cx, "escape");
+    wait(cx, 350);
+    assert!(engine.live.lock().unwrap().is_empty());
+    click(cx, "search-input");
+    cx.simulate_input("day");
+    frame(cx);
+    engine.set_sources(SourcesSlice::default());
+    frame(cx);
+    wait(cx, 350);
+    assert!(engine.live.lock().unwrap().is_empty());
+    engine.set_sources(sources);
+    frame(cx);
+    wait(cx, 310);
+    assert_eq!(engine.live.lock().unwrap().len(), 1);
+    click(cx, "search-input");
+    key(cx, "end");
+    cx.simulate_input("light");
+    frame(cx);
+    engine.answer_live(
+        SourceId(10),
+        "day",
+        Ok(vec![LiveHit {
+            track: remote("old", "Stale video", None),
+            known: None,
+        }]),
+    );
+    frame(cx);
+    assert!(!has_text(&tree(cx), "Stale video"));
 }
 
 #[gpui_kit::test]
@@ -751,7 +815,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     click(cx, "search-input");
     cx.simulate_input("night");
     frame(cx);
-    wait(cx, 41);
+    wait(cx, 310);
 
     let asked = engine.asked();
     assert!(asked.iter().any(|query| matches!(
@@ -995,7 +1059,7 @@ fn sections_and_keyboard(cx: &mut TestAppContext) {
             text: Some("night".into()),
         },
     );
-    wait(cx, 41);
+    wait(cx, 310);
     frame(cx);
     click(cx, "search-input");
 
@@ -1279,7 +1343,7 @@ fn filters_narrow_the_results(cx: &mut TestAppContext) {
         );
     }
     let (_, cx) = open(cx, engine.clone(), search_route(Some("night")));
-    wait(cx, 41);
+    wait(cx, 310);
     assert_eq!(shown(cx), [true, true, true]);
     assert!(present(cx, ("search-filter", 0usize)));
     assert!(present(cx, ("search-filter", 1usize)));
@@ -1304,7 +1368,7 @@ fn filters_narrow_the_results(cx: &mut TestAppContext) {
     key(cx, "end");
     cx.simulate_input("s");
     frame(cx);
-    wait(cx, 41);
+    wait(cx, 310);
     assert_eq!(shown(cx), [true, false, false], "a new text keeps the filter");
 
     click(cx, ("search-filter-source", 10u64));
@@ -1375,7 +1439,7 @@ fn nothing_found_says_so_once(cx: &mut TestAppContext) {
         ..Default::default()
     });
     let (_, cx) = open(cx, engine.clone(), search_route(Some("zzz")));
-    wait(cx, 41);
+    wait(cx, 310);
     let nothing = t!("find.nothing-title", text = "zzz");
     engine.answer_search("zzz", SearchHits::default());
     engine.answer_live(SourceId(10), "zzz", Ok(Vec::new()));
@@ -1440,13 +1504,10 @@ fn escape_clears_the_text(cx: &mut TestAppContext) {
         "in the list Escape does not touch the text"
     );
     key(cx, "ctrl-f");
+    let asked = engine.asked().len();
     cx.simulate_input("x");
     frame(cx);
-    assert!(present(cx, ("search-track", 1u64)));
-    assert!(!present(cx, ("search-play-track", 1u64)));
-    assert!(!present(cx, ("search-like-track", 1u64)));
-    let asked = engine.asked().len();
-    wait(cx, 41);
+    assert!(!present(cx, ("search-track", 1u64)), "the previous query is gone");
     assert_eq!(
         engine.asked().get(asked),
         Some(&Query::Search {

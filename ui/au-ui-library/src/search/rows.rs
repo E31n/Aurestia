@@ -73,18 +73,13 @@ impl super::SearchView {
         self.clamp_selection();
     }
 
-    /// The text is new, and nobody was asked about it yet.
-    fn waiting(&self) -> bool {
-        self.debouncing || self.requested.is_empty()
-    }
-
     pub(super) fn library_loading(&self) -> bool {
-        self.library.loading || self.waiting()
+        self.library.loading
     }
 
     /// Whether this source is being asked and shows nothing from before.
     pub(super) fn section_loading(&self, section: &LiveSection) -> bool {
-        (section.loading || self.waiting()) && section.hits.as_ref().is_none_or(|answer| answer.hits.is_empty())
+        section.loading && section.hits.as_ref().is_none_or(|answer| answer.hits.is_empty())
     }
 
     /// Everybody has answered, and nobody has anything. When all of them failed, that says nothing about the music.

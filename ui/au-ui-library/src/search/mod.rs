@@ -30,7 +30,7 @@ use self::model::{ItemKey, LibraryState, LiveSection, PendingSeek, Row};
 
 /// How many results each part of the search asks for.
 pub const SEARCH_LIMIT: u32 = 100;
-const DEBOUNCE: Duration = Duration::from_millis(40);
+const LIVE_DEBOUNCE: Duration = Duration::from_millis(300);
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Search, |route, ui, window, cx| {
@@ -43,9 +43,8 @@ struct SearchView {
     input: Entity<InputState>,
     text: String,
     requested: String,
-    debounce: Option<Task<()>>,
-    queries: Vec<Task<()>>,
-    debouncing: bool,
+    library_query: Option<Task<()>>,
+    live_queries: std::collections::BTreeMap<au_contracts::ids::SourceId, Task<()>>,
     generation: u64,
     library: LibraryState,
     live: Vec<LiveSection>,
@@ -139,9 +138,8 @@ impl SearchView {
                 input,
                 text: initial,
                 requested: String::new(),
-                debounce: None,
-                queries: Vec::new(),
-                debouncing: false,
+                library_query: None,
+                live_queries: Default::default(),
                 generation: 0,
                 library: LibraryState::default(),
                 live: Vec::new(),

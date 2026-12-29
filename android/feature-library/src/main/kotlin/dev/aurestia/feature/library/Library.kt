@@ -63,7 +63,8 @@ internal fun LibraryModel.Read(q: Query, debounce: Long = 0, content: @Composabl
     val library by core.library.collectAsState()
     var retry by remember(q) { mutableIntStateOf(0) }
     var result by remember(q, retry) { mutableStateOf<Result<QueryResult>?>(null) }
-    LaunchedEffect(q, retry, library.revision) {
+    // Local scans refresh indexed matches, never restart a live request for the same text.
+    LaunchedEffect(q, retry, if (q is Query.SearchSource) null else library.revision) {
         if (debounce > 0) delay(debounce)
         result = attempt { core.query(q) }
     }
