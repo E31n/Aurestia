@@ -44,6 +44,24 @@ class LyricsTest {
         assertEquals(core.playback.value.play, seek.play)
     }
 
+    @Test fun manual_search_can_choose_a_result_when_no_lyrics_were_selected() {
+        show()
+        ui.runOnIdle {
+            core.lyrics.value = core.lyrics.value.copy(doc = null, state = LyricsState.NotFound)
+        }
+        ui.onNodeWithText("Search lyrics…").performClick()
+        ui.onNodeWithText("Search").performClick()
+        val query = (core.intents.last() as Intent.Lyrics).value as LyricsIntent.Search
+        assertEquals(core.tracks.first().title, query.title)
+        ui.runOnIdle {
+            val hit = LyricsChoice("choice-7", LyricsOrigin.Lrclib, SyncLevel.Line, null, "Studio Ensemble")
+            core.lyrics.value = core.lyrics.value.copy(choices = listOf(hit))
+        }
+        ui.onNodeWithText("No lyrics found").assertDoesNotExist()
+        ui.onNodeWithText("Studio Ensemble").performClick()
+        assertEquals(Intent.Lyrics(LyricsIntent.Select("choice-7")), core.intents.last())
+    }
+
     @Test fun layers_switch() {
         show()
         ui.onNodeWithContentDescription("Lyrics options").performClick()

@@ -40,7 +40,8 @@
     <string name="lyrics_speed_faster">Faster</string>
     <string name="lyrics_search">Search lyrics…</string>
     <string name="lyrics_search_action">Search</string>
-    <string name="lyrics_search_title">Search lyrics</string>
+    <string name="lyrics_search_title">Search LRCLIB</string>
+    <string name="lyrics_matches">Choose lyrics from LRCLIB</string>
     <string name="lyrics_search_artist_label">Artist</string>
     <string name="lyrics_search_artist_placeholder">Artist name</string>
     <string name="lyrics_search_song_label">Title</string>

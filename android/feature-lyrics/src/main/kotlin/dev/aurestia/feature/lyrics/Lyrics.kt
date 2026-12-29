@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,13 +31,57 @@ import kotlinx.coroutines.delay
 fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
     val slice by core.lyrics.collectAsStateWithLifecycle()
     val playback by core.playback.collectAsStateWithLifecycle()
-    val doc = slice.doc?.takeIf { slice.track == playback.track?.id }
+    val track = playback.track
+    val doc = slice.doc?.takeIf { slice.track == track?.id }
+    var search by remember(track?.id) { mutableStateOf(false) }
+    var requested by remember(track?.id) { mutableStateOf(false) }
+    if (search && track != null) {
+        LyricsSearch(track, modifier, { search = false }) { artist, title ->
+            requested = true
+            search = false
+            core.dispatch(Intent.Lyrics(LyricsIntent.Search(artist, title)))
+        }
+        return
+    }
+    val hits = remember(slice.choices) { slice.choices.filter { it.foundAs != null } }
+    if (track != null && slice.track == track.id && (requested || doc == null) &&
+        slice.state != LyricsState.Loading && hits.isNotEmpty()) {
+        LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+            item {
+                Text(stringResource(R.string.lyrics_matches), style = Tokens.type.titleMedium)
+                Row {
+                    TextButton({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
+                    if (doc != null) TextButton({ requested = false }) { Text(stringResource(R.string.lyrics_cancel)) }
+                }
+            }
+            items(hits, key = { it.key }) { hit ->
+                ListItem(
+                    headlineContent = { Text(hit.foundAs.orEmpty()) },
+                    supportingContent = {
+                        Text(stringResource(when (hit.sync) {
+                            SyncLevel.Word -> R.string.lyrics_sync_word
+                            SyncLevel.Line -> R.string.lyrics_sync_line
+                            else -> R.string.lyrics_sync_none
+                        }))
+                    },
+                    modifier = Modifier.clickable(role = Role.Button) {
+                        requested = false
+                        core.dispatch(Intent.Lyrics(LyricsIntent.Select(hit.key)))
+                    },
+                )
+            }
+        }
+        return
+    }
     if (doc == null || doc.lines.isEmpty()) {
         when (slice.state) {
             LyricsState.Loading -> EmptyState(stringResource(R.string.lyrics_loading), modifier = modifier)
             LyricsState.Instrumental -> EmptyState(stringResource(R.string.lyrics_instrumental_title),
-                stringResource(R.string.lyrics_instrumental_help), modifier)
+                stringResource(R.string.lyrics_instrumental_help), modifier) {
+                TextButton({ search = true }, enabled = track != null) { Text(stringResource(R.string.lyrics_search)) }
+            }
             else -> EmptyState(stringResource(R.string.lyrics_not_found_title), modifier = modifier) {
+                TextButton({ search = true }, enabled = track != null) { Text(stringResource(R.string.lyrics_search)) }
                 TextButton({ core.dispatch(Intent.Lyrics(LyricsIntent.Refetch)) }) { Text(stringResource(R.string.lyrics_refetch)) }
             }
         }
@@ -94,7 +140,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.lyrics_back_to_now))
             }
         }
-        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd))
+        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd)) { search = true }
         if (doc.sync != SyncLevel.None) TimingMenu(core, slice, Modifier.align(Alignment.TopStart))
     }
 }
@@ -146,11 +192,35 @@ private fun TimingMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier)
 }
 
 @Composable
-private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier) {
+private fun LyricsSearch(track: Track, modifier: Modifier, dismiss: () -> Unit, submit: (String, String) -> Unit) {
+    var artist by remember { mutableStateOf(track.artists.joinToString { it.name }) }
+    var title by remember { mutableStateOf(track.title) }
+    Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.lyrics_search_title), style = Tokens.type.titleMedium)
+        Field(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(stringResource(R.string.lyrics_search_song_label)) })
+        Field(artist, { artist = it }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(stringResource(R.string.lyrics_search_artist_label)) })
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            TextButton(dismiss) { Text(stringResource(R.string.lyrics_cancel)) }
+            Button({ submit(artist.trim(), title.trim()) }, enabled = title.isNotBlank()) {
+                Text(stringResource(R.string.lyrics_search_action))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier, search: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton({ open = true }) { AppIcon("tuning-3", stringResource(R.string.lyrics_menu)) }
         DropdownMenu(open, { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_search)) }, onClick = {
+                open = false
+                search()
+            })
             val layers = slice.layers
             val options = listOf(
                 Triple(R.string.lyrics_layer_reading, layers.reading, layers.copy(reading = !layers.reading)),
