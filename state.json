@@ -4238,10 +4238,9 @@
     "music29-integration": {
       "id": "music29-integration",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_SAnUchjcPhcCF5zatX2X6pRq",
       "runId": "run_67f6f6acdf103a59",
       "resources": [
         "crates/au-dsp/",
@@ -4259,8 +4258,10 @@
         "ui/au-ui-player/src/now_playing/"
       ],
       "claimedAt": "2026-12-29T09:56:28Z",
-      "updatedAt": "2026-12-29T09:56:28Z",
-      "featureId": "music29"
+      "updatedAt": "2026-12-29T10:51:53Z",
+      "featureId": "music29",
+      "releasedAt": "2026-12-29T10:51:53Z",
+      "releaseReason": "Merged into develop at 18fe8ae1 after verification"
     },
     "music29-queries": {
       "id": "music29-queries",
@@ -4451,15 +4452,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:26:43Z",
-      "type": "release",
-      "kind": "task",
-      "id": "PLAYER-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed detail pages and player controls"
-    },
     {
       "at": "2026-12-27T03:26:51Z",
       "type": "release",
@@ -7137,6 +7129,15 @@
       "type": "release",
       "kind": "task",
       "id": "music29-gain",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 18fe8ae1 after verification"
+    },
+    {
+      "at": "2026-12-29T10:51:53Z",
+      "type": "release",
+      "kind": "task",
+      "id": "music29-integration",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 18fe8ae1 after verification"
