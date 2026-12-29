@@ -4516,10 +4516,9 @@
     "backup29-core": {
       "id": "backup29-core",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_WSUCq044Ux4LkT7UrJHErOB_",
       "runId": "run_bcf6744e58a86e4e",
       "resources": [
         "crates/au-contracts/",
@@ -4531,28 +4530,13 @@
         "CHANGELOG.md"
       ],
       "claimedAt": "2026-12-29T14:54:30Z",
-      "updatedAt": "2026-12-29T14:54:30Z",
-      "featureId": "backup29"
+      "updatedAt": "2026-12-29T15:14:59Z",
+      "featureId": "backup29",
+      "releasedAt": "2026-12-29T15:14:59Z",
+      "releaseReason": "Integrated locally, builds complete. Pending owner decision on test execution."
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T04:13:31Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ARTISTS-09",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_0a78b65df7913b3b",
-      "resources": [
-        "ui/au-ui-library/src/artists/mod.rs",
-        "ui/au-ui-library/src/artists/browse.rs",
-        "ui/au-ui-library/src/artists/index.rs",
-        "ui/au-ui-library/tests/artist_index.rs",
-        "ui/au-ui-library/i18n/en/artist.ftl",
-        "ui/au-ui-kit/src/grid/source.rs"
-      ]
-    },
     {
       "at": "2026-12-27T04:13:40Z",
       "type": "claim",
@@ -7222,6 +7206,15 @@
         "docs/FEATURES.md",
         "CHANGELOG.md"
       ]
+    },
+    {
+      "at": "2026-12-29T15:14:59Z",
+      "type": "release",
+      "kind": "task",
+      "id": "backup29-core",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated locally, builds complete. Pending owner decision on test execution."
     }
   ]
 }
