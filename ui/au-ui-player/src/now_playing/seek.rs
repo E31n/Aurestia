@@ -37,10 +37,17 @@ impl Request {
     }
 }
 
+/// Capture these at request time. Completion can race the empty answer.
+pub(super) struct Failed {
+    request: Request,
+    buffered: bool,
+    analysed: u32,
+}
+
 pub(super) enum Waveform {
     Idle,
     Pending { request: Request, _task: Task<()> },
-    Unavailable(Request),
+    Unavailable(Failed),
     Ready(TrackId, Arc<[u8]>),
 }
 
@@ -192,12 +199,26 @@ impl NowPlaying {
             self.waveform = Waveform::Idle;
             return;
         };
-        // The engine caches peaks per song. Only an outstanding or unsuccessful
-        // query needs to be reconsidered when the playback source changes.
+        // Keep an in-flight query alive when the last bytes arrive. Only an
+        // unsuccessful query needs another chance on completion.
         match &self.waveform {
             Waveform::Ready(track, _) if *track == request.track => return,
-            Waveform::Pending { request: old, .. } | Waveform::Unavailable(old) if *old == request => return,
+            Waveform::Pending { request: old, .. } if *old == request => return,
             _ => {}
+        }
+        let buffered = slice.is_some_and(|slice| {
+            slice
+                .buffered
+                .iter()
+                .any(|span| span.start_ms == 0 && span.end_ms >= slice.duration_ms)
+        });
+        let analysed = self.ui.engine.slices().library.borrow().analysed;
+        if let Waveform::Unavailable(old) = &self.waveform
+            && old.request == request
+            && (old.buffered || !buffered)
+            && old.analysed == analysed
+        {
+            return;
         }
         let engine = self.ui.engine.clone();
         let task = cx.spawn(async move |view, cx| {
@@ -206,7 +227,11 @@ impl NowPlaying {
                 Ok(QueryResult::Waveform(samples)) if !samples.is_empty() => {
                     Waveform::Ready(request.track, waveform_shape(&samples))
                 }
-                _ => Waveform::Unavailable(request),
+                _ => Waveform::Unavailable(Failed {
+                    request,
+                    buffered,
+                    analysed,
+                }),
             };
             let _ = view.update(cx, |view, cx| {
                 if matches!(view.waveform, Waveform::Pending { request: current, .. } if current == request) {

@@ -942,6 +942,45 @@ fn waveform_recovers_when_the_same_song_becomes_local(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn missing_waveform_retries_on_full_buffer_and_completed_analysis(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    let mut track = covered_track("Morning Rain");
+    track.versions[0].availability = Availability::Online;
+    let id = track.id;
+    let query = Query::Waveform { track: id };
+    engine.answer(query.clone(), QueryResult::Waveform(Vec::new()));
+    let mut playback = slice_with(Some(track));
+    engine.set_playback(playback.clone());
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    frame(view);
+    playback.buffered = vec![Span {
+        start_ms: 0,
+        end_ms: playback.duration_ms / 2,
+    }];
+    engine.set_playback(playback.clone());
+    frame(view);
+    assert_eq!(waveform_requests(&engine), [id]);
+    playback.buffered[0].end_ms = playback.duration_ms;
+    engine.set_playback(playback);
+    frame(view);
+    frame(view);
+    assert_eq!(waveform_requests(&engine), [id; 2]);
+    assert!(!present(view, "au-seek-waveform"));
+
+    engine.answer(query, QueryResult::Waveform(vec![135; 400]));
+    engine.set_library(au_contracts::engine::LibrarySlice {
+        revision: 1,
+        analysed: 1,
+        ..Default::default()
+    });
+    frame(view);
+    frame(view);
+    assert!(present(view, "au-seek-waveform"));
+    assert_eq!(waveform_requests(&engine), [id; 3]);
+}
+
+#[gpui_kit::test]
 fn waveform_failure_retries_on_replay_but_not_position_updates(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     prepare(&engine);

@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use au_analysis::jobs::ALGO_VERSION;
 use au_contracts::engine::{EngineApi, Intent, PlayStatus, Query, QueryResult, SettingKey, SettingsIntent};
-use au_contracts::ids::{SourceId, TrackId};
+use au_contracts::ids::{SourceId, TrackId, VersionId};
 use au_contracts::model::{AudioFormat, Codec};
 use au_contracts::platform::Battery;
-use au_contracts::provider::{SourceConfig, SourceKind};
-use au_contracts::rt::Runtime as _;
-use au_engine::spine::{Event, Part};
+use au_contracts::provider::{SourceConfig, SourceKind, StreamSource};
+use au_contracts::rt::{BoxFut, Runtime as _};
+use au_engine::spine::{EngineCx, Event, Filled, Modules, Part};
 use au_engine::{Engine, EngineBuilder};
 use au_library::matching::key_track;
 use au_store::db::{Db, DbConfig, DbLocation};
@@ -37,6 +37,10 @@ struct Kit {
 
 impl Kit {
     fn new(kind: SourceKind, enabled: bool, count: usize) -> Self {
+        Self::with(kind, enabled, count, Filled)
+    }
+
+    fn with(kind: SourceKind, enabled: bool, count: usize, modules: impl Modules) -> Self {
         let rt = FakeRuntime::new();
         let db = rt
             .block_on(Db::open(
@@ -92,7 +96,7 @@ impl Kit {
             factories: Default::default(),
             hooks: Default::default(),
         }
-        .build();
+        .build_with(modules);
         rt.block_on(engine.ready());
         rt.run_until_idle();
         // A slow resolve lets two requests overlap on the fake clock.
@@ -273,6 +277,41 @@ fn a_failed_local_waveform_can_be_retried_during_the_same_play() {
     assert!(matches!(&*answer.lock().unwrap(), Some(QueryResult::Waveform(peaks)) if peaks.is_empty()));
     kit.provider.go_offline(false);
     assert_eq!(kit.waveform(0).len(), 400);
+}
+
+#[test]
+fn waveform_finds_a_cache_copy_published_after_the_stream_event_was_missed() {
+    #[derive(Clone, Default)]
+    struct Copies(Arc<std::sync::OnceLock<(VersionId, String)>>);
+    impl Modules for Copies {
+        fn local<'a>(&'a self, _: &'a EngineCx, version: VersionId) -> BoxFut<'a, Option<StreamSource>> {
+            Box::pin(async move {
+                let (id, path) = self.0.get()?;
+                (*id == version).then(|| StreamSource::File { path: path.clone() })
+            })
+        }
+    }
+
+    let copies = Copies::default();
+    let kit = Kit::with(SourceKind::Subsonic, false, 1, copies.clone());
+    let cx = kit.engine.cx(Part::Discovery);
+    let song = kit.rt.block_on(cx.library().track(kit.ids[0])).unwrap();
+    let version = song.versions[0].id;
+    cx.slices.playback.update(|slice| {
+        slice.track = Some(song);
+        slice.version = Some(version);
+    });
+    let request = kit.engine.query(kit.query(0));
+    kit.rt.advance_ms(5_000);
+    assert!(kit.row(0).is_none());
+    let path = kit._dir.path().join("0.wav").to_string_lossy().into_owned();
+    copies.0.set((version, path)).unwrap();
+    // No change to availability, play, buffered spans or total cache size.
+    kit.rt.advance_ms(2_000);
+    let peaks = kit.row(0).expect("measured the completed copy").peaks.unwrap();
+    assert_eq!(peaks.len(), 400);
+    assert_eq!(kit.rt.block_on(request).unwrap(), QueryResult::Waveform(peaks));
+    assert_eq!(kit.opens(), 0);
 }
 
 #[test]

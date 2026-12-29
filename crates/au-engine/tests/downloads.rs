@@ -1133,6 +1133,55 @@ async fn data_saver_matches_a_recording_and_falls_back_on_failure() {
     }
 }
 
+#[cfg(feature = "analysis")]
+#[tokio::test]
+async fn waveform_uses_a_finished_ram_stream_without_another_request() {
+    use au_audio::bytes::{ByteOpener, SongCache, Streams};
+    use au_contracts::engine::{Query, QueryResult};
+
+    let kit = Kit::new().await;
+    let source = add_source(&kit.db, SourceKind::Subsonic, "Server").await;
+    let (track, version) = seed(&kit.db, source, vec![song("a", "Alpha", "Test Artist", "Album", 1)]).await[0];
+    let bytes = std::fs::read(fixture("sine-1.flac")).unwrap();
+    let server = FixtureServer::start(vec![Route::new("/a", bytes)]).await;
+    let provider = Arc::new(Provider::new(source, &server.url(), flac()));
+    let engine = kit.engine(vec![provider.clone()]);
+    engine.ready().await;
+    let cx = engine.cx(Part::Discovery);
+    let cache = cx.state::<SongCache>();
+    cache.configure(true, 1 << 20);
+    engine.dispatch(Intent::Queue(QueueIntent::Play {
+        what: PlayTarget::Tracks(vec![track]),
+        start: Start::First,
+        shuffle: None,
+    }));
+    let played = wait_playing_after(&engine, 0, &kit.audio, version).await;
+    // Open the fake backend's load exactly once, using the real stream reader.
+    let spill = tempfile::tempdir().unwrap();
+    let streams = Streams::new(cx.net().unwrap().clone(), spill.path().into(), kit.rt.clone())
+        .in_memory(cache.clone(), played.token)
+        .whole(Arc::default());
+    let mut opened = streams.open(played.source).await.unwrap();
+    let mut progress = opened.arrived.take().unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(10),
+        progress.wait_for(|_| cache.source(version).is_some()),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    drop(opened);
+    let before = (server.requests().len(), provider.total_resolves());
+    let answer = tokio::time::timeout(Duration::from_secs(10), engine.query(Query::Waveform { track }))
+        .await
+        .expect("a RAM stream has no Stored event")
+        .unwrap();
+    assert!(matches!(answer, QueryResult::Waveform(peaks) if peaks.len() == 400));
+    assert_eq!((server.requests().len(), provider.total_resolves()), before);
+    assert_eq!(std::fs::read_dir(spill.path()).unwrap().count(), 0);
+    engine.shutdown().await;
+}
+
 #[tokio::test]
 async fn played_streams_are_kept() {
     let kit = Kit::new().await;

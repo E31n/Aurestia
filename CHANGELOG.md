@@ -10,6 +10,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Recover missing waveforms from completed streams in memory or on disk, including when buffering finishes during analysis.
 - Clicking **Back to now** immediately returns to the current lyric without activating the line behind it.
 - Report the actual desktop output stream rate so a device’s default rate cannot falsely label a track as resampled.
 

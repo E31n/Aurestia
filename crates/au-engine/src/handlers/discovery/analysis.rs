@@ -5,11 +5,11 @@ use std::future::pending;
 use std::sync::{Mutex, PoisonError};
 
 use au_analysis::jobs::{ALGO_VERSION, Analyzer, Budget, Input, measure_one};
-use au_audio::bytes::{ByteOpener, Files};
-use au_contracts::engine::{DownloadState, DownloadsSlice, PlayStatus};
+use au_audio::bytes::{ByteOpener, Files, SongCache};
+use au_contracts::engine::{DownloadState, DownloadsSlice, PlayStatus, PlaybackSlice};
 use au_contracts::error::CoreError;
 use au_contracts::ids::{TrackId, VersionId};
-use au_contracts::model::Availability;
+use au_contracts::model::{AudioFormat, Availability};
 use au_contracts::provider::{Providers, SourceKind, StreamRequest, StreamSource};
 use au_contracts::rt::BoxFut;
 use au_store::media::MediaRepo;
@@ -132,17 +132,19 @@ async fn run(cx: EngineCx, mut events: mpsc::UnboundedReceiver<Event>) {
     }
 }
 
-/// Counts the streams that were measured.
 #[derive(Default)]
-struct Measured(watch::Sender<u64>);
+struct StreamAnalysis {
+    ready: watch::Sender<()>,
+    decoding: tokio::sync::Mutex<()>,
+}
 
 /// Measures what was played from a server once all of it is here. Nothing is loaded for this alone.
 async fn streams(cx: EngineCx, mut events: mpsc::UnboundedReceiver<Event>) {
     let Ok(db) = cx.db() else { return };
     let repo = MediaRepo::new(db.clone());
-    let measured = cx.state::<Measured>();
+    let streams = cx.state::<StreamAnalysis>();
     let mut waiting: VecDeque<(TrackId, Input)> = VecDeque::new();
-    let mut job: Option<BoxFut<'static, Result<(), CoreError>>> = None;
+    let mut job: Option<BoxFut<'static, Result<Vec<u8>, CoreError>>> = None;
     loop {
         if job.is_none()
             && let Some((track, input)) = waiting.pop_front()
@@ -153,6 +155,10 @@ async fn streams(cx: EngineCx, mut events: mpsc::UnboundedReceiver<Event>) {
             biased;
             () = cx.stopping() => return,
             Some(event) = events.recv() => {
+                if matches!(event, Event::TrackAnalysed { .. }) {
+                    streams.ready.send_replace(());
+                    continue;
+                }
                 let Event::StreamArrived { track, format, path } = event else { continue };
                 // The file is gone when the song is, but not for whoever has it open.
                 match Files.open(StreamSource::File { path }).await {
@@ -172,55 +178,78 @@ async fn streams(cx: EngineCx, mut events: mpsc::UnboundedReceiver<Event>) {
                 }
             } => {
                 job = None;
-                match result {
-                    Ok(()) => measured.0.send_modify(|count| *count += 1),
-                    Err(error) => tracing::debug!(code = ?error.code, "could not measure a finished stream"),
+                if let Err(error) = result {
+                    tracing::debug!(code = ?error.code, "could not measure a finished stream");
                 }
             }
         }
     }
 }
 
-async fn keep(cx: EngineCx, repo: MediaRepo, track: TrackId, input: Input) -> Result<(), CoreError> {
-    if stored(&repo, track).await.is_none() {
-        let row = measure_one(track, input, cx.rt.as_ref()).await?;
-        repo.save_analysis(row).await?;
-        cx.emit(Event::TrackAnalysed { track });
+async fn keep(cx: EngineCx, repo: MediaRepo, track: TrackId, input: Input) -> Result<Vec<u8>, CoreError> {
+    // The temporary file event and the completed cache copy can race.
+    let streams = cx.state::<StreamAnalysis>();
+    let _guard = streams.decoding.lock().await;
+    if let Some(peaks) = stored(&repo, track).await {
+        // A library pass can save the row long before its final notification.
+        streams.ready.send_replace(());
+        return Ok(peaks);
     }
-    Ok(())
+    measure_input(&cx, &repo, track, input).await
 }
 
-/// The song plays, but its file is not here. Its waveform comes when the stream has arrived, or never.
-async fn streamed(cx: &EngineCx, repo: &MediaRepo, track: TrackId) -> Vec<u8> {
-    let mut measured = cx.state::<Measured>().0.subscribe();
-    let mut playback = cx.slices.playback.watch();
-    let mut look = true;
+fn online(current: &PlaybackSlice, track: TrackId) -> Option<(VersionId, AudioFormat)> {
+    let song = current.track.as_ref().filter(|song| song.id == track)?;
+    let version = song.versions.iter().find(|version| {
+        version.availability == Availability::Online && current.version.is_none_or(|id| id == version.id)
+    })?;
+    Some((version.id, version.format))
+}
+
+/// RAM streams have no temporary file event. Disk copies may already be in the
+/// playback cache, or become available after the temporary file has gone away.
+async fn cached(cx: &EngineCx, version: VersionId, format: AudioFormat) -> Input {
     loop {
-        if look && let Some(peaks) = stored(repo, track).await {
+        let opened = match cx.local(version).await {
+            Some(file @ StreamSource::File { .. }) => Some(Files.open(file).await),
+            Some(StreamSource::Blob { key }) => Some(cx.state::<SongCache>().open(&key)),
+            _ => None,
+        };
+        match opened {
+            Some(Ok(opened)) => return (opened.bytes, format),
+            Some(Err(error)) => tracing::debug!(code = ?error.code, "could not open cached stream"),
+            None => {}
+        }
+        // A same-size replacement need not change the downloads slice. Check
+        // only the local index, independently of the playback position ticks.
+        cx.rt.sleep_ms(1_000).await;
+    }
+}
+
+async fn streamed(cx: &EngineCx, repo: &MediaRepo, track: TrackId) -> Vec<u8> {
+    let mut measured = cx.state::<StreamAnalysis>().ready.subscribe();
+    let mut playback = cx.slices.playback.watch();
+    // Subscribe before checking the store so a concurrent save cannot be missed.
+    loop {
+        if let Some(peaks) = stored(repo, track).await {
             return peaks;
         }
-        {
-            let current = playback.borrow_and_update();
-            // A failed local read will never produce StreamArrived. Let the player offer
-            // a retry instead of waiting until the user changes songs.
-            let streaming = current.track.as_ref().is_some_and(|song| {
-                song.id == track
-                    && song.versions.iter().any(|version| {
-                        version.availability == Availability::Online
-                            && current.version.is_none_or(|id| id == version.id)
-                    })
-            });
-            if !streaming {
-                return Vec::new();
-            }
-        }
-        tokio::select! {
+        let Some((version, format)) = online(&playback.borrow_and_update(), track) else {
+            return Vec::new();
+        };
+        let input = tokio::select! {
             biased;
             () = cx.stopping() => return Vec::new(),
-            Ok(()) = measured.changed() => look = true,
-            Ok(()) = playback.changed() => look = false,
-            else => return Vec::new(),
-        }
+            Ok(()) = measured.changed() => continue,
+            _ = playback.wait_for(|slice| online(slice, track) != Some((version, format))) => continue,
+            input = cached(cx, version, format) => input,
+        };
+        return keep(cx.clone(), repo.clone(), track, input)
+            .await
+            .unwrap_or_else(|error| {
+                tracing::debug!(code = ?error.code, "could not measure cached stream");
+                Vec::new()
+            });
     }
 }
 
@@ -362,6 +391,10 @@ async fn measure(cx: &EngineCx, repo: &MediaRepo, track: TrackId) -> Result<Vec<
     let Some(input) = open(cx.clone(), track).await else {
         return Ok(Vec::new());
     };
+    measure_input(cx, repo, track, input).await
+}
+
+async fn measure_input(cx: &EngineCx, repo: &MediaRepo, track: TrackId, input: Input) -> Result<Vec<u8>, CoreError> {
     let row = measure_one(track, input, cx.rt.as_ref()).await?;
     let peaks = row.peaks.clone().unwrap_or_default();
     match repo.save_analysis(row).await {
