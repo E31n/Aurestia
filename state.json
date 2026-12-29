@@ -4026,10 +4026,9 @@
     "phone-lobby-1229": {
       "id": "phone-lobby-1229",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_lS-iMCqbR62Md_8xjg6QAksW",
       "runId": "run_4dec5b4a6da1b9dd",
       "resources": [
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Home.kt",
@@ -4040,8 +4039,10 @@
         "android/app/src/test/kotlin/dev/aurestia/aurestia/PhoneLobbyTest.kt"
       ],
       "claimedAt": "2026-12-29T08:25:14Z",
-      "updatedAt": "2026-12-29T08:25:14Z",
-      "featureId": "android-hub-1229"
+      "updatedAt": "2026-12-29T08:57:03Z",
+      "featureId": "android-hub-1229",
+      "releasedAt": "2026-12-29T08:57:03Z",
+      "releaseReason": "Changes integrated and verified locally, no merge requested"
     },
     "phone-nav-1229": {
       "id": "phone-nav-1229",
@@ -4163,15 +4164,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:58:13Z",
-      "type": "release",
-      "kind": "task",
-      "id": "LAYOUT-05",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed bundled lobby default and release fixes"
-    },
     {
       "at": "2026-12-27T01:58:20Z",
       "type": "release",
@@ -6780,6 +6772,15 @@
       "type": "release",
       "kind": "task",
       "id": "phone-integration-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Changes integrated and verified locally, no merge requested"
+    },
+    {
+      "at": "2026-12-29T08:57:03Z",
+      "type": "release",
+      "kind": "task",
+      "id": "phone-lobby-1229",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Changes integrated and verified locally, no merge requested"
