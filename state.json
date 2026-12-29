@@ -4221,10 +4221,9 @@
     "music29-source": {
       "id": "music29-source",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_LfuQGIorWcgYFEX5PADdTPRV",
       "runId": "run_b95be356d839ad02",
       "resources": [
         "crates/au-provider-jellyfin/",
@@ -4232,8 +4231,10 @@
         "ui/au-ui-shell/src/sources/"
       ],
       "claimedAt": "2026-12-29T09:55:25Z",
-      "updatedAt": "2026-12-29T09:55:25Z",
-      "featureId": "music29"
+      "updatedAt": "2026-12-29T10:52:28Z",
+      "featureId": "music29",
+      "releasedAt": "2026-12-29T10:52:28Z",
+      "releaseReason": "Merged into develop at 18fe8ae1 after verification"
     },
     "music29-integration": {
       "id": "music29-integration",
@@ -4456,24 +4457,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:30:40Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "MOTION-08",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_5abc078493eee9d2",
-      "resources": [
-        "ui/au-ui-shell/",
-        "ui/au-ui-kit/src/controls/",
-        "ui/au-ui-kit/src/theme.rs",
-        "ui/au-ui-kit/src/motion.rs",
-        "ui/au-ui-kit/src/lib.rs",
-        "ui/au-ui-kit/tests/",
-        "ui/au-ui-player/src/"
-      ]
-    },
     {
       "at": "2026-12-27T03:31:02Z",
       "type": "claim",
@@ -7141,6 +7124,15 @@
       "type": "release",
       "kind": "task",
       "id": "music29-selectors",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 18fe8ae1 after verification"
+    },
+    {
+      "at": "2026-12-29T10:52:28Z",
+      "type": "release",
+      "kind": "task",
+      "id": "music29-source",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 18fe8ae1 after verification"
