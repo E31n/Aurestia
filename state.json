@@ -4141,23 +4141,24 @@
       "claimedAt": "2026-12-29T08:32:56Z",
       "updatedAt": "2026-12-29T08:32:56Z",
       "featureId": "android-hub-1229"
+    },
+    "phone-instrument-1229": {
+      "id": "phone-instrument-1229",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_UMC5OWlU6xeMmTYM9LKjN1AH",
+      "runId": "run_a0b5d95fd44e99ae",
+      "resources": [
+        "android/app/build.gradle.kts"
+      ],
+      "claimedAt": "2026-12-29T08:38:47Z",
+      "updatedAt": "2026-12-29T08:38:47Z",
+      "featureId": "android-hub-1229"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:36:42Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "BRIDGE-05",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_4ad8206f32be25f6",
-      "resources": [
-        "android/core-bridge/generate.py",
-        "android/core-bridge/src/main/kotlin/dev/aurestia/bridge/",
-        "android/core-bridge/src/test/kotlin/dev/aurestia/bridge/Contracts.kt"
-      ]
-    },
     {
       "at": "2026-12-27T01:41:55Z",
       "type": "claim",
@@ -6775,6 +6776,18 @@
       "resources": [
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Customise.kt",
         "android/app/src/main/res/values/lobby_tools.xml"
+      ]
+    },
+    {
+      "at": "2026-12-29T08:38:47Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "phone-instrument-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_a0b5d95fd44e99ae",
+      "resources": [
+        "android/app/build.gradle.kts"
       ]
     }
   ]
