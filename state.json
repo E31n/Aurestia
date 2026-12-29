@@ -4497,19 +4497,24 @@
       "claimedAt": "2026-12-29T14:53:34Z",
       "updatedAt": "2026-12-29T14:53:34Z",
       "featureId": "backup29"
+    },
+    "backup29-mobile": {
+      "id": "backup29-mobile",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_ucdGUC3pG0BzUFpsJiH08NC7",
+      "runId": "run_a53b34aaa8a1a8e7",
+      "resources": [
+        "android/feature-settings/"
+      ],
+      "claimedAt": "2026-12-29T14:53:41Z",
+      "updatedAt": "2026-12-29T14:53:41Z",
+      "featureId": "backup29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T04:13:14Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "TABLES-09",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_2b492c957de449fc",
-      "resources": []
-    },
     {
       "at": "2026-12-27T04:13:22Z",
       "type": "claim",
@@ -7183,6 +7188,18 @@
         "ui/au-ui-shell/i18n/en/settings.ftl",
         "ui/au-ui-shell/tests/settings.rs",
         "apps/desktop/src/window.rs"
+      ]
+    },
+    {
+      "at": "2026-12-29T14:53:41Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "backup29-mobile",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_a53b34aaa8a1a8e7",
+      "resources": [
+        "android/feature-settings/"
       ]
     }
   ]
