@@ -4260,18 +4260,30 @@
       "claimedAt": "2026-12-29T09:56:28Z",
       "updatedAt": "2026-12-29T09:56:28Z",
       "featureId": "music29"
+    },
+    "music29-queries": {
+      "id": "music29-queries",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_O0PjIviNwp72rmOkL0SVdzOP",
+      "runId": "run_7316e69673251117",
+      "resources": [
+        "crates/au-contracts/src/provider.rs",
+        "crates/au-contracts/src/engine/queries.rs",
+        "crates/au-engine/src/spine/table.rs",
+        "crates/au-engine/src/handlers/sources/",
+        "crates/au-engine/tests/sources.rs",
+        "ui/au-ui-shell/i18n/en/sources.ftl",
+        "ui/au-ui-shell/tests/onboarding.rs"
+      ],
+      "claimedAt": "2026-12-29T09:57:14Z",
+      "updatedAt": "2026-12-29T09:57:14Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T02:56:01Z",
-      "type": "release",
-      "kind": "task",
-      "id": "PICK-SHOTS-06",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed library selection and menus"
-    },
     {
       "at": "2026-12-27T02:56:09Z",
       "type": "release",
@@ -6915,6 +6927,24 @@
         "docs/",
         "crates/au-widgets/",
         "ui/au-ui-player/src/now_playing/"
+      ]
+    },
+    {
+      "at": "2026-12-29T09:57:14Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-queries",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_7316e69673251117",
+      "resources": [
+        "crates/au-contracts/src/provider.rs",
+        "crates/au-contracts/src/engine/queries.rs",
+        "crates/au-engine/src/spine/table.rs",
+        "crates/au-engine/src/handlers/sources/",
+        "crates/au-engine/tests/sources.rs",
+        "ui/au-ui-shell/i18n/en/sources.ftl",
+        "ui/au-ui-shell/tests/onboarding.rs"
       ]
     }
   ]
