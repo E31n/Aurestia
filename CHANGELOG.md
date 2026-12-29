@@ -28,6 +28,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Ignore local signing keys, mobile packages and release output to keep them out of source commits.
 - Update the download guide and site for the Windows and Android alpha, including plugin permissions, media credits and platform-specific release links.
 - Ship a new original waterfall background, document third-party media and provide a route for credit corrections and removal requests.
 - Exclude maintainer-specific orchestration settings and instructions from source archives.

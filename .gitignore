@@ -13,6 +13,16 @@ __pycache__/
 .env.*
 *.keystore
 *.jks
+*.p12
+*.pfx
+*.key
+*.pem
+*.mobileprovision
+*.apk
+*.aab
+/artifacts/
+/release/
+/AurestiaPublishing/
 local.properties
 
 # What a picture test draws when it fails
