@@ -4094,18 +4094,24 @@
       "claimedAt": "2026-12-29T08:26:04Z",
       "updatedAt": "2026-12-29T08:26:04Z",
       "featureId": "android-hub-1229"
+    },
+    "phone-shelltest-1229": {
+      "id": "phone-shelltest-1229",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_tCbysWBNY_T0lWmIAM1dlRk9",
+      "runId": "run_d7e3d033e9fc17f0",
+      "resources": [
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/StartScreenTest.kt"
+      ],
+      "claimedAt": "2026-12-29T08:27:42Z",
+      "updatedAt": "2026-12-29T08:27:42Z",
+      "featureId": "android-hub-1229"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:19:09Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "LIBRARY-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:28:26Z",
       "type": "claim",
@@ -6723,6 +6729,18 @@
         "android/app/src/androidTest/",
         "android/feature-settings/",
         "android/feature-connect/"
+      ]
+    },
+    {
+      "at": "2026-12-29T08:27:42Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "phone-shelltest-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d7e3d033e9fc17f0",
+      "resources": [
+        "android/app/src/test/kotlin/dev/aurestia/aurestia/StartScreenTest.kt"
       ]
     }
   ]
