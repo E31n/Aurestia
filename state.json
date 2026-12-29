@@ -658,6 +658,21 @@
       "registryRevision": 9,
       "releasedAt": "2026-12-28T11:58:31Z",
       "releaseReason": "Android repairs tested locally and QA build delivered"
+    },
+    "android-hub-1229": {
+      "id": "android-hub-1229",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_5OKZ6wu2C3u_MNimzlETKTwS",
+      "runId": "run_52f576237db7646a",
+      "resources": [
+        "android/",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-29T08:24:45Z",
+      "updatedAt": "2026-12-29T08:24:45Z"
     }
   },
   "tasks": {
@@ -4011,15 +4026,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T01:18:34Z",
-      "type": "release",
-      "kind": "task",
-      "id": "CACHE-STORE-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
-    {
       "at": "2026-12-27T01:18:41Z",
       "type": "release",
       "kind": "task",
@@ -6609,6 +6615,19 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Android repairs tested locally and QA build delivered"
+    },
+    {
+      "at": "2026-12-29T08:24:45Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "android-hub-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_52f576237db7646a",
+      "resources": [
+        "android/",
+        "CHANGELOG.md"
+      ]
     }
   ]
 }
