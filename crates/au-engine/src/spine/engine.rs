@@ -60,6 +60,9 @@ impl Engine {
     pub fn shutdown(&self) -> BoxFut<'static, ()> {
         let cx = self.cx.clone();
         Box::pin(async move {
+            if let Some(plugins) = &cx.hooks.plugins {
+                plugins.stop();
+            }
             if !at_most(&cx, PATIENCE_MS, wind_down(&cx)).await {
                 tracing::warn!("some modules did not stop in time");
             }

@@ -13,7 +13,7 @@ use au_provider_local::{LocalProvider, Root};
 use au_store::db::{Db, DbConfig, DbLocation};
 use serde::Deserialize;
 
-use super::providers;
+use super::{plugins::Plugins, providers};
 use crate::spine::Part;
 use crate::{Engine, EngineBuilder, Hooks, ProviderFactory};
 
@@ -44,6 +44,12 @@ pub async fn android(
             music: data.join("music"),
         }),
     );
+    let plugins = Arc::new(Plugins::new(
+        data.join("plugins"),
+        data.join("plugin-data"),
+        #[cfg(not(target_os = "android"))]
+        PathBuf::from(&dirs.logs).join("plugins"),
+    ));
     let engine = EngineBuilder {
         platform,
         audio,
@@ -52,11 +58,16 @@ pub async fn android(
         net: Some(net),
         rt,
         factories,
-        hooks: Hooks::default(),
+        hooks: Hooks {
+            plugins: Some(plugins.clone()),
+            ..Hooks::default()
+        },
     }
     .build();
-    providers::follow(&engine.cx(Part::Sources), heard);
+    let sources = engine.cx(Part::Sources);
+    providers::follow(&sources, heard);
     engine.ready().await;
+    plugins.reload(&sources).await;
     Ok(engine)
 }
 

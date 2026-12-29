@@ -14,6 +14,7 @@
 //!   "page": "/setup", "settings": [{ "key": "quality", "label": "Quality", "kind": "choice", "options": ["low", "high"] }] }
 //! ```
 
+#[cfg(not(target_os = "android"))]
 mod process;
 
 use std::collections::BTreeMap;
@@ -24,7 +25,20 @@ use std::path::{Path, PathBuf};
 use au_contracts::engine::PluginOptionKind;
 use serde::{Deserialize, Serialize};
 
-pub use self::process::{Launch, Process, free_port, last_words, listens};
+#[cfg(not(target_os = "android"))]
+pub use self::process::{Launch, Process, last_words, listens};
+
+/// Prefer the previous address so stored sources keep working after a restart.
+pub fn free_port(wanted: Option<u16>) -> std::io::Result<u16> {
+    use std::net::{Ipv4Addr, TcpListener};
+
+    if let Some(port) = wanted.filter(|port| *port >= 1024)
+        && TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
+    {
+        return Ok(port);
+    }
+    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?.local_addr()?.port())
+}
 
 const FILE: &str = "plugin.json";
 /// Longer than any honest description of a plugin.
@@ -157,9 +171,21 @@ pub fn scan(folder: &Path) -> Vec<Found> {
 fn read(folder: &Path) -> Result<Manifest, String> {
     let mut text = String::new();
     fs::File::open(folder.join(FILE))
-        .and_then(|file| file.take(FILE_LIMIT).read_to_string(&mut text))
+        .and_then(|file| file.take(FILE_LIMIT + 1).read_to_string(&mut text))
         .map_err(|error| format!("{FILE}: {error}"))?;
-    let mut manifest: Manifest = serde_json::from_str(&text).map_err(|error| format!("{FILE}: {error}"))?;
+    let manifest = parse_manifest(&text)?;
+    if manifest.main.as_ref().is_some_and(|main| !folder.join(main).is_file()) {
+        return Err(format!("{FILE}: \"main\" must name a file beside it"));
+    }
+    Ok(manifest)
+}
+
+/// The folder picker validates the same document as the scanner before it copies any files.
+pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
+    if text.len() as u64 > FILE_LIMIT {
+        return Err(format!("{FILE}: file too large"));
+    }
+    let mut manifest: Manifest = serde_json::from_str(text).map_err(|error| format!("{FILE}: {error}"))?;
     let simple = |text: &str| {
         (1..=64).contains(&text.len())
             && text
@@ -173,9 +199,10 @@ fn read(folder: &Path) -> Result<Manifest, String> {
         Some(_) if !manifest.run.is_empty() => {
             return Err(format!("{FILE}: it is either \"main\" or \"run\""));
         }
-        Some(main) if !simple(main) || main.starts_with('.') || !folder.join(main).is_file() => {
+        Some(main) if !simple(main) || main.starts_with('.') || main == FILE => {
             return Err(format!("{FILE}: \"main\" must name a file beside it"));
         }
+        None if cfg!(target_os = "android") => return Err(format!("{FILE}: Android supports scripts only")),
         None if manifest.run.first().is_none_or(String::is_empty) => {
             return Err(format!("{FILE}: neither \"main\" nor \"run\" says what to start"));
         }
@@ -257,5 +284,5 @@ impl Book {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "android")))]
 mod tests;

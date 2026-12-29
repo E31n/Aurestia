@@ -42,7 +42,6 @@ pub struct Desktop {
     pub engine: Arc<dyn EngineApi>,
     core: Arc<Engine>,
     sources: EngineCx,
-    plugins: Arc<Plugins>,
     /// Files that are opened together become one source, not one each.
     opening: Mutex<()>,
     /// Sends likes to the servers as long as the app runs.
@@ -153,7 +152,6 @@ async fn compose(
         engine: core.clone(),
         core,
         sources,
-        plugins,
         opening: Mutex::default(),
         _likes: likes.map(|likes| likes.start()),
     })
@@ -201,7 +199,6 @@ impl Desktop {
     }
 
     pub async fn shutdown(&self) {
-        self.plugins.stop();
         self.core.shutdown().await;
     }
 

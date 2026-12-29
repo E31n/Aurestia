@@ -2,7 +2,7 @@
 
 use std::fs::{self, File};
 use std::io::{self, Read as _, Seek as _, SeekFrom};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
@@ -82,16 +82,6 @@ fn program_path(folder: &Path, program: &str) -> PathBuf {
         Some(own) => folder.join(own),
         None => PathBuf::from(program),
     }
-}
-
-/// A port nobody uses. `wanted` when it is still free.
-pub fn free_port(wanted: Option<u16>) -> io::Result<u16> {
-    if let Some(port) = wanted.filter(|port| *port >= 1024)
-        && TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
-    {
-        return Ok(port);
-    }
-    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?.local_addr()?.port())
 }
 
 /// Whether somebody answers there.

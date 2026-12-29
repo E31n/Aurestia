@@ -1,0 +1,20 @@
+<resources>
+    <string name="plugin_pick">Import plugin folder</string>
+    <string name="plugin_folder_help">Select the folder containing plugin.json and its script. Extract ZIP files first.</string>
+    <string name="plugin_review">Review plugin</string>
+    <string name="plugin_network">Requested network access</string>
+    <string name="plugin_offline">No network hosts requested</string>
+    <string name="plugin_review_help">Only import plugins you trust. Aurestia saves a private copy. The script stays off until you enable it.</string>
+    <string name="plugin_install">Import</string>
+    <string name="plugin_invalid">Choose a readable script plugin with a valid plugin.json and a script up to 2 MB. Desktop programs cannot run here.</string>
+    <string name="plugin_install_failed">Could not save the plugin. Check available storage and try again.</string>
+    <string name="plugin_duplicate">A plugin with this ID is already installed. No files were replaced.</string>
+    <string name="plugin_no_picker">The system folder picker is unavailable.</string>
+    <string name="plugin_installed">Imported. Turn on the plugin below to add its source.</string>
+    <string name="plugin_disabled">Off</string>
+    <string name="plugin_starting">Starting…</string>
+    <string name="plugin_running">Running</string>
+    <string name="plugin_failed">Failed to start</string>
+    <string name="plugin_hosts">Network access · %1$s</string>
+    <string name="plugin_retry">Check the plugin settings, then reload plugins to try again.</string>
+</resources>

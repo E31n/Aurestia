@@ -74,6 +74,28 @@ fn cancelled() -> BridgeError {
     CoreError::new(ErrorCode::Cancelled, "task stopped").into()
 }
 
+/// Read-only preview. No script is evaluated until the owner enables it.
+#[derive(uniffi::Record)]
+pub struct ScriptPluginInfo {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub entry: String,
+    pub hosts: Vec<String>,
+}
+
+#[uniffi::export]
+pub fn inspect_script_plugin(document: String) -> Result<ScriptPluginInfo, BridgeError> {
+    let manifest = au_platform::plugins::parse_manifest(&document).map_err(|_| invalid())?;
+    Ok(ScriptPluginInfo {
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        entry: manifest.main.ok_or_else(invalid)?,
+        hosts: manifest.hosts,
+    })
+}
+
 // UniFFI polls from Kotlin threads. Engine tasks need Tokio timers and IO.
 // Dropping a UniFFI future drops this handle, aborting the task and its query.
 async fn run<T: Send + 'static>(

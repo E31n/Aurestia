@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
@@ -107,6 +109,7 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
     val system by core.system.collectAsState()
     // Keep the document launchers and pending confirmation alive when the row scrolls offscreen.
     val backup = if (page == Section.Storage) rememberBackupActions(core) else null
+    val importer = if (page == Section.Plugins && sources.pluginFolder != null) rememberPluginImport(core) else null
     LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
         items(sections[page].orEmpty(), key = { it.key }) { row -> PreferenceRow(row, settings, core) }
         when (page) {
@@ -136,6 +139,7 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
                 Action(R.string.pref_widgets) { open(RouteKind.WidgetBuilder.route()) }
             }
             Section.Plugins -> {
+                if (importer != null) item { PluginImportControls(importer) }
                 if (sources.plugins.isEmpty()) item {
                     Text(stringResource(R.string.pref_no_plugins))
                     Action(R.string.pref_add) { open(RouteKind.Sources.route()) }
@@ -208,12 +212,27 @@ private fun Login(core: CoreClient, service: LoginService, state: LoginState) {
 @Composable
 private fun PluginControls(core: CoreClient, plugin: PluginStatus) {
     fun send(change: PluginChange) = core.dispatch(Intent.Source(SourceIntent.Plugin(change)))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(plugin.name, Modifier.weight(1f))
-        Switch(plugin.on, { send(PluginChange.Toggle(plugin.id, it)) })
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        .toggleable(plugin.on, role = Role.Switch) { send(PluginChange.Toggle(plugin.id, it)) },
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(plugin.name, style = Tokens.type.titleMedium)
+            val state = when (plugin.state) {
+                PluginState.Off -> R.string.plugin_disabled
+                PluginState.Starting -> R.string.plugin_starting
+                PluginState.Running -> R.string.plugin_running
+                is PluginState.Failed -> R.string.plugin_failed
+            }
+            Text(listOf(plugin.version, stringResource(state)).filter(String::isNotBlank).joinToString(" · "),
+                color = Tokens.colors.inkMuted)
+        }
+        Switch(plugin.on, null)
     }
-    Text(plugin.description, color = Tokens.colors.inkMuted)
-    if (plugin.state is PluginState.Failed) Text(stringResource(R.string.pref_error), color = Tokens.colors.danger)
+    if (plugin.description.isNotBlank()) Text(plugin.description, color = Tokens.colors.inkMuted)
+    plugin.reaches?.takeIf { it.isNotEmpty() }?.let {
+        Text(stringResource(R.string.plugin_hosts, it.joinToString()), color = Tokens.colors.inkMuted)
+    }
+    if (plugin.state is PluginState.Failed) Text(stringResource(R.string.plugin_retry), color = Tokens.colors.danger)
     for (option in plugin.options) key(option.key) {
         fun save(input: String?) = send(PluginChange.Set(plugin.id, option.key, input?.let { Secret(it) }))
         Text(option.label, style = Tokens.type.titleSmall)

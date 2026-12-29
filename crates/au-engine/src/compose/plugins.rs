@@ -14,7 +14,9 @@ use au_contracts::ids::{SourceId, WidgetId};
 use au_contracts::platform::{Secret, Service};
 use au_contracts::provider::{MediaProvider as _, SourceConfig, SourceKind};
 use au_contracts::rt::{BoxFut, TaskHandle};
-use au_platform::plugins::{Book, Found, Kind, Launch, Manifest, Process, free_port, last_words, listens, scan};
+use au_platform::plugins::{Book, Found, Kind, Manifest, free_port, scan};
+#[cfg(not(target_os = "android"))]
+use au_platform::plugins::{Launch, Process, last_words, listens};
 use au_provider_http::HttpPluginProvider;
 
 use super::script::{Plugin, World};
@@ -23,6 +25,7 @@ use crate::spine::{EngineCx, PluginHost};
 
 const TOKEN: &str = "token";
 /// The first start may have to fetch what the plugin is made of.
+#[cfg(not(target_os = "android"))]
 const PATIENCE_MS: u64 = 5 * 60_000;
 /// How long a new plugin may take to be well.
 const WARM_UP_MS: u64 = 2 * 60_000;
@@ -38,6 +41,7 @@ struct Shared {
     folder: PathBuf,
     /// What the plugins themselves keep.
     data: PathBuf,
+    #[cfg(not(target_os = "android"))]
     logs: PathBuf,
     now: Mutex<Now>,
 }
@@ -62,6 +66,11 @@ struct Run {
 }
 
 impl PluginHost for Plugins {
+    fn stop(&self) {
+        let runs = std::mem::take(&mut self.0.now().runs);
+        drop(runs);
+    }
+
     fn change<'a>(&'a self, cx: &'a EngineCx, change: PluginChange) -> BoxFut<'a, Result<(), CoreError>> {
         Box::pin(async move {
             match change {
@@ -78,10 +87,11 @@ impl PluginHost for Plugins {
 }
 
 impl Plugins {
-    pub(super) fn new(folder: PathBuf, data: PathBuf, logs: PathBuf) -> Self {
+    pub(super) fn new(folder: PathBuf, data: PathBuf, #[cfg(not(target_os = "android"))] logs: PathBuf) -> Self {
         Self(Arc::new(Shared {
             folder,
             data,
+            #[cfg(not(target_os = "android"))]
             logs,
             now: Mutex::default(),
         }))
@@ -232,12 +242,6 @@ impl Plugins {
             },
         );
     }
-
-    /// Ends all of them, when the app does.
-    pub(super) fn stop(&self) {
-        let runs = std::mem::take(&mut self.0.now().runs);
-        drop(runs);
-    }
 }
 
 impl Shared {
@@ -357,7 +361,10 @@ impl Job {
     async fn live(&self) -> Result<(), String> {
         match &self.manifest.main {
             Some(main) => self.live_script(main).await,
+            #[cfg(not(target_os = "android"))]
             None => self.live_program().await,
+            #[cfg(target_os = "android")]
+            None => Err("Android supports script plugins only".into()),
         }
     }
 
@@ -430,6 +437,7 @@ impl Job {
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     async fn live_program(&self) -> Result<(), String> {
         let id = &self.manifest.id;
         let said = |error: CoreError| error.message;
