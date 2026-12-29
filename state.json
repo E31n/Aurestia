@@ -4308,10 +4308,9 @@
     "music29-widgets": {
       "id": "music29-widgets",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_9LcgTyvwMKDVI3wB2RCra6j7",
       "runId": "run_27775f3ffd1337a7",
       "resources": [
         "assets/widgets/recent-likes/",
@@ -4322,8 +4321,10 @@
         "ui/au-ui-player/tests/now_playing.rs"
       ],
       "claimedAt": "2026-12-29T10:00:25Z",
-      "updatedAt": "2026-12-29T10:00:25Z",
-      "featureId": "music29"
+      "updatedAt": "2026-12-29T10:52:50Z",
+      "featureId": "music29",
+      "releasedAt": "2026-12-29T10:52:50Z",
+      "releaseReason": "Merged into develop at 18fe8ae1 after verification"
     },
     "music29-gain": {
       "id": "music29-gain",
@@ -4459,15 +4460,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:58:29Z",
-      "type": "release",
-      "kind": "task",
-      "id": "MOTION-08",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed selection, statistics and animations"
-    },
     {
       "at": "2026-12-27T03:58:37Z",
       "type": "release",
@@ -7124,6 +7116,15 @@
       "type": "release",
       "kind": "task",
       "id": "music29-verify",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 18fe8ae1 after verification"
+    },
+    {
+      "at": "2026-12-29T10:52:50Z",
+      "type": "release",
+      "kind": "task",
+      "id": "music29-widgets",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 18fe8ae1 after verification"
