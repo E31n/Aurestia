@@ -13,7 +13,8 @@ use gpui_kit::{
     Styled as _, TestSupportExt as _, Window, anchored, canvas, deferred, div, point, px, size,
 };
 
-use super::{Visualizer, layout::Layout, overlay, transport};
+use super::{Mode, Visualizer, layout::Layout, overlay, transport};
+use crate::now_playing::PANEL_RADIUS;
 
 #[derive(Default)]
 pub(super) struct Scene {
@@ -105,9 +106,16 @@ impl Render for Visualizer {
             self.reveal(window, cx);
         }
         let tokens = *Tokens::get(cx);
+        // Overflow masks are rectangular. Every painted layer at the edge needs the panel's radius.
+        let radius = if self.mode == Mode::Embedded {
+            PANEL_RADIUS
+        } else {
+            px(0.)
+        };
         let mut stage = div()
             .relative()
             .size_full()
+            .rounded(radius)
             .overflow_hidden()
             .bg(tokens.background)
             .text_color(tokens.ink)
@@ -123,7 +131,7 @@ impl Render for Visualizer {
                     .absolute()
                     .inset_0()
                     .opacity(1.0 - 0.62 * album)
-                    .child(veil().detailed()),
+                    .child(veil().detailed().rounded(radius)),
             );
         }
 
@@ -177,10 +185,10 @@ impl Render for Visualizer {
                 .child(self.painting(self.style, motion)),
         );
         if info.is_some() {
-            stage = stage.child(overlay::top_scrim(&tokens));
+            stage = stage.child(overlay::top_scrim(&tokens, radius));
         }
         if self.prefs.lyrics || self.prefs.watermark {
-            stage = stage.child(overlay::bottom_scrim(&tokens));
+            stage = stage.child(overlay::bottom_scrim(&tokens, radius));
         }
         stage = stage.child(
             div()
@@ -189,8 +197,9 @@ impl Render for Visualizer {
                 .absolute()
                 .left_0()
                 .right_0()
-                .top(px(layout.top))
-                .bottom(px(layout.bottom))
+                .top(px(layout.top).max(radius))
+                .bottom(px(layout.bottom).max(radius))
+                .overflow_hidden()
                 .child(picture),
         );
         if let Some(line) = lyric {

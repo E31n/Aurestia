@@ -6,14 +6,14 @@ use au_ui_kit::motion::{Category, Preset, Reveal};
 use au_ui_kit::sung_line::{SungLook, fitted_line, longest_line_em};
 use au_ui_kit::{Tokens, UiCx};
 use gpui_kit::{
-    AnyElement, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, SharedString, Styled as _,
-    TestSupportExt as _, div, linear_color_stop, linear_gradient, px, text,
+    AnyElement, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels, SharedString,
+    Styled as _, TestSupportExt as _, div, linear_color_stop, linear_gradient, px, text,
 };
 
 use crate::nerds;
 
 /// Soft top fade so fullscreen song details stay legible over bright artwork or strokes.
-pub(super) fn top_scrim(tokens: &Tokens) -> AnyElement {
+pub(super) fn top_scrim(tokens: &Tokens, radius: Pixels) -> AnyElement {
     let shade = linear_gradient(
         180.0,
         linear_color_stop(tokens.background.opacity(0.72), 0.0),
@@ -27,12 +27,14 @@ pub(super) fn top_scrim(tokens: &Tokens) -> AnyElement {
         .left_0()
         .right_0()
         .h(px(188.0))
+        .max_h_full()
+        .rounded(radius)
         .bg(shade)
         .into_any_element()
 }
 
 /// Soft bottom fade so overlay text stays legible over bright artwork without boxes or borders.
-pub(super) fn bottom_scrim(tokens: &Tokens) -> AnyElement {
+pub(super) fn bottom_scrim(tokens: &Tokens, radius: Pixels) -> AnyElement {
     let shade = linear_gradient(
         180.0,
         linear_color_stop(tokens.background.opacity(0.0), 0.0),
@@ -44,6 +46,8 @@ pub(super) fn bottom_scrim(tokens: &Tokens) -> AnyElement {
         .left_0()
         .right_0()
         .h(px(220.0))
+        .max_h_full()
+        .rounded(radius)
         .bg(shade)
         .into_any_element()
 }

@@ -17,11 +17,11 @@ use gpui_kit::{
     relative, text,
 };
 
-use super::NowPlaying;
 use super::layout::{BackgroundMode, Config, Hidden, Panel, SeekStyle};
 use super::metrics::{
     controls_width_px, cover_px, fit_title, measure_title, play_radius, stage_gap, stage_pad, title_px,
 };
+use super::{NowPlaying, PANEL_RADIUS};
 use crate::nerds;
 
 /// Everything one frame of the page is built from.
@@ -374,9 +374,9 @@ impl Page<'_> {
             .left(px(if self.rtl { -10.0 } else { 10.0 }) * self.panel_left)
             .opacity(1.0 - 0.32 * self.panel_left)
             .size_full()
-            .rounded(px(20.0))
+            .rounded(PANEL_RADIUS)
             .overflow_hidden()
-            .child(frosted(FrostLevel::Strong).rounded(px(20.0)))
+            .child(frosted(FrostLevel::Strong).rounded(PANEL_RADIUS))
             .child(body)
             .child(div().absolute().top(px(12.0)).right(px(12.0)).child(close));
         if compact {

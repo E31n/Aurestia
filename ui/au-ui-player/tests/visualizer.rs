@@ -305,7 +305,25 @@ fn now_playing_keeps_the_visualizer_in_its_panel_in_a_fullscreen_window(cx: &mut
         let panel = window.find("now-playing-visualizer-panel").bounds();
         let picture = window.find("visualizer-picture").bounds();
         assert!(picture.left() >= panel.left() && picture.right() <= panel.right());
-        assert!(picture.top() >= panel.top() && picture.bottom() <= panel.bottom());
+        assert!(picture.top() >= panel.top() && picture.bottom() <= panel.bottom() - px(20.));
+
+        // GPUI can split a rounded fill into a rectangular middle and separately masked edges.
+        let scale = window.scale_factor();
+        let mut saw_stage = false;
+        for quad in window.painted_quads() {
+            let painted = quad.bounds.intersect(&quad.content_mask.bounds);
+            if painted.is_empty() || (painted.bottom().0 / scale - panel.bottom().as_f32()).abs() > 1. {
+                continue;
+            }
+            let left = (painted.left().0 / scale - panel.left().as_f32()).abs() <= 1.;
+            let right = (painted.right().0 / scale - panel.right().as_f32()).abs() <= 1.;
+            if left || right {
+                assert!(!left || quad.corner_radii.bottom_left.0 >= 19. * scale);
+                assert!(!right || quad.corner_radii.bottom_right.0 >= 19. * scale);
+                saw_stage |= (quad.bounds.top().0 / scale - panel.top().as_f32() - 52.).abs() <= 1.;
+            }
+        }
+        assert!(saw_stage, "the embedded stage paints the panel's lower corners");
     });
     assert!(!shown(view, "visualizer-transport"));
     engine.set_mono_ms(160);

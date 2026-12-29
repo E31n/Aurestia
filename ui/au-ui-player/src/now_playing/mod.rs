@@ -18,7 +18,9 @@ use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
 use au_ui_kit::motion::Reveal;
 use au_ui_kit::{Playhead, Registry, UiCx, follow, follow_when};
-use gpui_kit::{App, AppContext as _, Entity, Subscription, Task, Window};
+use gpui_kit::{App, AppContext as _, Entity, Pixels, Subscription, Task, Window, px};
+
+pub(crate) const PANEL_RADIUS: Pixels = px(20.0);
 
 pub fn register(reg: &mut Registry) {
     reg.view(RouteKind::Player, |_route, ui, window, cx| {
