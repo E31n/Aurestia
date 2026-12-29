@@ -4512,27 +4512,30 @@
       "claimedAt": "2026-12-29T14:53:41Z",
       "updatedAt": "2026-12-29T14:53:41Z",
       "featureId": "backup29"
+    },
+    "backup29-core": {
+      "id": "backup29-core",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_WSUCq044Ux4LkT7UrJHErOB_",
+      "runId": "run_bcf6744e58a86e4e",
+      "resources": [
+        "crates/au-contracts/",
+        "crates/au-store/",
+        "crates/au-engine/",
+        "android/core-bridge/",
+        "android/app/",
+        "docs/FEATURES.md",
+        "CHANGELOG.md"
+      ],
+      "claimedAt": "2026-12-29T14:54:30Z",
+      "updatedAt": "2026-12-29T14:54:30Z",
+      "featureId": "backup29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T04:13:22Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "MOTION-09",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_fde3bd0baf67a23f",
-      "resources": [
-        "ui/au-ui-shell/",
-        "ui/au-ui-kit/src/controls/",
-        "ui/au-ui-kit/src/theme.rs",
-        "ui/au-ui-kit/src/motion.rs",
-        "ui/au-ui-kit/src/lib.rs",
-        "ui/au-ui-kit/tests/kit.rs",
-        "ui/au-ui-player/src/"
-      ]
-    },
     {
       "at": "2026-12-27T04:13:31Z",
       "type": "claim",
@@ -7200,6 +7203,24 @@
       "runId": "run_a53b34aaa8a1a8e7",
       "resources": [
         "android/feature-settings/"
+      ]
+    },
+    {
+      "at": "2026-12-29T14:54:30Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "backup29-core",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_bcf6744e58a86e4e",
+      "resources": [
+        "crates/au-contracts/",
+        "crates/au-store/",
+        "crates/au-engine/",
+        "android/core-bridge/",
+        "android/app/",
+        "docs/FEATURES.md",
+        "CHANGELOG.md"
       ]
     }
   ]
