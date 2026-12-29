@@ -4430,21 +4430,24 @@
       "claimedAt": "2026-12-29T10:36:30Z",
       "updatedAt": "2026-12-29T10:36:30Z",
       "featureId": "music29"
+    },
+    "music29-selectors": {
+      "id": "music29-selectors",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_7RCQf-JmK-Ym1QGBH3zpx3fO",
+      "runId": "run_64bcae1b5dc83382",
+      "resources": [
+        "ui/au-ui-player/tests/support/"
+      ],
+      "claimedAt": "2026-12-29T10:37:23Z",
+      "updatedAt": "2026-12-29T10:37:23Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:04:51Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "SONG-ACTIONS-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_6ca7065dacd00084",
-      "resources": [
-        "ui/au-ui-library/src/tracks/ui.rs"
-      ]
-    },
     {
       "at": "2026-12-27T03:26:20Z",
       "type": "release",
@@ -7121,6 +7124,18 @@
         "ui/au-ui-shell/tests/palette.rs",
         "ui/au-ui-shell/tests/settings.rs",
         "ui/au-ui-shell/tests/shots/"
+      ]
+    },
+    {
+      "at": "2026-12-29T10:37:23Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-selectors",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_64bcae1b5dc83382",
+      "resources": [
+        "ui/au-ui-player/tests/support/"
       ]
     }
   ]
