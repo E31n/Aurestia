@@ -4076,18 +4076,27 @@
       "claimedAt": "2026-12-29T08:25:58Z",
       "updatedAt": "2026-12-29T08:25:58Z",
       "featureId": "android-hub-1229"
+    },
+    "phone-integration-1229": {
+      "id": "phone-integration-1229",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_QgPhlsZX9LSM8Y_QNgw3WeUi",
+      "runId": "run_a5d01c2e2227e787",
+      "resources": [
+        "CHANGELOG.md",
+        "android/app/src/androidTest/",
+        "android/feature-settings/",
+        "android/feature-connect/"
+      ],
+      "claimedAt": "2026-12-29T08:26:04Z",
+      "updatedAt": "2026-12-29T08:26:04Z",
+      "featureId": "android-hub-1229"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:19:02Z",
-      "type": "release",
-      "kind": "task",
-      "id": "FILTER-04",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Library and lobby batch verified and integrated"
-    },
     {
       "at": "2026-12-27T01:19:09Z",
       "type": "release",
@@ -6699,6 +6708,21 @@
       "resources": [
         "android/feature-library/",
         "android/design/"
+      ]
+    },
+    {
+      "at": "2026-12-29T08:26:04Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "phone-integration-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_a5d01c2e2227e787",
+      "resources": [
+        "CHANGELOG.md",
+        "android/app/src/androidTest/",
+        "android/feature-settings/",
+        "android/feature-connect/"
       ]
     }
   ]
