@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Exercise Android playback from a nested MediaStore entry and the script plugin lifecycle in a dedicated emulator test profile.
 - Add contributor instructions and a private reporting guide, with a public request form that keeps sensitive details out of issues.
 - Save or forget a device-local GitHub token for private plugin releases. The token is kept outside plugin settings and portable backups.
 - Opt into automatic updates for verified official script plugins on desktop and Android. Checks are off by default. Updates that request additional network hosts require manual review.

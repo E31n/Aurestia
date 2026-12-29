@@ -20,8 +20,8 @@ use au_platform::runtime::TokioRuntime;
 use tokio::sync::oneshot;
 
 pub use audio::{Ears, Speaker};
-pub use platform::{Device, MusicSink};
 use platform::Phone;
+pub use platform::{Device, MusicSink};
 pub use subscription::Subscription;
 
 uniffi::setup_scaffolding!();

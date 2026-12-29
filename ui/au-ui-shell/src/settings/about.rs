@@ -197,8 +197,7 @@ impl Render for LicencesView {
         }
         #[cfg(target_arch = "wasm32")]
         let block = block.child(
-            button("about-notices", t!("settings.about.notices-web"))
-                .on_click(|_, _, cx| cx.open_url("notices.txt")),
+            button("about-notices", t!("settings.about.notices-web")).on_click(|_, _, cx| cx.open_url("notices.txt")),
         );
         block
     }
