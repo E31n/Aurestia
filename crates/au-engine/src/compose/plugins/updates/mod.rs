@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use au_contracts::engine::SettingsSlice;
+use au_contracts::platform::SecretStore;
 use au_contracts::rt::TaskHandle;
 use au_net::http::Net;
 use au_platform::plugins::{Found, Manifest};
@@ -20,6 +21,7 @@ use self::github::Release;
 use super::{EngineCx, Job};
 
 const DAY: i64 = 86_400_000;
+pub(super) const ACCESS: &str = "aurestia:plugin-release-access";
 const DIGEST: usize = 71; // "sha256:" and 64 hex digits
 
 #[derive(Clone, Default)]
@@ -34,7 +36,7 @@ pub(super) struct Pending {
     target: PathBuf,
 }
 
-struct Target {
+pub(super) struct Target {
     current: Manifest,
     known_digest: Option<String>,
     next: PathBuf,
@@ -67,17 +69,13 @@ fn save(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 /// Snapshot staged updates before starting the background check. Never switch
 /// a running script or run a disabled plugin to check whether it loads.
-pub(super) fn prepare(
-    cx: &EngineCx,
-    data: &Path,
-    found: &mut [Found],
-) -> (BTreeMap<String, Copies>, Option<TaskHandle>) {
+pub(super) fn prepare(data: &Path, found: &mut [Found]) -> (BTreeMap<String, Copies>, Vec<Target>) {
     // A sibling of plugin storage, outside both the import tree and every
     // sandbox's writable data directory, even when config and data coincide.
     let root = data.with_file_name("plugin-updates");
     let mut copies = BTreeMap::new();
     if fs::symlink_metadata(&root).is_ok_and(|m| !m.is_dir()) {
-        return (copies, None);
+        return (copies, Vec::new());
     }
     let mut targets = Vec::new();
     for plugin in found {
@@ -100,15 +98,16 @@ pub(super) fn prepare(
         });
         copies.insert(current.id.clone(), Copies { active, pending });
     }
-    let task = watch(cx, root, targets);
-    (copies, task)
+    (copies, targets)
 }
 
-fn watch(cx: &EngineCx, root: PathBuf, targets: Vec<Target>) -> Option<TaskHandle> {
+pub(super) fn watch(cx: &EngineCx, data: &Path, targets: Vec<Target>) -> Option<TaskHandle> {
     if targets.is_empty() {
         return None;
     }
     let net = cx.net().ok()?.clone();
+    let root = data.with_file_name("plugin-updates");
+    let store = cx.platform.secrets();
     let rt = cx.rt.clone();
     let mut settings = cx.slices.settings.watch();
     Some(cx.rt.spawn(
@@ -129,7 +128,7 @@ fn watch(cx: &EngineCx, root: PathBuf, targets: Vec<Target>) -> Option<TaskHandl
                         }
                     }
                     () = async {
-                        check(&net, &root, &mut targets, rt.unix_ms()).await;
+                        check(&net, &root, &mut targets, rt.unix_ms(), store.as_ref()).await;
                         rt.sleep_ms(DAY as u64).await;
                     } => {}
                 }
@@ -138,8 +137,9 @@ fn watch(cx: &EngineCx, root: PathBuf, targets: Vec<Target>) -> Option<TaskHandl
     ))
 }
 
-async fn check(net: &Net, root: &Path, targets: &mut [Target], now: i64) {
-    let stamp = root.join("checked");
+async fn check(net: &Net, root: &Path, targets: &mut [Target], now: i64, store: &dyn SecretStore) {
+    let Ok(access) = store.get(ACCESS).await else { return };
+    let stamp = root.join(if access.is_some() { "checked-private" } else { "checked" });
     if let Some(last) = read(&stamp, 8).and_then(|s| s.try_into().ok()).map(i64::from_le_bytes)
         && (0..DAY).contains(&now.saturating_sub(last))
     {
@@ -149,7 +149,7 @@ async fn check(net: &Net, root: &Path, targets: &mut [Target], now: i64) {
     if fs::create_dir_all(root).is_err() || save(&stamp, &now.to_le_bytes()).is_err() {
         return;
     }
-    let Some(release) = Release::latest(net).await else {
+    let Some(release) = Release::latest(net, access.as_ref()).await else {
         tracing::debug!("no accessible stable plugin release");
         return;
     };
@@ -161,7 +161,7 @@ async fn check(net: &Net, root: &Path, targets: &mut [Target], now: i64) {
         if target.known_digest.as_ref() == Some(digest) {
             continue;
         }
-        let Some(bytes) = asset.download(net).await else {
+        let Some(bytes) = asset.download(net, access.as_ref()).await else {
             continue;
         };
         let Some(update) = unpack(&target.current, &bytes, digest) else {

@@ -169,6 +169,8 @@ pub enum PluginChange {
     },
     /// Remove an Android import after it has been disabled. Keep the source and settings.
     RemoveFiles { id: String },
+    /// Private release access belongs to the updater, never to a plugin.
+    UpdateAccess { value: Option<Secret> },
     /// Looks into the folder again.
     Reload,
 }

@@ -1,5 +1,8 @@
 <resources>
     <string name="plugin_auto_update">Update official plugins automatically</string>
+    <string name="plugin_update_access">GitHub token for private releases</string>
+    <string name="plugin_update_access_help">For private releases, use a fine-grained token limited to E31n/Aurestia-Plugins with read-only Contents access. Stored on this device and never shared with plugins.</string>
+    <string name="plugin_forget_access">Forget saved GitHub token</string>
     <string name="plugin_auto_update_help">Check GitHub at most once a day for updates to verified Aurestia scripts. Updates take effect when you restart the app. Scripts that need new permissions stay on their current version.</string>
     <string name="plugin_pick">Import plugin folder</string>
     <string name="plugin_folder_help">Select the folder containing plugin.json and its script. Extract ZIP files first.</string>

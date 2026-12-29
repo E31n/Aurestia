@@ -611,6 +611,10 @@ sealed interface PluginChange {
     data class RemoveFiles(
         val id: String,
     ) : PluginChange
+    @Serializable @SerialName("updateAccess")
+    data class UpdateAccess(
+        val value: Secret?,
+    ) : PluginChange
     @Serializable @SerialName("reload")
     data object Reload : PluginChange
 }
@@ -1913,6 +1917,7 @@ data class SourcesSlice(
     val sources: kotlin.collections.List<SourceStatus>,
     @EncodeDefault val plugins: kotlin.collections.List<PluginStatus> = emptyList(),
     @EncodeDefault val pluginFolder: String? = null,
+    @EncodeDefault val pluginUpdateAccess: Boolean = false,
 )
 
 @Serializable

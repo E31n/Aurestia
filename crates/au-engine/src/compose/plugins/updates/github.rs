@@ -1,6 +1,6 @@
 //! The repository, asset endpoint and allowed redirect targets are all fixed here.
 
-use au_contracts::platform::Service;
+use au_contracts::platform::{Secret, Service};
 use au_net::http::{Net, Request, Retry};
 use serde::Deserialize;
 use url::Url;
@@ -26,12 +26,17 @@ pub(super) struct Asset {
     pub digest: Option<String>,
 }
 
-fn request(path: &str, accept: &str, max: u64) -> Option<Request> {
+fn request(path: &str, accept: &str, max: u64, access: Option<&Secret>) -> Option<Request> {
     let url = Url::parse(&format!("{API}/{path}")).ok()?;
     let mut req = Request::get(url, Service::Assets);
     req.headers
         .insert("user-agent", concat!("Aurestia/", env!("CARGO_PKG_VERSION")));
     req.headers.insert("accept", accept);
+    // The network layer strips authorization before any cross-origin redirect.
+    if let Some(access) = access {
+        req.headers
+            .insert("authorization", format!("Bearer {}", access.expose()));
+    }
     req.public_only = true;
     req.max_bytes = Some(max);
     req.timeout_ms = 20_000;
@@ -40,8 +45,8 @@ fn request(path: &str, accept: &str, max: u64) -> Option<Request> {
 }
 
 impl Release {
-    pub async fn latest(net: &Net) -> Option<Self> {
-        let req = request("latest", "application/vnd.github+json", META)?;
+    pub async fn latest(net: &Net, access: Option<&Secret>) -> Option<Self> {
+        let req = request("latest", "application/vnd.github+json", META, access)?;
         let response = net
             .send_checked(req, |url| url.as_str() == format!("{API}/latest"))
             .await
@@ -79,9 +84,14 @@ impl Release {
 }
 
 impl Asset {
-    pub async fn download(&self, net: &Net) -> Option<Vec<u8>> {
+    pub async fn download(&self, net: &Net, access: Option<&Secret>) -> Option<Vec<u8>> {
         // GitHub can serve the bytes itself or redirect to a signed storage URL.
-        let req = request(&format!("assets/{}", self.id), "application/octet-stream", self.size)?;
+        let req = request(
+            &format!("assets/{}", self.id),
+            "application/octet-stream",
+            self.size,
+            access,
+        )?;
         let response = net
             .send_checked(req, |url| {
                 url.scheme() == "https"

@@ -23,6 +23,7 @@ use gpui_kit::{
 pub(super) fn list(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         follow(&ui.engine.slices().sources, cx, |_: &mut PluginsView, _, _| {});
+        follow(&ui.engine.slices().settings, cx, |_: &mut PluginsView, _, _| {});
         PluginsView {
             ui,
             open: BTreeSet::new(),
@@ -47,10 +48,16 @@ impl PluginsView {
     }
 
     fn set(&self, plugin: &str, key: &str, value: &str) {
+        let value = (!value.is_empty()).then(|| Secret::new(value));
+        // Empty IDs are reserved for host controls. A script option must never
+        // receive or overwrite the updater's private release credential.
+        if plugin.is_empty() {
+            return self.change(PluginChange::UpdateAccess { value });
+        }
         self.change(PluginChange::Set {
             id: plugin.to_owned(),
             key: key.to_owned(),
-            value: (!value.is_empty()).then(|| Secret::new(value)),
+            value,
         });
     }
 
@@ -415,6 +422,31 @@ impl Render for PluginsView {
                         .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.change(PluginChange::Reload))),
                 ),
         );
+        if self.ui.engine.slices().settings.borrow().plugins_auto_update() || sources.plugin_update_access {
+            let access = PluginOption {
+                key: "release-access".into(),
+                label: t!("settings.plugins.access").to_string(),
+                help: String::new(),
+                kind: PluginOptionKind::Secret,
+                value: String::new(),
+                kept: sources.plugin_update_access,
+            };
+            let input = self.option("", usize::MAX, &access, window, cx);
+            page = page.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(text!(t!("settings.plugins.access")))
+                    .child(
+                        div()
+                            .text_size(type_size(13.0))
+                            .text_color(tokens.ink_muted)
+                            .child(text!(t!("settings.plugins.access-help"))),
+                    )
+                    .child(input),
+            );
+        }
         if sources.plugins.is_empty() {
             return page
                 .child(div().h(px(260.0)).child(empty_state(

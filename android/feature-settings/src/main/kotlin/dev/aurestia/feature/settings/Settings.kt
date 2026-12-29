@@ -139,6 +139,9 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
                 Action(R.string.pref_widgets) { open(RouteKind.WidgetBuilder.route()) }
             }
             Section.Plugins -> {
+                if (sources.pluginUpdateAccess || settings.values[SettingKey.PluginsAutoUpdate]?.toString() == "true") {
+                    item { UpdateAccess(core, sources.pluginUpdateAccess) }
+                }
                 if (importer != null) item { PluginImportControls(importer) }
                 if (sources.plugins.isEmpty()) item {
                     Text(stringResource(R.string.pref_no_plugins))
@@ -206,6 +209,21 @@ private fun Login(core: CoreClient, service: LoginService, state: LoginState) {
                 token = ""
             }
         }
+    }
+}
+
+@Composable
+private fun UpdateAccess(core: CoreClient, saved: Boolean) {
+    var input by remember(saved) { mutableStateOf("") }
+    fun save(value: Secret?) {
+        core.dispatch(Intent.Source(SourceIntent.Plugin(PluginChange.UpdateAccess(value))))
+        input = ""
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.plugin_update_access_help), color = Tokens.colors.inkMuted)
+        SecretField(R.string.plugin_update_access, input) { input = it }
+        Action(R.string.pref_save, enabled = input.isNotBlank()) { save(Secret(input.trim())) }
+        if (saved) Action(R.string.plugin_forget_access) { save(null) }
     }
 }
 

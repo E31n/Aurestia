@@ -188,6 +188,9 @@ pub struct SourcesSlice {
     /// Where plugins are put. `None` where the app cannot start any.
     #[serde(default)]
     pub plugin_folder: Option<String>,
+    /// Only the presence of a device-local update credential is published.
+    #[serde(default)]
+    pub plugin_update_access: bool,
 }
 
 impl SourcesSlice {

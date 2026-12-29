@@ -58,6 +58,16 @@ The app stores a private copy of those two files. You can move or delete the ext
 
 To replace a broken import, turn it off and choose **Remove plugin files**. This keeps the disabled source, library entries, settings and credentials. Only reinstall from a trusted author because a script using the same ID can use those saved credentials after you enable it.
 
+### Automatic plugin updates
+
+On desktop and Android, **Settings → Plugins → Update official plugins automatically** starts off. When enabled, Aurestia checks the latest stable release of **E31n/Aurestia-Plugins** at startup or when you opt in, then daily while the app stays open. Offline-only mode pauses checks.
+
+For private releases, enter a fine-grained GitHub token with read-only **Contents** access to that repository on each device. The account must already have access. The updater saves it in the device credential store, separately from plugin settings and portable backups. You can forget the token even after turning off updates.
+
+Aurestia recognizes specific official script versions by their file hashes. It leaves custom scripts, modified installations and executable plugins alone. A newer version must match the plugin ID, author, settings and setup page, stay within the approved network hosts, and match the release asset’s SHA-256 digest. An update that needs wider access requires manual installation.
+
+Restart Aurestia to use a downloaded update. A disabled plugin stays off until you enable it. The updater keeps the original installation and only switches to the updated script after the sandbox loads it successfully. Turning off automatic updates stops future checks and activation of pending downloads. It keeps the active version.
+
 ## Queues, playback and discovery
 
 Open the queue beside Now Playing. Played tracks, the current song, explicit requests and the remainder of an album or playlist appear in separate groups. Use **Play next** for a request that should interrupt the album order. Use **New queue** to start a second listening session without clearing the first. Switch back to resume it. Clearing a queue offers undo.

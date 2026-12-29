@@ -89,8 +89,28 @@ impl PluginHost for Plugins {
             match change {
                 PluginChange::Toggle { id, on } => self.toggle(cx, &id, on).await,
                 PluginChange::Set { id, key, value } => self.set(cx, &id, &key, value).await,
+                PluginChange::UpdateAccess { value } => {
+                    let store = cx.platform.secrets();
+                    match value {
+                        Some(value) => {
+                            let raw = value.expose();
+                            if raw.is_empty() || raw.len() > 512 || !raw.bytes().all(|b| b.is_ascii_graphic()) {
+                                return Err(CoreError::new(ErrorCode::InvalidInput, "invalid release access token"));
+                            }
+                            store.set(updates::ACCESS, &value).await?;
+                        }
+                        None => store.delete(updates::ACCESS).await?,
+                    }
+                    drop(self.0.now().updater.take());
+                    self.reload(cx).await;
+                    Ok(())
+                }
                 #[cfg(target_os = "android")]
-                PluginChange::RemoveFiles { id } => self.remove_files(cx, &id),
+                PluginChange::RemoveFiles { id } => {
+                    self.remove_files(cx, &id)?;
+                    self.reload(cx).await;
+                    Ok(())
+                }
                 PluginChange::Reload => {
                     self.reload(cx).await;
                     Ok(())
@@ -119,8 +139,10 @@ impl Plugins {
             tracing::warn!(%error, "there can be no plugin folder");
         }
         let mut found = scan(&shared.folder);
-        let (copies, updater) = updates::prepare(cx, &shared.data, &mut found);
+        let (copies, targets) = updates::prepare(&shared.data, &mut found);
         let store = cx.platform.secrets();
+        let access = matches!(store.get(updates::ACCESS).await, Ok(Some(_)));
+        cx.slices.sources.update(|slice| slice.plugin_update_access = access);
         let mut secrets = BTreeSet::new();
         for manifest in found.iter().filter_map(|plugin| plugin.manifest.as_ref().ok()) {
             for setting in manifest.settings.iter().filter(|setting| setting.kind == Kind::Secret) {
@@ -136,7 +158,7 @@ impl Plugins {
             }
             now.book = Book::load(&shared.folder);
             now.copies = copies;
-            now.updater = updater;
+            now.updater = updates::watch(cx, &shared.data, targets);
             now.secrets = secrets;
             let on: Vec<String> = found
                 .iter()
