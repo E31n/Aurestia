@@ -121,16 +121,21 @@ suspend fun CoreClient.indexMusicTrees(context: Context, trees: List<Uri>, name:
     imports.withLock {
         val granted = context.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }.toSet()
         val added = roots - granted
+        var submitted = false
         try {
             for (root in added) {
                 context.contentResolver.takePersistableUriPermission(root, FLAG_GRANT_READ_URI_PERMISSION)
             }
             context.requireTrees(roots)
             currentCoroutineContext().ensureActive()
-            saveMusicSelection(roots.map(Uri::toString), name)
+            saveMusicSelection(roots.map(Uri::toString), name) { submitted = true }
         } catch (failure: Exception) {
-            val saved = sources.value.sources.flatMap { it.config.musicTrees() }.toSet()
-            context.releaseTrees(added - saved)
+            // The acknowledgement may time out while the source is still queued.
+            // Once submitted, the source watcher owns release of these grants.
+            if (!submitted) {
+                val saved = sources.value.sources.flatMap { it.config.musicTrees() }.toSet()
+                context.releaseTrees(added - saved)
+            }
             throw failure
         }
     }
@@ -140,7 +145,11 @@ suspend fun CoreClient.indexMusicTrees(context: Context, trees: List<Uri>, name:
 suspend fun CoreClient.importMusicFolder(context: Context, tree: Uri): Int =
     indexMusicTrees(context, listOf(tree), DocumentsContract.getTreeDocumentId(tree).substringAfterLast('/').ifBlank { "Music" })
 
-private suspend fun CoreClient.saveMusicSelection(paths: List<String>, name: String): Int = withContext(NonCancellable) {
+private suspend fun CoreClient.saveMusicSelection(
+    paths: List<String>,
+    name: String,
+    onSubmitted: () -> Unit = {},
+): Int = withContext(NonCancellable) {
     val options = buildJsonObject {
         putJsonArray("roots") {
             for (path in paths) addJsonObject {
@@ -158,6 +167,7 @@ private suspend fun CoreClient.saveMusicSelection(paths: List<String>, name: Str
         } else if (old != config) {
             dispatch(Intent.Source(SourceIntent.Update(config, null)))
         }
+        onSubmitted()
         // Update preserves the old enabled flag. Wait for the new options before
         // enabling so a rejected edit cannot restart the previous selection.
         withTimeoutOrNull(15_000) {
