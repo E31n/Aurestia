@@ -4129,18 +4129,19 @@
     "phone-edit-1229": {
       "id": "phone-edit-1229",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_M0f_BZJ8Q-oHXWnV_2i-goK0",
       "runId": "run_1f9fec6535b309d9",
       "resources": [
         "android/app/src/main/kotlin/dev/aurestia/aurestia/Customise.kt",
         "android/app/src/main/res/values/lobby_tools.xml"
       ],
       "claimedAt": "2026-12-29T08:32:56Z",
-      "updatedAt": "2026-12-29T08:32:56Z",
-      "featureId": "android-hub-1229"
+      "updatedAt": "2026-12-29T08:56:36Z",
+      "featureId": "android-hub-1229",
+      "releasedAt": "2026-12-29T08:56:36Z",
+      "releaseReason": "Changes integrated and verified locally, no merge requested"
     },
     "phone-instrument-1229": {
       "id": "phone-instrument-1229",
@@ -4159,18 +4160,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:41:55Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "LAYOUT-05",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_c21d2e3ee99ddc22",
-      "resources": [
-        "ui/au-ui-home/tests/pictures/mod.rs"
-      ]
-    },
     {
       "at": "2026-12-27T01:44:15Z",
       "type": "claim",
@@ -6789,6 +6778,15 @@
       "resources": [
         "android/app/build.gradle.kts"
       ]
+    },
+    {
+      "at": "2026-12-29T08:56:36Z",
+      "type": "release",
+      "kind": "task",
+      "id": "phone-edit-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Changes integrated and verified locally, no merge requested"
     }
   ]
 }
