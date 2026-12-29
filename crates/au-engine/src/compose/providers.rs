@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use au_audio::bytes::{ByteOpener, Hungry, Opened, Streams};
+use au_contracts::engine::LiveHit;
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::SourceId;
 use au_contracts::lyrics::RawLyrics;
@@ -165,6 +166,10 @@ impl MediaProvider for Plugin {
 
     fn search<'a>(&'a self, query: &'a str, limit: u32) -> BoxFut<'a, Result<Vec<RemoteTrack>, CoreError>> {
         Box::pin(async move { self.open().await?.search(query, limit).await })
+    }
+
+    fn search_live<'a>(&'a self, query: &'a str, limit: u32) -> BoxFut<'a, Result<Vec<LiveHit>, CoreError>> {
+        Box::pin(async move { self.open().await?.search_live(query, limit).await })
     }
 
     fn cover<'a>(&'a self, key: &'a str, px: u32) -> BoxFut<'a, Result<Vec<u8>, CoreError>> {
