@@ -60,13 +60,10 @@ impl Engine {
     pub fn shutdown(&self) -> BoxFut<'static, ()> {
         let cx = self.cx.clone();
         Box::pin(async move {
-            if let Some(plugins) = &cx.hooks.plugins {
-                plugins.stop();
-            }
             if !at_most(&cx, PATIENCE_MS, wind_down(&cx)).await {
                 tracing::warn!("some modules did not stop in time");
             }
-            cx.shared.end();
+            end(&cx);
         })
     }
 
@@ -99,9 +96,16 @@ async fn at_most(cx: &EngineCx, ms: u64, task: impl Future<Output = ()>) -> bool
     }
 }
 
+fn end(cx: &EngineCx) {
+    if let Some(plugins) = &cx.hooks.plugins {
+        plugins.stop();
+    }
+    cx.shared.end();
+}
+
 impl Drop for Engine {
     fn drop(&mut self) {
-        self.cx.shared.end();
+        end(&self.cx);
     }
 }
 

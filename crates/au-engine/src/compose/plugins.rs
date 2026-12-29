@@ -53,6 +53,7 @@ struct Now {
     /// Plugin and setting of the secrets that are kept.
     secrets: BTreeSet<(String, String)>,
     runs: BTreeMap<String, Run>,
+    stopped: bool,
     /// Counts the starts, so that a run that was replaced cannot speak for its successor.
     starts: u64,
 }
@@ -67,7 +68,10 @@ struct Run {
 
 impl PluginHost for Plugins {
     fn stop(&self) {
-        let runs = std::mem::take(&mut self.0.now().runs);
+        let mut now = self.0.now();
+        now.stopped = true;
+        let runs = std::mem::take(&mut now.runs);
+        drop(now);
         drop(runs);
     }
 
@@ -212,6 +216,9 @@ impl Plugins {
     /// Ends the run there may be, and begins another one.
     fn start(&self, cx: &EngineCx, id: &str) {
         let mut now = self.0.now();
+        if now.stopped || !now.book.0.get(id).is_some_and(|choice| choice.on) {
+            return;
+        }
         let Ok(manifest) = now.manifest(id) else { return };
         let manifest = manifest.clone();
         let Some(folder) = now
