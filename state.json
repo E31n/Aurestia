@@ -4502,17 +4502,18 @@
     "backup29-mobile": {
       "id": "backup29-mobile",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ucdGUC3pG0BzUFpsJiH08NC7",
       "runId": "run_a53b34aaa8a1a8e7",
       "resources": [
         "android/feature-settings/"
       ],
       "claimedAt": "2026-12-29T14:53:41Z",
-      "updatedAt": "2026-12-29T14:53:41Z",
-      "featureId": "backup29"
+      "updatedAt": "2026-12-29T15:15:13Z",
+      "featureId": "backup29",
+      "releasedAt": "2026-12-29T15:15:13Z",
+      "releaseReason": "Integrated locally, builds complete. Pending owner decision on test execution."
     },
     "backup29-core": {
       "id": "backup29-core",
@@ -4538,29 +4539,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T04:13:49Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ROWS-09",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_14f1eed48554c0b5",
-      "resources": [
-        "ui/au-ui-library/src/albums/page.rs",
-        "ui/au-ui-library/src/artists/page.rs",
-        "ui/au-ui-library/src/artists/overview.rs",
-        "ui/au-ui-library/src/tracks/",
-        "ui/au-ui-library/src/detail.rs",
-        "ui/au-ui-library/i18n/en/library.ftl",
-        "ui/au-ui-library/tests/library.rs",
-        "ui/au-ui-library/tests/artists.rs",
-        "ui/au-ui-library/tests/shots/",
-        "ui/au-ui-kit/src/track_list/",
-        "ui/au-ui-kit/tests/shots/",
-        "ui/au-ui-kit/i18n/en/"
-      ]
-    },
     {
       "at": "2026-12-27T04:15:15Z",
       "type": "claim",
@@ -7203,6 +7181,15 @@
       "type": "release",
       "kind": "task",
       "id": "backup29-desktop",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated locally, builds complete. Pending owner decision on test execution."
+    },
+    {
+      "at": "2026-12-29T15:15:13Z",
+      "type": "release",
+      "kind": "task",
+      "id": "backup29-mobile",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated locally, builds complete. Pending owner decision on test execution."
