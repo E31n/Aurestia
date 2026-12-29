@@ -4340,23 +4340,30 @@
       "claimedAt": "2026-12-29T10:03:30Z",
       "updatedAt": "2026-12-29T10:03:30Z",
       "featureId": "music29"
+    },
+    "music29-drift": {
+      "id": "music29-drift",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_wXapMdm6Y0wTJsBoMYzTeLZF",
+      "runId": "run_0c20d5d21db81f8f",
+      "resources": [
+        "crates/au-lyrics/",
+        "crates/au-engine/src/handlers/lyrics/",
+        "crates/au-contracts/src/lyrics.rs",
+        "crates/au-contracts/src/engine/slices.rs",
+        "ui/au-ui-player/src/lyrics/",
+        "ui/au-ui-player/src/visualizer/",
+        "crates/au-store/src/lyrics/"
+      ],
+      "claimedAt": "2026-12-29T10:04:56Z",
+      "updatedAt": "2026-12-29T10:04:56Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:02:11Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ARTIST-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_e01eef96e0645e3a",
-      "resources": [
-        "ui/au-ui-library/src/artists/",
-        "ui/au-ui-library/tests/artists.rs",
-        "ui/au-ui-library/i18n/en/artist.ftl"
-      ]
-    },
     {
       "at": "2026-12-27T03:02:20Z",
       "type": "claim",
@@ -7021,6 +7028,24 @@
         "ui/au-ui-player/i18n/en/sound.ftl",
         "ui/au-ui-player/src/nerds/",
         "ui/au-ui-player/tests/sound.rs"
+      ]
+    },
+    {
+      "at": "2026-12-29T10:04:56Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-drift",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_0c20d5d21db81f8f",
+      "resources": [
+        "crates/au-lyrics/",
+        "crates/au-engine/src/handlers/lyrics/",
+        "crates/au-contracts/src/lyrics.rs",
+        "crates/au-contracts/src/engine/slices.rs",
+        "ui/au-ui-player/src/lyrics/",
+        "ui/au-ui-player/src/visualizer/",
+        "crates/au-store/src/lyrics/"
       ]
     }
   ]
