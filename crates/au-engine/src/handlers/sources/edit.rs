@@ -21,7 +21,18 @@ pub(super) async fn handle(
 ) -> Result<(), CoreError> {
     match intent {
         SourceIntent::Add { config, secret } => add(cx, repo, worker, config, secret).await?,
-        SourceIntent::Update { config, secret } => update(cx, repo, worker, config, secret).await?,
+        SourceIntent::Update { config, secret } => {
+            let id = config.id;
+            let credentials = secret.is_some();
+            update(cx, repo, worker, config, secret).await?;
+            // Only an explicit edit needs confirmation. Reconnecting a plugin also
+            // refreshes its token but has no user-facing credentials form.
+            if cfg!(target_os = "android") && credentials {
+                let mut saved = notice(NoticeLevel::Success, "sources.credentials-saved");
+                saved.args.insert("id".into(), id.0.to_string());
+                cx.notice(saved);
+            }
+        }
         SourceIntent::Remove { id } => remove(cx, repo, worker, id).await?,
         SourceIntent::SetEnabled { id, on } => enable(cx, repo, worker, id, on).await?,
         SourceIntent::SetPriority { id, priority } => {
@@ -256,13 +267,6 @@ async fn update(
     );
     if warn {
         cx.notice(notice(NoticeLevel::Warning, config::WARNING));
-    }
-    if cfg!(target_os = "android") && secret.is_some() {
-        // A credential-only update can publish the very same SourceStatus.
-        // Acknowledge only after both vault and repository writes succeeded.
-        let mut saved = notice(NoticeLevel::Success, "sources.credentials-saved");
-        saved.args.insert("id".into(), id.0.to_string());
-        cx.notice(saved);
     }
     if same && secret.is_some() {
         worker.secret_changed(id);
