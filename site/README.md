@@ -43,9 +43,13 @@ Because the output is pure static HTML/CSS/JS in `dist/`, it also deploys cleanl
 
 - `astro.config.mjs` — Site metadata, sidebar structure, theme CSS, component overrides.
 - `src/content/docs/index.mdx` — Landing page (`template: splash`).
-- `src/content/docs/docs/` — Wiki pages (`index`, `install`, `features`, `screenshots`, `architecture`, `deploy`, `aur`, `releasing`, `release-v0-1-0`).
+- `src/content/docs/docs/` — Wiki guides and versioned release notes. Keep upcoming notes separate from published downloads.
 - `src/content/docs/privacy.mdx`, `terms.mdx`, `license.mdx` — Privacy Policy, Terms & Conditions, and License & Notices.
 - `src/components/` — Kando-inspired landing showcase components, interactive `LobbyShowcase`, `Lightbox`, `Hero`, and `Footer`.
 - `src/styles/custom.css` — Signal frosted-glass dark/light palette with warm gold accent (`#E9B44C`).
 - `src/assets/screenshots/` — Optimized real desktop screenshots copied from `docs/screenshots/`.
 - `public/favicon.svg`, `public/favicon.ico` — Aurestia brand icon and favicon.
+
+## Updating downloads
+
+Keep the hero button, landing page and installation guide on v0.0.3 until publication. When the Windows and Android alpha assets and checksums are available, update those links and labels manually. Keep Linux, macOS and web on v0.0.3 and preserve the versioned release history.

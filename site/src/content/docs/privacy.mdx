@@ -15,15 +15,27 @@ This page documents Aurestia's actual network behavior and privacy controls base
 - **No telemetry or analytics.** Aurestia does not collect usage telemetry, crash analytics, or advertising identifiers.
 - **No Aurestia accounts or cloud servers.** You do not create an Aurestia account, and Aurestia's authors do not operate a backend storing your library, listening history, or credentials.
 - **No ads.** Aurestia contains no advertising SDKs or trackers.
-- **Local data stays on your device.** Your library database, playlists, bookmarks, settings, downloaded tracks, playback cache, and local artwork stay inside your device profile (or private browser storage on the web client).
+- **Local storage.** Aurestia keeps your library database, playlists, bookmarks, settings, downloads and playback cache in your device profile or private browser storage. You choose where to save exported backups.
+
+## Music and backups in the alpha
+
+On Android, you can [index shared device audio or selected folders](/docs/features/#music-access-on-android). Playback uses the original files. Choosing folders limits the scan. To revoke previously granted device-wide audio access, use Android settings. **Import files** makes separate private copies.
+
+On Android and Windows, [portable backups](/docs/features/#back-up-and-restore-settings) are unencrypted JSON. They may include usernames, server addresses and desktop folder paths. Passwords, tokens and music are excluded. A Windows database copy contains private library data. Keep both exports out of public reports.
+
+## Plugin updates
+
+In the [v0.0.4 alpha](/docs/release-v0-0-4/), automatic official script updates are **off by default**. Opting in allows release checks and downloads from GitHub. **Offline only** pauses checks. This setting is independent of desktop application updates.
+
+For private releases, use a fine-grained token with read-only **Contents** access to `E31n/Aurestia-Plugins` on an account that already has access. The updater stores it in the device credential store, separately from plugin settings and portable backups. You can forget it in **Settings → Plugins** even with updates off.
 
 ## Master control: Offline only
 
-In **Settings → Network and privacy**, enabling **Offline only** blocks **every** outside lookup and integration listed below while leaving your own configured music sources available. If you want Aurestia to stay strictly local with zero network traffic, disable remote music sources too.
+In **Settings → Network and privacy**, **Offline only** pauses optional lookups and integrations. Your configured music servers remain available. Disable remote sources too for local playback. External desktop programs have their own network access.
 
 ## Optional, user-controlled network features
 
-Every external connection in Aurestia is optional or tied to something you explicitly configure. The exact behaviors documented in `settings.ftl` and `docs/FEATURES.md` are:
+The following services depend on your sources, settings and platform.
 
 | Setting / Feature | What is sent | Destination |
 | --- | --- | --- |
@@ -37,7 +49,10 @@ Every external connection in Aurestia is optional or tied to something you expli
 | **Zerochan username (optional)** | If you open Zerochan links in the lobby and enter a username, Aurestia identifies those requests with it. Leave blank for anonymous requests. | Zerochan (`zerochan.net` / its static hosts). |
 | **Widgets with network access** | Only the requests defined by widgets you choose to use. | Specific hostnames shown in **Settings → Network and privacy**. |
 | **Dictionaries and fonts** | Project assets downloaded on first demand (no personal data is sent). | Project/configured pack host or local catalog file. |
-| **Optional plugins (desktop)** | Songs you search and play through an enabled plugin. Sandboxed plugins can reach **only** the domains displayed next to them in **Settings → Plugins** — never your files or other programs. (Non-sandboxed external program plugins run with your user permissions; install only ones you trust.) | Only the domains listed on each plugin card. |
+| **Lobby artwork** | Requests for linked images when you display a portrait or background. | The linked image host, including jsDelivr for Arkpedia portraits. |
+| **Desktop app updates** | Supported builds check for stable releases according to the separate **Automatic updates** setting in About. Preview releases require manual installation. | GitHub Releases. |
+| **Script plugins (desktop and Android alpha)** | Searches, playback requests and source credentials as required by the plugin. | The allowed hosts shown in **Settings → Plugins**. |
+| **External program plugins (desktop)** | These programs run with your account's permissions. | The program controls its own connections. |
 
 ## Self-hosted relay privacy
 
@@ -54,7 +69,7 @@ This static website (built with Astro and Starlight):
 
 - Uses **no cookies**, **no analytics**, **no tracking scripts**, and **no external CDN font requests**.
 - Uses your browser's `localStorage` **solely** to remember your light/dark theme preference (`starlight-theme`) if you toggle it.
-- Links out to external sites such as GitHub and Ko-fi only when you click them; those sites are governed by their own privacy policies.
+- Opens external links when you click them. The footer’s social sharing links pass the page URL to the service you select.
 
 ## Questions or issues
 

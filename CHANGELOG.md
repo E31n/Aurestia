@@ -28,6 +28,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Update the download guide and site for the Windows and Android alpha, including plugin permissions, media credits and platform-specific release links.
 - Ship a new original waterfall background, document third-party media and provide a route for credit corrections and removal requests.
 - Exclude maintainer-specific orchestration settings and instructions from source archives.
 - Include the patched AAC decoder’s license, component notices and available dependency license texts in release packages. Android Settings now has a searchable offline reader.

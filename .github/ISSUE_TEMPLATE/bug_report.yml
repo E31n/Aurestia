@@ -32,7 +32,7 @@ body:
     attributes:
       label: Aurestia version or commit
       description: Find this in Settings → About, the downloaded archive name, or `git rev-parse --short HEAD`.
-      placeholder: "e.g. 0.0.3 (portable ZIP), APK 0.0.3, or commit abc12345"
+      placeholder: "e.g. 0.0.4 (portable ZIP), APK 0.0.4, or commit abc12345"
     validations:
       required: true
 

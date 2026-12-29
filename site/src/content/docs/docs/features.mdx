@@ -5,7 +5,35 @@ description: Complete guide to Aurestia's lobby, widgets, themes, characters, li
 
 import { Aside } from '@astrojs/starlight/components';
 
-This guide follows the desktop interface in **v0.0.3**. Android has its own Jetpack Compose screens and Media3 playback. Browser storage, filesystem access, and audio controls depend on the browser. A feature in the shared Rust engine does not guarantee the same controls on all three clients.
+This guide follows the **v0.0.3** desktop interface. Android has its own controls and browser capabilities vary. The following section covers the [v0.0.4 alpha](/docs/release-v0-0-4/).
+
+## New in v0.0.4
+
+### Music access on Android
+
+Open **Sources → Add source → On this phone**. Choose **All device audio** for audio Android has indexed on shared storage, including mounted SD cards. To limit the scan, use **Choose one folder** or **Choose multiple folders**. For multiple folders, pick each in turn and tap **Save**.
+
+Aurestia scans subfolders in the background and plays the original files in place. Use **Edit** to change the selection or renew folder access and **Scan again** to pick up changes. To keep private copies, use **Import files**. Existing imports stay available.
+
+### Script plugins on Android
+
+Extract an optional plugin into its own folder. In **Settings → Plugins → Import plugin folder**, select the folder containing `plugin.json` and its script (usually `main.js`). Check the author, ID, version and requested network hosts before importing. Enable the plugin individually to add its source. Search-only plugins appear under **Search → Sources**.
+
+Android keeps a private copy of the manifest and script. It rejects desktop executables, duplicate IDs and scripts over 2 MiB. To replace an import, switch it off and choose **Remove plugin files**. This clears the files and cached updates but keeps the disabled source, library entries, settings and credentials. Only enable a trusted replacement because it can reuse credentials saved under that ID.
+
+### Automatic plugin updates
+
+On Android and Windows, **Settings → Plugins → Update official plugins automatically** is **off by default**. This switch is separate from desktop app updates. If enabled, Aurestia checks GitHub for stable releases of `E31n/Aurestia-Plugins` when you opt in, at startup and daily while open. **Offline only** pauses these checks.
+
+Only recognized official scripts qualify. Custom scripts and executable plugins are left alone. Updates that need access to additional hosts require manual review and installation. Restart Aurestia to apply a downloaded update. Disabled plugins stay off. For private releases, see [how the updater handles credentials](/privacy/#plugin-updates).
+
+### Back up and restore settings
+
+On Android and Windows, open **Settings → Downloads and storage** to export a portable JSON backup. It includes preferences, server configurations and library selections. Windows also includes local folder paths. **Keep the file private.** It is unencrypted and can reveal server addresses, usernames and paths.
+
+Choose **Restore from JSON** and review the changes before confirming. Only included preferences change. Existing sources and playlists stay intact. New sources start disabled. Sign in again under **Sources** before enabling them. On Android, select your local music again.
+
+The restore tool accepts up to 2 MiB of UTF-8 JSON. Backups exclude passwords, tokens, permissions, plugins, music, artwork and the library database. Windows also offers **Save database copy** for a separate SQLite archive. Keep that private too. The JSON restore tool cannot import a database snapshot.
 
 ## Desktop changes in development
 
@@ -24,7 +52,7 @@ Open **Lobby** and select the sliders in the control strip. The edit toolbar let
 
 - **Layout:** Drag tiles into position and resize them. Arrange the clock, playback controls, queue, recent albums, favourites, playlists, and shortcuts around the space you want to leave open.
 - **Widgets:** Start from a tile in the picker or open the widget builder. Combine text, pictures, controls, rows, columns, plots, and playback information. Bind each block to a value or action and preview the result.
-- **13 built-in themes:** Start with **Signal** for a palette that follows the current album cover. The other presets are **Snowline**, **Velvet**, **Harvest**, **Shelf**, **Night watch**, **Samizdat**, **Radiograph**, **Afterimage**, **Witching Hour**, **Orrery**, **Remnant**, and **Under the Flaming Dome**. Presets include layout and typography, and every theme can override the bundled offline waterfall background.
+- **13 built-in themes:** Start with **Signal** for a palette that follows the current album cover. The other presets are **Snowline**, **Velvet**, **Harvest**, **Shelf**, **Night watch**, **Samizdat**, **Radiograph**, **Afterimage**, **Witching Hour**, **Orrery**, **Remnant**, and **Under the Flaming Dome**. Presets include layout and typography. You can change the background independently of the theme.
 - **Characters:** Select the portrait to adjust size, position, orientation, or remove it. Accepts a local file or link. Desktop supports compatible **Spine 3.8** skeleton, atlas, and texture packs (here labelled **L2D**; Cubism model files are a different format). Backdrops and particles depend on the supplied layers.
 - **Optional packs:** If a matching catalog ships alongside the executable, the theme card offers an install button with the compressed size. Browsing never downloads animation libraries. Installed packs stay in the profile for offline reuse. Standard source and release archives exclude third-party character models.
 - **Comfort:** Use **Appearance** to change contrast, colour mode (system, light, dark, black), accent (`From the album`, `Neutral`, or custom hex such as `#9FA0FF`), or font. Open **Settings → Animations** to tune 16 individual animation categories or toggle them all off while preserving individual preferences.
@@ -88,13 +116,13 @@ Press <kbd>S</kbd> to preview all **18 visualizers**, <kbd>&larr;</kbd>/<kbd>&ra
 Use **Downloads** for tracks you want offline. The **playback cache** is temporary and size-limited — use explicit downloads for trips. Check download folder, download quality, metered-network permission, and policies for keeping favourites and playlist songs. Wi-Fi and metered streaming quality are configured independently from download quality.
 
 <Aside type="tip" title="Offline only mode">
-Enable **Offline only** in **Settings → Network and privacy** to block every outside lookup and integration while keeping your configured music sources available. Disable remote sources as well if you want to work solely with local files.
+Enable **Offline only** in **Settings → Network and privacy** to pause outside lookups while keeping your configured music sources available. Disable remote sources as well if you want to work solely with local files.
 </Aside>
 
 - **Online lyrics &amp; covers** can disclose song metadata to lookup services — toggle each individually.
 - **Scrobbling** reports listening activity to **ListenBrainz** and/or **Last.fm** only when you connect them.
 - **Discord Rich Presence** (desktop, opt-in) uses the running Discord client to display title, artist, album, progress, and a public cover link when available. Local artwork is never uploaded to Discord.
-- **Plugins** extend sources in a sandbox (desktop only). Review each plugin's origin and permitted domains before enabling it. YouTube Music is not a bundled provider.
+- **Plugins** add optional sources. Review a script's origin and allowed domains before enabling it. External desktop programs run with your account's permissions. See [script imports in the upcoming Android alpha](#script-plugins-on-android). YouTube Music is not a bundled provider.
 - **Browser relay** serves the web app and proxies configured sources — review [Web, Relay & Self-Hosting](/docs/deploy/) before exposing it beyond localhost.
 
 ## Scope of the first release

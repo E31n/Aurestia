@@ -6,19 +6,21 @@
 
 **One library for your files and music servers. A home screen you can build yourself.**
 
-[![Version 0.0.3 preview](https://img.shields.io/badge/preview-0.0.3-318477?style=flat-square)](docs/releases/v0.0.3.md)
+[![Version 0.0.4 alpha](https://img.shields.io/badge/alpha-0.0.4-318477?style=flat-square)](docs/releases/v0.0.4.md)
 [![Platforms](https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-46516a?style=flat-square)](docs/INSTALL.md)
 [![Clients](https://img.shields.io/badge/clients-Android%20%C2%B7%20Web-356e7e?style=flat-square)](docs/INSTALL.md#android)
 [![GPL](https://img.shields.io/badge/license-GPL--3.0--only-694e80?style=flat-square)](LICENSE)
 [![Support ThunderBlaze on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20ThunderBlaze-ff5e5b?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/thunderblaze)
 
-[Download](https://github.com/E31n/Aurestia/releases/tag/v0.0.3) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
+[Download](https://github.com/E31n/Aurestia/releases/tag/v0.0.4) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
 
 </div>
 
 [![Witching Hour with Skadi the Corrupting Heart and the live spectrum around the cover of Need You](docs/screenshots/witching.webp)](docs/SCREENSHOTS.md#witching-hour)
 
 Aurestia is a music player for **Windows, Linux, macOS, Android and the web**. Open a local file, connect Navidrome or Jellyfin, or browse them together. No Aurestia account is required.
+
+The **v0.0.4 alpha** targets Android and Windows. [v0.0.3](https://github.com/E31n/Aurestia/releases/tag/v0.0.3) remains the latest package for Linux, macOS and web.
 
 On desktop, switch between a custom lobby, a lyric sheet and a fullscreen visualizer without losing your place. The [platform guide](docs/FEATURES.md#scope-of-the-first-release) explains where the clients differ.
 
@@ -165,7 +167,9 @@ Use **album ReplayGain** to preserve the volume changes between tracks, or **tra
 
 [![Plugins settings showing Monster Siren Records, Spotify and YouTube Music with individual switches and permitted sites](docs/screenshots/plugins.webp)](docs/SCREENSHOTS.md#plugins)
 
-Install an optional source by opening the plugin folder in **Settings → Plugins**, copying in the plugin directory and choosing **Look again**. Review the sites each plugin can contact before switching it on. The three plugins shown here are optional. Monster Siren Records adds a catalogue and lyrics. The Spotify plugin reads saved music and playlists and uses YouTube Music for playback. The standalone YouTube Music plugin offers search and related tracks.
+On Android, extract the ZIP and use **Settings → Plugins → Import plugin folder**. Review the requested network hosts, then enable the script. [Automatic updates](docs/FEATURES.md#automatic-plugin-updates) are optional and start off.
+
+On desktop, install an optional source by opening the plugin folder in **Settings → Plugins**, copying in the plugin directory and choosing **Look again**. Review the sites each plugin can contact before switching it on. The three plugins shown here are optional. Monster Siren Records adds a catalogue and lyrics. The Spotify plugin reads saved music and playlists and uses YouTube Music for playback. YouTube Music 1.1.0 can find regular videos as well as songs.
 
 ## Discord Rich Presence
 
@@ -183,7 +187,7 @@ ListenBrainz and Last.fm scrobbling are separate opt-ins. **Offline only** disab
 
 See [Contributing](CONTRIBUTING.md) for local setup and pull requests. Report sensitive issues through the [security policy](SECURITY.md).
 
-The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.0.3 release notes](docs/releases/v0.0.3.md) for packaging details.
+The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.0.4 release notes](docs/releases/v0.0.4.md) for packaging details.
 
 On Windows, run these in the same PowerShell session with Visual Studio C++ tools and Rust installed.
 
@@ -203,6 +207,6 @@ cargo run --locked -p aurestia-desktop --features full
 
 ## Credits and license
 
-Aurestia is [GPL-3.0-only](LICENSE). Read the [third-party notices](NOTICE.md), [thank-you & credits](THANKS.md), [type and material credits](assets/skins/SOURCES.md) and [Solar icon credits](ui/au-ui-kit/icons/LICENSE.md). Linked artwork and user-imported character animations belong to their respective rights holders.
+Aurestia is [GPL-3.0-only](LICENSE). Read the [third-party notices](NOTICE.md), [thank-you & credits](THANKS.md), [type and material credits](assets/skins/SOURCES.md) and [Solar icon credits](ui/au-ui-kit/icons/LICENSE.md). Linked artwork, imported animations and third-party material in screenshots belong to their respective rights holders. See [media credits and removal requests](docs/SCREENSHOTS.md#media-corrections-and-removal).
 
 If you enjoy Aurestia, [support development on Ko-fi](https://ko-fi.com/thunderblaze).

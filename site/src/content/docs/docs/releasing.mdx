@@ -9,6 +9,8 @@ import { Aside } from '@astrojs/starlight/components';
 GitHub Actions release builds are started by hand only — pushing a tag does not launch a workflow. The workflow uses read-only access and stores build products as Actions artifacts for 14 days. Signing and publication run on the maintainer's computer; no Android private key belongs in Actions.
 </Aside>
 
+The [v0.0.4 alpha](/docs/release-v0-0-4/) uses local Android and Windows builds. The full workflow and v0.0.3 commands below document the previous multi-platform release.
+
 ## Prepare a version
 
 1. Update the workspace version, lockfile, Android version name, and increasing version code. Add release notes under `docs/releases/vX.Y.Z.md`. Keep `tools/release.py` and the Android version in agreement.
