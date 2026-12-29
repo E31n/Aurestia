@@ -28,6 +28,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Rename the lobby mockup’s modified Saira font subset and include the full Open Font License beside the mockup.
 - Android’s mini-player sits in a rounded pill above navigation, with a progress ring around the artwork.
 - The dependency checker now distinguishes development-only dependencies for the allocator benchmark. Runtime builds keep the existing library boundaries.
 

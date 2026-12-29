@@ -1,6 +1,6 @@
 # Sources and licences — Lobby mockup (`DSN-01`)
 
-Everything bundled inside `index.html` is original or openly licensed. No game artwork, copyrighted lyrics, or external font requests are stored in this repository.
+The mockup uses original artwork and open fonts without external font requests.
 
 ## Bundled fonts (subsetted WOFF, base64 inside `index.html`)
 
@@ -14,7 +14,7 @@ All five font families were subsetted to printable ASCII, Latin-1 accents, and c
 | Silkscreen | 400 | 1.001 | SIL Open Font License 1.1 | Copyright 2001 The Silkscreen Project Authors (`https://github.com/googlefonts/silkscreen`) |
 | Inter | 400, 500, 600, 700 | 4.001 | SIL Open Font License 1.1 | Copyright 2016 The Inter Project Authors (`https://github.com/rsms/inter`) |
 
-Licence text: `https://scripts.sil.org/OFL` / `https://openfontlicense.org`.
+The subset derived from Saira Condensed uses the family name **Aurestia Mock Condensed** in both the font metadata and the mockup. See the [local SIL Open Font License](OFL.txt).
 
 Silkscreen 400 is used for Arcade numerals, clocks, percentages, and counts so `0123456789:%/` stay visually distinct at every size.
 
