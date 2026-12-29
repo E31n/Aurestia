@@ -4233,18 +4233,36 @@
       "claimedAt": "2026-12-29T09:55:25Z",
       "updatedAt": "2026-12-29T09:55:25Z",
       "featureId": "music29"
+    },
+    "music29-integration": {
+      "id": "music29-integration",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_SAnUchjcPhcCF5zatX2X6pRq",
+      "runId": "run_67f6f6acdf103a59",
+      "resources": [
+        "crates/au-dsp/",
+        "crates/au-engine/src/handlers/scrobble/",
+        "crates/au-engine/tests/scrobble.rs",
+        "crates/au-contracts/src/engine/settings.rs",
+        "crates/au-contracts/tests/",
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-library/",
+        "android/",
+        "CHANGELOG.md",
+        "docs/",
+        "crates/au-widgets/",
+        "ui/au-ui-player/src/now_playing/"
+      ],
+      "claimedAt": "2026-12-29T09:56:28Z",
+      "updatedAt": "2026-12-29T09:56:28Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T02:55:53Z",
-      "type": "release",
-      "kind": "task",
-      "id": "PICK-UI-06",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed library selection and menus"
-    },
     {
       "at": "2026-12-27T02:56:01Z",
       "type": "release",
@@ -6873,6 +6891,30 @@
         "crates/au-provider-jellyfin/",
         "crates/au-provider-subsonic/",
         "ui/au-ui-shell/src/sources/"
+      ]
+    },
+    {
+      "at": "2026-12-29T09:56:28Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-integration",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_67f6f6acdf103a59",
+      "resources": [
+        "crates/au-dsp/",
+        "crates/au-engine/src/handlers/scrobble/",
+        "crates/au-engine/tests/scrobble.rs",
+        "crates/au-contracts/src/engine/settings.rs",
+        "crates/au-contracts/tests/",
+        "ui/au-ui-shell/src/settings/",
+        "ui/au-ui-shell/i18n/en/settings.ftl",
+        "ui/au-ui-library/",
+        "android/",
+        "CHANGELOG.md",
+        "docs/",
+        "crates/au-widgets/",
+        "ui/au-ui-player/src/now_playing/"
       ]
     }
   ]
