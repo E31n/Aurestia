@@ -4361,29 +4361,33 @@
       "claimedAt": "2026-12-29T10:04:56Z",
       "updatedAt": "2026-12-29T10:04:56Z",
       "featureId": "music29"
+    },
+    "music29-lyrics-shared": {
+      "id": "music29-lyrics-shared",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_9At-V8itcI4a8tXjzyp4FHCJ",
+      "runId": "run_4bf3c5659701bc96",
+      "resources": [
+        "crates/au-contracts/src/engine/intents.rs",
+        "crates/au-engine/tests/library.rs",
+        "crates/au-engine/tests/lyrics.rs",
+        "crates/au-store/src/media/lyrics.rs",
+        "crates/au-store/src/media/mod.rs",
+        "crates/au-store/tests/media.rs",
+        "ui/au-ui-player/i18n/en/lyrics.ftl",
+        "ui/au-ui-player/tests/lyrics.rs",
+        "ui/au-ui-player/tests/visualizer.rs",
+        "crates/au-store/src/media/lyrics_timing.rs"
+      ],
+      "claimedAt": "2026-12-29T10:15:45Z",
+      "updatedAt": "2026-12-29T10:15:45Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:02:20Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "LAYOUT-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_4224b34f2f90a821",
-      "resources": [
-        "ui/au-ui-library/src/playlists/",
-        "ui/au-ui-library/src/page.rs",
-        "ui/au-ui-library/src/lib.rs",
-        "ui/au-ui-library/src/detail.rs",
-        "ui/au-ui-library/tests/playlists.rs",
-        "ui/au-ui-library/tests/library.rs",
-        "ui/au-ui-library/tests/shots/",
-        "ui/au-ui-library/i18n/en/library.ftl",
-        "ui/au-ui-library/i18n/en/playlists.ftl"
-      ]
-    },
     {
       "at": "2026-12-27T03:02:29Z",
       "type": "claim",
@@ -7046,6 +7050,27 @@
         "ui/au-ui-player/src/lyrics/",
         "ui/au-ui-player/src/visualizer/",
         "crates/au-store/src/lyrics/"
+      ]
+    },
+    {
+      "at": "2026-12-29T10:15:45Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-lyrics-shared",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_4bf3c5659701bc96",
+      "resources": [
+        "crates/au-contracts/src/engine/intents.rs",
+        "crates/au-engine/tests/library.rs",
+        "crates/au-engine/tests/lyrics.rs",
+        "crates/au-store/src/media/lyrics.rs",
+        "crates/au-store/src/media/mod.rs",
+        "crates/au-store/tests/media.rs",
+        "ui/au-ui-player/i18n/en/lyrics.ftl",
+        "ui/au-ui-player/tests/lyrics.rs",
+        "ui/au-ui-player/tests/visualizer.rs",
+        "crates/au-store/src/media/lyrics_timing.rs"
       ]
     }
   ]
