@@ -595,15 +595,26 @@ impl LyricsView {
                     .right_0()
                     .flex()
                     .justify_center()
+                    // Only the pill blocks hit testing. Lines beside it must
+                    // still seek, while the line underneath must never seek.
                     .child(
-                        button("lyrics-back-to-now", t!("lyrics.back-to-now"))
-                            .primary()
-                            .small()
-                            .rounded(px(999.0))
-                            .icon(IconName::ArrowDown)
-                            .on_click(move |_, _, cx| {
-                                let _ = weak_back.update(cx, |view, cx| view.resume_following(cx));
-                            }),
+                        div().occlude().rounded(px(999.0)).child(
+                            button("lyrics-back-to-now", t!("lyrics.back-to-now"))
+                                .primary()
+                                .small()
+                                .rounded(px(999.0))
+                                .icon(IconName::ArrowDown)
+                                .on_click(move |_, _, cx| {
+                                    cx.stop_propagation();
+                                    let _ = weak_back.update(cx, |view, cx| {
+                                        view.resume_following(cx);
+                                        // An explicit click returns immediately. The
+                                        // idle timeout still glides back into place.
+                                        view.resume_from_y = None;
+                                        view.needs_snap = true;
+                                    });
+                                }),
+                        ),
                     ),
             );
         }

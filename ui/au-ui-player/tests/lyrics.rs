@@ -718,9 +718,16 @@ fn manual_scroll_pauses_following(cx: &mut TestAppContext) {
     });
     frame(view);
     assert!(present(view, "lyrics-back-to-now"));
-    view.update(|window, cx| window.click("lyrics-back-to-now", cx));
+    let before = engine.intents();
+    let at = bounds_of(view, "lyrics-back-to-now").center();
+    view.simulate_click(at, gpui_kit::Modifiers::none());
     frame(view);
     assert!(!present(view, "lyrics-back-to-now"));
+    assert_eq!(
+        engine.intents(),
+        before,
+        "the click must not seek to the line underneath"
+    );
 }
 
 #[gpui_kit::test]
