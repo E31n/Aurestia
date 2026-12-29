@@ -344,6 +344,12 @@ fn downloads() -> SettingsPage {
                 "settings.storage.cover-memory-help",
                 Control::Key(SettingKey::Ui(au_ui_kit::cover::MEMORY_SETTING.into())),
             ),
+            #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+            row(
+                "settings.storage.backup-label",
+                "settings.storage.backup-help",
+                Control::Custom(super::backup::preferences),
+            ),
         ],
     )
 }

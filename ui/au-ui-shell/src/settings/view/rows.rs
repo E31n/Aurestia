@@ -41,6 +41,8 @@ impl SettingsView {
                         row.label,
                         "sound.equalizer"
                             | "settings.dictionary-label"
+                            | "settings.storage.backup-label"
+                            | "settings.storage.database-label"
                             | "settings.about.version-label"
                             | "settings.about.licences-label"
                             | "settings.shortcuts.row-label"

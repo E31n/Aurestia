@@ -48,6 +48,7 @@ internal fun noticeString(key: String): Int? = when (key) {
     "sound.omitted" -> R.string.notice_sound_omitted
     "sound.builtin" -> R.string.notice_sound_builtin
     "sources.credentials-saved" -> R.string.notice_credentials_saved
+    "sources.preferences-restored" -> R.string.notice_preferences_restored
     "sources.insecure" -> R.string.notice_sources_insecure
     "widgets.review-replaced" -> R.string.notice_widgets_review_replaced
     else -> null

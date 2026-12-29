@@ -200,6 +200,7 @@ internal val samples = mapOf(
     "RepeatMode" to serializer<RepeatMode>(),
     "ReplayGain" to serializer<ReplayGain>(),
     "ReportState" to serializer<ReportState>(),
+    "RestorePreview" to serializer<RestorePreview>(),
     "Rgba" to serializer<Rgba>(),
     "RoomState" to serializer<RoomState>(),
     "Route" to serializer<Route>(),

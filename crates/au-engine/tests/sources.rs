@@ -201,6 +201,155 @@ impl App {
 }
 
 #[test]
+fn portable_preferences_round_trip_without_credentials_or_duplicate_sources() {
+    use au_contracts::engine::{SettingKey, SettingsIntent};
+    let original = App::new();
+    let id = original.add("Personal music");
+    let mut config = original.status(id).config;
+    config.options = json!({"libraryIds":["rock"], "certificateSha256":"private-pin"});
+    // Simulate an existing linked source without changing the keychain.
+    original
+        .rt
+        .block_on(au_store::sources::SourceRepo::new(original.db.clone()).update(config))
+        .unwrap();
+    for (key, value) in [
+        (SettingKey::PlaybackAutoplay, json!(false)),
+        (SettingKey::Ui("font.size".into()), json!(17)),
+        (SettingKey::Ui("search".into()), json!("private history")),
+        (SettingKey::ServerStatus, json!(true)),
+        (SettingKey::CacheLimitBytes, json!(1234)),
+        (SettingKey::DownloadsMetered, json!(true)),
+    ] {
+        original
+            .engine
+            .dispatch(Intent::Settings(SettingsIntent::Set { key, value }));
+    }
+    original.rt.run_until_idle();
+    let QueryResult::PreferencesBackup(data) = original
+        .rt
+        .block_on(original.engine.query(Query::ExportPreferences))
+        .unwrap()
+    else {
+        panic!("expected backup")
+    };
+    for value in [
+        "sample",
+        "private-pin",
+        "private history",
+        "scrobble.server_status",
+        "cache.limit_bytes",
+        "downloads.metered",
+    ] {
+        assert!(!data.expose().contains(value));
+    }
+    assert!(!format!("{data:?}").contains("Personal music"));
+    // The Android FFI serializes query replies directly without the credential-transfer guard.
+    let encoded = serde_json::to_string(&QueryResult::PreferencesBackup(data.clone())).unwrap();
+    assert_eq!(
+        serde_json::from_str::<QueryResult>(&encoded).unwrap(),
+        QueryResult::PreferencesBackup(data.clone())
+    );
+    let app = App::new();
+    let preview = || {
+        let QueryResult::RestorePreview(plan) = app
+            .rt
+            .block_on(app.engine.query(Query::PreviewRestore { data: data.clone() }))
+            .unwrap()
+        else {
+            panic!("expected review")
+        };
+        plan
+    };
+    app.rt
+        .block_on(app.platform.secrets().set("source:1", &Secret::new("old secret")))
+        .unwrap();
+    let plan = preview();
+    assert_eq!(plan.sources, ["Personal music"]);
+    assert!(app.engine.slices().sources.borrow().sources.is_empty());
+    let apply = || {
+        app.engine
+            .dispatch(Intent::Settings(SettingsIntent::RestorePreferences {
+                data: data.clone(),
+            }));
+        app.rt.run_until_idle();
+    };
+    apply();
+    assert!(!app.engine.slices().settings.borrow().autoplay());
+    assert_eq!(app.engine.slices().settings.borrow().ui::<u8>("font.size"), Some(17));
+    let restored = app.engine.slices().sources.borrow().sources[0].config.clone();
+    assert!(!restored.enabled);
+    assert_eq!(restored.options, json!({"libraryIds":["rock"]}));
+    assert_ne!(restored.id, SourceId(1));
+    assert_eq!(app.secret(SourceId(1)).unwrap().expose(), "old secret");
+    assert!(app.secret(restored.id).is_none());
+    assert!(app.factory.made.lock().unwrap().is_empty());
+    assert_eq!(preview().skipped, 1);
+    apply();
+    assert_eq!(app.engine.slices().sources.borrow().sources.len(), 1);
+    // Previewing a duplicate never authorizes adding it back after the user removes it.
+    assert_eq!(preview().skipped, 1);
+    app.send(SourceIntent::Remove { id: restored.id });
+    apply();
+    assert!(app.engine.slices().sources.borrow().sources.is_empty());
+
+    // An existing account keeps its own credentials, name and songs.
+    let existing = App::new();
+    let saved = existing.add("Already here");
+    let tracks = existing.tracks(saved);
+    existing
+        .rt
+        .block_on(existing.engine.query(Query::PreviewRestore { data: data.clone() }))
+        .unwrap();
+    existing
+        .engine
+        .dispatch(Intent::Settings(SettingsIntent::RestorePreferences { data }));
+    existing.rt.run_until_idle();
+    assert_eq!(existing.status(saved).config.name, "Already here");
+    assert_eq!(existing.secret(saved).unwrap().expose(), "sample");
+    assert_eq!(existing.tracks(saved), tracks);
+    assert_eq!(existing.engine.slices().sources.borrow().sources.len(), 1);
+}
+
+#[test]
+fn malformed_restore_never_applies_part_of_the_file() {
+    use au_contracts::engine::SettingsIntent;
+    let app = App::new();
+    let base = json!({"format":"aurestia.preferences","version":1,
+    "settings":{"playback.autoplay":false}, "sources":[
+        {"kind":"subsonic","name":"One","priority":0,"baseUrl":"https://one.invalid","options":{}},
+        {"kind":"jellyfin","name":"Two","priority":0,"baseUrl":"https://two.invalid","options":{}}
+    ]});
+    for (pointer, value) in [
+        ("/version", json!(2)),
+        ("/settings", json!({"playback.seek_step":-1})),
+        ("/settings", json!({"ui.engine.home.presets":true})),
+        ("/sources/1/options", json!({"password":"untrusted"})),
+        ("/sources/1/options", json!({"certificateSha256":"not trusted"})),
+        ("/sources/1/baseUrl", json!("https://user:pw@two.invalid")),
+    ] {
+        let mut input = base.clone();
+        *input.pointer_mut(pointer).unwrap() = value;
+        let data = au_contracts::platform::Private::new(input.to_string());
+        assert!(
+            app.rt
+                .block_on(app.engine.query(Query::PreviewRestore { data: data.clone() }))
+                .is_err()
+        );
+        app.engine
+            .dispatch(Intent::Settings(SettingsIntent::RestorePreferences { data }));
+        app.rt.run_until_idle();
+        assert!(app.engine.slices().sources.borrow().sources.is_empty());
+        assert!(app.engine.slices().settings.borrow().autoplay());
+    }
+    assert!(
+        app.rt
+            .block_on(au_store::sources::SourceRepo::new(app.db.clone()).list())
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
 fn library_selection_preserves_credentials_and_rejects_invalid_scopes() {
     let app = App::new();
     let id = app.add("Music");

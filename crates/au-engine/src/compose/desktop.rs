@@ -160,6 +160,28 @@ async fn compose(
 }
 
 impl Desktop {
+    /// A manual SQLite snapshot, independent of portable settings and rolling recovery files.
+    /// The path comes only from a native save dialog. Never replace an existing file.
+    pub async fn backup_database(&self, path: PathBuf) -> Result<(), CoreError> {
+        let parent = path
+            .parent()
+            .filter(|_| path.is_absolute())
+            .ok_or_else(|| CoreError::new(ErrorCode::InvalidInput, "choose an absolute backup path"))?;
+        let io = |error: std::io::Error| {
+            let code = match error.kind() {
+                std::io::ErrorKind::AlreadyExists => ErrorCode::Conflict,
+                std::io::ErrorKind::StorageFull => ErrorCode::StorageFull,
+                _ => ErrorCode::PermissionDenied,
+            };
+            CoreError::new(code, "could not save database copy")
+        };
+        let file = tempfile::NamedTempFile::new_in(parent).map_err(io)?;
+        self.sources.db()?.backup_to(file.path()).await?;
+        file.as_file().sync_all().map_err(io)?;
+        file.persist_noclobber(path).map_err(|e| io(e.error))?;
+        Ok(())
+    }
+
     pub fn runtime(&self) -> &Arc<dyn Runtime> {
         &self.sources.rt
     }

@@ -807,6 +807,10 @@ sealed interface DownloadIntent {
 
 @Serializable
 sealed interface SettingsIntent {
+    @Serializable @SerialName("restorePreferences")
+    data class RestorePreferences(
+        val data: Private,
+    ) : SettingsIntent
     @Serializable @SerialName("set")
     data class Set(
         val key: SettingKey,
@@ -1293,6 +1297,12 @@ sealed interface MixKind {
 
 @Serializable
 sealed interface Query {
+    @Serializable @SerialName("exportPreferences")
+    data object ExportPreferences : Query
+    @Serializable @SerialName("previewRestore")
+    data class PreviewRestore(
+        val data: Private,
+    ) : Query
     @Serializable @SerialName("testSource")
     data class TestSource(
         val config: SourceConfig,
@@ -1439,6 +1449,13 @@ sealed interface Query {
 }
 
 @Serializable
+data class RestorePreview(
+    val settings: Int,
+    val sources: kotlin.collections.List<String>,
+    val skipped: Int,
+)
+
+@Serializable
 data class PlaylistArtwork(
     val id: PlaylistId,
     val custom: CoverId?,
@@ -1449,6 +1466,14 @@ data class PlaylistArtwork(
 
 @Serializable
 sealed interface QueryResult {
+    @Serializable @SerialName("preferencesBackup")
+    data class PreferencesBackup(
+        val value: Private,
+    ) : QueryResult
+    @Serializable @SerialName("restorePreview")
+    data class RestorePreview(
+        val value: dev.aurestia.bridge.RestorePreview,
+    ) : QueryResult
     @Serializable @SerialName("sourceHealth")
     data class SourceHealth(
         val value: Health,

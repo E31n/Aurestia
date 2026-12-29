@@ -101,6 +101,16 @@ impl SettingsView {
                 control: RowControl::Custom(|_, _, _, cx| cx.new(|_| super::dictionaries::Control).into()),
             });
         }
+        #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+        if super::backup::database_available(cx)
+            && let Some(page) = pages.iter_mut().find(|page| page.id == "downloads")
+        {
+            page.rows.push(RowData {
+                label: "settings.storage.database-label",
+                help: "settings.storage.database-help",
+                control: RowControl::Custom(super::backup::database),
+            });
+        }
         // Palette routes carry a stable page id or row label key, never translated text.
         let target = ui.nav.current(cx).text.unwrap_or_default();
         let active = pages
@@ -332,6 +342,7 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         _ => match row.label {
             "settings.appearance.font-label" | "settings.appearance.font-size-label" => "settings.group-interface",
             "settings.storage.clear-label" => "settings.group-cache",
+            "settings.storage.backup-label" | "settings.storage.database-label" => "settings.group-backups",
             "settings.appearance.home-label" => "settings.group-theme",
             "settings.privacy.sources-label" => "settings.group-network",
             "settings.privacy.relay-label" | "settings.privacy.assets-label" => "settings.group-access",

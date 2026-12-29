@@ -9,6 +9,8 @@ pub(crate) fn sidebar_details(settings: &au_contracts::engine::SettingsSlice) ->
 }
 
 mod about;
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+pub mod backup;
 mod cache;
 mod choices;
 mod composites;

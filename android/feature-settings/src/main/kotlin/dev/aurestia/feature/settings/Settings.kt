@@ -43,12 +43,16 @@ internal fun Settings(core: CoreClient, initial: String?, open: (Route) -> Unit,
     var section by rememberSaveable(initial) { mutableStateOf(Section.entries.find { it.name.equals(initial, true) }) }
     var query by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
+    val term = query.trim()
+    fun matchesLabel(id: Int) = context.getString(id).contains(term, ignoreCase = true)
+    val backupMatches = matchesLabel(R.string.pref_backup_title) ||
+        matchesLabel(R.string.pref_backup_export) || matchesLabel(R.string.pref_backup_import)
     val matches = Section.entries.filter { page ->
-        context.getString(page.title).contains(query.trim(), true) || sections[page].orEmpty().any { row ->
-            context.getString(row.title).contains(query.trim(), true) ||
-                row.help?.let { context.getString(it).contains(query.trim(), true) } == true ||
-                composites[row.key].orEmpty().any { context.getString(it.title).contains(query.trim(), true) }
-        }
+        matchesLabel(page.title) || (page == Section.Storage && backupMatches) ||
+            sections[page].orEmpty().any { row ->
+                matchesLabel(row.title) || row.help?.let(::matchesLabel) == true ||
+                    composites[row.key].orEmpty().any { matchesLabel(it.title) }
+            }
     }
     val focus = LocalFocusManager.current
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
@@ -101,6 +105,8 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
     val sources by core.sources.collectAsState()
     val widgets by core.widgets.collectAsState()
     val system by core.system.collectAsState()
+    // Keep the document launchers and pending confirmation alive when the row scrolls offscreen.
+    val backup = if (page == Section.Storage) rememberBackupActions(core) else null
     LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
         items(sections[page].orEmpty(), key = { it.key }) { row -> PreferenceRow(row, settings, core) }
         when (page) {
@@ -139,7 +145,10 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
                     Action(R.string.pref_reload) { core.dispatch(Intent.Source(SourceIntent.Plugin(PluginChange.Reload))) }
                 }
             }
-            Section.Storage -> item { Action(R.string.pref_open_downloads) { open(RouteKind.Downloads.route()) } }
+            Section.Storage -> {
+                item { Action(R.string.pref_open_downloads) { open(RouteKind.Downloads.route()) } }
+                if (backup != null) item { BackupControls(backup) }
+            }
             Section.Scrobbling -> {
                 item { Text(stringResource(R.string.pref_service_help_more), color = Tokens.colors.inkMuted) }
                 items(LoginService.entries) { service ->

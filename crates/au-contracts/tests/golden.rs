@@ -45,7 +45,7 @@ types! {
         PluginOption, PluginOptionKind, LyricsSlice, ThemeSlice, HomeSlice,
         WidgetsSlice, DownloadsSlice, SettingsSlice, LoginStatus, LoginState, SoundSlice, EqProfile, EqOrigin,
         DeviceProfile, SystemSlice, SystemWarning, ConnectSlice, LinkState, PeerDevice, DeviceKind, RoomState,
-        Person, Query, PlaylistArtwork, QueryResult, TrackFilter, AlbumFilter, TrackSort, TrackSortKey, AlbumSort, AlbumSortKey,
+        Person, Query, RestorePreview, PlaylistArtwork, QueryResult, TrackFilter, AlbumFilter, TrackSort, TrackSortKey, AlbumSort, AlbumSortKey,
         RecentKind, StatsRange, SmartRules, Rule, RuleField, RuleOp, RuleValue, QueueEntry, MixCard,
         HeadphoneHit, TrackPage, AlbumPage, ArtistPage, QueuePage, AlbumDetail, ArtistDetail, FolderPage,
         FolderEntry, SearchHits, LyricHit, LiveHit, RecentItem, Bookmark, StatsReport, Ranked, DayTotal,

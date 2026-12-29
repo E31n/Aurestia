@@ -36,6 +36,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
 /// `Set` and `Reset`.
 pub(crate) async fn handle(cx: &EngineCx, intent: SettingsIntent) -> Result<(), CoreError> {
     match intent {
+        SettingsIntent::RestorePreferences { data } => crate::handlers::sources::backup::restore(cx, data).await,
         SettingsIntent::Set { key, value } => set(cx, key, value).await,
         SettingsIntent::Reset { key } => {
             let value = key.default_value();

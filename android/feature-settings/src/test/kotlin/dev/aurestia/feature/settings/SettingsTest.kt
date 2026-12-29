@@ -1,8 +1,16 @@
 package dev.aurestia.feature.settings
 
+import android.app.Activity
+import android.content.Intent as AndroidIntent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.core.app.ActivityOptionsCompat
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.testing.FakeCore
@@ -43,6 +51,71 @@ class SettingsTest {
         input.assertIsNotFocused()
         tap("Gestures")
         ui.onNodeWithText("Swipe right to queue").assertIsDisplayed()
+    }
+
+    @Test fun restore_search_leads_to_both_storage_actions() {
+        show(RouteKind.Settings.route())
+        val input = ui.onNode(hasSetTextAction())
+        input.performTextInput("restore")
+        input.performImeAction()
+        tap("Downloads and storage")
+        ui.onNodeWithText("Back up to JSON").performScrollTo().assertIsEnabled()
+        ui.onNodeWithText("Restore from JSON").performScrollTo().assertIsEnabled()
+        assertTrue(core.intents.isEmpty())
+    }
+
+    @Test fun cancelling_either_document_picker_leaves_both_actions_available() {
+        val requests = mutableListOf<AndroidIntent>()
+        val owner = object : ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : ActivityResultRegistry() {
+                override fun <I, O> onLaunch(
+                    requestCode: Int,
+                    contract: ActivityResultContract<I, O>,
+                    input: I,
+                    options: ActivityOptionsCompat?,
+                ) {
+                    requests += contract.createIntent(ui.activity, input)
+                    dispatchResult(requestCode, Activity.RESULT_CANCELED, null)
+                }
+            }
+        }
+        var queried = false
+        core.answer = { queried = true; error("Picker cancelled") }
+        ui.setContent {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides owner) {
+                AurestiaTheme(core.theme.value) { BackupControls(rememberBackupActions(core)) }
+            }
+        }
+        tap("Back up to JSON")
+        tap("Restore from JSON")
+        assertEquals(AndroidIntent.ACTION_CREATE_DOCUMENT, requests[0].action)
+        assertEquals("application/json", requests[0].type)
+        assertEquals(AndroidIntent.ACTION_OPEN_DOCUMENT, requests[1].action)
+        assertTrue("application/json" in requests[1].getStringArrayExtra(AndroidIntent.EXTRA_MIME_TYPES).orEmpty())
+        ui.onNodeWithText("Back up to JSON").assertIsEnabled()
+        ui.onNodeWithText("Restore from JSON").assertIsEnabled()
+        assertFalse(queried)
+        assertTrue(core.intents.isEmpty())
+    }
+
+    @Test fun restore_dialog_shows_the_changes_and_allows_cancel_before_confirmation() {
+        val summary = RestorePreview(settings = 3, sources = listOf("Studio"), skipped = 2)
+        var cancelled = false
+        var confirmed = false
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                RestoreConfirmation(summary, onDismiss = { cancelled = true }, onConfirm = { confirmed = true })
+            }
+        }
+        ui.onNodeWithText("Settings to apply · 3").assertExists()
+        ui.onNodeWithText("Sources to add · 1").assertExists()
+        ui.onNodeWithText("Sources skipped · 2").assertExists()
+        ui.onNodeWithText("Studio").assertExists()
+        tap("Cancel")
+        assertTrue(cancelled)
+        assertFalse(confirmed)
+        tap("Restore")
+        assertTrue(confirmed)
     }
 
     @Test fun settings_reset() {

@@ -209,6 +209,7 @@
 {"kind":"resumeAll"}
 ],
 "SettingsIntent": [
+{"data":"fixture","kind":"restorePreferences"},
 {"key":"theme.contrast","kind":"set","value":{"rows":4}},
 {"key":"theme.contrast","kind":"reset"},
 {"kind":"login","secret":"hunter2","service":"listenBrainz"},
@@ -389,6 +390,8 @@
 {"host":true,"id":"id","me":true,"name":"name"}
 ],
 "Query": [
+{"kind":"exportPreferences"},
+{"data":"fixture","kind":"previewRestore"},
 {"kind":"sourceLibraries","source":5},
 {"id":1,"kind":"artistBio"},
 {"ids":[7,8],"kind":"playlistArtwork"},
@@ -425,7 +428,12 @@
 "PlaylistArtwork": [
 {"custom":3,"firstOnly":false,"id":7,"readOnly":false,"tracks":[null,2]}
 ],
+"RestorePreview": [
+{"settings":3,"skipped":1,"sources":["Music"]}
+],
 "QueryResult": [
+{"kind":"preferencesBackup","value":"fixture"},
+{"kind":"restorePreview","value":{"settings":3,"skipped":1,"sources":["Music"]}},
 {"kind":"sourceLibraries","value":[["1","Music"]]},
 {"kind":"artistBio","value":"A short biography."},
 {"kind":"playlistArtwork","value":[{"custom":null,"firstOnly":true,"id":8,"readOnly":true,"tracks":[1]}]},

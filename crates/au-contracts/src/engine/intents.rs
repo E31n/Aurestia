@@ -356,6 +356,9 @@ pub enum DownloadIntent {
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum SettingsIntent {
+    RestorePreferences {
+        data: Private,
+    },
     Set {
         key: SettingKey,
         value: Value,
@@ -377,6 +380,7 @@ pub enum SettingsIntent {
 impl std::fmt::Debug for SettingsIntent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::RestorePreferences { .. } => f.write_str("RestorePreferences(..)"),
             Self::Set { key, .. } => f.debug_struct("Set").field("key", key).finish_non_exhaustive(),
             Self::Reset { key } => f.debug_struct("Reset").field("key", key).finish(),
             Self::Login { service, .. } => f

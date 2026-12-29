@@ -1,6 +1,7 @@
 //! Restores the providers before starting sync. One listener serializes source edits with
 //! restoration and scan notifications. Queries run independently, even during a slow scan.
 
+pub(crate) mod backup;
 mod config;
 mod edit;
 mod queries;
@@ -28,6 +29,7 @@ struct Inbox(OnceLock<mpsc::UnboundedSender<Message>>);
 
 enum Message {
     Edit(Box<SourceIntent>, oneshot::Sender<Result<(), CoreError>>),
+    Restore(backup::Preferences, oneshot::Sender<Result<(), CoreError>>),
     Finished(SourceId),
     Folder(SourceId),
     Ready(SourceId),
@@ -155,6 +157,9 @@ async fn listen(
             Some(message) = messages.recv() => match message {
                 Message::Edit(intent, done) => {
                     let _ = done.send(edit::handle(cx, repo, worker, *intent).await);
+                }
+                Message::Restore(plan, done) => {
+                    let _ = done.send(backup::apply(cx, plan).await);
                 }
                 Message::Focus => worker.focused(),
                 Message::Folder(id) => {

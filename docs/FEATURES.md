@@ -101,6 +101,16 @@ Press **S** to browse live previews of all 18 visualizers or use the arrow keys 
 | Curves and overlapping traces | Wave, Strings, Line, Fill, Ridges |
 | Frequency history or a text display | Spectrogram, ASCII bars, ASCII line, Text wave |
 
+## Back up and restore settings
+
+Open **Settings → Downloads and storage**. Save a JSON backup to move saved playback, sound, display, lyric and navigation preferences and server configurations, including library selections. Desktop also includes local music folder paths. Keep the file private. It is unencrypted and can contain server addresses, usernames and folder paths.
+
+Choose **Restore from JSON** and review the number of settings and names of new sources. Only the included settings change. Existing sources, playlists, history, music and downloads stay intact. New sources start disabled. Reopen Aurestia to apply startup preferences, then review the paths and sign in to servers in **Sources** before enabling them. Android requires selecting local music again. The portable format accepts UTF-8 JSON up to 2 MiB.
+
+Passwords, tokens, certificate trust decisions, permissions, managed plugins, cache limits, device-specific download paths and sharing opt-ins stay on the original device. The JSON does not include the library database, artwork, imported files or custom Lobby assets.
+
+On desktop, **Save database copy** writes a separate SQLite snapshot to a new file for archival. It contains private library data. The JSON restore button accepts only portable settings backups.
+
 ## Downloads, privacy and integrations
 
 Use Downloads for music you want available without a connection. On desktop, the playback cache keeps up to three streamed songs within the cache limit. It follows the previous song, the current song and the next preload. Open **Settings → Downloads and storage** and enable **Keep streamed songs in memory** to use RAM for new streams. The default is disk. Switching clears temporary copies from the old cache. In RAM mode, songs larger than the configured cache limit can use a rolling buffer and may need to load again. Downloads and local files stay in place. Use explicit downloads for a trip. Check the storage folder, download quality, metered-network permission and policies for keeping favourites and playlist songs before a large transfer.

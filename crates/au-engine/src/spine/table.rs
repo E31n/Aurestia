@@ -66,6 +66,7 @@ pub(super) fn owner(intent: &Intent) -> Option<(Domain, Part)> {
 /// Who answers a question.
 pub(super) fn answerer(query: &Query) -> Part {
     match query {
+        Query::ExportPreferences | Query::PreviewRestore { .. } => Part::Settings,
         Query::Queue { .. } => Part::Queue,
         Query::TestSource { .. }
         | Query::SourceLibraries { .. }
@@ -201,6 +202,7 @@ async fn handle(cx: EngineCx, intent: Intent) -> Result<(), CoreError> {
 async fn answer(cx: EngineCx, query: Query) -> Result<QueryResult, CoreError> {
     let cx = &cx;
     match cx.part() {
+        Part::Settings => sources::backup::answer(cx, query).await,
         Part::Queue => queue::answer(cx, query).await,
         Part::Sources => sources::answer(cx, query).await,
         Part::Discovery => discovery::answer(cx, query).await,

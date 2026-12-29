@@ -139,6 +139,7 @@ fn owner(kind: &str, variant: &str) -> &'static str {
 
 fn answerer(query: &str) -> &'static str {
     match query {
+        "exportPreferences" | "previewRestore" => "settings",
         "queue" => "queue",
         // The table forgets the first of these. It belongs to those who can talk to a source.
         "testSource" | "searchSource" | "remoteCover" | "sourceLibraries" | "artistBio" => "sources",

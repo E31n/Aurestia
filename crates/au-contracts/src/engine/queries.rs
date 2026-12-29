@@ -10,7 +10,7 @@ use super::{
 use crate::home::{ArtPreview, ArtProblem, LobbyPreview};
 use crate::ids::{AlbumId, ArtistId, CoverId, PlaylistId, PresetId, QueueId, SourceId, TrackId, WidgetId};
 use crate::model::Playlist;
-use crate::platform::Secret;
+use crate::platform::{Private, Secret};
 use crate::provider::{Health, SourceConfig};
 use crate::widget::WidgetCatalog;
 
@@ -19,6 +19,11 @@ use crate::widget::WidgetCatalog;
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[non_exhaustive]
 pub enum Query {
+    /// Explicit file operations. The payload can contain private folder and server names.
+    ExportPreferences,
+    PreviewRestore {
+        data: Private,
+    },
     /// Dropping the previous query cancels a probe when the address changes.
     TestSource {
         config: SourceConfig,
@@ -144,6 +149,15 @@ pub enum Query {
     },
 }
 
+/// Review of a validated import against this device's current sources.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestorePreview {
+    pub settings: u32,
+    pub sources: Vec<String>,
+    pub skipped: u32,
+}
+
 /// Visible songs in playlist order. Missing pictures keep their position in the grid.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -159,6 +173,8 @@ pub struct PlaylistArtwork {
 #[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 #[non_exhaustive]
 pub enum QueryResult {
+    PreferencesBackup(Private),
+    RestorePreview(RestorePreview),
     SourceHealth(Health),
     SourceLibraries(Vec<(String, String)>),
     /// Also for `PlaylistItems` and `TracksByIds`.

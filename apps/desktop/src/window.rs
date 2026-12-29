@@ -36,6 +36,22 @@ fn first_page(empty: bool, has_sources: bool, show_home: bool) -> RouteKind {
 
 pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
     au_ui_kit::init(cx);
+    let database = app.clone();
+    au_ui_shell::settings::backup::init(
+        move |path| {
+            let host = database.clone();
+            let result = crate::run_on(
+                database.runtime().as_ref(),
+                async move { host.backup_database(path).await },
+            );
+            Box::pin(async move {
+                result
+                    .await
+                    .map_err(|_| CoreError::new(ErrorCode::Internal, "database backup interrupted"))?
+            })
+        },
+        cx,
+    );
     #[cfg(windows)]
     mini::set_popup_frame(au_platform::tray::quiet_popup_frame, cx);
     #[cfg(all(feature = "ja", not(feature = "ja-embedded")))]

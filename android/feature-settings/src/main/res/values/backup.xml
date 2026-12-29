@@ -1,0 +1,19 @@
+<resources>
+    <string name="pref_backup_title">Backup and restore</string>
+    <string name="pref_backup_help">Save settings and sources in a JSON file (up to 2 MiB). Keep it private because it can contain server addresses and usernames. Passwords, tokens and music files are excluded.</string>
+    <string name="pref_backup_export">Back up to JSON</string>
+    <string name="pref_backup_import">Restore from JSON</string>
+    <string name="pref_backup_saved">Backup saved.</string>
+    <string name="pref_backup_limit">The backup exceeds the 2 MiB limit.</string>
+    <string name="pref_backup_permission">Access denied. Choose a file or location you can access.</string>
+    <string name="pref_backup_write_failed">Could not save the backup. Check available space and try another location.</string>
+    <string name="pref_backup_read_failed">Could not open this backup. Choose a valid Aurestia JSON backup encoded in UTF-8.</string>
+    <string name="pref_restore_title">Restore this backup?</string>
+    <string name="pref_restore_settings">Settings to apply · %1$d</string>
+    <string name="pref_restore_sources">Sources to add · %1$d</string>
+    <string name="pref_restore_skipped">Sources skipped · %1$d</string>
+    <string name="pref_restore_help">Only settings in the backup will be overwritten. Existing sources stay unchanged. Android skips local sources because folder permissions and imported music cannot be restored.</string>
+    <string name="pref_restore_disabled">New sources start disabled. Re-enter your credentials in Sources, then enable each one.</string>
+    <string name="pref_restore_confirm">Restore</string>
+    <string name="pref_restore_failed">Could not start the restore. Try opening the backup again.</string>
+</resources>

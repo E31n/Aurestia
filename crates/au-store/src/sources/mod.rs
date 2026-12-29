@@ -5,6 +5,8 @@
 
 use std::collections::BTreeMap;
 
+use au_contracts::engine::SettingKey;
+
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, UnixMs};
 use au_contracts::provider::{SourceConfig, SourceKind, SyncCursor};
@@ -65,6 +67,69 @@ impl SourceRepo {
             .await?
             .ok_or_else(not_found)
         })
+    }
+
+    /// Include deleted IDs when finding the next unused keychain slot.
+    pub async fn last_allocated_id(&self) -> Result<SourceId, CoreError> {
+        self.db
+            .read(|conn| {
+                conn.query_row(
+                    "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name='sources'),0)",
+                    [],
+                    |row| row.get(0).map(SourceId),
+                )
+            })
+            .await
+    }
+
+    /// The engine serializes imports with source edits. Install the validated batch in
+    /// one write transaction, always allocating fresh IDs and leaving sources disabled.
+    pub async fn restore_preferences(
+        &self,
+        settings: &BTreeMap<SettingKey, serde_json::Value>,
+        sources: Vec<SourceConfig>,
+        now: UnixMs,
+    ) -> Result<Vec<SourceConfig>, CoreError> {
+        let mut rows = Vec::with_capacity(settings.len());
+        for (key, value) in settings {
+            key.check(value)
+                .map_err(|_| CoreError::new(ErrorCode::InvalidInput, "invalid preference"))?;
+            rows.push((key.to_string(), value.to_string()));
+        }
+        let kinds = sources
+            .iter()
+            .map(|s| kind_text(s.kind))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.db
+            .write("settings.restore", move |tx| {
+                let mut setting = tx.prepare_cached(
+                    "INSERT INTO settings(key, value_json) VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
+                )?;
+                for row in rows {
+                    setting.execute(row)?;
+                }
+                let mut insert = tx.prepare_cached(
+                    "INSERT INTO sources(kind, name, base_url, username, enabled, priority, options_json, created_at, id)
+                 VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6, ?7, ?8)",
+                )?;
+                let mut restored = sources;
+                for (cfg, kind) in restored.iter_mut().zip(kinds) {
+                    insert.execute(params![
+                        kind,
+                        cfg.name,
+                        cfg.base_url,
+                        cfg.username,
+                        cfg.priority,
+                        cfg.options.to_string(),
+                        now,
+                        cfg.id.0
+                    ])?;
+                    cfg.enabled = false;
+                }
+                Ok(restored)
+            })
+            .await
     }
 
     /// Adds a source and answers its id; the one in `config` does not count.

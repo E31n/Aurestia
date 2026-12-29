@@ -1,4 +1,5 @@
 <resources>
+    <string name="notice_preferences_restored">Settings restored. Reopen Aurestia to apply startup settings. Sign in to new sources before enabling them.</string>
     <string name="notice_credentials_saved">Server credentials saved.</string>
     <string name="shell_open_failed">Could not open the library. Check free space and make sure Aurestia is up to date.</string>
     <string name="shell_retry_open">Try again</string>

@@ -75,6 +75,13 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
     let app = with_keychain(paths.clone(), rt.clone(), Box::new(sink.clone()), keychain.clone())
         .await
         .expect("open desktop");
+    let copy = dir.path().join("archive.sqlite");
+    app.backup_database(copy.clone()).await.expect("save database copy");
+    assert!(std::fs::read(&copy).unwrap().starts_with(b"SQLite format 3\0"));
+    assert!(
+        app.backup_database(copy).await.is_err(),
+        "never overwrite an existing snapshot"
+    );
     app.engine.dispatch(add(&folder));
     let mut library = app.engine.slices().library.clone();
     library
