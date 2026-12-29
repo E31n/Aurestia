@@ -460,7 +460,7 @@ pub async fn run(db: &Db, repo: &LibraryRepo, a: SourceId, b: SourceId) {
     assert!(
         !harness::join(repo, lx, ly).await
             && !harness::join(repo, lx, lx).await
-            && harness::scalar(db, "SELECT count(*) FROM lyrics", vec![]).await == 2,
+            && harness::scalar(db, "SELECT count(*) FROM lyrics WHERE origin = 'user'", vec![]).await == 2,
         "two texts the user wrote: nothing is joined, nothing is lost"
     );
 

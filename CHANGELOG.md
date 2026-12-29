@@ -27,6 +27,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Stop After Current removes any song queued by autoplay. Subsonic scans follow short pages to an empty result, including on servers with low page limits.
 - Lobby bookmarks open the saved song at the exact timestamp. Jumping within the current song keeps the queue intact.
 - Selected styles in Customise keep their highlight when hovered.
 - Fullscreen visualizer tools sit to the right of centered playback controls on wide screens. They stack above playback when space is tight.

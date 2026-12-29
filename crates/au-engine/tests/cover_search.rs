@@ -507,21 +507,26 @@ async fn link_is_saved_and_shown() {
         start: Start::First,
         shuffle: None,
     }));
-    kit.rt.run_until_idle();
+    // Let both runtimes process the play request without advancing the cover-search clock.
+    settle(&kit).await;
     let playing = engine.slices().playback.borrow().clone();
     assert_eq!(playing.status, PlayStatus::Playing);
-    assert_eq!(playing.track.as_ref().and_then(|track| track.cover), None);
-
-    // Setting up may have moved the clock; the five seconds count from the start.
-    let passed = kit.rt.mono_ms() - started;
-    kit.rt.advance_ms(4_999_u64.saturating_sub(passed));
-    settle(&kit).await;
-    assert!(seen(&kit).is_empty(), "nothing is asked before five seconds");
+    assert_eq!(playing.track.as_ref().map(|track| track.id), Some(first));
+    // Playback retries the current cover immediately, before the background library sweep.
     until(&kit, 10_000, |kit| {
         kit.found(&key).is_some_and(|found| found.cover.is_some())
     })
     .await;
-    let found = kit.found(&key).expect("the found cover");
+    let requests = seen(&kit);
+    assert!(
+        requests
+            .iter()
+            .any(|r| r.host == "coverartarchive.org" && r.at_ms - started < 5_000),
+        "{requests:?}"
+    );
+    let found = kit
+        .found(&key)
+        .unwrap_or_else(|| panic!("missing saved cover after {requests:?}"));
     let cover = found.cover.expect("a cover id");
     assert_eq!(
         found.url.as_deref(),

@@ -914,9 +914,10 @@ impl Transport for PageTransport {
     fn execute(&self, request: TransportRequest) -> BoxFut<'_, Result<BodyStream, CoreError>> {
         Box::pin(async move {
             let mut url = request.url;
-            if url.path() == SEARCH3 {
+            if url.path().ends_with("/search3.view") {
                 let page = url
                     .query_pairs()
+                    .chain(url::form_urlencoded::parse(request.body.as_bytes()))
                     .find(|(key, offset)| {
                         matches!(key.as_ref(), "songOffset" | "artistOffset") && offset.as_ref() != "0"
                     })

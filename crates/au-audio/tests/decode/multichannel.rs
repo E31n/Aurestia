@@ -84,7 +84,9 @@ fn aac_block(elements: &[u8], active: usize) -> Vec<u8> {
     }
     put(7, 3); // end
     bits.resize(bits.len().next_multiple_of(8), 0);
-    bits.chunks_exact(8)
+    bits.as_chunks::<8>()
+        .0
+        .iter()
         .map(|byte| byte.iter().fold(0, |value, bit| (value << 1) | bit))
         .collect()
 }
@@ -124,10 +126,10 @@ fn aac_center_first_and_lfe_last_are_routed_before_downmix() {
         let pcm = decode_all(&mut decoder);
         assert_eq!(pcm.len(), 3 * 1024 * 2);
         assert!(pcm.iter().all(|sample| sample.is_finite()));
-        let audible = |side: usize| pcm.chunks_exact(2).any(|frame| frame[side] != 0.0);
+        let audible = |side: usize| pcm.as_chunks::<2>().0.iter().any(|frame| frame[side] != 0.0);
         assert_eq!((audible(0), audible(1)), (left, right), "{config}, input {active}");
         if left && right {
-            assert!(pcm.chunks_exact(2).all(|frame| frame[0] == frame[1]));
+            assert!(pcm.as_chunks::<2>().0.iter().all(|frame| frame[0] == frame[1]));
         }
     }
 }
@@ -156,7 +158,7 @@ fn aac_mp4_configuration_overrides_a_stereo_container_hint() {
         let mut pcm = vec![0.0_f32; buffer.samples_interleaved()];
         buffer.copy_to_slice_interleaved(&mut pcm);
         for channel in 0..6 {
-            let audible = pcm.chunks_exact(6).any(|frame| frame[channel] != 0.0);
+            let audible = pcm.as_chunks::<6>().0.iter().any(|frame| frame[channel] != 0.0);
             assert_eq!(audible, channel == plane, "element {active} to plane {channel}");
         }
     }

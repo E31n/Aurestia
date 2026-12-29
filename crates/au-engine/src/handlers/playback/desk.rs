@@ -99,7 +99,9 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
     let saver =
         |settings: &au_contracts::engine::SettingsSlice| settings.data_saver() && !settings.privacy_offline_only();
     let mut data_saver = saver(&cx.slices.settings.get());
-    let mut autoplay = cx.slices.settings.get().autoplay();
+    // Stop After Current can arrive after discovery has already appended the next song.
+    let autoplay_enabled = || cx.slices.settings.get().autoplay() && !cx.slices.playback.get().stop_after_current;
+    let mut autoplay = autoplay_enabled();
     loop {
         let first = tokio::select! {
             biased;
@@ -128,7 +130,7 @@ async fn run(cx: EngineCx, desk: Arc<Desk>, mut inbox: UnboundedReceiver<Input>)
         };
         let news = worker.take_in(Some(first), &mut inbox);
         let due = worker.output.tick(&cx);
-        let enabled = cx.slices.settings.get().autoplay();
+        let enabled = autoplay_enabled();
         let disabled = std::mem::replace(&mut autoplay, enabled) && !enabled;
         worker.turn(|player| {
             if disabled {

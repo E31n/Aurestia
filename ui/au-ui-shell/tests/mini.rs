@@ -218,7 +218,7 @@ fn l2d_folder_setting_validates_saves_and_resets(cx: &mut TestAppContext) {
         registry.install(cx);
         Root::new(Registry::open(route, &ui, window, cx), window, cx)
     });
-    cx.simulate_resize(au_ui_kit::testing::DESKTOP);
+    cx.simulate_resize(size(px(1240.), px(1500.)));
     cx.simulate_accessibility_activation();
     draw(cx);
 

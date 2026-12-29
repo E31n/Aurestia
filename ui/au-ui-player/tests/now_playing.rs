@@ -2,6 +2,8 @@
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -436,10 +438,7 @@ fn player_is_simple(cx: &mut TestAppContext) {
         assert!(button(&shown, name).is_some(), "missing button {name}");
     }
 
-    view.update(|window, cx| window.click("now-playing-more", cx));
-    frame(view);
-    frame(view);
-    let menu = tree_nodes(view);
+    let menu = more(view);
     for item in [
         "Add bookmark",
         "Visualiser panel",
@@ -448,7 +447,7 @@ fn player_is_simple(cx: &mut TestAppContext) {
         "Customise",
     ] {
         assert!(
-            menu.iter().any(|node| node["aria"]["label"].as_str() == Some(item)),
+            menu.iter().any(|node| node["label"].as_str() == Some(item)),
             "More menu should contain {item}: {menu:#?}"
         );
     }
@@ -997,16 +996,30 @@ fn only_a_visible_waveform_asks_for_samples(cx: &mut TestAppContext) {
     }
 }
 
-fn open_customise(view: &mut VisualTestContext) {
+fn more(view: &mut VisualTestContext) -> Vec<Value> {
     view.update(|window, cx| window.click("now-playing-more", cx));
     frame(view);
     frame(view);
-    // Add bookmark, Visualiser, Customise.
-    view.simulate_keystrokes("down down down");
-    frame(view);
-    view.simulate_keystrokes("enter");
-    frame(view);
-    frame(view);
+    tree_nodes(view).into_iter().map(|node| node["aria"].clone()).collect()
+}
+
+fn open_customise(view: &mut VisualTestContext) {
+    support::choose_more(view, "Customise");
+}
+
+#[gpui_kit::test]
+fn audio_information_exposes_each_row_to_accessibility(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    let (_, view) = open(cx, engine, true, |_| {});
+    support::choose_more(view, "Audio information");
+    let dialog = tree_nodes(view);
+    for name in ["Recording", "Channels", "Output device", "ReplayGain", "Sound settings"] {
+        assert!(labelled(&dialog, name), "missing audio information row {name}");
+    }
+    assert!(labelled(&dialog, "2"));
+    assert!(labelled(&dialog, "Speakers · 96 kHz"));
 }
 
 #[gpui_kit::test]

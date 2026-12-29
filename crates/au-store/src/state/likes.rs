@@ -32,7 +32,7 @@ impl StateRepo {
                      ORDER BY st.liked_at DESC, t.added_at DESC, t.id DESC LIMIT ?1",
                 )?;
                 let rows = stmt.query_map([limit], |row| Ok((TrackId(row.get(0)?), row.get(1)?)))?;
-                Ok(rows.collect::<Result<Vec<_>, _>>()?)
+                rows.collect::<Result<Vec<_>, _>>()
             })
             .await
         })

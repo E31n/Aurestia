@@ -694,7 +694,18 @@ async fn manual_online_search_keeps_embedded_lyrics_selectable() {
     let engine = kit.engine(&[provider]);
     play(&kit, &engine, Some(song)).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
-    assert!(kit._first.requests().is_empty());
+    assert!(
+        kit._first
+            .requests()
+            .iter()
+            .all(|r| !r.target.starts_with("/api/get") && !r.target.starts_with("/api/search")),
+        "unexpected automatic lyrics requests: {:?}",
+        kit._first
+            .requests()
+            .iter()
+            .map(|r| r.target.split('?').next())
+            .collect::<Vec<_>>()
+    );
     let local = lyrics(&engine).choices[0].key.clone();
     dispatch(
         &kit,

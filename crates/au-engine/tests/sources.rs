@@ -484,6 +484,13 @@ fn toggle_updates_lists_and_queue() {
     let first = app.add("first");
     let second = app.add("second");
     let songs = app.tracks(first);
+    // This case checks preservation of an explicit queue, independent of library autoplay.
+    app.engine
+        .dispatch(Intent::Settings(au_contracts::engine::SettingsIntent::Set {
+            key: au_contracts::engine::SettingKey::PlaybackAutoplay,
+            value: serde_json::json!(false),
+        }));
+    app.rt.run_until_idle();
     let other = app.tracks(second)[0];
     app.play(vec![songs[0], other, songs[1]]);
     assert_eq!(app.engine.slices().library.borrow().tracks, 4);

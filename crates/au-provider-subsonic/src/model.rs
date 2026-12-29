@@ -286,8 +286,10 @@ where
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Many<T> {
-        One(T),
+        // An empty array can deserialize as a positional struct with all fields defaulted.
+        // Try the collection first so the end of a page never produces a phantom song.
         More(Vec<T>),
+        One(T),
     }
 
     let value = Option::<Many<T>>::deserialize(deserializer)?;

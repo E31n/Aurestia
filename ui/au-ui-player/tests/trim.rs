@@ -2,6 +2,8 @@
 #![cfg(test)]
 #![cfg(not(target_family = "wasm"))]
 
+mod support;
+
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -127,18 +129,8 @@ fn more(view: &mut VisualTestContext) -> Vec<Value> {
     nodes(view)
 }
 
-fn choose(view: &mut VisualTestContext, keys: &str) {
-    view.simulate_keystrokes(keys);
-    frame(view);
-    view.simulate_keystrokes("enter");
-    frame(view);
-    frame(view);
-}
-
 fn edit(view: &mut VisualTestContext) {
-    let menu = more(view);
-    assert!(menu.iter().any(|item| item["label"] == "Trim song"));
-    choose(view, "down down down down");
+    support::choose_more(view, "Trim song");
     assert!(present(view, "now-playing-trim-row"));
 }
 
@@ -274,9 +266,7 @@ fn existing_trim_is_dimmed_and_both_resets_save_the_whole_song(cx: &mut TestAppC
     assert!(!present(view, "trim-whole"));
     click(view, "trim-save");
     assert_eq!(engine.intents(), [saved(Trim::default())]);
-    let menu = more(view);
-    assert!(menu.iter().any(|item| item["label"] == "Play the whole song again"));
-    choose(view, "down down down down down");
+    support::choose_more(view, "Play the whole song again");
     assert_eq!(engine.intents(), [saved(Trim::default()), saved(Trim::default())]);
 }
 

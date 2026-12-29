@@ -113,14 +113,24 @@ pub(crate) async fn scan(
                 return Err(cancelled());
             }
             let reply = provider.songs(Some(folder), "\"\"", 500, offset).await?;
-            let songs = reply.search_result3.ok_or_else(invalid)?.song;
+            let songs = reply
+                .search_result3
+                .ok_or_else(|| {
+                    CoreError::new(ErrorCode::Corrupt, "missing search result for music folder")
+                        .from_source(provider.id)
+                })?
+                .song;
             let count = songs.len();
             // Servers may cap pages well below the requested size.
             if count == 0 {
                 break;
             }
             if count > 500 || songs.first().is_some_and(|song| !first_ids.insert(song.id.clone())) {
-                return Err(invalid());
+                return Err(CoreError::new(
+                    ErrorCode::Corrupt,
+                    format!("invalid or repeated music folder page at offset {offset}"),
+                )
+                .from_source(provider.id));
             }
             let mut selected = Vec::new();
             let mut needed = BTreeSet::new();

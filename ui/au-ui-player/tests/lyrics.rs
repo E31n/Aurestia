@@ -1052,7 +1052,8 @@ fn not_found_offers_search_and_paste(cx: &mut TestAppContext) {
         ..LyricsSlice::default()
     });
     frame(view);
-    assert!(present(view, "lyrics-loading-label"));
+    assert!(present(view, "lyrics-loading"));
+    assert!(has_label(&tree_nodes(view), "Searching for lyrics…"));
     engine.set_lyrics(LyricsSlice {
         track: Some(TRACK_ID),
         state: LyricsState::NotFound,

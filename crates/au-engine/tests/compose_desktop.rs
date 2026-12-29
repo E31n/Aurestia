@@ -7,8 +7,7 @@ use std::sync::Arc;
 
 use au_audio::output::NullSink;
 use au_contracts::engine::{
-    Intent, PlayStatus, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, SourceIntent, SourceState, Start,
-    SystemWarning,
+    Intent, PlayStatus, PlayTarget, Query, QueryResult, QueueIntent, SourceIntent, SourceState, Start, SystemWarning,
 };
 use au_contracts::ids::SourceId;
 use au_contracts::provider::{SourceConfig, SourceKind};
@@ -118,19 +117,22 @@ async fn play_and_restart(rt: Arc<dyn Runtime>) {
     assert_eq!(next.engine.slices().library.borrow().tracks, 30);
     assert_eq!(next.engine.slices().queue.borrow().count, 30);
     let mut playback = next.engine.slices().playback.clone();
-    let paused = playback.borrow().clone();
-    assert_eq!(paused.status, PlayStatus::Paused);
-    assert_eq!(paused.track.as_ref().map(|track| track.id), Some(first));
+    // Desktop startup resolves the unfinished song before another scan, without a Play intent.
+    let restored = playback
+        .wait_for(|p| matches!(p.status, PlayStatus::Playing | PlayStatus::Failed))
+        .await
+        .expect("startup playback")
+        .clone();
+    assert_eq!(restored.status, PlayStatus::Playing);
+    assert_eq!(restored.track.as_ref().map(|track| track.id), Some(first));
     assert!(
-        paused.position_ms.abs_diff(position) < 500,
+        restored.position_ms.abs_diff(position) < 500,
         "restored {} after {position}",
-        paused.position_ms
+        restored.position_ms
     );
 
-    // Resolving the saved item must work before another scan.
-    next.engine.dispatch(Intent::Playback(PlaybackIntent::Play));
     let resumed = playback
-        .wait_for(|p| p.status == PlayStatus::Playing && p.position_ms > paused.position_ms)
+        .wait_for(|p| p.status == PlayStatus::Playing && p.position_ms > restored.position_ms)
         .await
         .expect("continue")
         .clone();

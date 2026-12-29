@@ -1339,6 +1339,8 @@ fn dictionaries_require_use_and_allow_offline_errors_to_be_dismissed(cx: &mut Te
     });
     let view = open(cx, FakeEngine::new());
     click(view, "settings-page-lyrics");
+    view.simulate_resize(size(px(1240.), px(1400.)));
+    frame(view);
     assert_eq!(selected.get(), None);
     click(view, "dictionary-0-Use");
     assert_eq!(selected.get(), Some(0));
@@ -1385,6 +1387,8 @@ fn only_an_explicit_install_and_use_activates_the_dictionary(cx: &mut TestAppCon
     });
     let view = open(cx, FakeEngine::new());
     click(view, "settings-page-lyrics");
+    view.simulate_resize(size(px(1240.), px(1400.)));
+    frame(view);
     assert_eq!(state.get(), ([false; 2], None));
     click(view, "dictionary-1-Install");
     assert_eq!(state.get(), ([false, true], None));

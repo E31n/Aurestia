@@ -229,11 +229,13 @@ fn autoplay_continues() {
 fn stop_after_current_prevents_autoplay() {
     let player = Player::new();
     player.play(PlayTarget::Tracks(vec![player.ids[0]]));
-    let cx = player.engine.cx(Part::Playback);
-    cx.slices.playback.update(|slice| slice.stop_after_current = true);
-    au_engine::handlers::playback::look_again(&cx);
+    let queue = &player.engine.slices().queue;
+    assert_eq!(queue.borrow().next[0].origin, ItemOrigin::Autoplay);
+    player.send(Intent::Playback(PlaybackIntent::StopAfterCurrent { on: true }));
+    assert!(queue.borrow().next.is_empty());
+    player.autoplay(false);
     player.autoplay(true);
     player.finish();
-    assert_eq!(player.engine.slices().queue.borrow().count, 1);
+    assert_eq!(queue.borrow().count, 1);
     assert_eq!(player.engine.slices().playback.borrow().status, PlayStatus::Idle);
 }

@@ -89,13 +89,22 @@ pub(crate) fn open(ui: UiCx, window: &mut Window, cx: &mut App) {
         }
         rows.push((t!("now_playing.audio-effects"), effects.join(" · ")));
         let mut body = v_flex().w_full().gap_3();
-        for (name, value) in rows {
+        for (index, (name, value)) in rows.into_iter().enumerate() {
             if !value.is_empty() {
                 body = body.child(
                     v_flex()
                         .gap_1()
-                        .child(div().text_size(px(12.)).text_color(tokens.ink_muted).child(text!(name)))
-                        .child(div().text_color(tokens.ink).child(text!(value))),
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(tokens.ink_muted)
+                                .child(text!(id = ("audio-info-name", index), name)),
+                        )
+                        .child(
+                            div()
+                                .text_color(tokens.ink)
+                                .child(text!(id = ("audio-info-value", index), value)),
+                        ),
                 );
             }
         }

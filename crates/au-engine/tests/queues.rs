@@ -90,9 +90,10 @@ impl Player {
             hooks: Hooks::default(),
         }
         .build();
+        // Startup can resolve an unfinished song as soon as the last ready hold drops.
+        engine.cx(Part::Playback).providers.put(provider.clone());
         rt.block_on(engine.ready());
         rt.run_until_idle();
-        engine.cx(Part::Playback).providers.put(provider.clone());
         Self {
             rt,
             db,
@@ -195,7 +196,7 @@ fn each_queue_keeps_everything() {
     p.rt.advance_ms(2_000);
     let p = p.restart();
     assert_eq!(p.queue().active, album);
-    assert_eq!(p.now().status, PlayStatus::Paused);
+    assert_eq!(p.now().status, PlayStatus::Playing);
     assert_eq!(p.now().track.as_ref().unwrap().id, p.ids[3]);
     assert!(p.now().position_ms.abs_diff(19_250) <= 1_000);
     assert_eq!(p.now().dsp.speed, 1.5);
@@ -212,6 +213,7 @@ fn each_queue_keeps_everything() {
     assert_eq!(summary.current_title.as_deref(), Some("Song 9"));
     assert!(summary.position_ms.abs_diff(5_250) <= 1_000);
     assert_eq!(summary.speed, 0.75);
+    p.press(PlaybackIntent::Pause);
     p.switch(gym);
     assert_eq!(p.now().status, PlayStatus::Paused);
     assert_eq!(p.now().track.as_ref().unwrap().id, p.ids[9]);
