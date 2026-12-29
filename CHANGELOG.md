@@ -36,6 +36,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Update both Linux zbus dependency lines to 5.19.1 and 6.9.0 so unknown headers no longer interrupt D-Bus communication ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html)).
 - Removing an Android plugin clears its active and pending updates so reimporting starts with the files you chose.
 - Keep the working plugin after an update fails to load and accept a corrected ZIP with the same version. Remember inspected releases to avoid downloading unchanged files every day.
 - Correcting the GitHub token lets plugin updates retry immediately instead of waiting for the previous daily check to expire.

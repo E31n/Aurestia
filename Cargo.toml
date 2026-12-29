@@ -111,7 +111,7 @@ web-sys = "0.3.107"
 wgpu = "=31.0.1"
 windows = "0.101.0"
 windows-core = "0.101.0"
-zbus = "5.19.0"
+zbus = "5.19.1"
 zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 # These must fit together exactly.
