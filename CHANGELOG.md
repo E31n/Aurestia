@@ -4,6 +4,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-30
+
 ### Added
 
 - Exercise Android playback from a nested MediaStore entry and the script plugin lifecycle in a dedicated emulator test profile.
@@ -171,6 +173,8 @@ First pre-release. The original binaries and filenames still use 0.1.0. The orig
 - Desktop, web and Android feature sets differ. Casting, handoff and listening rooms remain experimental.
 - The relay needs external access controls for exposure beyond loopback. Third-party animation packs, music and the optional Japanese dictionary are excluded from standard builds.
 
-[Unreleased]: https://github.com/E31n/Aurestia/compare/v0.0.2...develop
+[Unreleased]: https://github.com/E31n/Aurestia/compare/v0.0.4...develop
+[0.0.4]: https://github.com/E31n/Aurestia/releases/tag/v0.0.4
+[0.0.3]: https://github.com/E31n/Aurestia/releases/tag/v0.0.3
 [0.0.2]: https://github.com/E31n/Aurestia/releases/tag/v0.0.2
 [0.0.1]: https://github.com/E31n/Aurestia/releases/tag/v0.0.1
