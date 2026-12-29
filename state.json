@@ -4064,18 +4064,19 @@
     "phone-input-1229": {
       "id": "phone-input-1229",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ZVtEB-ZR_7Mk8zptmJA_AZ4y",
       "runId": "run_ce30bc3f51f3e0ab",
       "resources": [
         "android/feature-library/",
         "android/design/"
       ],
       "claimedAt": "2026-12-29T08:25:58Z",
-      "updatedAt": "2026-12-29T08:25:58Z",
-      "featureId": "android-hub-1229"
+      "updatedAt": "2026-12-29T08:56:43Z",
+      "featureId": "android-hub-1229",
+      "releasedAt": "2026-12-29T08:56:43Z",
+      "releaseReason": "Changes integrated and verified locally, no merge requested"
     },
     "phone-integration-1229": {
       "id": "phone-integration-1229",
@@ -4160,18 +4161,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:44:15Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "STAGE-05",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_d361b8fe7e52b553",
-      "resources": [
-        "ui/au-ui-home/tests/stage.rs"
-      ]
-    },
     {
       "at": "2026-12-27T01:50:53Z",
       "type": "claim",
@@ -6784,6 +6773,15 @@
       "type": "release",
       "kind": "task",
       "id": "phone-edit-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Changes integrated and verified locally, no merge requested"
+    },
+    {
+      "at": "2026-12-29T08:56:43Z",
+      "type": "release",
+      "kind": "task",
+      "id": "phone-input-1229",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Changes integrated and verified locally, no merge requested"
