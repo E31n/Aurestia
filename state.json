@@ -4483,10 +4483,9 @@
     "backup29-desktop": {
       "id": "backup29-desktop",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_N3AmCprAo32W04CsD6xvrDNq",
       "runId": "run_fc1f16feff629330",
       "resources": [
         "ui/au-ui-shell/src/settings/",
@@ -4495,8 +4494,10 @@
         "apps/desktop/src/window.rs"
       ],
       "claimedAt": "2026-12-29T14:53:34Z",
-      "updatedAt": "2026-12-29T14:53:34Z",
-      "featureId": "backup29"
+      "updatedAt": "2026-12-29T15:15:06Z",
+      "featureId": "backup29",
+      "releasedAt": "2026-12-29T15:15:06Z",
+      "releaseReason": "Integrated locally, builds complete. Pending owner decision on test execution."
     },
     "backup29-mobile": {
       "id": "backup29-mobile",
@@ -4537,25 +4538,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T04:13:40Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "CARD-09",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_39292c4a735a14dd",
-      "resources": [
-        "ui/au-ui-kit/src/grid/state.rs",
-        "ui/au-ui-kit/src/grid/selection.rs",
-        "ui/au-ui-kit/src/grid/mod.rs",
-        "ui/au-ui-library/src/playlists/",
-        "ui/au-ui-library/src/albums/list.rs",
-        "ui/au-ui-kit/tests/lists.rs",
-        "ui/au-ui-library/tests/playlists.rs",
-        "ui/au-ui-library/tests/albums.rs"
-      ]
-    },
     {
       "at": "2026-12-27T04:13:49Z",
       "type": "claim",
@@ -7212,6 +7194,15 @@
       "type": "release",
       "kind": "task",
       "id": "backup29-core",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Integrated locally, builds complete. Pending owner decision on test execution."
+    },
+    {
+      "at": "2026-12-29T15:15:06Z",
+      "type": "release",
+      "kind": "task",
+      "id": "backup29-desktop",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Integrated locally, builds complete. Pending owner decision on test execution."
