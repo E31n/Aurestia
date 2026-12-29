@@ -4081,10 +4081,9 @@
     "phone-integration-1229": {
       "id": "phone-integration-1229",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_QgPhlsZX9LSM8Y_QNgw3WeUi",
       "runId": "run_a5d01c2e2227e787",
       "resources": [
         "CHANGELOG.md",
@@ -4093,8 +4092,10 @@
         "android/feature-connect/"
       ],
       "claimedAt": "2026-12-29T08:26:04Z",
-      "updatedAt": "2026-12-29T08:26:04Z",
-      "featureId": "android-hub-1229"
+      "updatedAt": "2026-12-29T08:56:56Z",
+      "featureId": "android-hub-1229",
+      "releasedAt": "2026-12-29T08:56:56Z",
+      "releaseReason": "Changes integrated and verified locally, no merge requested"
     },
     "phone-shelltest-1229": {
       "id": "phone-shelltest-1229",
@@ -4162,15 +4163,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T01:58:05Z",
-      "type": "release",
-      "kind": "task",
-      "id": "BRIDGE-05",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed bundled lobby default and release fixes"
-    },
     {
       "at": "2026-12-27T01:58:13Z",
       "type": "release",
@@ -6779,6 +6771,15 @@
       "type": "release",
       "kind": "task",
       "id": "phone-instrument-1229",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Changes integrated and verified locally, no merge requested"
+    },
+    {
+      "at": "2026-12-29T08:56:56Z",
+      "type": "release",
+      "kind": "task",
+      "id": "phone-integration-1229",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Changes integrated and verified locally, no merge requested"
