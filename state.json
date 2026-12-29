@@ -4414,10 +4414,9 @@
     "music29-regressions": {
       "id": "music29-regressions",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_ahY-XgrrvmHGizS07UOLgREQ",
       "runId": "run_be9d127fe338647b",
       "resources": [
         "crates/au-engine/src/handlers/playback/desk.rs",
@@ -4434,8 +4433,10 @@
         "ui/au-ui-shell/tests/shots/"
       ],
       "claimedAt": "2026-12-29T10:36:30Z",
-      "updatedAt": "2026-12-29T10:36:30Z",
-      "featureId": "music29"
+      "updatedAt": "2026-12-29T10:52:14Z",
+      "featureId": "music29",
+      "releasedAt": "2026-12-29T10:52:14Z",
+      "releaseReason": "Merged into develop at 18fe8ae1 after verification"
     },
     "music29-selectors": {
       "id": "music29-selectors",
@@ -4454,15 +4455,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:27:06Z",
-      "type": "release",
-      "kind": "feature",
-      "id": "DETAIL-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed detail pages and player controls"
-    },
     {
       "at": "2026-12-27T03:30:21Z",
       "type": "claim",
@@ -7140,6 +7132,15 @@
       "type": "release",
       "kind": "task",
       "id": "music29-queries",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 18fe8ae1 after verification"
+    },
+    {
+      "at": "2026-12-29T10:52:14Z",
+      "type": "release",
+      "kind": "task",
+      "id": "music29-regressions",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 18fe8ae1 after verification"
