@@ -2,10 +2,11 @@ package dev.aurestia.live
 
 import kotlin.math.*
 
-/** One writer on the audio thread. The screen takes the latest complete window on demand. */
+/** One audio writer, one display-clock reader shared by all visible visualizers. */
 class Analyser {
-    private val ring = FloatArray(4096)
+    private val ring = FloatArray(32768)
     @Volatile private var written = 0L
+    @Volatile private var streamStart = 0L
     @Volatile private var rate = 0
     private val n = 1024
     private val re = FloatArray(n)
@@ -17,19 +18,50 @@ class Analyser {
     private val indices = IntArray(levels.size + 1)
     private var lastRate = 0
     private var last = 0L
+    private var lastFrame = Long.MIN_VALUE
+    private var lastAudio = Long.MIN_VALUE
 
     fun accept(mono: FloatArray, count: Int, sampleRate: Int) {
+        if (count <= 0 || sampleRate <= 0) return
         val start = written
-        for (i in 0 until count) ring[(start.toInt() + i) and ring.lastIndex] = mono[i]
-        rate = sampleRate
+        if (sampleRate != rate) {
+            streamStart = start
+            rate = sampleRate
+        }
+        val skip = (count - ring.size).coerceAtLeast(0)
+        val offset = (start.toInt() + skip) and ring.lastIndex
+        val first = min(count - skip, ring.size - offset)
+        mono.copyInto(ring, offset, skip, skip + first)
+        if (skip + first < count) mono.copyInto(ring, 0, skip + first, count)
         written = start + count
     }
 
-    /** Radix-two FFT with a Hann window and logarithmic frequency buckets. UI thread only. */
-    fun read(): FloatArray {
-        val end = written
+    /** On the audio thread, discard buffered samples before a seek or discontinuity. */
+    fun flush() {
+        streamStart = written
+    }
+
+    /** Walk through Media3's bursts at playback speed. Only the UI thread does FFT work. */
+    fun read(frameNanos: Long, speed: Float = 1f): FloatArray {
+        if (lastFrame == frameNanos) return levels
+        val elapsed = if (lastFrame == Long.MIN_VALUE) 0L else frameNanos - lastFrame
+        lastFrame = frameNanos
+        val available = written
+        val origin = streamStart
         val hz = rate
-        if (end == last || hz <= 0) return levels
+        if (available <= origin || hz <= 0) {
+            levels.fill(0f)
+            return levels
+        }
+        // Keep at most 200 ms queued, leaving room for an in-flight 1024-frame tap write.
+        val backlog = min(hz / 5, ring.size - 2 * n)
+        val next = if (last <= origin) origin + n else
+            last + (elapsed * 1e-9 * hz * speed).roundToLong().coerceAtLeast(1L)
+        val end = next.coerceIn(available - backlog, available)
+        if (end == last) {
+            if (frameNanos - lastAudio >= 60_000_000L) levels.fill(0f)
+            return levels
+        }
         if (hz != lastRate) {
             for (i in indices.indices) {
                 val frequency = 40.0 * (min(18000.0, hz / 2.0) / 40.0).pow(i.toDouble() / levels.size)
@@ -39,11 +71,13 @@ class Analyser {
         }
         for (i in 0 until n) {
             val bin = Integer.reverse(i) ushr 22
-            re[bin] = ring[(end.toInt() - n + i) and ring.lastIndex] * window[i]
+            val index = end - n + i
+            re[bin] = if (index < origin) 0f else ring[index.toInt() and ring.lastIndex] * window[i]
             im[bin] = 0f
         }
-        if (written - end > ring.size - n) return levels
+        if (written - end > ring.size - 2 * n || streamStart != origin) return levels
         last = end
+        lastAudio = frameNanos
         var span = 2
         while (span <= n) {
             val half = span / 2

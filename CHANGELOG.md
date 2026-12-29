@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Pace Android player and Lobby visualizers to the display, smooth the response between audio bursts and stop sampling when playback pauses or the app is in the background.
 - Search LRCLIB and select a recording directly from the Android lyrics screen, even when there is no current lyric.
 - Restore the original Arknights: Endfield waterfall and cherry blossom screenshot as the offline Lobby background.
 

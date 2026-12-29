@@ -1,11 +1,18 @@
 package dev.aurestia.live
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.aurestia.bridge.*
 import dev.aurestia.design.AurestiaTheme
 import dev.aurestia.testing.FakeCore
@@ -53,11 +60,11 @@ class LiveTest {
         val analyser = Analyser()
         val tone = FloatArray(1024) { sin(2 * PI * it / 32).toFloat() }
         analyser.accept(tone, tone.size, 48000)
-        val bins = analyser.read()
+        val bins = analyser.read(0)
         assertTrue(bins.max() > .95f)
         assertTrue(bins.first() < .05f)
         analyser.accept(FloatArray(1024), 1024, 48000)
-        assertEquals(0f, analyser.read().max(), .001f)
+        assertEquals(0f, analyser.read(22_000_000).max(), .001f)
     }
 
     @Test fun bars_ring_wave() {
@@ -71,5 +78,65 @@ class LiveTest {
             }
         }
         SpectrumStyle.entries.forEach { ui.onNodeWithTag(it.name).assertIsDisplayed() }
+    }
+
+    @Test fun spectrum_reads_each_frame_only_while_playing_and_resumed() {
+        val core = FakeCore()
+        val playing = mutableStateOf(true)
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        val bins = FloatArray(128)
+        var reads = 0
+        var compositions = 0
+        val source = SpectrumSource {
+            reads++
+            bins[0] = (reads % 2).toFloat()
+            bins
+        }
+        ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        // Pause the test clock before attaching the continuously animated view.
+        ui.mainClock.autoAdvance = false
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalSpectrum provides source) {
+                    SideEffect { compositions++ }
+                    Spectrum(playing.value, SpectrumSettings(), Modifier.size(96.dp))
+                }
+            }
+        }
+        try {
+            ui.mainClock.advanceTimeBy(96)
+            val initial = reads
+            val composed = compositions
+            ui.mainClock.advanceTimeBy(96)
+            assertTrue("Expected continuous frame reads, got $initial then $reads", reads >= initial + 4)
+            assertEquals(composed, compositions)
+            ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.STARTED }
+            ui.mainClock.advanceTimeBy(32)
+            val background = reads
+            ui.mainClock.advanceTimeBy(96)
+            assertEquals(background, reads)
+            ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+            ui.mainClock.advanceTimeBy(96)
+            assertTrue(reads > background)
+            ui.runOnUiThread {
+                playing.value = false
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            }
+            ui.mainClock.advanceTimeBy(32)
+            val paused = reads
+            ui.mainClock.advanceTimeBy(96)
+            assertEquals(paused, reads)
+            ui.runOnUiThread {
+                playing.value = true
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+            }
+            ui.mainClock.advanceTimeBy(96)
+            assertTrue("resuming playback must restart analysis", reads > paused)
+        } finally {
+            ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.DESTROYED }
+            ui.mainClock.autoAdvance = true
+        }
     }
 }

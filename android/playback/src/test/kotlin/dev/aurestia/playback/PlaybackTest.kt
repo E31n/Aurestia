@@ -147,6 +147,30 @@ class PlaybackTest {
         assertEquals(-1234, output.short.toInt())
     }
 
+    @Test fun tap_preserves_a_large_pcm_burst_and_signals_discontinuities() {
+        val processor = SampleTap()
+        processor.configure(AudioProcessor.AudioFormat(48000, 1, C.ENCODING_PCM_16BIT))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        val input = ByteBuffer.allocateDirect(5000).order(ByteOrder.nativeOrder())
+        repeat(2500) { input.putShort(it.toShort()) }
+        input.flip()
+        var frames = 0
+        var flushed = false
+        processor.listener = object : SampleListener {
+            override fun samples(mono: FloatArray, count: Int, sampleRate: Int) {
+                assertEquals(48000, sampleRate)
+                repeat(count) { assertEquals(frames++ / 32768f, mono[it], 0f) }
+            }
+            override fun flush() { flushed = true }
+        }
+        processor.queueInput(input)
+        assertEquals(2500, frames)
+        val output = processor.output.order(ByteOrder.nativeOrder())
+        repeat(2500) { assertEquals(it, output.short.toInt()) }
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        assertTrue(flushed)
+    }
+
     @Test fun tap_delivers_samples() {
         val processor = SampleTap()
         processor.configure(AudioProcessor.AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))

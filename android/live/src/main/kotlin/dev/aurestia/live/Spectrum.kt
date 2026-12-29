@@ -9,9 +9,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.aurestia.bridge.SpectrumLook
 import dev.aurestia.design.Tokens
 import kotlin.math.*
@@ -25,13 +29,63 @@ data class SpectrumSettings(
     val look: SpectrumLook = SpectrumLook(),
 )
 
-/** Supplies normalised bins, in increasing frequency order, from the shared sample tap. */
-val LocalSpectrum = staticCompositionLocalOf<() -> FloatArray> { { emptyBins } }
-private val emptyBins = FloatArray(0)
+/** Display-thread access to the shared tap. Bins are borrowed until the next frame. */
+fun interface SpectrumSource {
+    fun read(frameNanos: Long): FloatArray
+    fun start() {}
+    fun stop() {}
+}
+
+val LocalSpectrum = staticCompositionLocalOf<SpectrumSource?> { null }
+
+@Composable
+fun SpectrumFrames(playing: Boolean, samples: SpectrumSource? = LocalSpectrum.current,
+                   onFrame: (bins: FloatArray, seconds: Float) -> Unit) {
+    if (!playing || Tokens.reduceMotion || samples == null) return
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val state by lifecycle.currentStateAsState()
+    if (state != Lifecycle.State.RESUMED) return
+    val draw by rememberUpdatedState(onFrame)
+    LaunchedEffect(lifecycle, samples) {
+        samples.start()
+        try {
+            var previous = Long.MIN_VALUE
+            while (true) withFrameNanos { now ->
+                val seconds = if (previous == Long.MIN_VALUE) 1f / 60f else (now - previous) / 1_000_000_000f
+                previous = now
+                draw(samples.read(now), seconds)
+            }
+        } finally {
+            samples.stop()
+        }
+    }
+}
+
+internal class SpectrumFrame(size: Int) {
+    val bins = FloatArray(size)
+    val peaks = FloatArray(size)
+
+    fun update(input: FloatArray, settings: SpectrumSettings, seconds: Float) {
+        val attack = 1f - exp(-seconds / .022f)
+        val release = 1f - exp(-seconds / .095f)
+        val centred = settings.look.centred
+        val bands = if (centred) (bins.size + 1) / 2 else bins.size
+        for (i in bins.indices) {
+            val band = if (centred) abs(2 * i - bins.lastIndex) / 2 else i
+            val from = band * input.size / bands
+            val end = max(from + 1, (band + 1) * input.size / bands).coerceAtMost(input.size)
+            var value = 0f
+            for (k in from until end) value = max(value, input[k])
+            val target = (value * settings.sensitivity).coerceIn(0f, 1f)
+            bins[i] += (target - bins[i]) * if (target > bins[i]) attack else release
+            peaks[i] = max(bins[i], peaks[i] - seconds * .72f)
+        }
+    }
+}
 
 @Composable
 fun Spectrum(playing: Boolean, settings: SpectrumSettings, modifier: Modifier = Modifier,
-             samples: () -> FloatArray = LocalSpectrum.current) {
+             samples: SpectrumSource? = LocalSpectrum.current) {
     val reduced = Tokens.reduceMotion
     val c = Tokens.colors
     val colors = remember(c, settings) {
@@ -40,24 +94,18 @@ fun Spectrum(playing: Boolean, settings: SpectrumSettings, modifier: Modifier = 
             if (!settings.look.fade) c.viz1 else if (t < 1f) lerp(c.viz1, c.viz2, t) else lerp(c.viz2, c.viz3, t - 1)
         }
     }
-    val bins = remember(colors.size) { FloatArray(colors.size) }
-    val peaks = remember(colors.size) { FloatArray(colors.size) }
-    val path = remember { Path() }
-    var frame by remember { mutableIntStateOf(0) }
-    LaunchedEffect(samples, playing, reduced, settings) {
-        if (playing && !reduced) while (true) withFrameNanos {
-            val input = samples()
-            for (i in bins.indices) {
-                val x = if (settings.look.centred) abs(2 * i - bins.lastIndex) else i
-                val value = input.getOrNull(x * input.size / bins.size) ?: 0f
-                bins[i] += ((value * settings.sensitivity).coerceIn(0f, 1f) - bins[i]) * .28f
-                peaks[i] = max(bins[i], peaks[i] - .012f)
-            }
-            frame++
-        }
+    val frame = remember(colors.size, playing, reduced) {
+        mutableStateOf(SpectrumFrame(colors.size), neverEqualPolicy())
     }
-    Canvas(modifier) {
-        @Suppress("UNUSED_VARIABLE") val tick = frame
+    val path = remember { Path() }
+    SpectrumFrames(playing, samples) { input, seconds ->
+        frame.value = frame.value.apply { update(input, settings, seconds) }
+    }
+    // Only this drawing layer observes frame changes, even inside a complex Lobby tile.
+    Canvas(modifier.graphicsLayer()) {
+        val current = frame.value
+        val bins = current.bins
+        val peaks = current.peaks
         val look = settings.look
         val step = size.width / bins.size
         val thick = (step * .62f * look.thickness / 100).coerceAtLeast(1f)

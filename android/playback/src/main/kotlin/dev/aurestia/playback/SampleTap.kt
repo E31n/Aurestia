@@ -20,6 +20,8 @@ import kotlin.math.roundToInt
 fun interface SampleListener {
     /** Called on the audio thread. The buffer is reused after this call. */
     fun samples(mono: FloatArray, count: Int, sampleRate: Int)
+    /** Discard queued samples at a stream discontinuity. Also called on the audio thread. */
+    fun flush() {}
 }
 
 @UnstableApi
@@ -32,6 +34,12 @@ internal class SampleTap : BaseAudioProcessor() {
     override fun onFlush() {
         curve = null
         eq = null
+        val sink = listener ?: return
+        try {
+            sink.flush()
+        } catch (_: RuntimeException) {
+            if (listener === sink) listener = null
+        }
     }
     @Volatile private var mix = Mix(1f, 0f, false)
 

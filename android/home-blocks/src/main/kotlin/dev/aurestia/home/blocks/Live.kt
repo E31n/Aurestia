@@ -25,6 +25,7 @@ import dev.aurestia.home.stage.TileContext
 import dev.aurestia.live.*
 import java.util.Calendar
 import java.util.Date
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -64,19 +65,15 @@ internal fun TileContext.meter(live: Live): State<Float> {
     val playback by core.playback.collectAsState()
     return when (live) {
         Live.Level, Live.Beat -> {
-            val samples = LocalSpectrum.current
-            produceState(0f, live, samples, motion && playback.status == PlayStatus.Playing) {
-                value = 0f
-                if (motion && playback.status == PlayStatus.Playing) while (true) {
-                    withFrameNanos {
-                        val bins = samples()
-                        val count = if (live == Live.Beat) (bins.size / 6).coerceAtLeast(1) else bins.size
-                        var peak = 0f
-                        for (i in 0 until minOf(count, bins.size)) peak = maxOf(peak, bins[i])
-                        value = maxOf(peak.coerceIn(0f, 1f), value * .88f)
-                    }
-                }
+            val active = motion && playback.status == PlayStatus.Playing
+            val level = remember(live, active) { mutableFloatStateOf(0f) }
+            SpectrumFrames(active) { bins, seconds ->
+                val count = if (live == Live.Beat) (bins.size / 6).coerceAtLeast(1) else bins.size
+                var peak = 0f
+                for (i in 0 until minOf(count, bins.size)) peak = maxOf(peak, bins[i])
+                level.floatValue = maxOf(peak.coerceIn(0f, 1f), level.floatValue * exp(-seconds / .13f))
             }
+            level
         }
         Live.Clock -> produceState(0f) {
             while (true) {
