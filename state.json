@@ -4369,10 +4369,9 @@
     "music29-lyrics-shared": {
       "id": "music29-lyrics-shared",
       "kind": "task",
-      "status": "active",
+      "status": "released",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
-      "token": "tok_9At-V8itcI4a8tXjzyp4FHCJ",
       "runId": "run_4bf3c5659701bc96",
       "resources": [
         "crates/au-contracts/src/engine/intents.rs",
@@ -4387,8 +4386,10 @@
         "crates/au-store/src/media/lyrics_timing.rs"
       ],
       "claimedAt": "2026-12-29T10:15:45Z",
-      "updatedAt": "2026-12-29T10:15:45Z",
-      "featureId": "music29"
+      "updatedAt": "2026-12-29T10:52:00Z",
+      "featureId": "music29",
+      "releasedAt": "2026-12-29T10:52:00Z",
+      "releaseReason": "Merged into develop at 18fe8ae1 after verification"
     },
     "music29-verify": {
       "id": "music29-verify",
@@ -4452,15 +4453,6 @@
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:26:51Z",
-      "type": "release",
-      "kind": "task",
-      "id": "COMMON-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "reason": "Completed detail pages and player controls"
-    },
     {
       "at": "2026-12-27T03:26:58Z",
       "type": "release",
@@ -7138,6 +7130,15 @@
       "type": "release",
       "kind": "task",
       "id": "music29-integration",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "reason": "Merged into develop at 18fe8ae1 after verification"
+    },
+    {
+      "at": "2026-12-29T10:52:00Z",
+      "type": "release",
+      "kind": "task",
+      "id": "music29-lyrics-shared",
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Merged into develop at 18fe8ae1 after verification"
