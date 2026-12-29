@@ -4319,23 +4319,30 @@
       "claimedAt": "2026-12-29T10:00:25Z",
       "updatedAt": "2026-12-29T10:00:25Z",
       "featureId": "music29"
+    },
+    "music29-gain": {
+      "id": "music29-gain",
+      "kind": "task",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_leYwYVkmHFTHJ8VhEMY8-ymW",
+      "runId": "run_d8f2c2516f84bb0d",
+      "resources": [
+        "crates/au-contracts/src/audio.rs",
+        "crates/au-contracts/src/engine/playing.rs",
+        "crates/au-engine/src/handlers/playback/player/sound.rs",
+        "ui/au-ui-player/src/sound/",
+        "ui/au-ui-player/i18n/en/sound.ftl",
+        "ui/au-ui-player/src/nerds/",
+        "ui/au-ui-player/tests/sound.rs"
+      ],
+      "claimedAt": "2026-12-29T10:03:30Z",
+      "updatedAt": "2026-12-29T10:03:30Z",
+      "featureId": "music29"
     }
   },
   "events": [
-    {
-      "at": "2026-12-27T03:01:59Z",
-      "type": "claim",
-      "kind": "task",
-      "id": "ALBUM-07",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_94d69c3245f17188",
-      "resources": [
-        "ui/au-ui-library/src/albums/",
-        "ui/au-ui-library/tests/albums.rs",
-        "ui/au-ui-library/i18n/en/album.ftl"
-      ]
-    },
     {
       "at": "2026-12-27T03:02:11Z",
       "type": "claim",
@@ -6996,6 +7003,24 @@
         "crates/au-engine/src/query/recent.rs",
         "ui/au-ui-player/i18n/en/now_playing.ftl",
         "ui/au-ui-player/tests/now_playing.rs"
+      ]
+    },
+    {
+      "at": "2026-12-29T10:03:30Z",
+      "type": "claim",
+      "kind": "task",
+      "id": "music29-gain",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_d8f2c2516f84bb0d",
+      "resources": [
+        "crates/au-contracts/src/audio.rs",
+        "crates/au-contracts/src/engine/playing.rs",
+        "crates/au-engine/src/handlers/playback/player/sound.rs",
+        "ui/au-ui-player/src/sound/",
+        "ui/au-ui-player/i18n/en/sound.ftl",
+        "ui/au-ui-player/src/nerds/",
+        "ui/au-ui-player/tests/sound.rs"
       ]
     }
   ]
