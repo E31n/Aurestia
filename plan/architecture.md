@@ -25,7 +25,7 @@
 | `au-net` | HTTP client, retries, image cache, art links | `au-contracts`, `au-store` |
 | `au-meta` | Reading and writing tags, covers, sidecars | `au-contracts` |
 | `au-provider-*` | One source kind each | `au-contracts`, `au-net`, `au-meta` (local only) |
-| `au-library` | Matching, ingest, sync, playlists, downloads, smart lists, mixes | `au-contracts`, `au-store`, `au-net`, `au-meta` |
+| `au-library` | Matching, ingest, sync, playlists, downloads, smart lists, mixes | `au-contracts`, `au-store`, `au-net`, `au-meta`. Development dependencies include `au-dsp` (allocator benchmark) |
 | `au-queue` | Queue order, shuffle, contexts. Pure logic | `au-contracts` |
 | `au-dsp` | Signal processing. Pure, no I/O | `au-contracts` |
 | `au-audio` | Decoding, pipeline, output, `AudioBackend` for desktop and web | `au-contracts`, `au-dsp`, `au-net` |

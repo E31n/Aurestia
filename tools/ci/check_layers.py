@@ -111,6 +111,7 @@ def check(metadata: dict, markdown: str) -> list[str]:
     ]
     names = {crate["name"] for crate in crates}
     allowed_by_crate: dict[str, set[str]] = {}
+    dev_only: dict[str, set[str]] = {}
     above: set[str] = set()
     for crate_cell, allowed_cell in _table_rows(markdown):
         selectors = _backticks(crate_cell)
@@ -119,9 +120,12 @@ def check(metadata: dict, markdown: str) -> list[str]:
             for crate in crates
             if any(_selector_matches(selector, crate["name"], crate["dir"]) for selector in selectors)
         }
-        allowed = _allowed_names(allowed_cell, crates, above)
+        normal, _, development = allowed_cell.partition("Development dependencies include")
+        allowed = _allowed_names(normal, crates, above)
+        extra = _allowed_names(development, crates, above)
         for name in matched:
             allowed_by_crate.setdefault(name, set()).update(allowed)
+            dev_only.setdefault(name, set()).update(extra)
         above.update(matched)
     violations: list[str] = []
     for crate in crates:
@@ -135,7 +139,7 @@ def check(metadata: dict, markdown: str) -> list[str]:
             if dep_name == name:
                 continue
             # Test-only helpers are dev-dependencies of every crate.
-            if kind == "dev" and dep_name in ("au-contracts", "au-testkit"):
+            if kind == "dev" and (dep_name in ("au-contracts", "au-testkit") or dep_name in dev_only[name]):
                 continue
             if dep_name in allowed or dep_name in reported:
                 continue

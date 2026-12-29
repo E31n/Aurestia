@@ -453,7 +453,13 @@ fn restores_queue_position_and_modes() {
             .collect::<Vec<_>>()
     };
     assert_eq!(next(&new_queue), next(&old_queue));
-    assert!(world.audio.calls().iter().any(|call| matches!(call, AudioCall::Load { .. })));
+    assert!(
+        world
+            .audio
+            .calls()
+            .iter()
+            .any(|call| matches!(call, AudioCall::Load { .. }))
+    );
     world.wait(1_000);
     assert_eq!(world.position(), expected_position + 1_000);
 }

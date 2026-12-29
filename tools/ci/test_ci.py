@@ -43,6 +43,15 @@ def metadata_for(packages: list[dict]) -> dict:
 
 
 class Checks(unittest.TestCase):
+    def test_benchmark_dependency_is_development_only(self):
+        table = (ROOT / "plan" / "architecture.md").read_text(encoding="utf-8")
+        for kind in ("dev", "build", None):
+            fixture = metadata_for([
+                package("au-dsp", "crates/au-dsp"),
+                package("au-library", "crates/au-library", [("au-dsp", kind)]),
+            ])
+            self.assertEqual(len(check_layers.check(fixture, table)), 0 if kind == "dev" else 1)
+
     def layer_violation_fails(self):
         fixture = metadata_for(
             [
