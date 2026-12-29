@@ -9,9 +9,8 @@ For formal license texts and redistribution notices, see [LICENSE](LICENSE), [NO
 ## Project references & design inspiration
 
 - **[sympHH (`symphh-rs/symphh-player`)](https://github.com/symphh-rs/symphh-player)** (GPL-3.0) — Reference music player for language, design, and feature ideas across lyrics lookup, Japanese readings and selectable dictionaries, artist pictures, cover caching, and visualizer controls.
-- **Arknights** (**Hypergryph** / **Yostar**) — Home screen composition and customization inspiration (scene, character, themed lobby presets, and lively status tiles). Aurestia invents its own shapes and does not bundle Arknights logos, names, icons, fonts, or game artwork.
+- **Arknights** (**Hypergryph** / **Yostar**) — Inspiration for the home screen composition, character placement, themed lobby presets and status tiles.
 - **[Lens (`@lens_the_martyr`)](https://www.youtube.com/@lens_the_martyr)** — YouTube channel whose custom Arknights UI themes, lobby concepts, and graphic design breakdowns inspired Aurestia's lobby skins and visual craft.
-- **[Arkpedia (`arkpedia/arkpedia-skin-assets`)](https://github.com/arkpedia/arkpedia-skin-assets)** — Community repository hosting the linked character artwork referenced by optional lobby presets (see ownership notice below).
 - **[Kando](https://github.com/kando-menu/kando-menu.github.io)** by **Simon Schneegans** — Our landing site and wiki draw heavily from Kando's calm editorial layout. The bokeh backdrops, painted splash overlays, and luminance image mask (recolored to `#9FA0FF`) are adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the falling petal and scroll-reveal components under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - **[*Arknights: Endfield — Endfield Echoes: Cosmic Whispers*](https://www.youtube.com/watch?v=MTfkyeYFpWs)** — Conceptual inspiration for the celestial etched-record astrolabe illustration on the landing page hero.
 - **[Astro](https://astro.build/)** & **[Starlight](https://starlight.astro.build/)** — Static site generator, docs layout, Pagefind search integration, and sitemap tooling powering [`site/`](site/).
@@ -22,8 +21,15 @@ For formal license texts and redistribution notices, see [LICENSE](LICENSE), [NO
 - **[Solar Icon Set](https://www.figma.com/community/file/1166831539721848736)** by **480 Design** (`@iconify-json/solar`, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) — Used across the desktop app, Android app, and documentation site. See [`ui/au-ui-kit/icons/LICENSE.md`](ui/au-ui-kit/icons/LICENSE.md).
 - **[Inter](https://github.com/rsms/inter)** by **Rasmus Andersson and The Inter Project Authors** (SIL OFL 1.1) — Default interface typeface.
 - **[Google Fonts](https://fonts.google.com/)** (SIL OFL 1.1) — Display fonts shipped for the built-in lobby skins: *Instrument Serif*, *IM Fell English SC*, *Federo*, *Russo One*, *Oswald*, *Bevan*, *Playfair Display*, *Old Standard TT*, *Courier Prime*, *Cinzel*, *Sacramento*, *Jost*, *Gloock*, and *Outfit*. Full provenance and subset notes are in [`assets/skins/SOURCES.md`](assets/skins/SOURCES.md).
-- **[Arkpedia](https://github.com/arkpedia/arkpedia-skin-assets)** — Hosting the linked Arknights character artwork used by lobby presets. Arknights characters, illustrations, and game assets belong to **Hypergryph**, **Yostar**, and their respective rights holders; Aurestia neither owns nor redistributes them.
-- **Aurestia brand & fallback scene** — `aurestia.svg` and the offline waterfall scene (`lobby_default.png`) created/supplied for the project. See [`assets/brand/SOURCES.md`](assets/brand/SOURCES.md).
+- **[Arkpedia](https://github.com/arkpedia/arkpedia-skin-assets/tree/2de60c2701a4f3b6a32850028e6f91222add5505)** — The character picker bundles [an index of 1,399 outfit filenames](assets/operators.txt). It loads the corresponding portraits from remote links. The optional animation packs shown in the gallery are separate. Arknights characters, illustrations and animations belong to **Hypergryph**, **Yostar** and their respective rights holders.
+- **Aurestia logo** — The project owner drew [`aurestia.svg`](assets/brand/aurestia.svg). See the [brand notes](assets/brand/SOURCES.md).
+- **Website glyphs** — Starlight supplies the GitHub and YouTube icons in the header. The footer uses inline Reddit, X, Facebook and LinkedIn glyphs. The download cards use an inline Windows mark and Solar’s server, laptop, phone, globe and code icons. Each brand retains its own marks. The Solar attribution applies only to the Solar icons.
+
+## Promotional media
+
+The [screenshot gallery](docs/SCREENSHOTS.md) credits the preview recordings and identifies the separate Discord example. The CC0 listings for those eight recordings do not establish permission to reuse the covers, lyrics, translations, character artwork, interfaces or marks visible in the captures. Their appearance in this noncommercial project implies no endorsement.
+
+Rights holders can [request a credit correction, replacement or removal](docs/SCREENSHOTS.md#media-corrections-and-removal) through the [documentation issue form](https://github.com/E31n/Aurestia/issues/new?template=docs_report.yml).
 
 ## Core frameworks, audio & runtimes
 

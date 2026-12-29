@@ -6,6 +6,8 @@
 
 Select a screenshot to open it at full resolution. These captures show the Windows desktop app. The first four are still frames from animated lobbies at 2304 × 1440.
 
+These promotional captures show third-party artwork, lyrics, interfaces and marks. [Rights holders can request a correction or removal](#media-corrections-and-removal).
+
 ## Snowline
 
 SilverAsh the Reignfrost wears 雪覆伦城. The custom lyric tile follows *あなたは大切な人* by Superrichmimi. It keeps the Japanese line, its romanization and an English translation together below the player.
@@ -97,7 +99,9 @@ This separate Discord capture shows *Bury the Light* by Casey Edwards. It demons
 
 Choose a preset and point the desktop character library to your local Spine 3.8 packs. The captures use optional packs from [Arkpedia](https://github.com/arkpedia/arkpedia-l2d-assets) with the backgrounds linked by the presets. Character positions can be adjusted independently. The [artwork notice](../NOTICE.md) covers the Arknights material shown here. Game artwork belongs to Hypergryph, Yostar and the respective rights holders.
 
-The preview library uses eight recordings marked CC0 on Free Music Archive. Each link opens the artist’s release with its cover art. The preview uses locally transcribed and timed lyrics. The artist pages may not include synchronized lyrics.
+The character picker bundles [1,399 outfit filenames](../assets/operators.txt) from [Arkpedia](https://github.com/arkpedia/arkpedia-skin-assets/tree/2de60c2701a4f3b6a32850028e6f91222add5505). The matching portraits load from remote links. The filename list contains no images or animation packs.
+
+The eight recordings below were listed as CC0 on Free Music Archive when selected for the preview library. That designation refers to the recordings alone. It does not establish permission to reuse album covers, lyrics or translations. The lyrics were transcribed and timed locally. The separate Discord example is outside this list.
 
 | Song | Artist |
 | --- | --- |
@@ -109,3 +113,9 @@ The preview library uses eight recordings marked CC0 on Free Music Archive. Each
 | [Need You](https://freemusicarchive.org/music/superare/sacred/need-you-1/) | SUPERARE |
 | [Bubble Gum](https://freemusicarchive.org/music/sapio/sapio/bubble-gum/) | Sapio |
 | [YOU MOVED ON, I CAN'T](https://freemusicarchive.org/music/dj-endre/single/you-moved-on-i-cant/) | DJ Endre |
+
+## Media corrections and removal
+
+Aurestia uses these captures to demonstrate a noncommercial project. Third-party material remains with its respective rights holders. Its appearance implies no endorsement, and the software license grants no permission to reuse it.
+
+Rights holders or their representatives can [open a documentation issue](https://github.com/E31n/Aurestia/issues/new?template=docs_report.yml) titled **Media correction or removal**. Include the page URL or file path, identify the material and your connection to it, and specify the credit correction, replacement or removal you request. Keep private documents and personal details out of the report.

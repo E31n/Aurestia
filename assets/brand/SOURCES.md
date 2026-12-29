@@ -10,4 +10,4 @@ Change the drawing, never a file made from it.
 
 ## Offline lobby background
 
-[`lobby_default.png`](../backgrounds/drawable-nodpi/lobby_default.png) is the 1920 × 1080 waterfall and cherry blossom scene supplied by Thunder-Blaze. Desktop, web and Android share this one static fallback.
+[`lobby_default.png`](../backgrounds/drawable-nodpi/lobby_default.png) is an original landscape generated for Aurestia from a text description of a waterfall and cherry blossoms. It replaces the earlier game capture. Desktop, web and Android share this offline fallback.
