@@ -1,9 +1,11 @@
 Aurestia
-Copyright (C) 2026 Thunder-Blaze.
+Copyright (C) 2026 the Aurestia authors.
 This program is free software under GPL-3.0-only and comes without warranty.
 
 Icons: Solar by 480 Design, CC BY 4.0.
-Fonts: Inter and Noto Sans, SIL Open Font License 1.1.
+Inter and the bundled skin fonts use the SIL Open Font License 1.1.
 
-Scripts use QuickJS-ng through rquickjs. The release archive includes the engine licence and dependency notices.
+Scripts use QuickJS-ng through rquickjs.
+The modified Symphonia AAC decoder is distributed under MPL-2.0.
+Packaged builds include LICENSE, NOTICE.md and a dependency index in notices/dependencies.txt.
 Source and credits at https://github.com/E31n/Aurestia

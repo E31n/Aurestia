@@ -162,7 +162,9 @@
     <string name="pref_keep_password">Leave the password blank to use the saved login.</string>
     <string name="pref_ok">Up to date</string>
     <string name="pref_error">Check the source and try again.</string>
-    <string name="pref_notice">Solar icons by 480 Design · CC BY 4.0\nInter font · SIL Open Font License 1.1</string>
+    <string name="pref_notice">Aurestia · GPL-3.0-only\nModified Symphonia AAC decoder · MPL-2.0\nSolar icons by 480 Design · CC BY 4.0\nInter font · SIL Open Font License 1.1</string>
+    <string name="pref_all_notices">Licences and notices</string>
+    <string name="pref_find_notice">Find a notice by filename</string>
     <string name="pref_source_status">%1$s · %2$s</string>
     <string name="pref_service_help_more">Signing in and sharing your listening history have separate controls in Network and privacy.</string>
     <string name="pref_name_optional">Name (optional)</string>

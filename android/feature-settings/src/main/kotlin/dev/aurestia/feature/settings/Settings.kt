@@ -4,11 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -22,6 +20,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 fun registerSettings(registry: ScreenRegistry) {
     registry.register(RouteKind.Sources) { core, _, _, back -> Sources(core, back) }
@@ -168,20 +169,65 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
                     else stringResource(R.string.pref_version, system.version), style = Tokens.type.titleLarge)
                 Text(stringResource(R.string.pref_licenses), Modifier.padding(vertical = 16.dp))
                 Text(stringResource(R.string.pref_notice))
-                val context = LocalContext.current
-                var asset by remember { mutableStateOf<String?>(null) }
+                var asset by rememberSaveable { mutableStateOf<String?>(null) }
+                TextButton({ asset = "" }) { Text(stringResource(R.string.pref_all_notices)) }
                 for (name in listOf("Solar-LICENSE.md", "Inter-LICENSE.txt")) {
-                    TextButton({ asset = name }) { Text(name.substringBefore('-')) }
+                    TextButton({ asset = "notices/android/design/src/main/assets/$name" }) {
+                        Text(name.substringBefore('-'))
+                    }
                 }
-                asset?.let { file ->
-                    val text = remember(file) { runCatching { context.assets.open(file).bufferedReader().use { it.readText() } }.getOrNull() }
-                    AlertDialog({ asset = null }, confirmButton = { Action(R.string.pref_cancel) { asset = null } },
-                        text = { Text(text ?: stringResource(R.string.pref_no_licences), Modifier.verticalScroll(rememberScrollState())) })
-                }
+                asset?.let { NoticeDialog(it, { asset = it }, { asset = null }) }
             }
             else -> Unit
         }
     }
+}
+
+@Composable
+private fun NoticeDialog(file: String, select: (String) -> Unit, close: () -> Unit) {
+    val assets = LocalContext.current.assets
+    val notices by produceState<JSONObject?>(null, assets) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                assets.open("notices.json").bufferedReader().use { JSONObject(it.readText()) }
+            }.getOrElse { JSONObject() }
+        }
+    }
+    val names = remember(notices) { notices?.keys()?.asSequence()?.toList().orEmpty() }
+    var query by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (file.isEmpty()) close() else select("") },
+        confirmButton = { Action(R.string.pref_cancel, onClick = close) },
+        dismissButton = {
+            if (file.isNotEmpty()) Action(R.string.pref_all_notices) { select("") }
+        },
+        text = {
+            when {
+                notices == null -> CircularProgressIndicator()
+                names.isEmpty() || (file.isNotEmpty() && file !in names) ->
+                    Text(stringResource(R.string.pref_no_licences))
+                file.isEmpty() -> Column {
+                    Field(query, { query = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.pref_find_notice)) })
+                    val matches = names.filter { it.contains(query, ignoreCase = true) }
+                    LazyColumn {
+                        if (matches.isEmpty()) item { Text(stringResource(R.string.pref_no_match)) }
+                        items(matches) { name ->
+                            TextButton({ select(name) }) { Text(name) }
+                        }
+                    }
+                }
+                else -> {
+                    // The dependency index can exceed a single Compose text layout.
+                    val lines = remember(file, notices) { notices?.optString(file).orEmpty().lines() }
+                    LazyColumn {
+                        item { Text(file, style = Tokens.type.titleMedium) }
+                        items(lines) { Text(it) }
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable

@@ -3,7 +3,9 @@ import json
 import os
 import shutil
 import subprocess
+import tarfile
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -69,6 +71,68 @@ echo clean >> phases
                 )
                 self.assertEqual(result.returncode == 0, missing == "none")
                 self.assertEqual((root / "phases").read_text().splitlines(), expected)
+
+
+class Notices(unittest.TestCase):
+    def test_local_licences_and_missing_registry_texts(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"CARGO_HOME": tmp}):
+            root = Path(tmp)
+            cache = root / "registry/src/index.crates.io-test"
+            upstream = cache / "symphonia-codec-aac-0.6.1"
+            upstream.mkdir(parents=True)
+            (upstream / "LICENSE").write_text("unpatched registry copy")
+            packages = tomllib.loads((release.ROOT / "Cargo.lock").read_text(encoding="utf-8"))["package"]
+            registry = [f"{p['name']}-{p['version']}" for p in packages if "source" in p]
+            crate = cache / registry[0]
+            crate.mkdir()
+            (crate / "NOTICE").write_text("credits only")
+            (crate / "Cargo.toml").write_text('[package]\nlicense = "MIT"\n')
+            other = cache / registry[1]
+            (other / "legal").mkdir(parents=True)
+            (other / "legal/terms.txt").write_text("licence text")
+            (other / "Cargo.toml").write_text('[package]\nlicense-file = "legal/terms.txt"\n')
+            with patch("tools.release.sys.stderr") as warning:
+                release.notices(root)
+            warning.write.assert_called()
+            notices = root / "notices"
+            index = (notices / "dependencies.txt").read_text(encoding="utf-8")
+            self.assertRegex(index, r"au-audio-\S+ GPL-3.0-only")
+            self.assertIn("symphonia-codec-aac-0.6.1 MPL-2.0 vendor/symphonia-codec-aac/LICENSE", index)
+            for name in ("LICENSE", "NOTICE.md"):
+                path = Path("vendor/symphonia-codec-aac") / name
+                self.assertEqual((notices / path).read_bytes(), (release.ROOT / path).read_bytes())
+            lines = {line.split()[0]: line for line in index.splitlines() if line}
+            self.assertIn("[missing licence text]", lines[crate.name])
+            self.assertIn("[missing licence text: crate not cached]", lines[registry[2]])
+            self.assertNotIn("[missing", lines[other.name])
+            self.assertEqual((notices / "licenses" / (other.name + "-legal-terms.txt")).read_text(), "licence text")
+            self.assertFalse(any((notices / "licenses").glob("symphonia-codec-aac-*")))
+
+    def test_offline_android_and_served_web_notices(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"CARGO_HOME": tmp}):
+            root = Path(tmp)
+            release.android_notices(root)
+            files = json.loads((root / "notices.json").read_text(encoding="utf-8"))
+            release.web_notices(root)
+            web = (root / "notices.txt").read_bytes().decode()
+            for name in ("LICENSE", "NOTICE.md", "notices/dependencies.txt",
+                         "notices/vendor/symphonia-codec-aac/NOTICE.md",
+                         "notices/vendor/symphonia-codec-aac/LICENSE", "notices/QuickJS-LICENSE.txt"):
+                self.assertEqual(files[name], (root / name).read_bytes().decode())
+                self.assertIn(files[name], web)
+
+    def test_macos_notices_travel_with_app(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"CARGO_HOME": tmp}):
+            root = Path(tmp)
+            for name in ("aurestia-desktop", "aurestia-relay"):
+                (root / name).write_bytes(b"test")
+            with patch.object(release.subprocess, "run"):
+                release.pack("macos-arm64", root / "out", root)
+            with tarfile.open(root / "out" / release.filename("macos-arm64")) as archive:
+                for name in ("LICENSE", "NOTICE.md", "notices/dependencies.txt",
+                             "notices/vendor/symphonia-codec-aac/NOTICE.md", "notices/vendor/symphonia-codec-aac/LICENSE"):
+                    resource = "aurestia/Aurestia.app/Contents/Resources/" + name
+                    self.assertEqual(archive.extractfile(resource).read(), archive.extractfile("aurestia/" + name).read())
 
 
 class Distribution(unittest.TestCase):

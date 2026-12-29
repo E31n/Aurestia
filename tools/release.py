@@ -1,11 +1,13 @@
 """Pack compiled products, generate Arch packaging and publish a checked release."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import tomllib
@@ -40,49 +42,127 @@ def sha(path):
         return digest.hexdigest()
 
 
-def notices(dest):
-    directory = dest / "notices"
+def local_packages():
+    manifest = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+    workspace = manifest["workspace"]
+    folders = [folder for member in workspace["members"] for folder in ROOT.glob(member)]
+    patches = manifest.get("patch", {}).get("crates-io", {})
+    folders.extend(ROOT / patch["path"] for patch in patches.values() if "path" in patch)
+    folders.append(ROOT / "crates/au-script/guest")
+    packages = {}
+    for folder in folders:
+        path = folder / "Cargo.toml"
+        if not path.is_file():
+            continue
+        pkg = tomllib.loads(path.read_text(encoding="utf-8"))["package"]
+        for key in ("version", "license"):
+            if pkg[key] == {"workspace": True}:
+                pkg[key] = workspace["package"][key]
+        packages[pkg["name"], pkg["version"]] = (pkg["license"], folder)
+    return packages
 
-    def copy_notice(path):
-        copy = directory / path.relative_to(ROOT)
-        copy.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, copy)
 
-    for name in ("LICENSE", "NOTICE.md"):
-        shutil.copy2(ROOT / name, dest)
+def registry_notices(folder, files, copies):
+    manifest = folder / "Cargo.toml"
+    metadata = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"] if manifest.is_file() else {}
+    refs = [metadata["license"]] if metadata.get("license") else []
+    paths = {p for p in folder.iterdir() if p.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE"))}
+    declared = folder / metadata.get("license-file", "")
+    if declared.is_file() and declared.resolve().is_relative_to(folder.resolve()):
+        paths.add(declared)
+    has_licence = False
+    for path in sorted(paths):
+        if not path.is_file() or path.is_symlink():
+            continue
+        data = path.read_bytes()
+        if not data.strip():
+            continue
+        # A NOTICE or an SPDX identifier alone does not supply the licence text.
+        has_licence |= path == declared or not path.name.upper().startswith("NOTICE")
+        key = hashlib.sha256(data).digest()
+        if key not in copies:
+            filename = "licenses/" + folder.name + "-" + "-".join(path.relative_to(folder).parts)
+            files["notices/" + filename] = data
+            copies[key] = filename
+        refs.append(copies[key])
+    return refs, has_licence
+
+
+def collect_notices():
+    files = {name: (ROOT / name).read_bytes() for name in ("NOTICE.md", "LICENSE")}
+
+    def add(path):
+        name = path.relative_to(ROOT).as_posix()
+        files["notices/" + name] = path.read_bytes()
+        return name
+
     for tree in ("apps", "crates", "ui"):
         for path in (ROOT / tree).glob("*/src/**/NOTICE.md"):
-            copy_notice(path)
+            add(path)
     for folder in ("assets", "ui/au-ui-kit", "android/design/src/main/assets"):
         for path in (ROOT / folder).rglob("*"):
             if path.is_file() and (path.name in ("SOURCES.md", "OFL.txt") or "LICENSE" in path.name):
-                copy_notice(path)
-    shutil.copy2(ROOT / "packaging/QuickJS-LICENSE.txt", directory)
-    shutil.copy2(ROOT / "packaging/rquickjs-LICENSE.txt", directory)
+                add(path)
+    for name in ("QuickJS-LICENSE.txt", "rquickjs-LICENSE.txt"):
+        files["notices/" + name] = (ROOT / "packaging" / name).read_bytes()
+    local = local_packages()
     registry = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")) / "registry/src"
-    caches = list(registry.glob("index.crates.io-*"))
+    caches = sorted(registry.glob("index.crates.io-*"))
     records = []
     copies = {}
+    missing = set()
     for lock in ("Cargo.lock", "crates/au-script/guest/Cargo.lock"):
         records.append("\n" + lock + " (includes development and other platform dependencies)\n")
         for pkg in tomllib.loads((ROOT / lock).read_text(encoding="utf-8"))["package"]:
             name, version = pkg["name"], pkg["version"]
             label = name + "-" + version
-            link = f"https://crates.io/crates/{name}/{version}" if "source" in pkg else "GPL-3.0-only"
+            if "source" not in pkg:
+                licence, folder = local[name, version]
+                refs = [add(folder / filename) for filename in ("LICENSE", "NOTICE.md")
+                        if folder.is_relative_to(ROOT / "vendor") or (folder / filename).is_file()]
+                records.append(" ".join([label, licence, *refs]))
+                continue
+            link = f"https://crates.io/crates/{name}/{version}"
             folder = next((d / label for d in caches if (d / label).is_dir()), None)
-            refs = []
-            if folder:
-                for path in sorted(folder.iterdir()):
-                    if path.is_file() and path.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE")):
-                        key = sha(path)
-                        if key not in copies:
-                            filename = "licenses/" + label + "-" + path.name
-                            (directory / "licenses").mkdir(exist_ok=True)
-                            shutil.copy2(path, directory / filename)
-                            copies[key] = filename
-                        refs.append(copies[key])
+            refs, has_licence = registry_notices(folder, files, copies) if folder else ([], False)
+            if not has_licence:
+                missing.add(label)
+                refs.append("[missing licence text]" if folder else "[missing licence text: crate not cached]")
             records.append(" ".join([label, link, *refs]))
-    (directory / "dependencies.txt").write_text("\n".join(records) + "\n", encoding="utf-8")
+    if missing:
+        print(f"Warning: missing licence text for {len(missing)} registry packages. "
+              "See notices/dependencies.txt for the affected packages.", file=sys.stderr)
+    files["notices/dependencies.txt"] = ("\n".join(records) + "\n").encode()
+    return files
+
+
+def notices(dest, files=None):
+    files = collect_notices() if files is None else files
+    for name, data in files.items():
+        path = dest / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return files
+
+
+def notice_texts(files):
+    first = ["NOTICE.md", "LICENSE", "notices/dependencies.txt"]
+    for name in first + sorted(files.keys() - set(first)):
+        yield name, files[name].decode("utf-8", errors="replace")
+
+
+def web_notices(dest, files=None):
+    files = notices(dest, files)
+    with (dest / "notices.txt").open("w", encoding="utf-8", newline="\n") as stream:
+        for name, text in notice_texts(files):
+            stream.write(f"===== {name} =====\n{text}\n\n")
+
+
+def android_notices(dest):
+    # A single compressible asset avoids hundreds of per-file entries in the APK.
+    dest.mkdir(parents=True, exist_ok=True)
+    with (dest / "notices.json").open("w", encoding="utf-8") as stream:
+        json.dump(dict(notice_texts(collect_notices())), stream, ensure_ascii=False)
 
 
 def iscc():
@@ -114,18 +194,24 @@ def pack(target, out, binary):
         with zipfile.ZipFile(apk) as archive:
             for abi in ("arm64-v8a", "x86_64"):
                 archive.getinfo(f"lib/{abi}/libau_ffi.so")
+            assets = json.loads(archive.read("assets/notices.json"))
+            for name in ("LICENSE", "NOTICE.md", "notices/dependencies.txt",
+                         "notices/vendor/symphonia-codec-aac/NOTICE.md", "notices/vendor/symphonia-codec-aac/LICENSE"):
+                if not assets.get(name):
+                    raise ValueError("Missing Android notice " + name)
         shutil.copy2(apk, out / f"{NAME}-android-unsigned.apk")
         return
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         folder = Path(tmp) / "aurestia"
         folder.mkdir()
-        notices(folder)
+        files = notices(folder)
         if target == "web":
             src = ROOT / "apps/web/dist"
             for name in ("index.html", "manifest.webmanifest", "precache.json", "sw.js"):
                 if not (src / name).is_file():
                     raise ValueError("Missing web output " + name)
             shutil.copytree(src, folder / "web")
+            web_notices(folder / "web", files)
             shutil.copy2(ROOT / "deploy/README.md", folder / "SERVING.md")
         else:
             suffix = ".exe" if target.startswith("windows") else ""
@@ -150,6 +236,7 @@ def pack(target, out, binary):
                     "Keep this file beside aurestia-desktop.exe to store your profile here.\n", encoding="utf-8")
             if target.startswith("macos"):
                 bundle = folder / "Aurestia.app/Contents"
+                notices(bundle / "Resources", files)
                 (bundle / "MacOS").mkdir(parents=True)
                 (folder / "aurestia-desktop").rename(bundle / "MacOS/aurestia-desktop")
                 import plistlib
@@ -256,7 +343,7 @@ def publish(out, targets, commit, *, prerelease=False):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("action", choices=["pack", "aur", "publish"])
+    cli.add_argument("action", choices=["pack", "aur", "publish", "notices"])
     cli.add_argument("targets", nargs="*")
     cli.add_argument("--out", type=Path, required=True)
     cli.add_argument("--bin", type=Path, default=Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "dist")
@@ -265,7 +352,14 @@ if __name__ == "__main__":
     args = cli.parse_args()
     if set(args.targets) - set(PLATFORMS):
         cli.error("unexpected target")
-    if args.action == "aur":
+    if args.action == "notices":
+        if args.targets == ["android"]:
+            android_notices(args.out)
+        elif args.targets == ["web"]:
+            web_notices(args.out)
+        else:
+            cli.error("notices needs android or web")
+    elif args.action == "aur":
         aur(args.out)
     elif args.action == "publish":
         publish(args.out, args.targets, args.commit, prerelease=args.prerelease)

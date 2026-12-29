@@ -4,18 +4,23 @@ WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY .cargo/config.toml .cargo/config.toml
 COPY crates crates
+COPY vendor/symphonia-codec-aac vendor/symphonia-codec-aac
 COPY ui ui
 COPY apps apps
 COPY assets assets
 COPY tools tools
+COPY LICENSE NOTICE.md ./
+COPY packaging/*-LICENSE.txt packaging/
+COPY android/design/src/main/assets android/design/src/main/assets
 COPY plan/contracts plan/contracts
 RUN cargo build --locked --release -p aurestia-relay && strip target/release/aurestia-relay
 
 # Accept a prepared web bundle, or build it in a clean checkout.
+RUN apt-get update && apt-get install -y --no-install-recommends python3
 RUN if [ ! -f apps/web/dist/index.html ]; then \
         set -eu; \
         test -f apps/web/index.html || { echo 'Supply apps/web/dist or the web app source with its Trunk index.html.' >&2; exit 1; }; \
-        apt-get update; apt-get install -y --no-install-recommends clang llvm nodejs python3 ffmpeg; \
+        apt-get install -y --no-install-recommends clang llvm nodejs ffmpeg; \
         rustup target add wasm32-unknown-unknown; \
         cargo install --locked trunk --version 0.22.3; \
         cd apps/web; \
@@ -25,6 +30,7 @@ RUN if [ ! -f apps/web/dist/index.html ]; then \
         node size_budget.mjs; \
         test -s dist/index.html; \
     fi
+RUN python3 tools/release.py notices web --out apps/web/dist
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \

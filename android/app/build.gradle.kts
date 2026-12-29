@@ -13,6 +13,24 @@ android {
     }
 }
 
+val checkout = rootProject.projectDir.parentFile
+val python = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) "python" else "python3"
+listOf("debug", "release").forEach { variant ->
+    val suffix = variant.replaceFirstChar { it.uppercaseChar() }
+    val assets = layout.buildDirectory.dir("generated/notices/$variant").get().asFile
+    val generate = tasks.register<Exec>("generate${suffix}Notices") {
+        // Cargo populates its local cache first. The collector never fetches other targets.
+        dependsOn(":core-bridge:cargoNdk$suffix")
+        workingDir(checkout)
+        commandLine(python, "tools/release.py", "notices", "android", "--out", assets.absolutePath)
+        outputs.dir(assets)
+        // The cache may gain licence files without a lockfile change.
+        outputs.upToDateWhen { false }
+    }
+    android.sourceSets.maybeCreate(variant).assets.directories.add(assets.path)
+    tasks.matching { it.name == "pre${suffix}Build" }.configureEach { dependsOn(generate) }
+}
+
 dependencies {
     implementation(project(":core-bridge"))
     implementation(project(":playback"))

@@ -1,4 +1,4 @@
-//! The About page: version and the generated licence list.
+//! The About page, credits and access to packaged notices.
 
 use au_contracts::nav::Route;
 use au_ui_kit::controls::{Sizable as _, button};
@@ -9,7 +9,7 @@ use gpui_kit::{
     ParentElement as _, Render, Styled as _, Window, div, px, text,
 };
 
-/// Replaced by the release build with every licence of the lock file and every `NOTICE.md`.
+/// Short credits also available in development builds.
 const LICENCES: &str = include_str!("licences.txt");
 
 pub(super) fn version(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
@@ -128,10 +128,33 @@ impl Render for VersionView {
 }
 
 pub(super) fn licences(_: Route, _: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
-    cx.new(|_| LicencesView).into()
+    cx.new(|_| LicencesView {
+        #[cfg(not(target_arch = "wasm32"))]
+        notices: packaged_notices(),
+    })
+    .into()
 }
 
-struct LicencesView;
+#[cfg(not(target_arch = "wasm32"))]
+fn packaged_notices() -> Option<std::path::PathBuf> {
+    let executable = std::env::current_exe().ok()?;
+    let directory = executable.parent()?;
+    #[cfg(target_os = "macos")]
+    let directory = directory.parent()?.join("Resources");
+    let path = directory.join("NOTICE.md");
+    #[cfg(target_os = "linux")]
+    let path = if !path.is_file() && directory == std::path::Path::new("/usr/bin") {
+        std::path::PathBuf::from("/usr/share/licenses/aurestia-bin/NOTICE.md")
+    } else {
+        path
+    };
+    path.is_file().then_some(path)
+}
+
+struct LicencesView {
+    #[cfg(not(target_arch = "wasm32"))]
+    notices: Option<std::path::PathBuf>,
+}
 
 impl Render for LicencesView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -165,6 +188,18 @@ impl Render for LicencesView {
             );
             paragraph = false;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = self.notices.clone() {
+            block = block.child(
+                button("about-notices", t!("settings.about.notices-folder"))
+                    .on_click(move |_, _, cx| cx.reveal_path(&path)),
+            );
+        }
+        #[cfg(target_arch = "wasm32")]
+        let block = block.child(
+            button("about-notices", t!("settings.about.notices-web"))
+                .on_click(|_, _, cx| cx.open_url("notices.txt")),
+        );
         block
     }
 }

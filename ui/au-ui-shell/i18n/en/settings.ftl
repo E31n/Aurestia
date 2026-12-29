@@ -303,6 +303,8 @@ about-support = Support on Ko-fi
 about-version-unknown = Unknown
 about-licences-label = Licences and credits
 about-licences-help = Aurestia is free software. These projects and contributors make it possible.
+about-notices-folder = Show licences and notices in folder
+about-notices-web = Read licences and notices
 
 login-connect = Connect
 login-logout = Log out
