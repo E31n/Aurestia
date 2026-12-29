@@ -1,4 +1,6 @@
 <resources>
+    <string name="lobby_clock">Clock and date</string>
+    <string name="lobby_clock_hint">Shown when there’s room above the shortcuts.</string>
     <string name="lobby_customise">Customize Lobby</string>
     <string name="lobby_manage_tiles">Lobby widgets</string>
     <string name="lobby_style">Appearance</string>

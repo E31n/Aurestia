@@ -16,7 +16,8 @@
     <string name="lib_none">No music here yet</string>
     <string name="lib_error">Could not load music</string>
     <string name="lib_retry">Try again</string>
-    <string name="lib_more">More actions</string>
+    <string name="lib_more">More actions for %1$s</string>
+    <string name="lib_more_by_artist">More actions for %1$s by %2$s</string>
     <string name="lib_new">New playlist</string>
     <string name="lib_name">Playlist name</string>
     <string name="lib_edit">Rename</string>
@@ -66,6 +67,7 @@
     <string name="lib_search_hint">Songs, albums, artists or words from lyrics</string>
     <string name="lib_search_history">Recent searches</string>
     <string name="lib_clear">Clear</string>
+    <string name="lib_clear_search">Clear search</string>
     <string name="lib_local">Library</string>
     <string name="lib_live">Sources</string>
     <string name="lib_lyrics">Lyrics</string>

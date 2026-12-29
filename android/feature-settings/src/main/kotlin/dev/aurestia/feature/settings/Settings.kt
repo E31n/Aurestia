@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,7 +14,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
@@ -46,20 +50,31 @@ internal fun Settings(core: CoreClient, initial: String?, open: (Route) -> Unit,
                 composites[row.key].orEmpty().any { context.getString(it.title).contains(query.trim(), true) }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val focus = LocalFocusManager.current
+    BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
         val wide = maxWidth >= 840.dp
+        val compact = maxHeight < 240.dp
         val current = section ?: if (wide) matches.firstOrNull { it.destination == null } else null
         val close = { section = null }
         BackHandler(section != null && !wide && initial == null, close)
         Row {
             if (wide || current == null) Column(Modifier.weight(if (wide) .4f else 1f)) {
-                PageHeader(stringResource(R.string.pref_settings), back)
-                Field(query, { query = it; section = null }, Modifier.fillMaxWidth().padding(16.dp),
-                    singleLine = true, label = { Text(stringResource(R.string.pref_search)) })
-                LazyColumn {
+                if (!compact) PageHeader(stringResource(R.string.pref_settings), back)
+                // Keep the same editor (and input connection) when the keyboard reduces the height.
+                Row(Modifier.padding(if (compact) 4.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (compact) IconButton(back) {
+                        AppIcon("arrow-left", stringResource(dev.aurestia.design.R.string.design_back))
+                    }
+                    Field(query, { query = it; section = null }, Modifier.weight(1f),
+                        singleLine = true, label = { Text(stringResource(R.string.pref_search), maxLines = 1) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }))
+                }
+                LazyColumn(Modifier.weight(1f)) {
                     if (matches.isEmpty()) item { Text(stringResource(R.string.pref_no_match), Modifier.padding(24.dp)) }
                     items(matches) { page ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable {
+                            focus.clearFocus()
                             val destination = page.destination
                             if (destination != null) open(destination.route()) else section = page
                         }.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +101,7 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
     val sources by core.sources.collectAsState()
     val widgets by core.widgets.collectAsState()
     val system by core.system.collectAsState()
-    LazyColumn(Modifier.imePadding(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
+    LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
         items(sections[page].orEmpty(), key = { it.key }) { row -> PreferenceRow(row, settings, core) }
         when (page) {
             Section.Privacy -> {

@@ -36,38 +36,9 @@ import kotlinx.coroutines.CancellationException
 @Composable
 internal fun StartPage(core: CoreClient, root: RouteKind, registry: ScreenRegistry, open: (Route) -> Unit, back: () -> Unit) {
     when (root) {
-        RouteKind.Settings -> More(open)
+        RouteKind.Settings -> Tools(open)
         RouteKind.Tracks -> registry.Show(core, root.route(text = "library"), open, back)
         else -> registry.Show(core, root.route(), open, back)
-    }
-}
-
-private data class Destination(val label: Int, val icon: String, val kind: RouteKind)
-
-@Composable
-private fun More(open: (Route) -> Unit) {
-    val destinations = remember { listOf(
-        Destination(R.string.shell_page_settings, "settings", RouteKind.Settings),
-        Destination(R.string.shell_page_sound, "tuning-3", RouteKind.Sound),
-        Destination(R.string.shell_page_queue, "playlist", RouteKind.Queue),
-        Destination(R.string.shell_nav_sources, "server", RouteKind.Sources),
-        Destination(R.string.shell_page_connect, "screencast", RouteKind.Connect),
-        Destination(R.string.shell_nav_downloads, "cloud-download", RouteKind.Downloads),
-        Destination(R.string.shell_nav_mixes, "stars-minimalistic", RouteKind.Mixes),
-        Destination(R.string.shell_page_recent, "history", RouteKind.Recent),
-        Destination(R.string.shell_page_stats, "chart-2", RouteKind.Stats),
-        Destination(R.string.shell_page_bookmarks, "bookmark", RouteKind.Bookmarks),
-    ) }
-    LazyColumn {
-        item { PageHeader(stringResource(R.string.shell_more)) }
-        items(destinations) { entry ->
-            Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(entry.kind.route()) }
-                .padding(horizontal = 24.dp, vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(entry.icon, tint = Tokens.colors.accent)
-                Text(stringResource(entry.label), style = Tokens.type.titleMedium)
-            }
-        }
     }
 }
 
@@ -87,6 +58,10 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
         if (command.id == "home.hideTiles" && command.grants?.contains(Permission.Do("app")) != false) {
             hidden = true
         }
+    }
+    if (LocalConfiguration.current.smallestScreenWidthDp < 600) {
+        PhoneLobby(core, home, active, hidden, { hidden = it }, open)
+        return
     }
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {

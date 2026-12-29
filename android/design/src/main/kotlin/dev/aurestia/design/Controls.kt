@@ -97,7 +97,18 @@ fun Field(
 ) = TextField(value, onChange, modifier, singleLine = singleLine, maxLines = maxLines, label = label,
     placeholder = placeholder, leadingIcon = leadingIcon, trailingIcon = trailingIcon,
     visualTransformation = visualTransformation, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-    shape = Tokens.shapes.large, colors = TextFieldDefaults.colors(
-        focusedContainerColor = Tokens.colors.accentSoft, unfocusedContainerColor = Tokens.colors.surfaceRaised,
+    shape = Tokens.shapes.large, colors = fieldColors())
+
+@Composable
+internal fun fieldColors(): TextFieldColors {
+    val c = Tokens.colors
+    return TextFieldDefaults.colors(
+        focusedContainerColor = c.accentSoft, unfocusedContainerColor = c.surfaceRaised,
+        focusedTextColor = c.accentSoftInk, unfocusedTextColor = c.ink, cursorColor = c.accentSoftInk,
+        focusedPlaceholderColor = c.accentSoftInk, unfocusedPlaceholderColor = c.inkMuted,
+        focusedLabelColor = c.accentSoftInk, unfocusedLabelColor = c.inkMuted,
+        focusedLeadingIconColor = c.accentSoftInk, unfocusedLeadingIconColor = c.inkMuted,
+        focusedTrailingIconColor = c.accentSoftInk, unfocusedTrailingIconColor = c.inkMuted,
         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-    ))
+    )
+}

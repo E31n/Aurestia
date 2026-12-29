@@ -1,6 +1,9 @@
 package dev.aurestia.aurestia
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -10,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.aurestia.bridge.*
@@ -54,12 +58,53 @@ internal fun LobbyOptions(core: CoreClient, widgetsOnly: Boolean, open: (Route) 
                 }
             } else {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         FilterChip(portrait, { portrait = true }, { Text(stringResource(R.string.lobby_portrait)) })
                         FilterChip(!portrait, { portrait = false }, { Text(stringResource(R.string.lobby_landscape)) })
                     }
                 }
                 item { Text(stringResource(R.string.lobby_on_screen), style = MaterialTheme.typography.titleMedium) }
+                if (config.smallestScreenWidthDp < 600) {
+                    item {
+                        val clock = tiles.lastOrNull { it.widget == "clock" }
+                        val visible = clock?.hidden != true
+                        val enabled = clock?.locked != true
+                        ListItem(
+                            modifier = Modifier.toggleable(visible, enabled, Role.Switch) { show ->
+                                if (clock != null) edit(EditOp.SetTile(layout, clock.copy(hidden = !show)))
+                                else {
+                                    val size = widgets.installed.find { it.id == "clock" }?.default ?: Size(30f, 13f)
+                                    val tile = Tile(UUID.randomUUID().toString(), "clock", widgetSpace(tiles, size, portrait),
+                                        style = TileStyle(Variant.Bare), hidden = !show)
+                                    edit(EditOp.AddTile(layout, tile))
+                                }
+                            },
+                            headlineContent = { Text(stringResource(R.string.lobby_clock)) },
+                            supportingContent = { Text(stringResource(R.string.lobby_clock_hint)) },
+                            trailingContent = {
+                                if (enabled) Switch(visible, onCheckedChange = null)
+                                else Text(stringResource(R.string.lobby_locked))
+                            },
+                        )
+                    }
+                    items(Shortcut.entries, key = { it.widget }) { shortcut ->
+                        val tile = tiles.lastOrNull { it.widget == shortcut.widget }
+                        val shown = tile?.hidden != true
+                        val enabled = tile?.locked != true
+                        ListItem(
+                            modifier = Modifier.toggleable(shown, enabled, Role.Switch) { show ->
+                                val size = widgets.installed.find { it.id == shortcut.widget }?.default
+                                edit(shortcut.visibility(portrait, tiles, size, show))
+                            },
+                            headlineContent = { Text(stringResource(shortcut.label)) },
+                            trailingContent = {
+                                if (enabled) Switch(shown, onCheckedChange = null)
+                                else Text(stringResource(R.string.lobby_locked))
+                            },
+                        )
+                    }
+                    return@LazyColumn
+                }
                 itemsIndexed(tiles, key = { _, tile -> tile.id }) { index, tile ->
                     val label = widgets.installed.find { it.id == tile.widget }?.name ?: tile.widget
                     Card(Modifier.fillMaxWidth()) {

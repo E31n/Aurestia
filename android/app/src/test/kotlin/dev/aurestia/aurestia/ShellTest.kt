@@ -1,8 +1,11 @@
 package dev.aurestia.aurestia
 
 import android.net.Uri
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.route
 import org.junit.Assert.*
@@ -17,6 +20,27 @@ import org.robolectric.annotation.Config
 class ShellTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private val core get() = (ui.activity.application as TestApp).client
+
+    private fun tab(label: String) =
+        ui.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+
+    @Test fun navigation_labels_targets_and_selection() {
+        for (label in listOf("Lobby", "Library", "Search", "Tools")) {
+            tab(label).assertIsDisplayed().assertHasClickAction()
+                .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
+        tab("Lobby").assertIsSelected()
+        tab("Tools").assertIsNotSelected().performClick()
+        tab("Tools").assertIsSelected()
+        tab("Lobby").assertIsNotSelected().performClick()
+        tab("Lobby").assertIsSelected()
+    }
+
+    @Test fun phone_lobby_mini_player_opens_on_tap() {
+        ui.onNodeWithTag("mini-player").assertIsDisplayed().assertTextContains(core.tracks.first().title)
+            .assertHasClickAction().performClick()
+        ui.onNodeWithContentDescription("Minimise player").assertIsDisplayed()
+    }
 
     @Test fun registry_and_fallback() {
         assertNotNull(screens()[RouteKind.Queue])
@@ -54,7 +78,7 @@ class ShellTest {
         assertTrue(settlePlayer(.5f, 0f))
         assertFalse(settlePlayer(.4f, 0f))
         assertTrue(settlePlayer(.2f, -900f))
-        ui.onNodeWithText("More").performClick()
+        tab("Tools").performClick()
         ui.onNodeWithText(core.tracks.first().title).performTouchInput {
             swipe(center, center.copy(y = center.y - height * 10f), durationMillis = 160)
         }
@@ -62,7 +86,7 @@ class ShellTest {
     }
 
     @Test fun rotation_and_process_death_keep_the_place() {
-        ui.onNodeWithText("More").performClick()
+        tab("Tools").performClick()
         ui.onNodeWithText("Queue").performClick()
         ui.onNodeWithText("Now playing").assertIsDisplayed()
         ui.activityRule.scenario.recreate()
@@ -77,11 +101,13 @@ class ShellTest {
         assertEquals(uri, ui.activity.incoming(incoming))
     }
 
-    @Test @Config(qualifiers = "w900dp-h700dp-land")
+    @Test @Config(qualifiers = "sw700dp-w900dp-h700dp-land")
     fun edge_to_edge() {
         ui.onNodeWithText("Aurestia").assertIsDisplayed()
         ui.onNodeWithText("Search").assertIsDisplayed()
-        ui.onNodeWithText("More").performClick()
+        ui.onNodeWithTag("mini-player").assertDoesNotExist()
+        tab("Tools").performClick()
+        ui.onNodeWithTag("mini-player").assertIsDisplayed()
         ui.onNodeWithText("Queue").assertIsDisplayed()
     }
 }

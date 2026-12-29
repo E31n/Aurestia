@@ -33,6 +33,17 @@ class SettingsTest {
         ui.waitForIdle()
     }
 
+    @Test @Config(qualifiers = "w480dp-h196dp-land")
+    fun search_stays_editable_with_little_height() {
+        show(RouteKind.Settings.route())
+        val input = ui.onNode(hasSetTextAction())
+        input.performTextInput("gest")
+        input.assertIsDisplayed().assertTextContains("gest").performImeAction()
+        input.assertIsNotFocused()
+        tap("Gestures")
+        ui.onNodeWithText("Swipe right to queue").assertIsDisplayed()
+    }
+
     @Test fun settings_reset() {
         val key = SettingKey.Ui("swipeQueue")
         core.settings.value = SettingsSlice(mapOf(key to kotlinx.serialization.json.JsonPrimitive(false)), emptyList())

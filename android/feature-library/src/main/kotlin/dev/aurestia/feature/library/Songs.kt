@@ -141,7 +141,6 @@ internal fun SongList(
 internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selection: Selection<Long>, index: Int,
                      add: (PlayTarget) -> Unit, modifier: Modifier = Modifier, play: () -> Unit,
                      extra: @Composable () -> Unit = {}) {
-    var menu by remember { mutableStateOf(false) }
     var offset by remember { mutableFloatStateOf(0f) }
     val selected = index in selection
     val single = track.target()
@@ -166,21 +165,31 @@ internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selectio
             if (selected) AppIcon("check-circle", tint = Tokens.colors.accent)
             else if (selection.empty) {
                 extra()
-                Box {
-                    IconButton({ menu = true }) { AppIcon("menu-dots", stringResource(R.string.lib_more)) }
-                    TrackMenu(menu, { menu = false }, listOf(
-                        stringResource(R.string.lib_next) to { model.core.dispatch(Intent.Queue(QueueIntent.PlayNext(single))) },
-                        stringResource(R.string.lib_add_queue) to { model.append(single) },
-                        stringResource(if (track.state.liked) R.string.lib_unlike else R.string.lib_like) to {
-                            model.like(single, !track.state.liked)
-                        },
-                        stringResource(R.string.lib_add_playlist) to { add(single) },
-                        stringResource(R.string.lib_download) to { model.download(single) },
-                        stringResource(R.string.lib_versions) to { model.go(RouteKind.Tracks, track.id, "versions") },
-                    ))
-                }
+                SongActions(track.title, track.artists.joinToString { it.name }, listOf(
+                    stringResource(R.string.lib_next) to { model.core.dispatch(Intent.Queue(QueueIntent.PlayNext(single))) },
+                    stringResource(R.string.lib_add_queue) to { model.append(single) },
+                    stringResource(if (track.state.liked) R.string.lib_unlike else R.string.lib_like) to {
+                        model.like(single, !track.state.liked)
+                    },
+                    stringResource(R.string.lib_add_playlist) to { add(single) },
+                    stringResource(R.string.lib_download) to { model.download(single) },
+                    stringResource(R.string.lib_versions) to { model.go(RouteKind.Tracks, track.id, "versions") },
+                ))
             }
         }
+    }
+}
+
+@Composable
+internal fun SongActions(title: String, artists: String, actions: List<Pair<String, () -> Unit>>) {
+    var expanded by remember { mutableStateOf(false) }
+    val description = if (artists.isBlank()) stringResource(R.string.lib_more, title)
+        else stringResource(R.string.lib_more_by_artist, title, artists)
+    Box {
+        FilledTonalIconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp)) {
+            AppIcon("menu-dots", description)
+        }
+        TrackMenu(expanded, { expanded = false }, actions)
     }
 }
 

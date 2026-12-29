@@ -1,8 +1,10 @@
 package dev.aurestia.aurestia
 
-import androidx.compose.ui.test.assertIsDisplayed
+import android.graphics.Insets
+import android.view.WindowInsets
+import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -23,30 +25,50 @@ class StartScreenTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun startScreenShowsAurestia() {
-        assertTextFullyInsideScreen("Aurestia")
+    fun startScreenShowsLobbyOptions() {
+        assertLobbyOptionsInsideScreen()
     }
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-night")
     fun startScreenSurvivesDarkLandscape() {
-        assertTextFullyInsideScreen("Aurestia")
+        assertLobbyOptionsInsideScreen()
     }
 
     @Test
     @Config(qualifiers = "ldrtl-w360dp-h640dp")
     fun startScreenSurvivesRtl() {
-        assertTextFullyInsideScreen("Aurestia")
+        assertLobbyOptionsInsideScreen()
     }
 
     @Test
     @Config(fontScale = 2.0f, qualifiers = "w320dp-h568dp")
     fun startScreenSurvivesLargeFontScale() {
-        assertTextFullyInsideScreen("Aurestia")
+        assertLobbyOptionsInsideScreen()
     }
 
-    private fun assertTextFullyInsideScreen(text: String) {
-        val node = composeRule.onNodeWithText(text)
+    @Test
+    @Config(qualifiers = "w320dp-h568dp")
+    fun keyboardLeavesRoomToReadAndEditSearch() {
+        composeRule.onNodeWithText("Search").performClick()
+        val field = composeRule.onNode(hasSetTextAction())
+        field.performTextInput("night")
+        val decor = composeRule.activity.window.decorView
+        val keyboard = decor.height / 2
+        composeRule.runOnIdle {
+            val insets = WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, keyboard))
+                .setVisible(WindowInsets.Type.ime(), true)
+                .build()
+            decor.dispatchApplyWindowInsets(insets)
+        }
+        field.performTextInput(" sky")
+        field.assertIsDisplayed().assertIsFocused().assertTextContains("night sky").assertHeightIsAtLeast(48.dp)
+        assertTrue(field.fetchSemanticsNode().boundsInWindow.bottom <= decor.height - keyboard)
+    }
+
+    private fun assertLobbyOptionsInsideScreen() {
+        val node = composeRule.onNodeWithContentDescription("Lobby options")
         node.assertIsDisplayed()
 
         val semanticsNode = node.fetchSemanticsNode()
@@ -61,11 +83,11 @@ class StartScreenTest {
 
         assertTrue("Screen width must be positive", screenWidth > 0f)
         assertTrue("Screen height must be positive", screenHeight > 0f)
-        assertTrue("Text width must be positive", semanticsNode.size.width > 0)
-        assertTrue("Text height must be positive", semanticsNode.size.height > 0)
-        assertTrue("Text left ($left) is outside screen left (0)", left >= 0f)
-        assertTrue("Text top ($top) is outside screen top (0)", top >= 0f)
-        assertTrue("Text right ($right) exceeds screen width ($screenWidth)", right <= screenWidth)
-        assertTrue("Text bottom ($bottom) exceeds screen height ($screenHeight)", bottom <= screenHeight)
+        assertTrue("Button width must be positive", semanticsNode.size.width > 0)
+        assertTrue("Button height must be positive", semanticsNode.size.height > 0)
+        assertTrue("Button left ($left) is outside screen left (0)", left >= 0f)
+        assertTrue("Button top ($top) is outside screen top (0)", top >= 0f)
+        assertTrue("Button right ($right) exceeds screen width ($screenWidth)", right <= screenWidth)
+        assertTrue("Button bottom ($bottom) exceeds screen height ($screenHeight)", bottom <= screenHeight)
     }
 }

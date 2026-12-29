@@ -26,6 +26,22 @@ import kotlin.math.round
 typealias BlockDrawer = @Composable (TileContext, WidgetFrame) -> Unit
 
 @Composable
+private fun stageTilt(doc: HomeDoc, motion: Boolean) =
+    tilt(motion && doc.motion.gyro > 0 && (doc.scene.parallax > 0 || (doc.hero?.parallax ?: 0f) > 0))
+
+/** The phone draws its own controls over the same scene, without mounting any document widgets. */
+@Composable
+fun LobbyArtwork(core: CoreClient, home: HomeSlice, active: Boolean, modifier: Modifier = Modifier) {
+    val motion = motionAllowed(active)
+    val shift = stageTilt(home.doc, motion)
+    Box(modifier.clipToBounds()) {
+        Backdrop()
+        ArtLayer(core, home, false, motion, shift)
+        ArtLayer(core, home, true, motion, shift)
+    }
+}
+
+@Composable
 fun LobbyStage(
     core: CoreClient,
     home: HomeSlice,
@@ -40,7 +56,7 @@ fun LobbyStage(
     val layout = if (portrait) doc.layouts.portrait else doc.layouts.landscape
     val tiles = remember(layout) { layout.visibleTiles() }
     val motion = motionAllowed(active)
-    val shift = tilt(motion && doc.motion.gyro > 0 && (doc.scene.parallax > 0 || (doc.hero?.parallax ?: 0f) > 0))
+    val shift = stageTilt(doc, motion)
     val widgets by core.widgets.collectAsState()
     val installed = remember(widgets.installed) { widgets.installed.associateBy { it.id } }
     val density = LocalDensity.current

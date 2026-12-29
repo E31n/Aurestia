@@ -76,6 +76,23 @@ class DesignTest {
         ui.onNodeWithText(core.tracks.first().title).assertHasClickAction().assertHeightIsAtLeast(48.dp)
     }
 
+    @Test fun field_pairs_text_and_caret_with_their_container() {
+        val palette = Palette(core.theme.value.tokens)
+        lateinit var colors: TextFieldColors
+        ui.setContent { AurestiaTheme(core.theme.value) { colors = fieldColors() } }
+        ui.runOnIdle {
+            assertEquals(palette.accentSoft, colors.focusedContainerColor)
+            assertEquals(palette.accentSoftInk, colors.focusedTextColor)
+            assertEquals(palette.accentSoftInk, colors.cursorColor)
+            assertEquals(palette.accentSoftInk, colors.focusedPlaceholderColor)
+            assertEquals(palette.accentSoftInk, colors.focusedLabelColor)
+            assertEquals(palette.surfaceRaised, colors.unfocusedContainerColor)
+            assertEquals(palette.ink, colors.unfocusedTextColor)
+            assertEquals(palette.inkMuted, colors.unfocusedPlaceholderColor)
+            assertEquals(palette.inkMuted, colors.unfocusedLabelColor)
+        }
+    }
+
     @Test fun strings_match_fluent() {
         val root = File(System.getProperty("design.root")!!)
         val keys = Regex("(?m)^([a-z0-9-]+) = ").findAll(root.resolve("ui/au-ui-kit/i18n/en/kit.ftl").readText())

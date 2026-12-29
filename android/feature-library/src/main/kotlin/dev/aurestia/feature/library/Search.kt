@@ -38,19 +38,21 @@ internal fun Search(model: LibraryModel, initial: String) {
         if (next != recent) model.saveRecent(next)
     }
     LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
-    Column(Modifier.fillMaxSize().imePadding()) {
-        Field(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
+    Column(Modifier.fillMaxSize()) {
+        Field(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
             .focusRequester(focus), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { keep() }),
             leadingIcon = { AppIcon("search", stringResource(R.string.lib_search)) },
             placeholder = { Text(stringResource(R.string.lib_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = {
-                if (input.isNotEmpty()) IconButton({ input = ""; focus.requestFocus(); keyboard?.show() }) {
-                    AppIcon("close", stringResource(R.string.lib_clear))
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    if (input.isNotEmpty()) IconButton({ input = ""; focus.requestFocus(); keyboard?.show() }) {
+                        AppIcon("close", stringResource(R.string.lib_clear_search))
+                    }
                 }
             })
         if (text.isEmpty()) {
-            LazyColumn {
+            LazyColumn(Modifier.weight(1f)) {
                 if (recent.isNotEmpty()) item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.lib_search_history), Modifier.weight(1f), style = Tokens.type.titleMedium)
@@ -67,10 +69,11 @@ internal fun Search(model: LibraryModel, initial: String) {
         key(tab, text) {
             if (tab == 1) {
                 val live = sources.sources.filter { it.config.enabled && it.capabilities and 3L == 2L }
-                if (live.isEmpty()) model.Empty(R.string.lib_no_live)
-                else LazyColumn {
+                LazyColumn(Modifier.weight(1f)) {
+                    if (live.isEmpty()) item { model.Empty(R.string.lib_no_live) }
                     items(live, key = { it.config.id }) { source ->
-                        Text(source.config.name, Modifier.padding(20.dp), style = Tokens.type.titleLarge)
+                        Text(source.config.name, Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         model.Read(Query.SearchSource(source.config.id, text, 40), 300) {
                             val hits = (it as QueryResult.Live).value
                             if (hits.isEmpty()) NoResults { input = "" }
@@ -82,8 +85,8 @@ internal fun Search(model: LibraryModel, initial: String) {
                 val hits = (answer as QueryResult.Search).value
                 if (tab == 2) {
                     val scope = rememberCoroutineScope()
-                    if (hits.lyrics.isEmpty()) NoResults { input = "" }
-                    LazyColumn {
+                    LazyColumn(Modifier.weight(1f)) {
+                        if (hits.lyrics.isEmpty()) item { NoResults { input = "" } }
                         items(hits.lyrics) { hit ->
                             Column(Modifier.fillMaxWidth().heightIn(min = 68.dp)
                                 .clickable { keep(); scope.launch { model.playLine(hit) } }.padding(20.dp, 10.dp)) {
@@ -92,13 +95,14 @@ internal fun Search(model: LibraryModel, initial: String) {
                             }
                         }
                     }
-                } else if (hits.tracks.isEmpty() && hits.artists.isEmpty() && hits.albums.isEmpty() && hits.playlists.isEmpty()) {
-                    NoResults { input = "" }
                 } else {
                     val selection = remember(hits) { Selection<Long>() }
                     var add by remember { mutableStateOf<PlayTarget?>(null) }
                     BackHandler(!selection.empty) { selection.clear() }
                     LazyColumn(Modifier.weight(1f)) {
+                        if (hits.tracks.isEmpty() && hits.artists.isEmpty() && hits.albums.isEmpty() && hits.playlists.isEmpty()) {
+                            item { NoResults { input = "" } }
+                        }
                         itemsIndexed(hits.tracks) { index, song ->
                             SongRow(model, song, settings.swipes(), selection, index, { add = it }, play = {
                                 keep()
@@ -134,23 +138,21 @@ private fun NoResults(clear: () -> Unit) {
 private fun LiveResult(model: LibraryModel, id: Long, hit: LiveHit, keep: () -> Unit) {
     val target = hit.known?.target() ?: PlayTarget.Remote(id, listOf(hit.track))
     val liked = hit.known?.state?.liked ?: hit.track.liked ?: false
-    var menu by remember { mutableStateOf(false) }
+    val artists = hit.track.artists.joinToString()
     var add by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { keep(); model.play(target) }
-        .padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(hit.track.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(hit.track.artists.joinToString(), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Tokens.colors.inkMuted)
+            Text(artists, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Tokens.colors.inkMuted)
         }
-        Box {
-            IconButton({ menu = true }) { AppIcon("menu-dots", stringResource(R.string.lib_more)) }
-            TrackMenu(menu, { menu = false }, listOf(
-                stringResource(R.string.lib_add_queue) to { keep(); model.append(target) },
-                stringResource(if (liked) R.string.lib_unlike else R.string.lib_like) to { keep(); model.like(target, !liked) },
-                stringResource(R.string.lib_add_playlist) to { keep(); add = true },
-                stringResource(R.string.lib_download) to { keep(); model.download(target) },
-            ))
-        }
+        SongActions(hit.track.title, artists, listOf(
+            stringResource(R.string.lib_add_queue) to { keep(); model.append(target) },
+            stringResource(if (liked) R.string.lib_unlike else R.string.lib_like) to { keep(); model.like(target, !liked) },
+            stringResource(R.string.lib_add_playlist) to { keep(); add = true },
+            stringResource(R.string.lib_download) to { keep(); model.download(target) },
+        ))
     }
     if (add) AddToPlaylist(model, target) { add = false }
 }

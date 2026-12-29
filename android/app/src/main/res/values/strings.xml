@@ -117,7 +117,7 @@
     <string name="notice_sound_builtin">Built-in presets cannot be deleted. Save your changes as a copy.</string>
     <string name="notice_sources_insecure">This server uses HTTP outside your home network. Use HTTPS to protect your sign-in details and music.</string>
     <string name="notice_widgets_review_replaced">This review has been replaced. Check the current review before confirming.</string>
-    <string name="shell_more">More</string>
+    <string name="shell_more">Tools</string>
     <string name="shell_start">Where is your music?</string>
     <string name="shell_pick">Choose something to play</string>
     <string name="shell_add">Add music</string>

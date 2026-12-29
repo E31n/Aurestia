@@ -1,0 +1,10 @@
+<resources>
+    <string name="phone_lobby_edit">Tap a shortcut to show or hide it.</string>
+    <string name="phone_lobby_done">Finish editing shortcuts</string>
+    <string name="phone_lobby_hide">Hide shortcuts and clock</string>
+    <string name="phone_lobby_show">Show shortcuts and clock</string>
+    <plurals name="phone_lobby_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+</resources>

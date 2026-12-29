@@ -47,6 +47,16 @@ class LibraryTest {
         expectPlay(PlayTarget.List(TrackFilter.All, TrackSort(TrackSortKey.Title, false)), Start.Song(song.id))
     }
 
+    @Test fun song_menu_targets_the_named_track_without_playing_it() {
+        show(RouteKind.Tracks.route())
+        val track = core.tracks[1]
+        ui.onNodeWithContentDescription("More actions for ${track.title} by ${track.artists.first().name}")
+            .assertTouchWidthIsEqualTo(48.dp).assertTouchHeightIsEqualTo(48.dp)
+            .performTouchInput { click() }
+        tap("Play next")
+        assertEquals(Intent.Queue(QueueIntent.PlayNext(track.target())), core.intents.single())
+    }
+
     @Test fun albums() {
         show(RouteKind.Albums.route())
         tap(song.album!!.title)
@@ -116,6 +126,26 @@ class LibraryTest {
         tap(song.title)
         assertTrue(core.intents.first() is Intent.Settings)
         expectPlay(PlayTarget.Tracks(core.tracks.map { it.id }), Start.Song(song.id))
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h280dp")
+    fun typing_keeps_search_and_first_song_actions_visible() {
+        show(RouteKind.Search.route())
+        val field = ui.onNode(hasSetTextAction())
+        val bounds = field.assertIsFocused().getUnclippedBoundsInRoot()
+        val hint = ui.onNodeWithText(ui.activity.getString(R.string.lib_search_hint), useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        field.performTextInput("Window")
+        ui.mainClock.advanceTimeBy(250)
+        assertEquals(bounds, field.assertTextContains("Window").getUnclippedBoundsInRoot())
+        val clear = ui.onNodeWithContentDescription("Clear search")
+        assertTrue(hint.right <= clear.getUnclippedBoundsInRoot().left)
+        ui.onNodeWithContentDescription("More actions for ${song.title} by ${song.artists.first().name}")
+            .assertIsDisplayed().assertHasClickAction()
+        clear.performClick()
+        field.assertIsFocused().assertTextContains("")
+        ui.onNodeWithContentDescription("Clear search").assertDoesNotExist()
     }
 
     @Test fun versions() {
