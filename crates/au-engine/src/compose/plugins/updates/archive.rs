@@ -60,7 +60,7 @@ pub(super) fn official(found: &Found) -> Option<&'static str> {
     (hex(&digest) == expected && parse_manifest(&text).ok()?.eq(installed)).then_some(expected)
 }
 
-fn version(s: &str) -> Option<[u32; 3]> {
+pub(super) fn version(s: &str) -> Option<[u32; 3]> {
     let mut parts = s.split('.');
     let mut next = || {
         let part = parts.next()?;
@@ -77,9 +77,15 @@ pub struct Script {
     pub digest: String,
 }
 
+pub(super) fn verified(bytes: &[u8], digest: &str) -> bool {
+    digest
+        .strip_prefix("sha256:")
+        .is_some_and(|expected| expected == hex(&Sha256::digest(bytes)))
+}
+
 /// Used both before staging a download and before running an installed copy.
 pub(super) fn unpack(old: &Manifest, bytes: &[u8], digest: &str) -> Option<Script> {
-    if digest.strip_prefix("sha256:")? != hex(&Sha256::digest(bytes)) {
+    if !verified(bytes, digest) {
         return None;
     }
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;

@@ -147,7 +147,6 @@ impl Plugins {
             tracing::warn!(%error, "there can be no plugin folder");
         }
         let mut found = scan(&shared.folder);
-        let (copies, targets) = updates::prepare(&shared.data, &mut found);
         let store = cx.platform.secrets();
         let access = matches!(store.get(updates::ACCESS).await, Ok(Some(_)));
         cx.slices.sources.update(|slice| slice.plugin_update_access = access);
@@ -164,6 +163,7 @@ impl Plugins {
             if now.stopped {
                 return;
             }
+            let (copies, targets) = updates::prepare(&shared.data, &mut found);
             now.book = Book::load(&shared.folder);
             now.copies = copies;
             now.update_generation = now.update_generation.wrapping_add(1);
@@ -482,10 +482,12 @@ impl Job {
         let mut updated = None;
         if let Some(pending) = &self.copies.pending
             && updates::enabled(&self.cx.slices.settings.get())
-            && let Ok(plugin) = load(&pending.script.manifest, pending.script.main.clone()).await
-            && self.activate(pending)
         {
-            updated = Some(plugin);
+            match load(&pending.script.manifest, pending.script.main.clone()).await {
+                Ok(plugin) if self.activate(pending) => updated = Some(plugin),
+                Ok(_) => {}
+                Err(_) => self.reject(pending),
+            }
         }
         let plugin = match updated {
             Some(plugin) => plugin,
