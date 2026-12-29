@@ -40,6 +40,7 @@ typealias EqProfileId = Long
         val DownloadsMetered = SettingKey("downloads.metered")
         val LibraryAnalysis = SettingKey("library.analysis")
         val LibraryKeepWhenOff = SettingKey("library.keep_when_off")
+        val PluginsAutoUpdate = SettingKey("plugins.auto_update")
         val LyricsOnline = SettingKey("lyrics.online")
         val CoversOnline = SettingKey("covers.online")
         val LyricsTranslateAlways = SettingKey("lyrics.translate_always")

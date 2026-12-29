@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Opt into automatic updates for verified official script plugins on desktop and Android. Checks are off by default. Updates that request additional network hosts require manual review.
 - Play original Android audio files without copying them. Index all shared device audio or select one or more folders, including subfolders, and edit the selection later.
 - Remove a disabled Android plugin’s imported files and import a corrected copy without clearing the app’s data.
 - Import script plugin folders on Android, review requested network hosts and enable plugins individually in Settings.

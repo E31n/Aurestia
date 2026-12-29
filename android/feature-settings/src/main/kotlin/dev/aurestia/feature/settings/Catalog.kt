@@ -37,7 +37,10 @@ internal val sections = mapOf(
         Preference("app.language", R.string.pref_language, ""),
     ),
     Section.Home to listOf(Preference("home.show_on_start", R.string.pref_start, true)),
-    Section.Plugins to listOf(Preference("library.keep_when_off", R.string.pref_keep, true)),
+    Section.Plugins to listOf(
+        Preference("plugins.auto_update", R.string.plugin_auto_update, false, R.string.plugin_auto_update_help),
+        Preference("library.keep_when_off", R.string.pref_keep, true),
+    ),
     Section.Storage to listOf(
         Preference("downloads.quality", R.string.pref_quality, "original"),
         Preference("downloads.metered", R.string.pref_mobile, false),

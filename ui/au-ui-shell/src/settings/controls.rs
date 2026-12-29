@@ -108,6 +108,7 @@ impl KeyControl {
                 | SettingKey::DownloadsMetered
                 | SettingKey::LibraryAnalysis
                 | SettingKey::LibraryKeepWhenOff
+                | SettingKey::PluginsAutoUpdate
                 | SettingKey::LyricsOnline
                 | SettingKey::CoversOnline
                 | SettingKey::LyricsTranslateAlways

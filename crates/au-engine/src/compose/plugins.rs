@@ -3,6 +3,8 @@
 //! A program is started with a port, a token and its settings in its environment, and is spoken to like any other
 //! server. A script runs in a sandbox of this app, behind the same kind of address. The protocol is `plan/contracts/09-source-plugin.md`.
 
+mod updates;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::path::PathBuf;
@@ -49,6 +51,8 @@ struct Shared {
 #[derive(Default)]
 struct Now {
     found: Vec<Found>,
+    copies: BTreeMap<String, updates::Copies>,
+    updater: Option<TaskHandle>,
     book: Book,
     /// Plugin and setting of the secrets that are kept.
     secrets: BTreeSet<(String, String)>,
@@ -75,8 +79,9 @@ impl PluginHost for Plugins {
         let mut now = self.0.now();
         now.stopped = true;
         let runs = std::mem::take(&mut now.runs);
+        let updater = now.updater.take();
         drop(now);
-        drop(runs);
+        drop((runs, updater));
     }
 
     fn change<'a>(&'a self, cx: &'a EngineCx, change: PluginChange) -> BoxFut<'a, Result<(), CoreError>> {
@@ -113,7 +118,8 @@ impl Plugins {
         if let Err(error) = std::fs::create_dir_all(&shared.folder) {
             tracing::warn!(%error, "there can be no plugin folder");
         }
-        let found = scan(&shared.folder);
+        let mut found = scan(&shared.folder);
+        let (copies, updater) = updates::prepare(cx, &shared.data, &mut found);
         let store = cx.platform.secrets();
         let mut secrets = BTreeSet::new();
         for manifest in found.iter().filter_map(|plugin| plugin.manifest.as_ref().ok()) {
@@ -125,7 +131,12 @@ impl Plugins {
         }
         let on: Vec<String> = {
             let mut now = shared.now();
+            if now.stopped {
+                return;
+            }
             now.book = Book::load(&shared.folder);
+            now.copies = copies;
+            now.updater = updater;
             now.secrets = secrets;
             let on: Vec<String> = found
                 .iter()
@@ -263,6 +274,7 @@ impl Plugins {
         let job = Job {
             shared: self.0.clone(),
             cx: cx.clone(),
+            copies: now.copies.get(id).cloned().unwrap_or_default(),
             manifest,
             folder,
             number,
@@ -379,6 +391,7 @@ impl Now {
 struct Job {
     shared: Arc<Shared>,
     cx: EngineCx,
+    copies: updates::Copies,
     manifest: Manifest,
     folder: PathBuf,
     number: u64,
@@ -409,30 +422,52 @@ impl Job {
         let token = self.token().await.map_err(said)?;
         let settings = self.settings().await.map_err(said)?;
         let port = self.port().await.map_err(|error| error.to_string())?;
-        let main = std::fs::read_to_string(self.folder.join(main)).map_err(|error| format!("{main}: {error}"))?;
-        let world = World {
-            id: id.clone(),
-            me: serde_json::json!({
-                "id": id,
-                "name": self.manifest.name,
-                "version": self.manifest.version,
-                "settings": serde_json::from_str::<serde_json::Value>(&settings).unwrap_or_default(),
-                "address": address(port),
-            }),
-            hosts: self.manifest.hosts.clone(),
-            service: Service::Widget(WidgetId(format!("plugin.{id}"))),
-            net: self.cx.net().map_err(said)?.clone(),
-            rt: self.cx.rt.clone(),
-            tokio: tokio::runtime::Handle::current(),
-            secrets: self.cx.platform.secrets(),
-            data: self.shared.data.join(id),
-            written: Mutex::default(),
-            remembered: Mutex::default(),
-        };
-        let plugin = Plugin::load(world, main, token.expose().to_owned()).await?;
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
             .await
             .map_err(|error| error.to_string())?;
+        let net = self.cx.net().map_err(said)?;
+        let load = |manifest: &Manifest, source: String| {
+            let world = World {
+                id: id.clone(),
+                me: serde_json::json!({
+                    "id": id,
+                    "name": manifest.name,
+                    "version": manifest.version,
+                    "settings": serde_json::from_str::<serde_json::Value>(&settings).unwrap_or_default(),
+                    "address": address(port),
+                }),
+                hosts: manifest.hosts.clone(),
+                service: Service::Widget(WidgetId(format!("plugin.{id}"))),
+                net: net.clone(),
+                rt: self.cx.rt.clone(),
+                tokio: tokio::runtime::Handle::current(),
+                secrets: self.cx.platform.secrets(),
+                data: self.shared.data.join(id),
+                written: Mutex::default(),
+                remembered: Mutex::default(),
+            };
+            Plugin::load(world, source, token.expose().to_owned())
+        };
+        let mut updated = None;
+        if let Some(pending) = &self.copies.pending
+            && updates::enabled(&self.cx.slices.settings.get())
+            && let Ok(plugin) = load(&pending.script.manifest, pending.script.main.clone()).await
+            && self.activate(pending)
+        {
+            updated = Some(plugin);
+        }
+        let plugin = match updated {
+            Some(plugin) => plugin,
+            None => {
+                let source = match &self.copies.active {
+                    Some(script) => script.main.clone(),
+                    None => {
+                        std::fs::read_to_string(self.folder.join(main)).map_err(|error| format!("{main}: {error}"))?
+                    }
+                };
+                load(&self.manifest, source).await?
+            }
+        };
         let _server = self
             .cx
             .rt

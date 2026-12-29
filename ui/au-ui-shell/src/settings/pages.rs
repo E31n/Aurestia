@@ -89,8 +89,14 @@ fn plugins_page() -> SettingsPage {
         "settings.page.plugins",
         "widget",
         75,
-        // Without an explanation it gets the whole width and brings its own.
         vec![
+            #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+            row(
+                "settings.plugins.auto-update",
+                "settings.plugins.auto-update-help",
+                Control::Key(SettingKey::PluginsAutoUpdate),
+            ),
+            // Without an explanation it gets the whole width and brings its own.
             row("settings.plugins.list-label", "", Control::Custom(plugins::list)),
             row(
                 "settings.plugins.keep-label",

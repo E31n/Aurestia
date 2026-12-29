@@ -665,6 +665,7 @@
 "downloads.metered",
 "library.analysis",
 "library.keep_when_off",
+"plugins.auto_update",
 "lyrics.online",
 "covers.online",
 "lyrics.translate_always",

@@ -315,6 +315,8 @@ login-failed = Sign-in failed: { $error }
 login-unsupported = This sign-in is not available here.
 
 plugins-list-label = Plugins
+plugins-auto-update = Update official plugins automatically
+plugins-auto-update-help = Check GitHub at most once a day for updates to verified Aurestia scripts. Updates take effect when you restart the app. Scripts that need new permissions stay on their current version.
 plugins-keep-label = Keep favourites and playlist songs
 plugins-keep-help = When a plugin or source is off, its songs disappear. Songs you liked or put in a playlist of your own stay in view. Turn this off to hide those too; they come back with the plugin.
 plugins-help = Plugins bring music from more places. They run in a sandbox: a plugin reaches only the sites named below it, never your files or other programs. The songs you search and play with it are known to those sites.

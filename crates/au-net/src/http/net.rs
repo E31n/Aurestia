@@ -80,7 +80,12 @@ impl Net {
 
     /// Loads the whole body into memory, up to `max_bytes`.
     pub async fn send(&self, req: Request) -> Result<Response, CoreError> {
-        match self.run(req, true).await? {
+        self.send_checked(req, |_| true).await
+    }
+
+    /// Apply a caller's destination policy before connecting, including on every redirect.
+    pub async fn send_checked(&self, req: Request, allowed: fn(&Url) -> bool) -> Result<Response, CoreError> {
+        match self.run(req, true, allowed).await? {
             Final::Response(response) => Ok(response),
             Final::Stream(stream) => stream.into_response().await,
         }
@@ -88,7 +93,7 @@ impl Net {
 
     /// Returns the response head and a streaming body. Dropping the stream cancels the request.
     pub async fn open(&self, req: Request) -> Result<BodyStream, CoreError> {
-        match self.run(req, false).await? {
+        match self.run(req, false, |_| true).await? {
             Final::Stream(stream) => Ok(stream),
             Final::Response(response) => Ok(BodyStream::from_response(response)),
         }
@@ -140,7 +145,7 @@ impl Net {
         super::native::certificate_verifier(service, self.certificates.clone())
     }
 
-    async fn run(&self, req: Request, collect: bool) -> Result<Final, CoreError> {
+    async fn run(&self, req: Request, collect: bool, allowed: fn(&Url) -> bool) -> Result<Final, CoreError> {
         let Request {
             mut method,
             mut url,
@@ -155,6 +160,12 @@ impl Net {
         } = req;
         let mut redirects: u32 = 0;
         loop {
+            if !allowed(&url) {
+                return Err(CoreError::new(
+                    ErrorCode::PermissionDenied,
+                    "destination is not allowed",
+                ));
+            }
             self.check_access(&service, &url)?;
             validate_url(&url)?;
             if matches!(service, Service::Art) && (!url.username().is_empty() || url.password().is_some()) {

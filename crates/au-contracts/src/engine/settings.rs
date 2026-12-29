@@ -109,6 +109,8 @@ settings! {
     library_analysis: bool = DESKTOP, LibraryAnalysis "library.analysis", any;
     /// Favourites and songs in own playlists stay visible while their source is off.
     library_keep_when_off: bool = true, LibraryKeepWhenOff "library.keep_when_off", any;
+    /// Check GitHub for updates to verified official scripts on this device.
+    plugins_auto_update: bool = false, PluginsAutoUpdate "plugins.auto_update", any;
     lyrics_online: bool = true, LyricsOnline "lyrics.online", any;
     /// Finds missing album covers online.
     covers_online: bool = true, CoversOnline "covers.online", any;
