@@ -74,6 +74,56 @@ echo clean >> phases
 
 
 class Notices(unittest.TestCase):
+    def test_reviewed_fallbacks_include_terms_and_credits(self):
+        fallbacks = release.registry_fallbacks()
+        files = {}
+        with tempfile.TemporaryDirectory() as tmp:
+            for (label, licence), entry in fallbacks.items():
+                with self.subTest(crate=label):
+                    folder = Path(tmp) / label
+                    folder.mkdir()
+                    (folder / "Cargo.toml").write_text(
+                        f'[package]\nlicense = "{licence}"\nauthors = ["Example Author"]\n'
+                    )
+                    (folder / "NOTICE").write_text("additional attribution")
+                    refs, found = release.registry_notices(folder, files, {}, fallbacks)
+                    self.assertTrue(found)
+                    self.assertEqual(refs[0], licence)
+                    self.assertEqual(files["notices/" + refs[1]], b"additional attribution")
+                    self.assertIn("[fallback:", refs[2])
+                    self.assertIn("Cargo authors: Example Author", refs)
+                    for name in entry["texts"]:
+                        self.assertIn(name, refs)
+                        self.assertTrue(files["notices/" + name].strip())
+        self.assertIn(b"Copyright (c) 2016 Dropbox", files["notices/alloc-stdlib.txt"])
+        self.assertIn(b"Redistribution and use", files["notices/AccessKit-Chromium.txt"])
+        self.assertIn(b"Permission is hereby granted", files["notices/MIT.txt"])
+        self.assertNotIn(b"Example Author", files["notices/MIT.txt"])
+        self.assertIn(b"LLVM Exceptions", files["notices/Wasmtime.txt"])
+        self.assertIn(b"Sections 4(a)", files["notices/Wasmtime.txt"])
+        self.assertIn(b"GPLv2", files["notices/Wasmtime.txt"])
+
+    def test_registry_licence_precedence_and_unknown_expressions(self):
+        fallbacks = release.registry_fallbacks()
+        with tempfile.TemporaryDirectory() as tmp:
+            for label, licence, filename, expected in (
+                ("block-0.1.6", "MIT", "LICENSE", True),
+                ("ksni-0.3.9", "Unlicense", "UNLICENSE", True),
+                ("block-0.1.7", "MIT", "AUTHORS", False),
+                ("block-0.1.6", "MIT AND Apache-2.0", "NOTICE", False),
+                ("cranelift-isle-0.139.1", "Apache-2.0 WITH other-exception", "NOTICE", False),
+            ):
+                with self.subTest(crate=label, licence=licence):
+                    folder = Path(tmp) / filename / label
+                    folder.mkdir(parents=True)
+                    (folder / "Cargo.toml").write_text(f'[package]\nlicense = "{licence}"\n')
+                    (folder / filename).write_bytes(b"upstream text")
+                    files = {}
+                    refs, found = release.registry_notices(folder, files, {}, fallbacks)
+                    self.assertEqual(found, expected)
+                    self.assertEqual(len(refs), 2)
+                    self.assertEqual(files, {"notices/" + refs[1]: b"upstream text"})
+
     def test_local_licences_and_missing_registry_texts(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"CARGO_HOME": tmp}):
             root = Path(tmp)

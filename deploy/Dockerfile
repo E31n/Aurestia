@@ -11,6 +11,7 @@ COPY assets assets
 COPY tools tools
 COPY LICENSE NOTICE.md ./
 COPY packaging/*-LICENSE.txt packaging/
+COPY packaging/notices packaging/notices
 COPY android/design/src/main/assets android/design/src/main/assets
 COPY plan/contracts plan/contracts
 RUN cargo build --locked --release -p aurestia-relay && strip target/release/aurestia-relay

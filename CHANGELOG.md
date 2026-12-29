@@ -29,6 +29,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Supply version-specific notices for dependencies that omit license files from their published crates, including LLVM exceptions and upstream credits.
 - Ignore local signing keys, mobile packages and release output to keep them out of source commits.
 - Update the download guide and site for the Windows and Android alpha, including plugin permissions, media credits and platform-specific release links.
 - Ship a new original waterfall background, document third-party media and provide a route for credit corrections and removal requests.

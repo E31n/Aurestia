@@ -62,29 +62,79 @@ def local_packages():
     return packages
 
 
-def registry_notices(folder, files, copies):
+def registry_fallbacks():
+    # Review each package and SPDX expression together. Never infer terms for
+    # another version, a new licence choice, or an unrecognised exception.
+    path = ROOT / "packaging/notices/registry.toml"
+    entries = tomllib.loads(path.read_text(encoding="utf-8"))["notice"]
+    fallbacks = {}
+    for entry in entries:
+        for label in entry["packages"]:
+            key = (label, entry["license"])
+            if key in fallbacks or not entry["texts"]:
+                raise ValueError(f"Duplicate or empty licence fallback for {label}")
+            fallbacks[key] = entry
+    return fallbacks
+
+
+def fallback_notices(entry, metadata, files):
+    refs = [f"[fallback: {entry['source']}]"]
+    if metadata.get("authors"):
+        refs.append("Cargo authors: " + ", ".join(metadata["authors"]))
+    if metadata.get("repository"):
+        refs.append("Repository: " + metadata["repository"])
+    if entry.get("credit"):
+        refs.append(entry["credit"])
+    for name in entry["texts"]:
+        # Reuse the licences already shipped with patched and bundled code.
+        if "notices/" + name not in files:
+            if name.startswith("vendor/"):
+                path = ROOT / name
+            elif name in ("QuickJS-LICENSE.txt", "rquickjs-LICENSE.txt"):
+                path = ROOT / "packaging" / name
+            else:
+                path = ROOT / "packaging/notices" / name
+            data = path.read_bytes()
+            if not data.strip():
+                raise ValueError(f"Empty fallback licence text: {name}")
+            files["notices/" + name] = data
+        refs.append(name)
+    return refs
+
+
+def registry_notices(folder, files, copies, fallbacks):
     manifest = folder / "Cargo.toml"
     metadata = tomllib.loads(manifest.read_text(encoding="utf-8"))["package"] if manifest.is_file() else {}
     refs = [metadata["license"]] if metadata.get("license") else []
-    paths = {p for p in folder.iterdir() if p.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE"))}
+    licences = set()
+    credits = set()
+    for path in folder.iterdir():
+        if path.name.upper().startswith(("LICENSE", "LICENCE", "COPYING")) or path.stem.upper() == "UNLICENSE":
+            licences.add(path)
+        elif path.name.upper().startswith("NOTICE") or path.stem.upper() == "AUTHORS":
+            credits.add(path)
     declared = folder / metadata.get("license-file", "")
     if declared.is_file() and declared.resolve().is_relative_to(folder.resolve()):
-        paths.add(declared)
+        licences.add(declared)
     has_licence = False
-    for path in sorted(paths):
+    for path in sorted(licences | credits):
         if not path.is_file() or path.is_symlink():
             continue
         data = path.read_bytes()
         if not data.strip():
             continue
         # A NOTICE or an SPDX identifier alone does not supply the licence text.
-        has_licence |= path == declared or not path.name.upper().startswith("NOTICE")
+        has_licence |= path in licences
         key = hashlib.sha256(data).digest()
         if key not in copies:
             filename = "licenses/" + folder.name + "-" + "-".join(path.relative_to(folder).parts)
             files["notices/" + filename] = data
             copies[key] = filename
         refs.append(copies[key])
+    fallback = fallbacks.get((folder.name, metadata.get("license")))
+    if not has_licence and fallback:
+        refs.extend(fallback_notices(fallback, metadata, files))
+        has_licence = True
     return refs, has_licence
 
 
@@ -110,6 +160,7 @@ def collect_notices():
     caches = sorted(registry.glob("index.crates.io-*"))
     records = []
     copies = {}
+    fallbacks = registry_fallbacks()
     missing = set()
     for lock in ("Cargo.lock", "crates/au-script/guest/Cargo.lock"):
         records.append("\n" + lock + " (includes development and other platform dependencies)\n")
@@ -124,7 +175,7 @@ def collect_notices():
                 continue
             link = f"https://crates.io/crates/{name}/{version}"
             folder = next((d / label for d in caches if (d / label).is_dir()), None)
-            refs, has_licence = registry_notices(folder, files, copies) if folder else ([], False)
+            refs, has_licence = registry_notices(folder, files, copies, fallbacks) if folder else ([], False)
             if not has_licence:
                 missing.add(label)
                 refs.append("[missing licence text]" if folder else "[missing licence text: crate not cached]")
