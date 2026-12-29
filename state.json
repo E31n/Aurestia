@@ -674,6 +674,39 @@
       "updatedAt": "2026-12-29T08:57:31Z",
       "releasedAt": "2026-12-29T08:57:31Z",
       "releaseReason": "Changes integrated and verified locally, no merge requested"
+    },
+    "music29": {
+      "id": "music29",
+      "kind": "feature",
+      "status": "active",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "token": "tok_dVzmg6u3FTkNUOq2usfnLtAO",
+      "runId": "run_22fcb110c54f4a4d",
+      "resources": [
+        "crates/au-audio/",
+        "crates/au-dsp/",
+        "crates/au-contracts/",
+        "crates/au-engine/",
+        "crates/au-store/",
+        "crates/au-lyrics/",
+        "crates/au-widgets/",
+        "crates/au-provider-jellyfin/",
+        "crates/au-provider-subsonic/",
+        "ui/au-ui-library/",
+        "ui/au-ui-shell/",
+        "ui/au-ui-player/",
+        "ui/au-ui-home/src/blocks/",
+        "apps/desktop/",
+        "android/",
+        "docs/",
+        "Cargo.toml",
+        "Cargo.lock",
+        "CHANGELOG.md",
+        "vendor/"
+      ],
+      "claimedAt": "2026-12-29T09:55:11Z",
+      "updatedAt": "2026-12-29T09:55:11Z"
     }
   },
   "tasks": {
@@ -4169,16 +4202,6 @@
   },
   "events": [
     {
-      "at": "2026-12-27T02:28:51Z",
-      "type": "claim",
-      "kind": "feature",
-      "id": "PICK-06",
-      "owner": "Thunder-Blaze",
-      "environment": "ThunderBlaze",
-      "runId": "run_8d20ec03c300cf58",
-      "resources": []
-    },
-    {
       "at": "2026-12-27T02:29:01Z",
       "type": "claim",
       "kind": "task",
@@ -6788,6 +6811,37 @@
       "owner": "Thunder-Blaze",
       "environment": "ThunderBlaze",
       "reason": "Changes integrated and verified locally, no merge requested"
+    },
+    {
+      "at": "2026-12-29T09:55:11Z",
+      "type": "claim",
+      "kind": "feature",
+      "id": "music29",
+      "owner": "Thunder-Blaze",
+      "environment": "ThunderBlaze",
+      "runId": "run_22fcb110c54f4a4d",
+      "resources": [
+        "crates/au-audio/",
+        "crates/au-dsp/",
+        "crates/au-contracts/",
+        "crates/au-engine/",
+        "crates/au-store/",
+        "crates/au-lyrics/",
+        "crates/au-widgets/",
+        "crates/au-provider-jellyfin/",
+        "crates/au-provider-subsonic/",
+        "ui/au-ui-library/",
+        "ui/au-ui-shell/",
+        "ui/au-ui-player/",
+        "ui/au-ui-home/src/blocks/",
+        "apps/desktop/",
+        "android/",
+        "docs/",
+        "Cargo.toml",
+        "Cargo.lock",
+        "CHANGELOG.md",
+        "vendor/"
+      ]
     }
   ]
 }
