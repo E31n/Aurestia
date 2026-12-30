@@ -1,0 +1,60 @@
+"""Offline cases for the manual registry workflow. No registry credentials required."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from tools import distribute, release
+
+
+class Distribution(unittest.TestCase):
+    def test_requires_literal_tag(self):
+        for tag in ["v1.2.3-rc1", "latest", "v1.2.3/..", "v01.2.3", "v1.2.3\n", "1.2.3"]:
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                distribute.version_number(tag)
+
+    def test_requires_published_stable_with_both_files(self):
+        name = "aurestia-1.2.3-linux-x86_64.tar.gz"
+        assets = [dict(name=n, state="uploaded", size=10) for n in ("SHA256SUMS", name)]
+        info = dict(tag_name="v1.2.3", draft=False, prerelease=False, assets=assets)
+        self.assertEqual(distribute.select_assets(info, "v1.2.3", "aur"), name)
+        for override in [dict(draft=True), dict(prerelease=True), dict(tag_name="v1.3.0"),
+                         dict(assets=assets[:1]), dict(assets=assets[1:]), dict(assets=assets * 2)]:
+            with self.subTest(override=override), self.assertRaises(ValueError):
+                distribute.select_assets(info | override, "v1.2.3", "aur")
+
+    def test_manifest_and_release_digest_must_agree(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive = root / "example.exe"
+            sums = root / "SHA256SUMS"
+            archive.write_bytes(b"MZtest")
+            line = f"{release.sha(archive)}  {archive.name}\n"
+            for contents, valid in [(line, True), (line * 2, False), ("0" * 64 + line[64:], False)]:
+                sums.write_text(contents)
+                assets = [dict(name=f.name, digest="sha256:" + release.sha(f), size=f.stat().st_size)
+                          for f in [sums, archive]]
+                if valid:
+                    distribute.verify(root, archive.name, assets)
+                    assets[0]["digest"] = None
+                with self.assertRaises(ValueError):
+                    distribute.verify(root, archive.name, assets)
+
+    def test_selected_version_is_independent_of_the_checkout(self):
+        with TemporaryDirectory() as tmp, patch.object(release, "VERSION", "9.9.9"):
+            root = Path(tmp)
+            archive = root / "aurestia-1.2.3-linux-x86_64.tar.gz"
+            archive.write_bytes(b"package")
+            release.aur(root, "1.2.3")
+            recipe = (root / "aurestia-bin/PKGBUILD").read_text()
+            self.assertIn("pkgver=1.2.3\n", recipe)
+            self.assertIn(release.sha(archive), recipe)
+            exe = root / "aurestia-1.2.3-windows-x86_64-setup.exe"
+            exe.write_bytes(b"MZinstaller")
+            manifests = root / "E31n.Aurestia/1.2.3"
+            distribute.winget(manifests, "1.2.3", exe)
+            self.assertEqual(len(list(manifests.glob("*.yaml"))), 3)
+            installer = (manifests / "E31n.Aurestia.installer.yaml").read_text()
+            self.assertIn("/releases/download/v1.2.3/" + exe.name, installer)
+            self.assertIn(release.sha(exe).upper(), installer)
+            self.assertIn("Scope: user", installer)

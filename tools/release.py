@@ -314,14 +314,15 @@ def pack(target, out, binary):
         print(archive.name, sha(archive))
 
 
-def aur(out):
-    linux = out / filename("linux-x86_64")
+def aur(out, version=VERSION):
+    # Distribution runs can target an older release than the checkout.
+    linux = out / f"aurestia-{version}-linux-x86_64.tar.gz"
     digest = sha(linux)
     package = out / "aurestia-bin"
     package.mkdir(exist_ok=True)
     for name in ("PKGBUILD", "aurestia.desktop"):
         template = (ROOT / "packaging/aur" / name).read_text(encoding="utf-8")
-        (package / name).write_bytes(template.replace("@VERSION@", VERSION).replace(
+        (package / name).write_bytes(template.replace("@VERSION@", version).replace(
             "@SHA256@", digest).replace("@DESKTOP@", sha(ROOT / "packaging/aur/aurestia.desktop")).encode())
 
 

@@ -78,3 +78,27 @@ python tools/release.py publish windows-x86_64-setup windows-x86_64-portable win
 The final command publishes immediately. It checks the clean checkout and remote tag, checks the installer’s `MZ` header, signed APK and archive structure, and attaches the named products, `SHA256SUMS` and the signed update manifest when applicable. Leave out unavailable targets. Never replace a release tag to retry a build.
 
 The Windows signing helper reads a PKCS#12 file and a DPAPI-protected password from `%LOCALAPPDATA%\AurestiaPublishing`. The encrypted password is tied to the Windows account and machine. **Back up the key and a recoverable password separately in secure storage before migrating the computer.** Losing either may prevent updates. Check the certificate fingerprint against [the installation guide](INSTALL.md#android).
+
+## Publish a released version to AUR or WinGet
+
+The [package registry workflow](../.github/workflows/distribute.yml) is manual. It appears in Actions once the workflow is on the default branch. It does not create a GitHub release or run automatically when one is published.
+
+1. Publish a stable GitHub release with the Linux x86-64 archive for AUR or the Windows x86-64 Setup executable for WinGet. Include `SHA256SUMS`. Each file needs a matching GitHub asset digest.
+2. Open **Actions → Publish to AUR and WinGet → Run workflow**. Use `critical`, enter the complete tag such as `v0.1.0` and select `aur`, `winget` or `both`. The tag controls the binaries and package version. The selected branch supplies the workflow and templates.
+3. Leave **Publish** off for the first run. Inspect the recipe, generated `.SRCINFO` and WinGet manifests in the run artifacts. Preview uses GitHub’s read-only workflow token. It needs no registry accounts.
+4. After checking the artifacts, rerun with **Publish** enabled. The jobs submit independently. If one fails, select only that registry for the retry. AUR updates its package repository. Microsoft reviews the WinGet pull request before the version appears in the index.
+
+### One-time credentials
+
+Create GitHub **Environments** named `aur-publish` and `winget-publish` in the app repository. Restrict deployments to the protected `critical` branch and add an approval rule where available. Keep `distribution-preview` free of credentials. Store the following values under each environment, never in the workflow file or dispatch inputs.
+
+| Environment | Type | Name | Value |
+| --- | --- | --- | --- |
+| aur-publish | Secret | `AUR_SSH_PRIVATE_KEY` | Dedicated automation key for your AUR account. Register only the public half with AUR. Use a key suitable for noninteractive SSH. |
+| aur-publish | Variable | `AUR_KNOWN_HOSTS` | OpenSSH known-hosts entry for aur.archlinux.org. Verify the fingerprint against the [AUR host keys](https://aur.archlinux.org/) before saving. |
+| aur-publish | Variables | `AUR_GIT_NAME`, `AUR_GIT_EMAIL` | Public commit identity for the package repository. |
+| winget-publish | Secret | `WINGET_TOKEN` | Expiring GitHub classic PAT with `public_repo` for WinGetCreate. The workflow passes it through `WINGET_CREATE_GITHUB_TOKEN`. No delete permission is needed. |
+
+Check the [Arch submission guidelines](https://wiki.archlinux.org/title/AUR_submission_guidelines) and confirm that `aurestia-bin` is available or maintained by your account. AUR accepts the recipe, desktop entry and `.SRCINFO` only. The workflow skips an already published version and refuses a downgrade. See the [Arch guide](../packaging/aur/README.md) for local checks.
+
+The WinGet package ID is `E31n.Aurestia`. It uses the per-user x64 Inno Setup installer. The workflow validates the manifests against Microsoft's schemas and checks for an existing version or open submission before calling [WinGetCreate submit](https://github.com/microsoft/winget-create/blob/main/doc/submit.md). See the [token guide](https://github.com/microsoft/winget-create/blob/main/doc/token.md) for permissions. Rotate the publishing secrets when they expire or access changes.

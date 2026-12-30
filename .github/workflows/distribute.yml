@@ -1,0 +1,114 @@
+name: Publish to AUR and WinGet
+run-name: "${{ inputs.publish && 'Publish' || 'Preview' }} ${{ inputs.tag }} · ${{ inputs.registry }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release tag (for example v0.1.0)
+        type: string
+        required: true
+      registry:
+        description: Package registry
+        type: choice
+        required: true
+        default: both
+        options: [both, aur, winget]
+      publish:
+        description: Push to AUR or open a WinGet PR. Leave off to only build and validate.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurestia-package-registries
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag }}
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Restrict live submissions to the reviewed workflow
+        if: inputs.publish && (github.repository != 'E31n/Aurestia' || github.ref != 'refs/heads/critical')
+        run: |
+          echo "::error::Run live submissions from E31n/Aurestia's critical branch."
+          exit 1
+      - name: Check tag format
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+  aur:
+    needs: guard
+    if: inputs.registry == 'both' || inputs.registry == 'aur'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.publish && 'aur-publish' || 'distribution-preview' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Linux release and generate aurestia-bin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/distribute.py aur
+      - name: Build the Arch package and generate .SRCINFO
+        run: |
+          docker run --rm --network none -v "$PWD/distribution:/release:ro" archlinux:base-devel bash -euc '
+            useradd -m builder
+            cp -r /release/aurestia-bin /home/builder/build
+            cp /release/*.tar.gz /home/builder/build/
+            chown -R builder /home/builder/build
+            cd /home/builder/build
+            runuser -u builder -- makepkg --nodeps --noconfirm >&2
+            runuser -u builder -- makepkg --printsrcinfo
+          ' > distribution/aurestia-bin/.SRCINFO
+          grep -Eq '^[[:space:]]*pkgname = aurestia-bin$' distribution/aurestia-bin/.SRCINFO
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aurestia-bin-${{ inputs.tag }}
+          path: distribution/aurestia-bin/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Push recipe to AUR
+        if: inputs.publish
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_KNOWN_HOSTS: ${{ vars.AUR_KNOWN_HOSTS }}
+          AUR_GIT_NAME: ${{ vars.AUR_GIT_NAME }}
+          AUR_GIT_EMAIL: ${{ vars.AUR_GIT_EMAIL }}
+        run: bash packaging/aur/submit.sh
+
+  winget:
+    needs: guard
+    if: inputs.registry == 'both' || inputs.registry == 'winget'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: ${{ inputs.publish && 'winget-publish' || 'distribution-preview' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install manifest validators
+        run: python -m pip install PyYAML==6.0.3 jsonschema==4.25.1
+      - name: Verify Windows Setup and validate all three manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/distribute.py winget
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-${{ inputs.tag }}
+          path: distribution/E31n.Aurestia/
+          if-no-files-found: error
+      - name: Submit to microsoft/winget-pkgs
+        if: inputs.publish
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: ./packaging/winget/submit.ps1

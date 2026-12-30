@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Added
+
+- Maintainers can preview a selected stable GitHub release for AUR and WinGet, then submit either registry or both from a manual workflow. The workflow checks published asset digests before packaging.
+
 ### Fixed
 
 - The web client resolves a single compatible `getrandom` version for `ahash` and keeps the UI context available to the server library picker. Both build errors blocked the v0.1.0 web bundle.
