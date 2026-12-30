@@ -329,6 +329,43 @@ fn embedded_visualizer_dismisses_one_layer_at_a_time(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn leaving_now_playing_restores_window_mode(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(sample_playback());
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(BTreeMap::from([(
+            SettingKey::Ui("now-playing".into()),
+            json!({ "panel": "visualizer" }),
+        )])),
+        ..Default::default()
+    });
+    let (_, view) = open_route(cx, RouteKind::Player, None, engine);
+    let nav = view.update(|_, cx| UiCx::shared(cx).unwrap().nav.clone());
+    for already_full in [false, true] {
+        if already_full {
+            view.update(|window, _| window.toggle_fullscreen());
+        }
+        view.simulate_keystrokes("f");
+        draw(view);
+        assert!(shown(view, "visualizer-transport"));
+        view.update(|_, cx| {
+            nav.go(
+                Route {
+                    kind: RouteKind::Search,
+                    id: None,
+                    text: None,
+                },
+                cx,
+            )
+        });
+        draw(view);
+        assert_eq!(view.update(|window, _| window.is_fullscreen()), already_full);
+        view.update(|_, cx| nav.back(cx));
+        draw(view);
+    }
+}
+
+#[gpui_kit::test]
 fn now_playing_keeps_the_visualizer_in_its_panel_in_a_fullscreen_window(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_playback(PlaybackSlice {

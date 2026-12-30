@@ -211,6 +211,15 @@ impl Visualizer {
                 cx.stop_propagation();
             }
         });
+        if mode == Mode::Embedded {
+            // Back or a sidebar destination can replace the whole page without closing its slot.
+            cx.observe_in(ui.nav.history(), window, |view, _, window, cx| {
+                if !view.on_current_route(cx) && view.panel_fullscreen.take() == Some(false) && window.is_fullscreen() {
+                    window.toggle_fullscreen();
+                }
+            })
+            .detach();
+        }
         let bounds = cx.observe_window_bounds(window, |view, window, cx| {
             // The window manager can leave fullscreen independently of the pill.
             if !window.is_fullscreen() && view.panel_fullscreen.take().is_some() {
