@@ -54,16 +54,26 @@ impl Visualizer {
                 .on_click(cx.listener(|view, _, window, cx| view.toggle_info(window, cx))),
         );
         let lyrics = div().id("visualizer-toggle-lyrics").test_support().child(
-            icon_toggle("visualizer-lyrics-btn", IconName::ChatSquareQuote, lyrics, self.prefs.lyrics)
-                .with_size(px(36.0))
-                .icon_size(px(18.0))
-                .on_click(cx.listener(|view, _, window, cx| view.toggle_lyrics(window, cx))),
+            icon_toggle(
+                "visualizer-lyrics-btn",
+                IconName::ChatSquareQuote,
+                lyrics,
+                self.prefs.lyrics,
+            )
+            .with_size(px(36.0))
+            .icon_size(px(18.0))
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_lyrics(window, cx))),
         );
         let options = div().id("visualizer-options-slot").test_support().child(
-            icon_toggle("visualizer-options", IconName::Settings, options, self.options.is_some())
-                .with_size(px(36.0))
-                .icon_size(px(18.0))
-                .on_click(cx.listener(|view, _, window, cx| view.toggle_options(window, cx))),
+            icon_toggle(
+                "visualizer-options",
+                IconName::Settings,
+                options,
+                self.options.is_some(),
+            )
+            .with_size(px(36.0))
+            .icon_size(px(18.0))
+            .on_click(cx.listener(|view, _, window, cx| view.toggle_options(window, cx))),
         );
         let fullscreen = icon_button("visualizer-fullscreen", icon, action)
             .sized(px(36.0), px(18.0))
