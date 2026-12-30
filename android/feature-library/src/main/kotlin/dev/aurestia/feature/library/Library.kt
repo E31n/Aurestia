@@ -51,7 +51,7 @@ private fun LibraryPage(model: LibraryModel, route: Route, back: () -> Unit) {
             }
             RouteKind.Albums, RouteKind.Artists, RouteKind.Playlists -> Browse(model, route.kind, back)
             RouteKind.Folders -> Folder(model, route, back)
-            RouteKind.Search -> Search(model, route.text.orEmpty())
+            RouteKind.Search -> Search(model, route.text.orEmpty(), back)
             RouteKind.Downloads -> Downloads(model, back)
             else -> Detail(model, route, back)
         }
@@ -60,11 +60,14 @@ private fun LibraryPage(model: LibraryModel, route: Route, back: () -> Unit) {
 
 @Composable
 internal fun LibraryModel.Read(q: Query, debounce: Long = 0, content: @Composable (QueryResult) -> Unit) {
-    val library by core.library.collectAsState()
-    var retry by remember(q) { mutableIntStateOf(0) }
-    var result by remember(q, retry) { mutableStateOf<Result<QueryResult>?>(null) }
     // Local scans refresh indexed matches, never restart a live request for the same text.
-    LaunchedEffect(q, retry, if (q is Query.SearchSource) null else library.revision) {
+    val revision = if (q is Query.SearchSource) null else core.library.collectAsState().value.revision
+    var retry by remember(q) { mutableIntStateOf(0) }
+    // Retire actionable search hits immediately, but keep detail pages mounted while refreshing.
+    var result by remember(q, retry, if (q is Query.Search) revision else null) {
+        mutableStateOf<Result<QueryResult>?>(null)
+    }
+    LaunchedEffect(q, retry, revision) {
         if (debounce > 0) delay(debounce)
         result = attempt { core.query(q) }
     }

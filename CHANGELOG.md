@@ -20,6 +20,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Improve Android search typing, cursor placement and Back navigation. Clear stale selections and old indexed matches while refreshing, keep blank searches on Library and announce selection actions and counts.
 - Refresh bookmarks after successful changes. Android saves the live playhead, opens other songs at the saved time and keeps the queue when jumping within the current song.
 - Use Play next, Play and Remove on the intended queue entry after dragging or when a song appears twice. Previewing another queue keeps Undo visible and lets you copy a track into the active queue.
 - Prevent a desktop lyrics dialog from applying edits or searches to the next song. Saving blank text leaves lyrics alone, and removal now asks for confirmation.

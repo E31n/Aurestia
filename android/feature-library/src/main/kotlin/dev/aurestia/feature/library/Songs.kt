@@ -75,7 +75,7 @@ internal fun SongList(
     val letters = target is PlayTarget.List && target.sort == TrackSort(TrackSortKey.Title, false) && count > 0
     BackHandler(!selection.empty) { selection.clear() }
     Column(Modifier.fillMaxSize()) {
-        PageHeader(title, back) {
+        PageHeader(title, { if (selection.empty) back() else selection.clear() }) {
             if (count > 0) {
                 IconButton({ model.play(target, shuffle = true) }) { AppIcon("shuffle", stringResource(R.string.lib_shuffle)) }
                 IconButton({ model.play(target) }) { AppIcon("play", stringResource(R.string.lib_play)) }
@@ -143,6 +143,8 @@ internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selectio
                      extra: @Composable () -> Unit = {}) {
     var offset by remember { mutableFloatStateOf(0f) }
     val selected = index in selection
+    val selecting = !selection.empty
+    val toggleLabel = stringResource(if (selected) R.string.lib_deselect_song else R.string.lib_select_song)
     val single = track.target()
     val toggle = { selection.toggle(index, track.id) }
     Box(modifier.fillMaxWidth()) {
@@ -160,8 +162,11 @@ internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selectio
                 offset = (offset + dx).coerceIn(if (swipes.like) -96f * density else 0f, if (swipes.queue) 96f * density else 0f)
             }
         } else Modifier
-        TrackRow(model.core, track, if (selection.empty) play else toggle,
-            gesture.graphicsLayer { translationX = offset }.background(Tokens.colors.background), selected, toggle) {
+        TrackRow(model.core, track, if (selecting) toggle else play,
+            gesture.graphicsLayer { translationX = offset }.background(Tokens.colors.background).semantics {
+                onLongClick(label = toggleLabel, action = null)
+                if (selecting) onClick(label = toggleLabel, action = null)
+            }, selected, toggle) {
             if (selected) AppIcon("check-circle", tint = Tokens.colors.accent)
             else if (selection.empty) {
                 extra()
@@ -200,7 +205,7 @@ internal fun SelectionBar(model: LibraryModel, selected: Selection<Long>, editab
     Row(Modifier.fillMaxWidth().background(Tokens.colors.surfaceRaised).horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically) {
         IconButton({ selected.clear() }) { AppIcon("close", stringResource(R.string.lib_cancel)) }
-        Text(stringResource(R.string.lib_selected, selected.count))
+        Text(stringResource(R.string.lib_selected, selected.count), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         IconButton({ model.append(target); selected.clear() }) { AppIcon("list-plus", stringResource(R.string.lib_add_queue)) }
         IconButton({ model.like(target); selected.clear() }) { AppIcon("heart", stringResource(R.string.lib_like)) }
         IconButton({ add(target); selected.clear() }) { AppIcon("playlist", stringResource(R.string.lib_add_playlist)) }

@@ -13,40 +13,79 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import kotlinx.coroutines.launch
 
+private fun queryValue(text: String) = TextFieldValue(text, selection = TextRange(text.length))
+
 @Composable
-internal fun Search(model: LibraryModel, initial: String) {
-    var input by rememberSaveable { mutableStateOf(initial) }
-    val text = input.trim()
+internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
+    var input by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(queryValue(initial)) }
+    val text = input.text.trim()
     val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val settings by model.core.settings.collectAsState()
     val sources by model.core.sources.collectAsState()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val library by model.core.library.collectAsState()
+    // The tabs disappear for a blank query. Don't send the next search to a hidden live tab.
+    var tab by rememberSaveable(text.isEmpty()) { mutableIntStateOf(0) }
+    val selection = remember(tab, text, library.revision) { Selection<Long>() }
     val recent = settings.recent()
+    fun edit(value: String) {
+        input = queryValue(value)
+        focus.requestFocus()
+        keyboard?.show()
+    }
+    fun goBack() {
+        if (!selection.empty) selection.clear() else {
+            focusManager.clearFocus()
+            back()
+        }
+    }
     fun keep() {
         keyboard?.hide()
         val next = rememberTerm(recent, text)
         if (next != recent) model.saveRecent(next)
     }
     LaunchedEffect(Unit) { focus.requestFocus(); keyboard?.show() }
+    BackHandler(!selection.empty) { selection.clear() }
     Column(Modifier.fillMaxSize()) {
-        Field(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-            .focusRequester(focus), singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        val label = stringResource(R.string.lib_search)
+        val c = Tokens.colors
+        // Field accepts only a String. Keep the cursor and IME composition when editing a restored query.
+        TextField(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+            .focusRequester(focus).semantics { contentDescription = label }, singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onSearch = { keep() }),
-            leadingIcon = { AppIcon("search", stringResource(R.string.lib_search)) },
+            shape = Tokens.shapes.large,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = c.accentSoft, unfocusedContainerColor = c.surfaceRaised,
+                focusedTextColor = c.accentSoftInk, unfocusedTextColor = c.ink, cursorColor = c.accentSoftInk,
+                focusedPlaceholderColor = c.accentSoftInk, unfocusedPlaceholderColor = c.inkMuted,
+                focusedLeadingIconColor = c.accentSoftInk, unfocusedLeadingIconColor = c.inkMuted,
+                focusedTrailingIconColor = c.accentSoftInk, unfocusedTrailingIconColor = c.inkMuted,
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            ),
+            leadingIcon = {
+                IconButton(::goBack) { AppIcon("arrow-left", stringResource(dev.aurestia.design.R.string.design_back)) }
+            },
             placeholder = { Text(stringResource(R.string.lib_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = {
                 Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    if (input.isNotEmpty()) IconButton({ input = ""; focus.requestFocus(); keyboard?.show() }) {
+                    if (input.text.isNotEmpty()) IconButton({ edit("") }) {
                         AppIcon("close", stringResource(R.string.lib_clear_search))
                     }
                 }
@@ -59,7 +98,7 @@ internal fun Search(model: LibraryModel, initial: String) {
                         TextButton({ model.saveRecent(emptyList()) }) { Text(stringResource(R.string.lib_clear)) }
                     }
                 }
-                items(recent) { term -> Link(term, "history") { input = term } }
+                items(recent) { term -> Link(term, "history") { edit(term) } }
                 item { Link(stringResource(R.string.lib_sources), "server") { model.go(RouteKind.Sources) } }
             }
             return@Column
@@ -76,7 +115,7 @@ internal fun Search(model: LibraryModel, initial: String) {
                             style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         model.Read(Query.SearchSource(source.config.id, text, 40), 300) {
                             val hits = (it as QueryResult.Live).value
-                            if (hits.isEmpty()) NoResults { input = "" }
+                            if (hits.isEmpty()) NoResults { edit("") }
                             val (videos, songs) = hits.partition { it.video }
                             for (hit in songs) LiveResult(model, source.config.id, hit, ::keep)
                             if (videos.isNotEmpty()) {
@@ -92,7 +131,7 @@ internal fun Search(model: LibraryModel, initial: String) {
                 if (tab == 2) {
                     val scope = rememberCoroutineScope()
                     LazyColumn(Modifier.weight(1f)) {
-                        if (hits.lyrics.isEmpty()) item { NoResults { input = "" } }
+                        if (hits.lyrics.isEmpty()) item { NoResults { edit("") } }
                         items(hits.lyrics) { hit ->
                             Column(Modifier.fillMaxWidth().heightIn(min = 68.dp)
                                 .clickable { keep(); scope.launch { model.playLine(hit) } }.padding(20.dp, 10.dp)) {
@@ -102,12 +141,10 @@ internal fun Search(model: LibraryModel, initial: String) {
                         }
                     }
                 } else {
-                    val selection = remember(hits) { Selection<Long>() }
                     var add by remember { mutableStateOf<PlayTarget?>(null) }
-                    BackHandler(!selection.empty) { selection.clear() }
                     LazyColumn(Modifier.weight(1f)) {
                         if (hits.tracks.isEmpty() && hits.artists.isEmpty() && hits.albums.isEmpty() && hits.playlists.isEmpty()) {
-                            item { NoResults { input = "" } }
+                            item { NoResults { edit("") } }
                         }
                         itemsIndexed(hits.tracks) { index, song ->
                             SongRow(model, song, settings.swipes(), selection, index, { add = it }, play = {

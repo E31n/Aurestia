@@ -1,12 +1,17 @@
 package dev.aurestia.feature.library
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.testing.FakeCore
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -20,9 +25,9 @@ class LibraryTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val core = FakeCore()
     private val visits = mutableListOf<Route>()
-    private fun show(route: Route) {
+    private fun show(route: Route, back: () -> Unit = {}) {
         val registry = ScreenRegistry().also { registerLibrary(it) }
-        ui.setContent { AurestiaTheme(core.theme.value) { registry.Show(core, route, { visits.add(it) }, {}) } }
+        ui.setContent { AurestiaTheme(core.theme.value) { registry.Show(core, route, { visits.add(it) }, back) } }
     }
 
     private fun tap(text: String) {
@@ -197,11 +202,19 @@ class LibraryTest {
             assertTrue(live.isEmpty())
             ui.mainClock.advanceTimeBy(160)
             assertEquals(listOf(config.id to "Window"), live)
+            core.library.value = core.library.value.copy(revision = 2)
+            ui.mainClock.advanceTimeBy(400)
+            assertEquals(listOf(config.id to "Window"), live)
             field.performTextInput("s")
             ui.mainClock.advanceTimeBy(96)
             ui.onNodeWithContentDescription("Clear search").performClick()
             ui.mainClock.advanceTimeBy(400)
             assertEquals(1, live.size)
+            field.performTextInput("Salt")
+            ui.mainClock.advanceTimeBy(400)
+            ui.onNodeWithText("Library").assertIsSelected()
+            assertEquals(listOf("Win", "Salt"), indexed)
+            assertEquals(listOf(config.id to "Window"), live)
         } finally {
             ui.mainClock.autoAdvance = true
         }
@@ -213,6 +226,57 @@ class LibraryTest {
         tap(song.title)
         assertTrue(core.intents.first() is Intent.Settings)
         expectPlay(PlayTarget.Tracks(core.tracks.map { it.id }), Start.Song(song.id))
+    }
+
+    @Test fun search_refresh_retires_old_rows_and_selection_before_the_answer_arrives() {
+        val answer = core.answer
+        val refresh = CompletableDeferred<QueryResult>()
+        var reads = 0
+        core.answer = { q ->
+            if (q is Query.Search) reads++
+            if (q is Query.Search && reads > 1) refresh.await() else answer(q)
+        }
+        show(RouteKind.Search.route(text = "Window"))
+        ui.onNodeWithText(song.title).performTouchInput { longClick() }
+        ui.onNodeWithText("1 selected").assertIsDisplayed()
+        core.library.value = core.library.value.copy(revision = 2)
+        ui.waitForIdle()
+        assertEquals(2, reads)
+        ui.onNodeWithText(song.title).assertDoesNotExist()
+        ui.onNodeWithText("1 selected").assertDoesNotExist()
+        refresh.complete(QueryResult.Search(SearchHits(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())))
+        ui.onNodeWithText("No matches").assertIsDisplayed()
+        ui.onNodeWithText("Clear").performClick()
+        ui.onNode(hasSetTextAction()).assertIsFocused().assertTextContains("")
+        assertTrue(core.intents.isEmpty())
+    }
+
+    @Test fun search_back_dismisses_selection_before_leaving_and_preserves_the_query() {
+        var exits = 0
+        show(RouteKind.Search.route(text = "Window")) { exits++ }
+        ui.onNodeWithText(song.title).performTouchInput { longClick() }
+        val back = ui.onNodeWithContentDescription("Back")
+        back.assertHasClickAction().performClick()
+        ui.onNodeWithText("1 selected").assertDoesNotExist()
+        ui.onNode(hasSetTextAction()).assertTextContains("Window")
+        assertEquals(0, exits)
+        back.performClick()
+        ui.waitForIdle()
+        assertEquals(1, exits)
+        assertTrue(core.intents.isEmpty())
+    }
+
+    @Test fun editing_a_prefilled_or_recent_search_appends_at_the_end() {
+        val recent = buildJsonObject { put("recent", JsonArray(listOf(JsonPrimitive("Salt")))) }
+        core.settings.value = SettingsSlice(mapOf(SettingKey.Ui("search") to recent), emptyList())
+        show(RouteKind.Search.route(text = "Window"))
+        val field = ui.onNode(hasSetTextAction())
+        field.performTextInput("s")
+        field.assertTextContains("Windows")
+        ui.onNodeWithContentDescription("Clear search").performClick()
+        tap("Salt")
+        field.performTextInput(" on")
+        field.assertTextContains("Salt on")
     }
 
     @Test
@@ -256,6 +320,23 @@ class LibraryTest {
         tap(core.tracks[1].title)
         ui.onNodeWithContentDescription("Add to queue").performClick()
         assertEquals(Intent.Queue(QueueIntent.Append(PlayTarget.Tracks(listOf(1L, 2L)))), core.intents.single())
+    }
+
+    @Test fun song_header_back_cancels_selection_before_leaving() {
+        var exits = 0
+        show(RouteKind.Tracks.route()) { exits++ }
+        val row = ui.onNodeWithText(song.title)
+        assertEquals("Select song", row.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
+        row.performSemanticsAction(SemanticsActions.OnLongClick)
+        row.assertIsSelected()
+        assertEquals("Deselect song", row.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        val back = ui.onNodeWithContentDescription("Back")
+        back.performClick()
+        row.assertIsNotSelected()
+        assertEquals(0, exits)
+        back.performClick()
+        ui.waitForIdle()
+        assertEquals(1, exits)
     }
 
     @Test fun playlist_reorder_by_handle() {

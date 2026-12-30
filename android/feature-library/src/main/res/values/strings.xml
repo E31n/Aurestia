@@ -34,6 +34,8 @@
     <string name="lib_down">Move down</string>
     <string name="lib_reorder">Drag to reorder</string>
     <string name="lib_selected">%1$d selected</string>
+    <string name="lib_select_song">Select song</string>
+    <string name="lib_deselect_song">Deselect song</string>
     <string name="lib_add_queue">Add to queue</string>
     <string name="lib_next">Play next</string>
     <string name="lib_like">Like</string>
