@@ -42,6 +42,8 @@ fn request(repo: &str, path: &str, accept: &str, max: u64, access: Option<&Secre
         req.headers
             .insert("authorization", format!("Bearer {}", access.expose()));
     }
+    // Keep GitHub's rate-limit headers available to check_response, including on HTTP 403.
+    req.any_status = true;
     req.public_only = true;
     req.max_bytes = Some(max);
     req.timeout_ms = 20_000;
@@ -160,5 +162,58 @@ impl Asset {
         (response.body.len() as u64 == self.size)
             .then_some(response.body)
             .ok_or_else(bad_release)
+    }
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+mod tests {
+    use super::*;
+    use au_contracts::rt::BoxFut;
+    use au_net::http::{BodyStream, Headers, NetConfig, Transport, TransportRequest};
+    use std::sync::Arc;
+
+    struct Reply(u16, bool);
+
+    impl Transport for Reply {
+        fn execute(&self, req: TransportRequest) -> BoxFut<'_, Result<BodyStream, CoreError>> {
+            Box::pin(async move {
+                let mut headers = Headers::new();
+                if self.1 {
+                    headers.insert("x-ratelimit-remaining", "0");
+                    headers.insert("retry-after", "15");
+                }
+                Ok(BodyStream::from_stream(
+                    self.0,
+                    req.url,
+                    headers,
+                    futures_util::stream::empty(),
+                ))
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn github_failures_keep_their_recovery_advice() {
+        for (status, limited, code) in [
+            (
+                403,
+                true,
+                ErrorCode::RateLimited {
+                    retry_after_ms: Some(15_000),
+                },
+            ),
+            (403, false, ErrorCode::PermissionDenied),
+            (404, false, ErrorCode::NotFound),
+            (502, false, ErrorCode::Internal),
+            (503, false, ErrorCode::Internal),
+        ] {
+            let config = NetConfig {
+                transport: Some(Arc::new(Reply(status, limited))),
+                ..NetConfig::default()
+            };
+            let net = Net::new(config, au_testkit::FakeRuntime::new());
+            let result = Release::from_repo(&net, "team/music", None).await;
+            assert_eq!(result.err().unwrap().code, code);
+        }
     }
 }

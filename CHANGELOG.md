@@ -30,6 +30,7 @@ First stable release. See the [release notes](docs/releases/v0.1.0.md) for downl
 
 ### Fixed
 
+- Catalog errors now distinguish GitHub request limits, missing releases and temporary server failures so you can tell when to retry.
 - Keep a song’s queue menu open and targeted when playback advances and inserts a Played section.
 - Use a full-height, keyboard-aware editor for Android lyric entry. Back cancels a removal without losing the draft.
 - Android range bookmarks still start their loop when you leave Bookmarks while the song buffers.
