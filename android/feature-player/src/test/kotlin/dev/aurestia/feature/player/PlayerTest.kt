@@ -1,11 +1,15 @@
 package dev.aurestia.feature.player
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.AurestiaTheme
+import dev.aurestia.design.route
 import dev.aurestia.testing.FakeCore
 import org.junit.Assert.*
 import org.junit.Rule
@@ -19,10 +23,10 @@ import org.robolectric.annotation.Config
 class PlayerTest {
     @get:Rule val ui = createComposeRule()
     private val core = FakeCore()
-    private fun player() {
+    private fun player(modifier: Modifier = Modifier, open: (Route) -> Unit = {}) {
         ui.setContent {
             AurestiaTheme(core.theme.value) {
-                PlayerScreen(core, RouteKind.Player, {}, {}) { Text("Verse") }
+                PlayerScreen(core, RouteKind.Player, {}, {}, modifier, onOpen = open) { Text("Verse") }
             }
         }
     }
@@ -39,11 +43,57 @@ class PlayerTest {
 
     @Test fun layout_swipe_and_memory() {
         player()
-        ui.onNodeWithText("Now playing").performTouchInput {
+        ui.onNodeWithText("FLAC · 16 bit · 44.1 kHz").performTouchInput {
             swipe(center, center.copy(x = center.x - 120.dp.toPx()))
         }
         ui.onNodeWithText("Verse").assertIsDisplayed()
         assertTrue(core.intents.last() is Intent.Settings)
+    }
+
+    @Test fun format_opens_audio_details_and_output() {
+        player()
+        ui.onNodeWithText("FLAC · 16 bit · 44.1 kHz").performClick()
+        ui.onNodeWithText("FLAC / 16 bit / 44.1 kHz / Local").assertIsDisplayed()
+        ui.onNodeWithText("Output").assertIsDisplayed()
+    }
+
+    @Test fun metadata_opens_the_playing_artist_and_album() {
+        val visits = mutableListOf<Route>()
+        player { visits.add(it) }
+        val track = core.tracks.first()
+        ui.onNodeWithText("Local").assertIsDisplayed()
+        ui.onNodeWithText(track.artists.single().name).performClick()
+        ui.onNodeWithText(track.album!!.title).performClick()
+        assertEquals(listOf(RouteKind.Artist.route(1), RouteKind.Album.route(1)), visits)
+    }
+
+    @Test fun compact_player_keeps_transport_and_view_switching() {
+        player(Modifier.size(320.dp, 540.dp))
+        ui.onNodeWithContentDescription("Play").assertIsDisplayed().performClick()
+        assertEquals(Intent.Playback(PlaybackIntent.Toggle), core.intents.single())
+        ui.onNodeWithContentDescription("Lyrics").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Verse").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Player").performClick()
+        ui.onNodeWithText("Player").assertIsSelected()
+        ui.onNodeWithContentDescription("Visualizer").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Queue").assertIsDisplayed()
+    }
+
+    @Test fun unavailable_format_uses_the_player_title() {
+        core.playback.value = core.playback.value.copy(format = null, version = null)
+        player()
+        ui.onNodeWithText("Now playing").assertIsDisplayed()
+        ui.onNodeWithText("Local").assertDoesNotExist()
+    }
+
+    @Test fun active_loop_bounds_seeking_and_can_be_cleared_from_the_player() {
+        core.playback.value = core.playback.value.copy(loopRange = Span(40_000, 45_000))
+        player()
+        ui.onNodeWithContentDescription("Seek").performSemanticsAction(SemanticsActions.SetProgress) { it(.8f) }
+        val seek = (core.intents.single() as Intent.Playback).value as PlaybackIntent.SeekTo
+        assertEquals(44_999, seek.ms)
+        ui.onNodeWithContentDescription("End A–B loop").performClick()
+        assertEquals(Intent.Playback(PlaybackIntent.SetLoop(null)), core.intents.last())
     }
 
     @Test fun cover_swipe_changes_song() {

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +46,8 @@ import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.feature.lyrics.LyricsScreen
 import dev.aurestia.feature.player.*
+import dev.aurestia.live.canPause
+import dev.aurestia.live.rememberPlayhead
 import kotlinx.coroutines.CancellationException
 
 private enum class Tab(val icon: String, val label: Int, val root: RouteKind) {
@@ -209,8 +212,8 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
                     .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
                 .then(if (expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
                 if (mini && track != null) MiniPlayer(core, playback, track,
-                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        .clip(CircleShape).background(c.surfaceRaised)
+                    Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(19.dp)).background(c.surfaceRaised)
                         .testTag("mini-player").then(slide)
                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.shell_page_player)) {
                             initial = RouteKind.Player
@@ -237,6 +240,7 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
                         }
                     }
                         .graphicsLayer { alpha = if (shared) 0f else 1f },
+                    onOpen = ::open,
                     lyrics = { LyricsScreen(it) })
             }
             if (shared && track != null) {
@@ -264,7 +268,6 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
 @Composable
 private fun BottomTabs(current: Tab, select: (Tab) -> Unit) {
     val c = Tokens.colors
-    HorizontalDivider(color = c.border)
     Row(Modifier.fillMaxWidth().selectableGroup()) {
         for (item in Tab.entries) {
             val selected = item == current
@@ -280,11 +283,11 @@ private fun BottomTabs(current: Tab, select: (Tab) -> Unit) {
                         .then(if (selected) Modifier.background(c.accentSoft, CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AppIcon(item.icon, tint = if (selected) c.accentSoftInk else c.inkMuted)
+                    AppIcon(item.icon, modifier = Modifier.size(22.dp), tint = if (selected) c.accent else c.inkMuted)
                 }
                 Text(
                     stringResource(item.label),
-                    color = if (selected) c.ink else c.inkMuted,
+                    color = if (selected) c.accent else c.inkMuted,
                     style = Tokens.type.labelMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -297,22 +300,30 @@ private fun BottomTabs(current: Tab, select: (Tab) -> Unit) {
 @Composable
 private fun MiniPlayer(core: CoreClient, playback: PlaybackSlice, track: Track, modifier: Modifier, cover: Modifier) {
     val c = Tokens.colors
-    Row(modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { (playback.positionMs.toFloat() / playback.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxSize(), color = c.accent, trackColor = c.accent.copy(alpha = .14f),
-                strokeWidth = 2.dp,
-            )
-            Cover(core, track.cover, Modifier.size(44.dp).then(cover).clip(CircleShape))
+    val playing = playback.status.canPause
+    Box(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Cover(core, track.cover, Modifier.size(50.dp).then(cover).clip(RoundedCornerShape(10.dp)))
+            Column(Modifier.weight(1f).padding(start = 12.dp, end = 4.dp)) {
+                Text(track.title, style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artists.joinToString { it.name }, color = c.inkMuted, style = Tokens.type.bodySmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (LocalConfiguration.current.screenWidthDp >= 480) LikeButton(core, track)
+            FilledIconButton({ core.control(PlaybackIntent.Toggle) }, Modifier.size(42.dp)) {
+                AppIcon(if (playing) "pause" else "play", stringResource(if (playing) R.string.shell_pause else R.string.shell_play),
+                    Modifier.size(19.dp))
+            }
+            IconButton({ core.control(PlaybackIntent.Next) }) {
+                AppIcon("skip-next", stringResource(R.string.shell_next), Modifier.size(22.dp))
+            }
         }
-        Column(Modifier.weight(1f).padding(start = 10.dp, end = 2.dp)) {
-            Text(track.title, style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artists.joinToString { it.name }, color = c.inkMuted, style = Tokens.type.bodyMedium,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (playback.durationMs > 0) {
+            val clock = rememberPlayhead(core, playback)
+            Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(c.border)) {
+                val fraction = (clock.value.toFloat() / playback.durationMs).coerceIn(0f, 1f)
+                drawRect(c.accent, size = size.copy(width = size.width * fraction))
+            }
         }
-        LikeButton(core, track)
-        PlayButton(core, playback.status in listOf(PlayStatus.Playing, PlayStatus.Buffering, PlayStatus.Loading), large = false)
-        IconButton({ core.control(PlaybackIntent.Next) }) { AppIcon("skip-next", stringResource(R.string.shell_next)) }
     }
 }

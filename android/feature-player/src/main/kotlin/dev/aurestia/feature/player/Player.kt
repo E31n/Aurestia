@@ -3,6 +3,7 @@ package dev.aurestia.feature.player
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,7 +34,7 @@ enum class PlayerLayout(val label: Int) {
 fun registerPlayer(registry: ScreenRegistry, lyrics: @Composable (CoreClient) -> Unit) {
     for (kind in listOf(RouteKind.Player, RouteKind.Lyrics, RouteKind.Queue, RouteKind.Visualizer)) {
         registry.register(kind) { core, route, open, back ->
-            PlayerScreen(core, route.kind, back, { open(RouteKind.Tracks.route()) }, lyrics = lyrics)
+        PlayerScreen(core, route.kind, back, { open(RouteKind.Tracks.route()) }, onOpen = open, lyrics = lyrics)
         }
     }
 }
@@ -49,6 +50,7 @@ internal fun initialLayout(kind: RouteKind, saved: String?) = when (kind) {
 @Composable
 fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLibrary: () -> Unit,
                  modifier: Modifier = Modifier, artModifier: Modifier = Modifier,
+                 onOpen: ((Route) -> Unit)? = null,
                  lyrics: @Composable (CoreClient) -> Unit) {
     val playback by core.playback.collectAsStateWithLifecycle()
     val track = playback.track
@@ -64,12 +66,16 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
     var output by rememberSaveable { mutableStateOf(false) }
     val stage = rememberSpectrumSettings(core)
     val c = Tokens.colors
-    val playing = playback.status == PlayStatus.Playing
+    val active = playback.status.canPause
     val panel = layout == PlayerLayout.Lyrics || layout == PlayerLayout.Queue
     val poster = layout == PlayerLayout.Poster
-    BoxWithConstraints(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c.accentSoft, c.background)))) {
+    BoxWithConstraints(modifier.fillMaxSize().background(Brush.verticalGradient(
+        0f to c.accentSoft, .65f to c.background,
+    ))) {
         val wide = maxWidth >= 840.dp || (maxHeight < 480.dp && maxWidth > 550.dp)
-        val compact = maxHeight < 620.dp
+        val compact = maxHeight < 640.dp
+        val immersive = layout == PlayerLayout.Stage && !wide && !compact
+        var transportVisible by rememberSaveable { mutableStateOf(false) }
         if (track?.cover != null && android.os.Build.VERSION.SDK_INT >= 31 && !poster) {
             Cover(core, track.cover, Modifier.matchParentSize().blur(60.dp).graphicsLayer { alpha = .18f }, px = 192)
         }
@@ -90,10 +96,25 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
                 },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClose) { AppIcon("alt-arrow-down", stringResource(R.string.player_hide)) }
-                Text(stringResource(if (layout == PlayerLayout.Focus) R.string.player_title else layout.label),
-                    style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false))
-                IconButton({ options = true }) { AppIcon("menu-dots", stringResource(R.string.now_playing_more)) }
+                when {
+                    layout == PlayerLayout.Focus && track != null ->
+                        FormatButton(playback, Modifier.weight(1f, fill = false)) { output = true }
+                    layout == PlayerLayout.Lyrics && track != null ->
+                        PlayingHeader(core, track, Modifier.weight(1f)) { choose(PlayerLayout.Focus) }
+                    layout == PlayerLayout.Queue -> QueueTitle(core, Modifier.weight(1f))
+                    immersive -> {
+                        Spacer(Modifier.weight(1f))
+                        IconToggleButton(transportVisible, { transportVisible = it }) {
+                            AppIcon("headphones-round", stringResource(R.string.player_stage_controls))
+                        }
+                    }
+                    else -> Text(stringResource(if (layout == PlayerLayout.Focus) R.string.player_title else layout.label),
+                        style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false))
+                }
+                IconButton({ options = true }) {
+                    AppIcon("menu-dots", stringResource(R.string.now_playing_more), Modifier.graphicsLayer { rotationZ = 90f })
+                }
             }
             if (track == null && layout != PlayerLayout.Queue) {
                 EmptyState(stringResource(R.string.now_playing_empty_title), stringResource(R.string.now_playing_empty_help)) {
@@ -105,51 +126,28 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
                 when (layout) {
                     PlayerLayout.Lyrics -> lyrics(core)
                     PlayerLayout.Queue -> QueueScreen(core)
-                    PlayerLayout.Stage -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Spectrum(playing, stage.value, Modifier.fillMaxSize().padding(20.dp))
-                        if (stage.value.style == SpectrumStyle.Ring && track != null)
-                            Cover(core, track.cover, Modifier.fillMaxSize(.26f).clip(androidx.compose.foundation.shape.CircleShape), px = 512)
-                    }
+                    PlayerLayout.Stage -> if (track != null) VisualizerStage(core, track, playback, stage, immersive)
                     PlayerLayout.Focus -> if (track != null) {
-                        Artwork(core, track, artModifier)
+                        Artwork(core, track, artModifier.clickable(
+                            onClickLabel = stringResource(R.string.player_visualizer),
+                        ) { choose(PlayerLayout.Stage) })
                     }
                     PlayerLayout.Poster -> if (track != null) Artwork(core, track, artModifier, poster = true)
                 }
             }
             val controls: @Composable ColumnScope.() -> Unit = {
                 if (track != null) {
-                    if (compact && !panel) Text(track.title, style = Tokens.type.titleMedium,
-                        modifier = Modifier.padding(horizontal = 24.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if ((!panel || wide) && !compact) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(track.title, style = if (poster) Tokens.type.displayLarge else Tokens.type.headlineLarge,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(track.artists.joinToString { it.name }, color = c.inkMuted,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            LikeButton(core, track)
-                        }
+                    if ((!panel || wide) && !immersive) {
+                        TrackDetails(core, track, playback.version, compact, poster, onOpen)
                     }
                     if (nerds) Text(nerdLine(playback), Modifier.padding(horizontal = 24.dp),
                         style = Tokens.type.bodySmall, color = c.inkMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    PlayerSeek(core, playback, Modifier.padding(horizontal = 24.dp))
-                    Transport(core, playing, Modifier.padding(horizontal = 12.dp, vertical = if (compact) 4.dp else 18.dp))
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (compact) 0.dp else 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton({ output = true }, Modifier.weight(1f, fill = false)) {
-                            AppIcon("headphones-round")
-                            Spacer(Modifier.width(8.dp))
-                            Text(playback.output?.name ?: stringResource(R.string.player_output), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        for ((target, icon) in listOf(PlayerLayout.Lyrics to "chat-square-quote",
-                            PlayerLayout.Stage to "soundwave", PlayerLayout.Queue to "playlist")) {
-                            IconToggleButton(layout == target, { choose(if (it) target else PlayerLayout.Focus) }) {
-                                AppIcon(icon, stringResource(target.label))
-                            }
-                        }
+                    if (!immersive || transportVisible) {
+                        PlayerSeek(core, playback, Modifier.padding(horizontal = 24.dp))
+                        Transport(core, active, Modifier.padding(horizontal = 12.dp,
+                            vertical = if (compact || panel || immersive) 6.dp else 18.dp), player = true)
                     }
+                    PlayerSwitcher(layout, ::choose)
                 }
             }
             if (wide) {
@@ -180,7 +178,7 @@ private fun Artwork(core: CoreClient, track: Track, artModifier: Modifier, poste
         val swipe = Modifier.size(minOf(maxWidth, maxHeight)).graphicsLayer {
             translationX = if (reduced) 0f else x * .55f
             rotationZ = if (reduced) 0f else 4 * x / size.width.coerceAtLeast(1f)
-        }.clip(Tokens.shapes.large).pointerInput(track.id) {
+        }.clip(RoundedCornerShape(24.dp)).pointerInput(track.id) {
             var armed = false
             detectHorizontalDragGestures(onDragCancel = { x = 0f; armed = false }, onDragEnd = {
                 if (armed) core.control(if (x < 0) PlaybackIntent.Next else PlaybackIntent.Previous)

@@ -11,6 +11,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Android’s Now Playing screen opens audio details from the format line and switches between playback, synchronized lyrics, the queue and a live visualizer.
 - WinGet now generates and validates the version, installer and English metadata manifests against Microsoft’s 1.28.0 schema.
 - Updated repository instructions in `AGENTS.md` to reflect that `E31n/Aurestia` is now public while keeping visibility changes, releases and sharing owner-only decisions.
 

@@ -136,6 +136,15 @@
     <string name="queue_remove">Remove</string>
     <string name="queue_drag">Move song</string>
     <string name="player_title">Now playing</string>
+    <string name="player_tab">Player</string>
+    <string name="player_visualizer">Visualizer</string>
+    <string name="player_stage_controls">Show playback controls</string>
+    <string name="player_loop">A–B</string>
+    <string name="player_end_loop">End A–B loop</string>
+    <string name="queue_remaining">%1$s · %2$s remaining</string>
+    <string name="player_audio_info">Audio info</string>
+    <string name="player_format_separator">" · "</string>
+    <string name="player_downloaded">Downloaded</string>
     <string name="player_speed">Speed</string>
     <string name="player_timer">Sleep timer</string>
     <string name="player_end_track">End of song</string>

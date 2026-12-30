@@ -8,8 +8,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -20,6 +23,22 @@ import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
+
+@Composable
+internal fun QueueTitle(core: CoreClient, modifier: Modifier) {
+    val queue by core.queue.collectAsStateWithLifecycle()
+    val playback by core.playback.collectAsStateWithLifecycle()
+    val current = (playback.durationMs.toLong() - playback.positionMs).coerceAtLeast(0)
+    val minutes = ((queue.afterCurrentMs + current + 59_999L) / 60_000L).toInt()
+    val count = pluralStringResource(R.plurals.queue_songs, queue.count, queue.count)
+    Column(modifier.padding(start = 6.dp)) {
+        Text(stringResource(R.string.queue_title), style = Tokens.type.titleLarge)
+        Text(if (minutes > 0 && queue.count > 0)
+            stringResource(R.string.queue_remaining, count, stringResource(R.string.player_minutes, minutes)) else count,
+            style = Tokens.type.bodySmall, color = Tokens.colors.inkMuted,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 @Composable
 fun QueueScreen(core: CoreClient, modifier: Modifier = Modifier) {
@@ -56,7 +75,8 @@ fun QueueScreen(core: CoreClient, modifier: Modifier = Modifier) {
         }
         if (q.count == 0) EmptyState(stringResource(R.string.queue_empty_title), stringResource(R.string.queue_empty_help))
         if (failed) TextButton({ retry++ }) { Text(stringResource(R.string.queue_retry)) }
-        LazyColumn(Modifier.fillMaxSize(), state = list) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(q.count) { index ->
                 val item = at(index)
                 if (item == null) {
@@ -96,6 +116,7 @@ private fun QueueRow(core: CoreClient, id: Long, item: QueueItem, playing: Boole
     fun send(intent: QueueIntent) = core.dispatch(Intent.Queue(intent))
     fun remove() = send(QueueIntent.Remove(id, listOf(item.ordinal)))
     val removeLabel = stringResource(R.string.queue_remove)
+    val dragLabel = stringResource(R.string.queue_drag)
     val up = stringResource(R.string.queue_up)
     val down = stringResource(R.string.queue_down)
     val latestMove by rememberUpdatedState(move)
@@ -103,25 +124,36 @@ private fun QueueRow(core: CoreClient, id: Long, item: QueueItem, playing: Boole
     Box(Modifier.fillMaxWidth().zIndex(if (dy != 0f) 1f else 0f)) {
         if (dx != 0f) AppIcon("trash-bin-trash", removeLabel, Modifier.align(if (dx < 0) Alignment.CenterEnd
             else Alignment.CenterStart).padding(horizontal = 20.dp), c.danger)
-        Row(Modifier.fillMaxWidth().graphicsLayer { translationX = dx; translationY = dy }
-            .then(if (dy != 0f) Modifier.background(c.surfaceRaised) else Modifier)
+        Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().graphicsLayer { translationX = dx; translationY = dy }
+            .clip(Tokens.shapes.large)
+            .then(when {
+                dy != 0f -> Modifier.background(c.surfaceRaised)
+                playing -> Modifier.background(c.selection)
+                else -> Modifier
+            })
             .pointerInput(id, item.ordinal) {
                 detectHorizontalDragGestures(onDragCancel = { dx = 0f }, onDragEnd = {
                     if (kotlin.math.abs(dx) >= size.width * .32f) remove()
                     dx = 0f
                 }) { change, amount -> change.consume(); dx += amount }
             }.clickable(role = Role.Button) { send(QueueIntent.JumpTo(id, item.ordinal)) }
-            .semantics { customActions = listOf(
-                CustomAccessibilityAction(removeLabel) { remove(); true },
-                CustomAccessibilityAction(up) { move(index - 1); true },
-                CustomAccessibilityAction(down) { move(index + 1); true },
-            ) }.padding(start = 24.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Cover(core, item.cover, Modifier.size(48.dp))
-            Column(Modifier.weight(1f)) {
+            .semantics {
+                selected = playing
+                customActions = listOf(
+                    CustomAccessibilityAction(removeLabel) { remove(); true },
+                    CustomAccessibilityAction(up) { move(index - 1); true },
+                    CustomAccessibilityAction(down) { move(index + 1); true },
+                )
+            }.padding(start = 10.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Cover(core, item.cover, Modifier.size(50.dp).clip(Tokens.shapes.medium))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(item.title, color = if (playing) c.accent else c.ink, style = Tokens.type.titleMedium,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(item.artist, color = c.inkMuted, style = Tokens.type.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (item.durationMs > 0) {
+                Text(trackTime(item.durationMs), color = c.inkMuted, style = Tokens.type.labelMedium)
             }
             Box(Modifier.size(48.dp).pointerInput(id, item.ordinal, index) {
                 detectVerticalDragGestures(onDragCancel = { dy = 0f }, onDragEnd = {
@@ -134,7 +166,18 @@ private fun QueueRow(core: CoreClient, id: Long, item: QueueItem, playing: Boole
                     dy = 0f
                 }) { change, amount -> change.consume(); dy += amount }
             }, contentAlignment = Alignment.Center) {
-                AppIcon("hamburger-menu", stringResource(R.string.queue_drag), tint = c.inkMuted)
+                if (playing) {
+                    AppIcon("soundwave", dragLabel, Modifier.size(20.dp), tint = c.accent)
+                } else {
+                    Canvas(Modifier.size(18.dp, 22.dp).semantics {
+                        contentDescription = dragLabel
+                    }) {
+                        for (i in 0..1) for (j in 0..2) {
+                            drawCircle(c.inkMuted, 1.6.dp.toPx(), Offset(
+                                center.x + (i - .5f) * 6.dp.toPx(), center.y + (j - 1) * 6.dp.toPx()))
+                        }
+                    }
+                }
             }
         }
     }

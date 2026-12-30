@@ -19,6 +19,19 @@ fun rememberPlayhead(core: CoreClient, playback: PlaybackSlice, head: Playhead? 
     return remember(core, head, chosen) { derivedStateOf { head?.at(latest, now.longValue) ?: latest.positionAt(now.longValue) } }
 }
 
+val PlayStatus.canPause: Boolean
+    get() = this == PlayStatus.Playing || this == PlayStatus.Buffering || this == PlayStatus.Loading
+
+/** The loop end is exclusive. Seeking exactly to B would immediately wrap to A. */
+fun PlaybackSlice.seekPosition(ms: Int): Int {
+    val loop = loopRange
+    if (loop != null && loop.startMs >= 0 && loop.startMs < loop.endMs && loop.endMs <= durationMs) {
+        return ms.coerceIn(loop.startMs, loop.endMs - 1)
+    }
+    return ms.coerceIn(0, durationMs.coerceAtLeast(0))
+}
+
 fun CoreClient.seek(playback: PlaybackSlice, ms: Int) {
-    if (this.playback.value.play == playback.play) Playhead().letGo(ms.coerceIn(0, playback.durationMs), this)
+    val current = this.playback.value
+    if (current.play == playback.play) Playhead().letGo(current.seekPosition(ms), this)
 }

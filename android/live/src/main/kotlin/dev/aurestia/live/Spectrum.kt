@@ -29,6 +29,9 @@ data class SpectrumSettings(
     val look: SpectrumLook = SpectrumLook(),
 )
 
+/** Shared by the spectrum and the circular cover so resizing the hole keeps both aligned. */
+fun SpectrumSettings.ringDiameterFraction() = .96f * (.52f * look.hole / 100).coerceIn(.12f, .85f)
+
 /** Display-thread access to the shared tap. Bins are borrowed until the next frame. */
 fun interface SpectrumSource {
     fun read(frameNanos: Long): FloatArray
@@ -128,17 +131,30 @@ fun Spectrum(playing: Boolean, settings: SpectrumSettings, modifier: Modifier = 
                     if (look.tips) drawCircle(colors[i], thick * .42f * look.tipSize / 100,
                         Offset(x, base - min(base, peaks[i] * gain * base) - thick))
                 }
-                SpectrumStyle.Ring -> for (i in bins.indices) {
-                    val a = 2 * PI * i / bins.size
-                    val axis = Offset(cos(a).toFloat(), sin(a).toFloat())
+                SpectrumStyle.Ring -> {
                     val radius = size.minDimension * .48f
-                    val inner = radius * (.52f * look.hole / 100).coerceIn(.12f, .85f)
+                    val inner = size.minDimension * settings.ringDiameterFraction() / 2
                     val length = (radius - inner) * gain
-                    drawLine(colors[i], center + axis * inner, center + axis * min(radius, inner + max(thick, bins[i] * length)), thick, cap)
-                    if (look.echo) drawLine(colors[i].copy(alpha = .38f), center + axis * inner,
-                        center + axis * (inner - bins[i] * inner * .25f), thick, cap)
-                    if (look.tips) drawCircle(colors[i], thick * .4f * look.tipSize / 100,
-                        center + axis * min(radius, inner + peaks[i] * length + thick * 2))
+                    if (look.echo) path.reset()
+                    for (i in bins.indices) {
+                        val a = 2 * PI * i / bins.size
+                        val axis = Offset(cos(a).toFloat(), sin(a).toFloat())
+                        val tip = min(radius, inner + max(thick, bins[i] * length))
+                        drawLine(colors[i], center + axis * inner, center + axis * tip, thick, cap)
+                        if (look.echo) {
+                            val envelope = center + axis * min(radius, inner + (radius - inner) * .18f + peaks[i] * length)
+                            if (i == 0) path.moveTo(envelope.x, envelope.y) else path.lineTo(envelope.x, envelope.y)
+                        }
+                        if (look.tips) drawCircle(colors[i], thick * .4f * look.tipSize / 100,
+                            center + axis * min(radius, inner + peaks[i] * length + thick * 2))
+                    }
+                    if (look.echo) {
+                        path.close()
+                        drawPath(path, c.viz1.copy(alpha = .68f), style = Stroke(max(1f, thick * .20f)))
+                        scale(.96f) {
+                            drawPath(path, c.viz2.copy(alpha = .40f), style = Stroke(max(1f, thick * .15f)))
+                        }
+                    }
                 }
                 SpectrumStyle.Wave -> for (layer in 0..(if (look.echo) 2 else 0)) {
                     path.reset()

@@ -20,7 +20,7 @@ private val visualizerKey = SettingKey.Ui("visualizer")
 private fun readSpectrum(value: JsonObject?, requested: SpectrumStyle? = null): SpectrumSettings {
     val style = requested ?: SpectrumStyle.entries.firstOrNull {
         it.name.equals((value?.get("style") as? JsonPrimitive)?.content, true)
-    } ?: SpectrumStyle.Bars
+    } ?: SpectrumStyle.Ring
     val setup = (value?.get("setups") as? JsonObject)?.get(style.name.lowercase()) as? JsonObject
     val look = setup?.get("look")?.let { runCatching { contractJson.decodeFromJsonElement<SpectrumLook>(it) }.getOrNull() }
     return SpectrumSettings(style, (setup?.get("bars") as? JsonPrimitive)?.intOrNull ?: 64,
@@ -40,13 +40,17 @@ internal fun PlayerOptions(core: CoreClient, playback: PlaybackSlice, layout: Pl
     ModalBottomSheet(onDismissRequest = close, containerColor = Tokens.colors.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!outputOnly) {
+            if (outputOnly) {
+                Text(stringResource(R.string.player_audio_info), style = Tokens.type.titleLarge)
+                val details = nerdLine(playback)
+                if (details.isNotBlank()) Text(details, style = Tokens.type.bodyMedium, color = Tokens.colors.inkMuted)
+            } else {
                 Text(stringResource(R.string.player_layout), style = Tokens.type.titleLarge)
                 Segmented(PlayerLayout.entries.map { stringResource(it.label) }, layout.ordinal) {
                     choose(PlayerLayout.entries[it])
                     close()
                 }
-                val speeds = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+                val speeds = (listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f) + playback.dsp.speed).distinct().sorted()
                 Choice(R.string.player_speed, speeds.map { stringResource(R.string.player_speed_value, it) },
                     speeds.indexOf(playback.dsp.speed)) { core.control(PlaybackIntent.SetSpeed(speeds[it])) }
                 val modes = listOf(SleepMode.Off, SleepMode.After(15), SleepMode.After(30), SleepMode.After(60),
@@ -102,7 +106,7 @@ private fun Amount(label: Int, value: Int, min: Int, max: Int, step: Int = 5, ch
 }
 
 @Composable
-private fun StageOptions(core: CoreClient, state: MutableState<SpectrumSettings>) {
+internal fun StageOptions(core: CoreClient, state: MutableState<SpectrumSettings>) {
     val s = state.value
     val look = s.look
     var prefs by remember { mutableStateOf(core.settings.value.values[visualizerKey] as? JsonObject ?: JsonObject(emptyMap())) }
