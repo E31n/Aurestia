@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Fixed
+
+- The web client builds with a single compatible version of `getrandom` for `ahash`, fixing the ambiguous dependency that blocked the v0.1.0 web bundle.
+
 ## [0.1.0] - 2026-12-30
 
 First stable release. See the [release notes](docs/releases/v0.1.0.md) for downloads and upgrade instructions.
