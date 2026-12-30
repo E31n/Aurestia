@@ -66,6 +66,10 @@ impl Player {
                             .is_some_and(|play| play.track == *track && play.over.is_none())
                     {
                         self.seek(ms);
+                        // This came from Play, not a scrub of a paused player.
+                        if !self.is_going() {
+                            self.press_play();
+                        }
                         return;
                     }
                 }

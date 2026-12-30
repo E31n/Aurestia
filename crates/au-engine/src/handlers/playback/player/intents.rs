@@ -45,7 +45,7 @@ impl Player {
         }
     }
 
-    fn press_play(&mut self) {
+    pub(super) fn press_play(&mut self) {
         self.tell_line(Wish::Play);
         self.not_before = 0;
         if self.play.is_none() && self.entries.start_over() {

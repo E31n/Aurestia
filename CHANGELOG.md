@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Resume a paused song when choosing a timed search result or a Play request at a bookmark, without replacing the current queue.
 - Keep the desktop Downloads list consistent as progress changes. Explain offline waits, hide invalid totals and let you remove failed or blocked versions from the context menu.
 - Keep paused and failed downloads unchanged during automatic sync, avoid duplicate requests for overlapping collections and remember individual removals until you add the songs again.
 - Android live song and video menus switch between Like and Unlike immediately. Known tracks refresh from the device library without repeating online searches.

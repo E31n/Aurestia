@@ -42,6 +42,11 @@ fn bookmark_loads_at_saved_time_and_seeks_in_place_on_the_current_song() {
     assert_eq!(world.next(), [2, 3]);
     world.asked();
 
+    world.press(PlaybackIntent::Pause);
+    world.change(bookmark(1, 30_000));
+    assert_eq!(world.stands(), (PlayStatus::Playing, 1, 30_000));
+    assert_eq!(world.next(), [2, 3]);
+
     world.change(bookmark(2, 47_025));
     assert_eq!(world.stands(), (PlayStatus::Playing, 2, 47_025));
     assert!(world.asked().iter().any(|call| call == "load 2a at 47025"));
