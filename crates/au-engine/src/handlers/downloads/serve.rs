@@ -3,7 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use au_contracts::engine::{DownloadIntent, DownloadItem, NoticeLevel, PlayTarget, Quality, SettingKey};
+use au_contracts::engine::{
+    DownloadIntent, DownloadItem, DownloadsSlice, NoticeLevel, PlayTarget, Quality, SettingKey,
+};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{TrackId, VersionId};
 use au_library::offline::Offline;
@@ -26,7 +28,7 @@ pub(super) async fn serve_intent(
 ) -> Result<(), CoreError> {
     match intent {
         DownloadIntent::Add { what, quality } => {
-            let selection = songs::choose_for(cx, &what, &BTreeSet::new()).await?;
+            let selection = songs::choose_for(cx, &what, |_| false).await?;
             let mut changed = false;
             for wish in &mut saved.wishes {
                 let before = wish.left_out.len();
@@ -70,44 +72,26 @@ pub(super) async fn serve_intent(
             let Some(track) = track else {
                 return Ok(());
             };
-            let wishes = saved.wishes.clone();
-            let mut kept = Vec::with_capacity(wishes.len());
-            let mut changed = false;
-            for mut wish in wishes {
-                match songs::covered(cx, &wish.what).await {
-                    Ok(covered) => {
-                        if covered.contains(&track) {
-                            changed |= wish.left_out.insert(track);
-                            if !covered.is_empty() && covered.iter().all(|song| wish.left_out.contains(song)) {
-                                changed = true;
-                                continue;
-                            }
-                        }
-                        kept.push(wish);
-                    }
-                    Err(error) => {
-                        tracing::debug!(code = ?error.code, "a download wish could not be checked: {}", error.message);
-                        kept.push(wish);
-                    }
-                }
-            }
-            if changed {
-                saved.wishes = kept;
+            if exclude_tracks(cx, saved, &BTreeSet::from([track])).await {
                 persist(repo, saved).await;
             }
             Ok(())
         }
         DownloadIntent::Remove { what } => {
+            let target = match &what {
+                PlayTarget::Tracks(ids) => ids.iter().copied().collect(),
+                _ => match songs::covered(cx, &what).await {
+                    Ok(covered) => covered,
+                    Err(error) if error.code == ErrorCode::NotFound => BTreeSet::new(),
+                    Err(error) => return Err(error),
+                },
+            };
             let before = saved.wishes.len();
             saved.wishes.retain(|wish| wish.what != what);
-            if saved.wishes.len() != before {
+            let excluded = matches!(what, PlayTarget::Tracks(_)) && exclude_tracks(cx, saved, &target).await;
+            if saved.wishes.len() != before || excluded {
                 persist(repo, saved).await;
             }
-            let target: BTreeSet<TrackId> = match cx.library().expand(&what).await {
-                Ok(entries) => entries.into_iter().map(|entry| entry.track).collect(),
-                Err(error) if error.code == ErrorCode::NotFound => return Ok(()),
-                Err(error) => return Err(error),
-            };
             let versions: Vec<VersionId> = items
                 .borrow()
                 .iter()
@@ -161,6 +145,31 @@ pub(super) async fn serve_intent(
     }
 }
 
+async fn exclude_tracks(cx: &EngineCx, saved: &mut Saved, removed: &BTreeSet<TrackId>) -> bool {
+    let mut changed = false;
+    let mut kept = Vec::with_capacity(saved.wishes.len());
+    for mut wish in std::mem::take(&mut saved.wishes) {
+        match songs::covered(cx, &wish.what).await {
+            Ok(covered) => {
+                let before = wish.left_out.len();
+                wish.left_out.extend(covered.intersection(removed).copied());
+                if wish.left_out.len() != before {
+                    changed = true;
+                    if covered.is_subset(&wish.left_out) {
+                        continue;
+                    }
+                }
+            }
+            Err(error) => {
+                tracing::debug!(code = ?error.code, "a download wish could not be checked");
+            }
+        }
+        kept.push(wish);
+    }
+    saved.wishes = kept;
+    changed
+}
+
 fn enqueue(offline: &Offline, tracks: &Mutex<BTreeMap<VersionId, TrackId>>, chosen: Vec<Chosen>, quality: Quality) {
     if chosen.is_empty() {
         return;
@@ -190,14 +199,19 @@ pub(super) async fn sync_wishes(
     let wishes = saved.wishes.clone();
     let mut kept = Vec::with_capacity(wishes.len());
     let mut dropped = false;
+    // Re-enqueuing existing rows retries failures and clears pauses, including low disk space.
+    // Include newly enqueued tracks too, since overlapping wishes can precede the worker's update.
+    let mut known: BTreeSet<_> = offline.items().borrow().iter().map(|item| item.track).collect();
     for wish in wishes {
-        match songs::choose_for(cx, &wish.what, &wish.left_out).await {
+        let skip = |track: &TrackId| wish.left_out.contains(track) || known.contains(track);
+        match songs::choose_for(cx, &wish.what, skip).await {
             Ok(selection) => {
                 if !selection.covered.is_empty() && selection.covered.iter().all(|track| wish.left_out.contains(track))
                 {
                     dropped = true;
                     continue;
                 }
+                known.extend(selection.chosen.iter().map(|item| item.track));
                 enqueue(offline, tracks, selection.chosen, wish.quality);
                 kept.push(wish);
             }
@@ -236,24 +250,35 @@ pub(super) fn stream_is_original(cx: &EngineCx, version: VersionId) -> bool {
     !(playback.transcoded && playback.version == Some(version))
 }
 
-pub(super) fn publish(cx: &EngineCx, offline: &Offline, items: &mut watch::Receiver<Vec<DownloadItem>>) {
-    let current = items.borrow_and_update().clone();
-    let used_bytes = current
-        .iter()
-        .fold(0u64, |sum, item| sum.saturating_add(item.bytes_done));
+pub(super) fn publish(cx: &EngineCx, offline: &Offline, items: &watch::Receiver<Vec<DownloadItem>>) {
     let cache_bytes = offline
         .cache_bytes()
         .saturating_add(cx.state::<super::SongCache>().bytes());
     let cache_limit = offline.cache_limit();
     let free_bytes = offline.free_bytes();
     let paused = offline.paused();
-    cx.slices.downloads.update(|slice| {
-        slice.items = current;
-        slice.used_bytes = used_bytes;
-        slice.cache_bytes = cache_bytes;
-        slice.cache_limit = cache_limit;
-        slice.free_bytes = free_bytes;
-        slice.paused = paused;
+    // Cache usage can change without a download event. Avoid copying every row on idle audits.
+    let previous = cx.slices.downloads.get();
+    let items = {
+        let current = items.borrow();
+        if previous.cache_bytes == cache_bytes
+            && previous.cache_limit == cache_limit
+            && previous.free_bytes == free_bytes
+            && previous.paused == paused
+            && previous.items == *current
+        {
+            return;
+        }
+        current.clone()
+    };
+    let used_bytes = items.iter().fold(0u64, |sum, item| sum.saturating_add(item.bytes_done));
+    cx.slices.downloads.set(DownloadsSlice {
+        items,
+        used_bytes,
+        cache_bytes,
+        cache_limit,
+        free_bytes,
+        paused,
     });
 }
 

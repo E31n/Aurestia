@@ -493,6 +493,13 @@ async fn deleted_album_song_stays_deleted() {
         slice.items.iter().all(|item| item.version != seeded[1].1)
     })
     .await;
+    engine.dispatch(Intent::Download(DownloadIntent::Remove {
+        what: PlayTarget::Tracks(vec![seeded[2].0]),
+    }));
+    wait_slice(&engine, "the removed track to leave the downloads", |slice| {
+        slice.items.iter().all(|item| item.version != seeded[2].1)
+    })
+    .await;
     let added = seed(
         &kit.db,
         source,
@@ -523,6 +530,8 @@ async fn deleted_album_song_stays_deleted() {
     engine.cx(Part::Downloads).emit(Event::ScanFinished { source });
     let slice = wait_state(&engine, added[0].1, DownloadState::Done).await;
     assert_eq!(provider.calls_for("e"), vec![Some(128)]);
+    assert_eq!(provider.calls_for("c"), vec![Some(128)]);
+    assert!(slice.items.iter().all(|item| item.version != seeded[2].1));
     assert_eq!(
         provider.calls_for("b"),
         vec![Some(128)],
@@ -535,6 +544,8 @@ async fn deleted_album_song_stays_deleted() {
         quality: Quality::Kbps128,
     }));
     let slice = wait_state(&engine, seeded[1].1, DownloadState::Done).await;
+    wait_state(&engine, seeded[2].1, DownloadState::Done).await;
+    assert_eq!(provider.calls_for("c"), vec![Some(128), Some(128)]);
     assert_eq!(provider.calls_for("b"), vec![Some(128), Some(128)]);
     assert!(slice.items.iter().any(|item| item.version == seeded[1].1));
     engine.shutdown().await;
@@ -620,6 +631,62 @@ async fn cancel_names_the_version() {
     })
     .await;
     assert!(media.download(version_paused).await.expect("download row").is_none());
+    engine.shutdown().await;
+}
+
+#[tokio::test]
+async fn playlist_sync_leaves_failed_downloads_for_retry() {
+    let kit = Kit::new().await;
+    let source = add_source(&kit.db, SourceKind::Subsonic, "Server").await;
+    let seeded = seed(
+        &kit.db,
+        source,
+        vec![
+            song("a", "Alpha", "Test Artist", "Album One", 1),
+            song("b", "Beta", "Test Artist", "Album One", 2),
+        ],
+    )
+    .await;
+    let playlists = PlaylistRepo::new(kit.db.clone());
+    let playlist = playlists.create(NewPlaylist::manual("Keep"), 0).await.unwrap();
+    playlists.insert_at(playlist, 0, seeded[0].0, 0).await.unwrap();
+    let unavailable = FixtureServer::start(vec![Route::new("/a", Vec::new()).status(404)]).await;
+    let engine = kit.engine(vec![Arc::new(Provider::new(source, &unavailable.url(), flac()))]);
+    engine.ready().await;
+    engine.dispatch(Intent::Download(DownloadIntent::Add {
+        what: PlayTarget::Playlist(playlist),
+        quality: Quality::Original,
+    }));
+    wait_state(&engine, seeded[0].1, DownloadState::Failed).await;
+    engine.shutdown().await;
+
+    playlists.insert_at(playlist, 1, seeded[1].0, 1).await.unwrap();
+    let server = FixtureServer::start(vec![Route::new("/a", bytes(1)), Route::new("/b", bytes(2))]).await;
+    let provider = Arc::new(Provider::new(source, &server.url(), flac()));
+    let engine = kit.engine(vec![provider.clone()]);
+    engine.ready().await;
+    let slice = wait_state(&engine, seeded[1].1, DownloadState::Done).await;
+    assert!(
+        slice
+            .items
+            .iter()
+            .any(|item| { item.version == seeded[0].1 && item.state == DownloadState::Failed && item.error.is_some() })
+    );
+    assert!(provider.calls_for("a").is_empty());
+
+    engine.dispatch(Intent::Download(DownloadIntent::Add {
+        what: PlayTarget::Tracks(vec![seeded[0].0]),
+        quality: Quality::Original,
+    }));
+    let slice = wait_slice(&engine, "the explicit retry to finish", |slice| {
+        slice
+            .items
+            .iter()
+            .any(|item| item.version == seeded[0].1 && item.state == DownloadState::Done)
+    })
+    .await;
+    assert_eq!(provider.calls_for("a"), vec![None]);
+    assert!(slice.items.iter().all(|item| item.error.is_none()));
     engine.shutdown().await;
 }
 

@@ -24,7 +24,7 @@ pub(super) struct Selection {
 pub(super) async fn choose_for(
     cx: &EngineCx,
     what: &PlayTarget,
-    left_out: &BTreeSet<TrackId>,
+    skip: impl Fn(&TrackId) -> bool,
 ) -> Result<Selection, CoreError> {
     let library = cx.library();
     let entries = library.expand(what).await?;
@@ -33,7 +33,7 @@ pub(super) async fn choose_for(
     let mut chosen: Vec<Chosen> = Vec::new();
     for entry in entries {
         covered.insert(entry.track);
-        if left_out.contains(&entry.track) {
+        if skip(&entry.track) {
             continue;
         }
         let track = match library.track(entry.track).await {

@@ -236,8 +236,7 @@ async fn run(
         offline.retain_cache(window);
     }
     {
-        let current = items_rx.borrow().clone();
-        serve::remember_items(&shared.tracks, &current);
+        serve::remember_items(&shared.tracks, &items_rx.borrow());
         *lock(&shared.offline) = Some(offline.clone());
     }
     shared.opened.send_replace(true);
@@ -270,7 +269,7 @@ async fn run(
             dirty = true;
         }
         if dirty && last_publish.is_none_or(|at| now.saturating_sub(at) >= PUBLISH_EVERY_MS) {
-            serve::publish(&cx, &offline, &mut items_rx);
+            serve::publish(&cx, &offline, &items_rx);
             dirty = false;
             last_publish = Some(now);
         }
@@ -293,7 +292,6 @@ async fn run(
             },
             result = items_rx.changed(), if items_alive => {
                 if result.is_ok() {
-                    items_rx.borrow_and_update();
                     Wake::Items
                 } else {
                     items_alive = false;
@@ -362,8 +360,7 @@ async fn run(
                 _ => {}
             },
             Wake::Items => {
-                let current = items_rx.borrow().clone();
-                serve::remember_items(&shared.tracks, &current);
+                serve::remember_items(&shared.tracks, &items_rx.borrow_and_update());
                 dirty = true;
             }
             Wake::Settings(Some(next)) => {
