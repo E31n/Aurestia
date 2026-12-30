@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Android Settings → Plugins now remembers repositories, shows download progress and lets you review and install scripts without copying folders.
 - Browse the official catalog or paste a GitHub repository in desktop Settings → Plugins. Review a plugin’s author, version and network access before switching it on.
 - Plugin installs recheck the reviewed release, ZIP checksum and permissions before running a script. A different repository cannot take over an existing plugin ID or its saved settings.
 - Public GitHub release catalogs can describe available plugins, their versions, and the network hosts each script requests. The app shares the same catalog format and installation status on desktop and Android.

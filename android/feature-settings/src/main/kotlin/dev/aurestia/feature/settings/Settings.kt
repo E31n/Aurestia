@@ -111,6 +111,10 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
     // Keep the document launchers and pending confirmation alive when the row scrolls offscreen.
     val backup = if (page == Section.Storage) rememberBackupActions(core) else null
     val importer = if (page == Section.Plugins && sources.pluginFolder != null) rememberPluginImport(core) else null
+    val browser = if (page == Section.Plugins) key(core) {
+        val scope = rememberCoroutineScope()
+        remember { PluginBrowser(core, scope) }
+    } else null
     LazyColumn(contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
         items(sections[page].orEmpty(), key = { it.key }) { row -> PreferenceRow(row, settings, core) }
         when (page) {
@@ -143,7 +147,12 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
                 if (sources.pluginUpdateAccess || settings.values[SettingKey.PluginsAutoUpdate]?.toString() == "true") {
                     item { UpdateAccess(core, sources.pluginUpdateAccess) }
                 }
+                if (browser != null) pluginCatalog(browser, settings, sources)
                 if (importer != null) item { PluginImportControls(importer) }
+                item {
+                    Text(stringResource(R.string.catalog_installed), style = Tokens.type.titleLarge,
+                        modifier = Modifier.padding(top = 16.dp))
+                }
                 if (sources.plugins.isEmpty()) item {
                     Text(stringResource(R.string.pref_no_plugins))
                     Action(R.string.pref_add) { open(RouteKind.Sources.route()) }
