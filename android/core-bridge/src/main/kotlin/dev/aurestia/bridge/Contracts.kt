@@ -615,6 +615,12 @@ sealed interface PluginChange {
     data class UpdateAccess(
         val value: Secret?,
     ) : PluginChange
+    @Serializable @SerialName("install")
+    data class Install(
+        val repository: String,
+        val id: String,
+        val digest: String,
+    ) : PluginChange
     @Serializable @SerialName("reload")
     data object Reload : PluginChange
 }
@@ -1313,6 +1319,26 @@ sealed interface MixKind {
 }
 
 @Serializable
+data class CatalogPlugin(
+    val id: String,
+    val title: String,
+    val version: String,
+    val description: String,
+    val author: String,
+    val hosts: kotlin.collections.List<String>,
+    val asset: String,
+    val sha256: String,
+)
+
+@Serializable
+data class PluginCatalog(
+    val repository: String,
+    val version: String,
+    val digest: String,
+    val plugins: kotlin.collections.List<CatalogPlugin>,
+)
+
+@Serializable
 sealed interface Query {
     @Serializable @SerialName("exportPreferences")
     data object ExportPreferences : Query
@@ -1430,6 +1456,10 @@ sealed interface Query {
     data class SourceLikes(
         val source: SourceId,
         val items: kotlin.collections.List<String>,
+    ) : Query
+    @Serializable @SerialName("pluginCatalog")
+    data class PluginCatalog(
+        val repository: String,
     ) : Query
     @Serializable @SerialName("mixes")
     data object Mixes : Query
@@ -1575,6 +1605,10 @@ sealed interface QueryResult {
     @Serializable @SerialName("cover")
     data class Cover(
         val value: CoverData,
+    ) : QueryResult
+    @Serializable @SerialName("pluginCatalog")
+    data class PluginCatalog(
+        val value: dev.aurestia.bridge.PluginCatalog,
     ) : QueryResult
     @Serializable @SerialName("mixes")
     data class Mixes(
@@ -1934,6 +1968,15 @@ data class SourcesSlice(
     @EncodeDefault val plugins: kotlin.collections.List<PluginStatus> = emptyList(),
     @EncodeDefault val pluginFolder: String? = null,
     @EncodeDefault val pluginUpdateAccess: Boolean = false,
+    @EncodeDefault val pluginInstall: PluginInstall? = null,
+)
+
+@Serializable
+data class PluginInstall(
+    val repository: String,
+    val id: String,
+    val busy: Boolean,
+    val error: String?,
 )
 
 @Serializable

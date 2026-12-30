@@ -41,7 +41,7 @@ types! {
         ShuffleMode, RepeatMode, MixKind, LibraryIntent, PlaylistCover, PlaylistIntent, Spot, SourceIntent, LyricsIntent,
         ThemeIntent, HomeIntent, WidgetIntent, DownloadIntent, SettingsIntent, LoginService, SoundIntent,
         ConnectIntent, FileInput, PlaybackSlice, PlayStatus, SleepState, QueueSlice, QueueItem, ItemOrigin,
-        QueueSummary, LibrarySlice, SourcesSlice, SourceStatus, SourceState, PluginChange, PluginStatus, PluginState,
+        QueueSummary, LibrarySlice, SourcesSlice, SourceStatus, SourceState, PluginChange, CatalogPlugin, PluginCatalog, PluginInstall, PluginStatus, PluginState,
         PluginOption, PluginOptionKind, LyricsSlice, ThemeSlice, HomeSlice,
         WidgetsSlice, DownloadsSlice, SettingsSlice, LoginStatus, LoginState, SoundSlice, EqProfile, EqOrigin,
         DeviceProfile, SystemSlice, SystemWarning, ConnectSlice, LinkState, PeerDevice, DeviceKind, RoomState,

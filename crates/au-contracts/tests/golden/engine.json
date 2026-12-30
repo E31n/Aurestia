@@ -278,7 +278,7 @@
 {"albums":200,"analysed":500,"artists":300,"revision":6000,"totalMs":4000,"tracks":100}
 ],
 "SourcesSlice": [
-{"pluginFolder":"plugins","pluginUpdateAccess":false,"plugins":[{"author":"Somebody","description":"Songs","icon":"music-note","id":"radio","name":"Radio","on":true,"options":[{"help":"","kept":true,"key":"quality","kind":{"kind":"choice","options":["low","high"]},"label":"Quality","value":"high"},{"help":"From your account","kept":false,"key":"key","kind":{"kind":"secret"},"label":"Key","value":""}],"page":"http://127.0.0.1:4711/setup","reaches":["api.example.com"],"state":{"kind":"running"},"version":"1.0"}],"sources":[{"capabilities":41,"config":{"baseUrl":null,"enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":null},"lastSyncAt":null,"state":{"kind":"idle"},"tracks":900}]}
+{"pluginFolder":"plugins","pluginInstall":null,"pluginUpdateAccess":false,"plugins":[{"author":"Somebody","description":"Songs","icon":"music-note","id":"radio","name":"Radio","on":true,"options":[{"help":"","kept":true,"key":"quality","kind":{"kind":"choice","options":["low","high"]},"label":"Quality","value":"high"},{"help":"From your account","kept":false,"key":"key","kind":{"kind":"secret"},"label":"Key","value":""}],"page":"http://127.0.0.1:4711/setup","reaches":["api.example.com"],"state":{"kind":"running"},"version":"1.0"}],"sources":[{"capabilities":41,"config":{"baseUrl":null,"enabled":true,"id":7,"kind":"local","name":"name","options":{"rows":4},"priority":-80,"username":null},"lastSyncAt":null,"state":{"kind":"idle"},"tracks":900}]}
 ],
 "SourceStatus": [
 {"capabilities":41,"config":{"baseUrl":"baseUrl","enabled":true,"id":2,"kind":"local","name":"name","options":{"rows":4},"priority":-30,"username":"username"},"lastSyncAt":1766500000005,"state":{"kind":"idle"},"tracks":400}
@@ -294,9 +294,19 @@
 {"id":"radio","kind":"toggle","on":true},
 {"id":"radio","kind":"removeFiles"},
 {"kind":"updateAccess","value":null},
+{"digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","id":"radio","kind":"install","repository":"studio/music"},
 {"id":"radio","key":"quality","kind":"set","value":null},
 {"id":"radio","key":"key","kind":"set","value":"s3cret"},
 {"kind":"reload"}
+],
+"CatalogPlugin": [
+{"asset":"radio-1.0.0.zip","author":"Studio","description":"Radio","hosts":["example.org"],"id":"radio","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Radio","version":"1.0.0"}
+],
+"PluginCatalog": [
+{"digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","plugins":[{"asset":"radio-1.0.0.zip","author":"Studio","description":"Radio","hosts":["example.org"],"id":"radio","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Radio","version":"1.0.0"}],"repository":"studio/music","version":"1.0.0"}
+],
+"PluginInstall": [
+{"busy":true,"error":null,"id":"radio","repository":"studio/music"}
 ],
 "PluginStatus": [
 {"author":"Somebody","description":"Songs","icon":"music-note","id":"radio","name":"Radio","on":true,"options":[{"help":"","kept":true,"key":"quality","kind":{"kind":"choice","options":["low","high"]},"label":"Quality","value":"high"},{"help":"From your account","kept":false,"key":"key","kind":{"kind":"secret"},"label":"Key","value":""}],"page":"http://127.0.0.1:4711/setup","reaches":["api.example.com"],"state":{"kind":"running"},"version":"1.0"}
@@ -397,6 +407,7 @@
 {"kind":"exportPreferences"},
 {"data":"fixture","kind":"previewRestore"},
 {"kind":"sourceLibraries","source":5},
+{"kind":"pluginCatalog","repository":"studio/music"},
 {"id":1,"kind":"artistBio"},
 {"ids":[7,8],"kind":"playlistArtwork"},
 {"config":{"baseUrl":"baseUrl","enabled":true,"id":5,"kind":"local","name":"name","options":{"rows":4},"priority":-60,"username":"username"},"kind":"testSource","secret":"hunter2"},
@@ -440,6 +451,7 @@
 {"kind":"preferencesBackup","value":"fixture"},
 {"kind":"restorePreview","value":{"settings":3,"skipped":1,"sources":["Music"]}},
 {"kind":"sourceLibraries","value":[["1","Music"]]},
+{"kind":"pluginCatalog","value":{"digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","plugins":[{"asset":"radio-1.0.0.zip","author":"Studio","description":"Radio","hosts":["example.org"],"id":"radio","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Radio","version":"1.0.0"}],"repository":"studio/music","version":"1.0.0"}},
 {"kind":"sourceLikes","value":{"a":true}},
 {"kind":"artistBio","value":"A short biography."},
 {"kind":"playlistArtwork","value":[{"custom":null,"firstOnly":true,"id":8,"readOnly":true,"tracks":[1]}]},

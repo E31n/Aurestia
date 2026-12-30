@@ -191,6 +191,17 @@ pub struct SourcesSlice {
     /// Only the presence of a device-local update credential is published.
     #[serde(default)]
     pub plugin_update_access: bool,
+    #[serde(default)]
+    pub plugin_install: Option<PluginInstall>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginInstall {
+    pub repository: String,
+    pub id: String,
+    pub busy: bool,
+    pub error: Option<String>,
 }
 
 impl SourcesSlice {

@@ -171,6 +171,12 @@ pub enum PluginChange {
     RemoveFiles { id: String },
     /// Private release access belongs to the updater, never to a plugin.
     UpdateAccess { value: Option<Secret> },
+    /// Install and enable one script from the exact catalog the listener reviewed.
+    Install {
+        repository: String,
+        id: String,
+        digest: String,
+    },
     /// Looks into the folder again.
     Reload,
 }

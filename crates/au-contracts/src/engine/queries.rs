@@ -16,6 +16,29 @@ use crate::platform::{Private, Secret};
 use crate::provider::{Health, SourceConfig};
 use crate::widget::WidgetCatalog;
 
+/// An untrusted script listing. Only a release attachment name is accepted as a download target.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CatalogPlugin {
+    pub id: String,
+    pub title: String,
+    pub version: String,
+    pub description: String,
+    pub author: String,
+    pub hosts: Vec<String>,
+    pub asset: String,
+    pub sha256: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginCatalog {
+    pub repository: String,
+    pub version: String,
+    pub digest: String,
+    pub plugins: Vec<CatalogPlugin>,
+}
+
 /// Paged reads. `limit` is at most 500, `offset` counts from 0.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -122,6 +145,10 @@ pub enum Query {
         source: SourceId,
         items: Vec<String>,
     },
+    /// Read a GitHub release catalog without running plugin code.
+    PluginCatalog {
+        repository: String,
+    },
     Mixes,
     Headphones {
         text: String,
@@ -205,6 +232,7 @@ pub enum QueryResult {
     Bookmarks(Vec<Bookmark>),
     Stats(StatsReport),
     Cover(CoverData),
+    PluginCatalog(PluginCatalog),
     Mixes(Vec<MixCard>),
     Headphones(Vec<HeadphoneHit>),
     ArtPreview(Result<ArtPreview, ArtProblem>),
