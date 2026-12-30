@@ -695,7 +695,7 @@ impl SourcesView {
     ) -> AnyElement {
         let id = status.config.id;
         #[cfg(target_family = "wasm")]
-        let _ = (cx, opened);
+        let _ = opened;
         if status.config.kind == SourceKind::Local {
             let roots = parse_roots(&status.config.options);
             #[cfg(not(target_family = "wasm"))]
