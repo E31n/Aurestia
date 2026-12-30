@@ -40,6 +40,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.UUID
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+
+private val musicLobbyKey = SettingKey.Ui("android.lobby.music")
 
 internal enum class Shortcut(val widget: String, val label: Int, val icon: String, val destination: RouteKind) {
     Queue("queues", R.string.shell_page_queue, "playlist", RouteKind.Queue),
@@ -75,9 +79,21 @@ internal fun PhoneLobby(
     val config = LocalConfiguration.current
     val portrait = config.screenHeightDp > config.screenWidthDp
     val layout = if (portrait) home.doc.layouts.portrait else home.doc.layouts.landscape
+    var music by rememberSaveable(home.doc.id) {
+        val preference = core.settings.value.values[musicLobbyKey] as? JsonPrimitive
+        mutableStateOf(preference?.booleanOrNull ?: (home.copyOnEdit || home.doc.id.isEmpty()))
+    }
+    fun showMusic(value: Boolean) {
+        music = value
+        core.dispatch(Intent.Settings(SettingsIntent.Set(musicLobbyKey, JsonPrimitive(value))))
+    }
     var editing by rememberSaveable { mutableStateOf(false) }
     BackHandler(editing) { editing = false }
     LaunchedEffect(hidden) { if (hidden) editing = false }
+    if (portrait && music && !hidden && !editing) {
+        LobbyMusic(core, open, showShortcuts = { showMusic(false) })
+        return
+    }
     val scale = LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxSize()) {
         LobbyArtwork(core, home, active, Modifier.matchParentSize())
@@ -136,6 +152,7 @@ internal fun PhoneLobby(
                     LobbyButton("refresh", R.string.lobby_retry) { core.dispatch(Intent.Home(HomeIntent.RetryArt)) }
                 }
             } else {
+                if (portrait) LobbyButton("music-notes", R.string.lobby_music_show) { showMusic(true) }
                 LobbyButton("search", R.string.shell_nav_search) { open(RouteKind.Search.route()) }
                 LobbyButton("tuning-3", R.string.shell_page_sound) { open(RouteKind.Sound.route()) }
                 LobbyButton("pen", R.string.lobby_options) { editing = true }

@@ -19,7 +19,20 @@ class PhoneLobbyTest {
     private val core get() = (ui.activity.application as TestApp).client
 
     @Test
+    fun musicLobbyShowsNewArrivalsAndCanReturnFromShortcuts() {
+        ui.onNodeWithText("Recently added").assertIsDisplayed()
+        ui.onNodeWithText("New tracks").assertIsDisplayed()
+        ui.onNodeWithText(core.tracks[1].title).performScrollTo().performClick()
+        val target = PlayTarget.List(TrackFilter.All, TrackSort(TrackSortKey.Added, true))
+        assertEquals(Intent.Queue(QueueIntent.Play(target, Start.Song(core.tracks[1].id), null)), core.intents.last())
+        ui.onNodeWithContentDescription("Lobby options").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Show music lobby").performClick()
+        ui.onNodeWithText("Recently added").assertIsDisplayed()
+    }
+
+    @Test
     fun shortcutsReplaceWidgetsAndPlaybackStaysInTheMiniPlayer() {
+        ui.onNodeWithContentDescription("Lobby options").performClick()
         val home = core.home.value
         val layout = Layout(listOf("now-playing", "lyrics", "radio", "mixes", "recent").map {
             Tile(it, it, Rect(0f, 0f, 24f, 14f))
@@ -37,6 +50,7 @@ class PhoneLobbyTest {
 
     @Test
     fun hidingTheDockLeavesTheMiniPlayerAndARestoreButton() {
+        ui.onNodeWithContentDescription("Lobby options").performClick()
         ui.onNodeWithContentDescription("Hide shortcuts and clock").performClick()
         ui.onNodeWithContentDescription("Queue").assertDoesNotExist()
         ui.onNodeWithText(core.tracks.first().title).assertIsDisplayed()
@@ -55,6 +69,7 @@ class PhoneLobbyTest {
 
     @Test
     fun editingUsesTheCurrentLayoutAndPreservesTileIdentity() {
+        ui.onNodeWithContentDescription("Lobby options").performClick()
         val home = core.home.value
         val queue = Tile("my-queue", "queues", Rect(2f, 3f, 20f, 14f), hidden = true)
         val locked = queue.copy(id = "locked", widget = "library", hidden = false, locked = true)
@@ -76,6 +91,7 @@ class PhoneLobbyTest {
     @Test
     @Config(fontScale = 2f, qualifiers = "sw320dp-w320dp-h568dp")
     fun largeTypeKeepsTheLastShortcutReachable() {
+        ui.onNodeWithContentDescription("Lobby options").performClick()
         ui.onNodeWithContentDescription("Bookmarks").performScrollTo().assertIsDisplayed()
         ui.onNodeWithContentDescription("Lobby options").assertIsDisplayed()
     }

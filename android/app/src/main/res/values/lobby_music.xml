@@ -1,0 +1,23 @@
+<resources>
+    <string name="lobby_music_show">Show music lobby</string>
+    <string name="lobby_music_added">Recently added</string>
+    <string name="lobby_music_tracks">New tracks</string>
+    <string name="lobby_music_all">View all</string>
+    <string name="lobby_music_counts">%1$s · %2$s · %3$s</string>
+    <plurals name="lobby_music_sources">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <plurals name="lobby_music_albums">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <plurals name="lobby_music_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="lobby_music_empty">Add music to your library</string>
+    <string name="lobby_music_empty_help">Connect a server or choose music on this device.</string>
+    <string name="lobby_music_error">Couldn’t load recently added music.</string>
+    <string name="lobby_music_retry">Try again</string>
+</resources>
