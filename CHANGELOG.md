@@ -12,6 +12,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Refresh the timing-panel reference image to show the active lyric reanchored below the timing controls.
 - Android Search uses the shared text field palette, including focused text, cursor and icon colors.
 - Updated the feature guide with daily mix behavior, offline lyric entry, text styling and desktop fullscreen shortcuts.
 - Expand the Now Playing visualizer with its fullscreen button or F. Escape returns to the panel and preserves the previous window mode.
