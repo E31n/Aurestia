@@ -12,6 +12,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Changed
 
 - WinGet now generates and validates the version, installer and English metadata manifests against Microsoft’s 1.28.0 schema.
+- Updated repository instructions in `AGENTS.md` to reflect that `E31n/Aurestia` is now public while keeping visibility changes, releases and sharing owner-only decisions.
 
 ### Fixed
 

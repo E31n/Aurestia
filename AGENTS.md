@@ -16,7 +16,7 @@ Where this section and the TRI block below differ, this section wins:
 - **CI:** Start build, test and site workflows by hand (ADR-24). The owner approved one exception for package distribution. AUR and WinGet each support manual dispatch and publication of a stable GitHub release. Keep preview runs free of registry credentials.
 - Every commit must update [CHANGELOG.md](CHANGELOG.md), including changes to code, tests, docs, tooling and repository policy. Add or refine a meaningful entry under `## [Unreleased]` describing the effect for users or contributors. Consolidate related changes and avoid duplicate or filler entries. In the release commit, move the accumulated entries into the dated version section and leave Unreleased ready for the next commit.
 - **Commits:** small and conventional, by the owner's account. No `Co-Authored-By`, no "Generated with" lines and no names of AI tools, models or agents, whatever your tool adds.
-- **Publishing:** the repository stays private. Making it public, publishing a release or sharing it is the owner's decision alone.
+- **Publishing:** the repository is public. Changing visibility, publishing a release or sharing it is the owner's decision alone.
 - **Never commit** secrets, server addresses, copyrighted art or lyrics, or AGPL code.
 
 <!-- TRI:BEGIN -->
