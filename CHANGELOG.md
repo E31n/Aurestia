@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Keep homepage, wiki and footer links under the GitHub Pages project path while preserving root-domain hosting.
 - Reconcile live-search hearts on desktop and Android with local saved likes, including first-time source items, so failed writes do not leave the wrong action visible.
 - Clear a previous loop before jumping to a timed lyric match on the same song. Android activates range bookmarks only after the intended song starts playing.
 - Follow capped Android streams whose server omits the total size. Use a known provider length or read on until the server confirms the end.

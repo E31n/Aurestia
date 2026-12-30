@@ -27,6 +27,10 @@ Run Astro type and content checks:
 npm run check
 ```
 
+## GitHub Pages
+
+Run **Deploy docs site** from the Actions tab on the published branch. Its defaults target [Aurestia on GitHub Pages](https://e31n.github.io/Aurestia/). The build uses Astro’s base path for assets and navigation, then adjusts root-relative links in the rendered guides, hero and footer. For a custom domain hosted at the root, enter the new origin and use `/` as the base path.
+
 ## Deploy on Vercel
 
 1. Import `E31n/Aurestia` into Vercel.

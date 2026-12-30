@@ -4,10 +4,7 @@ name: Deploy docs site
 #   gh workflow run site.yml
 #
 # Publishes site/dist to GitHub Pages.
-# Prerequisite: in repository Settings -> Pages, set Source to "GitHub Actions".
-# Note: internal links inside site/ currently use root-relative paths (/docs/...),
-# so use base_path=/ with a custom domain (or Vercel). Deploying under a project
-# subpath like /Aurestia/ requires updating root-relative links first.
+# GitHub Pages uses /Aurestia/ for this project. Use / for a root domain.
 on:
   workflow_dispatch:
     inputs:
@@ -19,7 +16,7 @@ on:
       base_path:
         description: Base path for the deployed site (/ for custom domain or root hosting)
         required: false
-        default: /
+        default: /Aurestia/
         type: string
 
 permissions:
@@ -54,8 +51,10 @@ jobs:
         working-directory: site
         env:
           SITE_URL: ${{ inputs.site_url || 'https://e31n.github.io' }}
-          BASE_PATH: ${{ inputs.base_path || '/' }}
-        run: npm run build -- --site "$SITE_URL" --base "$BASE_PATH"
+          BASE_PATH: ${{ inputs.base_path || '/Aurestia/' }}
+        run: |
+          npm run build -- --site "$SITE_URL" --base "$BASE_PATH"
+          node scripts/pages-links.mjs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
