@@ -636,6 +636,11 @@ sealed interface LyricsIntent {
     data class SetText(
         val body: String,
     ) : LyricsIntent
+    @Serializable @SerialName("setTrackText")
+    data class SetTrackText(
+        val track: TrackId,
+        val body: String,
+    ) : LyricsIntent
     @Serializable @SerialName("setOffset")
     data class SetOffset(
         val ms: Int,

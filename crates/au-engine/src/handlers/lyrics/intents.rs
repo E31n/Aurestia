@@ -2,6 +2,7 @@
 
 use au_contracts::engine::{LyricsIntent, SettingKey, SettingsIntent};
 use au_contracts::error::{CoreError, ErrorCode};
+use au_contracts::ids::TrackId;
 use au_contracts::lyrics::{LyricLayers, LyricsOrigin, LyricsState};
 
 use super::{Message, Shared, current, lookup};
@@ -15,7 +16,8 @@ pub(super) async fn handle(cx: &EngineCx, intent: LyricsIntent) -> Result<(), Co
         LyricsIntent::Refetch => refetch(cx, &shared).await,
         LyricsIntent::Search { artist, title } => search(cx, &shared, &artist, &title).await,
         LyricsIntent::Select { key } => select(cx, &shared, &key).await,
-        LyricsIntent::SetText { body } => set_text(cx, &shared, &body).await,
+        LyricsIntent::SetText { body } => set_text(cx, &shared, None, &body).await,
+        LyricsIntent::SetTrackText { track, body } => set_text(cx, &shared, Some(track), &body).await,
         LyricsIntent::SetOffset { ms } => {
             let slice = cx.slices.lyrics.get();
             if let (Some(track), Some(key)) = (slice.track, slice.timing_key.clone()) {
@@ -108,12 +110,23 @@ async fn select(cx: &EngineCx, shared: &Shared, key: &str) -> Result<(), CoreErr
     Ok(())
 }
 
-async fn set_text(cx: &EngineCx, shared: &Shared, body: &str) -> Result<(), CoreError> {
+async fn set_text(cx: &EngineCx, shared: &Shared, expected: Option<TrackId>, body: &str) -> Result<(), CoreError> {
     let Some((play, track)) = current(cx) else {
         return Ok(());
     };
+    if expected.is_some_and(|id| id != track.id) {
+        return Err(CoreError::new(
+            ErrorCode::Conflict,
+            "the song changed before the lyric edit",
+        ));
+    }
+    let before = shared.seq.load(std::sync::atomic::Ordering::Relaxed);
     let text = if body.trim().is_empty() { None } else { Some(body) };
     shared.finder.set_text(&track, text).await?;
+    // A song change during the database write owns its own lookup.
+    if !shared.is_latest(before) || cx.slices.playback.get().play != play {
+        return Ok(());
+    }
     let seq = shared.next_seq();
     lookup(shared, &track, play, seq).await;
     Ok(())

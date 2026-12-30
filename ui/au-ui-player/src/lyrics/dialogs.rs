@@ -195,7 +195,10 @@ pub(super) fn open_paste(weak: WeakEntity<LyricsView>, window: &mut Window, cx: 
                                                 submit(
                                                     &weak,
                                                     track,
-                                                    LyricsIntent::SetText { body: String::new() },
+                                                    LyricsIntent::SetTrackText {
+                                                        track,
+                                                        body: String::new(),
+                                                    },
                                                     window,
                                                     cx,
                                                 );
@@ -216,7 +219,7 @@ pub(super) fn open_paste(weak: WeakEntity<LyricsView>, window: &mut Window, cx: 
                                 body_ok.update(cx, |state, cx| state.focus(window, cx));
                                 return;
                             }
-                            submit(&weak_ok, track, LyricsIntent::SetText { body }, window, cx);
+                            submit(&weak_ok, track, LyricsIntent::SetTrackText { track, body }, window, cx);
                         },
                     )),
             )

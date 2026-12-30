@@ -637,7 +637,12 @@ async fn timing_follows_the_exact_version_and_resets_both_controls() {
     let engine = kit.engine(&[provider]);
     play(&kit, &engine, Some(song.clone())).await;
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
-    let paste = |body: &str| Intent::Lyrics(LyricsIntent::SetText { body: body.to_owned() });
+    let paste = |body: &str| {
+        Intent::Lyrics(LyricsIntent::SetTrackText {
+            track: song.id,
+            body: body.to_owned(),
+        })
+    };
     let first = "[00:03.01]first\n[00:06.01]second";
     dispatch(&kit, &engine, paste(first)).await;
     until(&kit, || {
@@ -646,6 +651,18 @@ async fn timing_follows_the_exact_version_and_resets_both_controls() {
     .await;
     let original = lyrics(&engine).doc.unwrap();
     let key = lyrics(&engine).timing_key.unwrap();
+    // A delayed Remove from another editor cannot clear the current song.
+    let stale = kit.seed(kit.source, "stale", "Earlier Song", 200_000, 2);
+    dispatch(
+        &kit,
+        &engine,
+        Intent::Lyrics(LyricsIntent::SetTrackText {
+            track: stale.id,
+            body: String::new(),
+        }),
+    )
+    .await;
+    assert_eq!(lyrics(&engine).doc.as_ref(), Some(&original));
     let adjust = |offset_ms, drift_percent| {
         Intent::Lyrics(LyricsIntent::SetTiming {
             track: song.id,

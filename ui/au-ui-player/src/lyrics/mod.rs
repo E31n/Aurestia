@@ -130,7 +130,9 @@ impl LyricsView {
     pub(super) fn dispatch_lyrics(&mut self, intent: LyricsIntent, cx: &mut Context<Self>) {
         match &intent {
             LyricsIntent::Search { .. } | LyricsIntent::Refetch => self.manual_search = true,
-            LyricsIntent::SetText { .. } | LyricsIntent::Select { .. } => self.manual_search = false,
+            LyricsIntent::SetText { .. } | LyricsIntent::SetTrackText { .. } | LyricsIntent::Select { .. } => {
+                self.manual_search = false
+            }
             _ => {}
         }
         self.ui.engine.dispatch(Intent::Lyrics(intent));

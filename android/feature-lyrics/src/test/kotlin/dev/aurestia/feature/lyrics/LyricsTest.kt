@@ -90,7 +90,7 @@ class LyricsTest {
         val body = "[00:03.00]Verse 1\n[00:06.00]Verse 2"
         ui.onNode(hasSetTextAction()).performTextInput(body)
         ui.onNodeWithText("Save").performClick()
-        assertEquals(Intent.Lyrics(LyricsIntent.SetText(body)), core.intents.last())
+        assertEquals(Intent.Lyrics(LyricsIntent.SetTrackText(core.tracks.first().id, body)), core.intents.last())
     }
 
     @Test fun custom_lyrics_removal_needs_confirmation() {
@@ -102,9 +102,9 @@ class LyricsTest {
         ui.onNodeWithContentDescription("Lyrics options").performClick()
         ui.onNodeWithText("Paste your own…").performClick()
         ui.onNodeWithText("Remove custom lyrics").performClick()
-        assertTrue(core.intents.none { it is Intent.Lyrics && it.value is LyricsIntent.SetText })
+        assertTrue(core.intents.none { it is Intent.Lyrics && it.value is LyricsIntent.SetTrackText })
         ui.onNode(hasText("Remove custom lyrics") and hasClickAction()).performClick()
-        assertEquals(Intent.Lyrics(LyricsIntent.SetText("")), core.intents.last())
+        assertEquals(Intent.Lyrics(LyricsIntent.SetTrackText(core.tracks.first().id, "")), core.intents.last())
     }
 
     @Test fun layers_switch() {

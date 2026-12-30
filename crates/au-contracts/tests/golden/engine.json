@@ -161,6 +161,7 @@
 {"artist":"artist","kind":"search","title":"title"},
 {"key":"key","kind":"select"},
 {"body":"body","kind":"setText"},
+{"body":"body","kind":"setTrackText","track":9},
 {"kind":"setOffset","ms":-80},
 {"driftPercent":2,"key":"version","kind":"setTiming","offsetMs":-80,"track":9},
 {"kind":"setLayers","layers":{"reading":true,"romanized":true,"translation":true}},

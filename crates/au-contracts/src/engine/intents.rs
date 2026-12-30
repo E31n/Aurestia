@@ -192,6 +192,11 @@ pub enum LyricsIntent {
     SetText {
         body: String,
     },
+    /// Apply only to the song whose editor supplied the text, even after a queued dispatch.
+    SetTrackText {
+        track: TrackId,
+        body: String,
+    },
     SetOffset {
         ms: i32,
     },

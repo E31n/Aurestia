@@ -79,7 +79,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
             (slice.track == track.id && slice.choices.any { it.origin == LyricsOrigin.User })
         CustomLyricsDialog(track, custom, { pasting = false }) { text ->
             if (core.playback.value.track?.id == track.id) {
-                core.dispatch(Intent.Lyrics(LyricsIntent.SetText(text)))
+                core.dispatch(Intent.Lyrics(LyricsIntent.SetTrackText(track.id, text)))
                 requested = false
             }
             pasting = false

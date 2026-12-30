@@ -1111,7 +1111,7 @@ fn not_found_offers_search_and_paste(cx: &mut TestAppContext) {
             .any(|node| node.to_string().contains("No lyrics found on search"))
     );
 
-    // Paste dialog opens and dispatches LyricsIntent::SetText.
+    // Paste dialog targets the track that opened it.
     view.update(|window, cx| window.click("lyrics-paste", cx));
     frame(view);
     assert!(!present(view, "lyrics-paste-clear"));
@@ -1122,7 +1122,7 @@ fn not_found_offers_search_and_paste(cx: &mut TestAppContext) {
         !engine
             .intents()
             .iter()
-            .any(|intent| matches!(intent, Intent::Lyrics(LyricsIntent::SetText { .. })))
+            .any(|intent| matches!(intent, Intent::Lyrics(LyricsIntent::SetTrackText { .. })))
     );
     view.simulate_input("Made up line for pasting");
     frame(view);
@@ -1131,7 +1131,8 @@ fn not_found_offers_search_and_paste(cx: &mut TestAppContext) {
     let last = engine.intents().last().cloned().expect("save dispatches SetText");
     assert_eq!(
         last,
-        Intent::Lyrics(LyricsIntent::SetText {
+        Intent::Lyrics(LyricsIntent::SetTrackText {
+            track: TRACK_ID,
             body: "Made up line for pasting".into(),
         })
     );
