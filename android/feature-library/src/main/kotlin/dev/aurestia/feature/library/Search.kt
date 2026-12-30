@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
-import kotlinx.coroutines.launch
 
 private fun queryValue(text: String) = TextFieldValue(text, selection = TextRange(text.length))
 
@@ -129,12 +128,11 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
             } else model.Read(Query.Search(text, 80)) { answer ->
                 val hits = (answer as QueryResult.Search).value
                 if (tab == 2) {
-                    val scope = rememberCoroutineScope()
                     LazyColumn(Modifier.weight(1f)) {
                         if (hits.lyrics.isEmpty()) item { NoResults { edit("") } }
                         items(hits.lyrics) { hit ->
                             Column(Modifier.fillMaxWidth().heightIn(min = 68.dp)
-                                .clickable { keep(); scope.launch { model.playLine(hit) } }.padding(20.dp, 10.dp)) {
+                                .clickable { keep(); model.playLine(hit) }.padding(20.dp, 10.dp)) {
                                 Text(hit.track.title, style = Tokens.type.titleMedium)
                                 Text(hit.line, color = Tokens.colors.inkMuted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                             }

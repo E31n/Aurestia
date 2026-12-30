@@ -27,7 +27,7 @@ use gpui_kit::{
 
 pub(crate) use self::error::error_text;
 use self::filter::Filter;
-use self::model::{ItemKey, LibraryState, LiveSection, PendingSeek, Row};
+use self::model::{ItemKey, LibraryState, LiveSection, Row};
 
 /// How many results each part of the search asks for.
 pub const SEARCH_LIMIT: u32 = 100;
@@ -59,7 +59,6 @@ struct SearchView {
     selected: Option<ItemKey>,
     focus: FocusHandle,
     scroll: UniformListScrollHandle,
-    pending_seek: Option<PendingSeek>,
     _input: Subscription,
     _keys: Subscription,
 }
@@ -154,7 +153,6 @@ impl SearchView {
                 selected: None,
                 focus: results_focus,
                 scroll: UniformListScrollHandle::new(),
-                pending_seek: None,
                 _input: input_events,
                 _keys: keys,
             };
@@ -162,11 +160,6 @@ impl SearchView {
                 &view.ui.engine.slices().sources,
                 cx,
                 |view: &mut SearchView, slice, cx| view.sync_sources(slice.as_ref(), cx),
-            );
-            follow(
-                &view.ui.engine.slices().playback,
-                cx,
-                |view: &mut SearchView, slice, cx| view.playback_changed(slice.as_ref(), cx),
             );
             follow(
                 &view.ui.engine.slices().settings,

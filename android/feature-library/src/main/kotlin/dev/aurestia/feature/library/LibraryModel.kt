@@ -2,8 +2,6 @@ package dev.aurestia.feature.library
 
 import dev.aurestia.bridge.*
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 
 internal class LibraryModel(val core: CoreClient, val open: (Route) -> Unit) {
@@ -47,12 +45,9 @@ internal class LibraryModel(val core: CoreClient, val open: (Route) -> Unit) {
         core.dispatch(Intent.Settings(SettingsIntent.Set(SettingKey.Ui("search"), value)))
     }
 
-    suspend fun playLine(hit: LyricHit) {
-        val old = core.playback.value.play
-        play(hit.track.target())
-        val at = hit.startMs ?: return
-        val next = withTimeoutOrNull(8000) { core.playback.first { it.play != old } } ?: return
-        if (next.track?.id == hit.track.id) core.dispatch(Intent.Playback(PlaybackIntent.SeekTo(at, next.play, 0)))
+    fun playLine(hit: LyricHit) {
+        // Opening the song and seeking are one operation, independent of the screen lifetime.
+        play(hit.track.target(), hit.startMs?.let { Start.Bookmark(it) } ?: Start.First)
     }
 }
 

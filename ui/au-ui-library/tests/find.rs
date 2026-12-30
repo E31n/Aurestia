@@ -9,9 +9,9 @@ use std::time::Duration;
 use au_contracts::audio::PcmTap;
 use au_contracts::engine::{
     DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LibrarySlice, LiveHit, LyricHit, Notice,
-    PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent,
-    RecentItem, RecentKind, SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus,
-    SourcesSlice, Start, TrackPage, UiRequest,
+    PlayStatus, PlayTarget, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, RecentItem,
+    RecentKind, SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus, SourcesSlice,
+    Start, TrackPage, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
@@ -1207,37 +1207,17 @@ fn lyric_hit_seeks(cx: &mut TestAppContext) {
             recent_intent(&["night"]),
             Intent::Queue(QueueIntent::Play {
                 what: PlayTarget::Tracks(vec![TrackId(5)]),
-                start: Start::Song { id: TrackId(5) },
+                start: Start::Bookmark { ms: 12_345 },
                 shuffle: None,
             })
         ],
-        "choosing a lyric line remembers the search and starts its song"
+        "choosing a timed line starts directly at its timestamp"
     );
 
     engine.set_playback(PlaybackSlice {
         status: PlayStatus::Playing,
         play: 9,
         track: Some(track(5, "Night Song")),
-        duration_ms: 184_000,
-        ..PlaybackSlice::default()
-    });
-    frame(cx);
-    frame(cx);
-    assert_eq!(
-        engine.intents().last(),
-        Some(&Intent::Playback(PlaybackIntent::SeekTo {
-            ms: 12_345,
-            play: 9,
-            sequence: 0,
-        })),
-        "the line seeks the started song to its time"
-    );
-
-    engine.set_playback(PlaybackSlice {
-        status: PlayStatus::Playing,
-        play: 9,
-        track: Some(track(5, "Night Song")),
-        position_ms: 500,
         duration_ms: 184_000,
         ..PlaybackSlice::default()
     });
@@ -1245,8 +1225,8 @@ fn lyric_hit_seeks(cx: &mut TestAppContext) {
     frame(cx);
     assert_eq!(
         engine.intents().len(),
-        3,
-        "a later slice of the same play seeks once, not again"
+        2,
+        "the search page must not issue a second seek after playback starts"
     );
 }
 

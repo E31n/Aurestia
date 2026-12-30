@@ -1,8 +1,6 @@
 //! What the search page does with answers, keys and clicks.
 
-use au_contracts::engine::{
-    Intent, LyricHit, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent, SourcesSlice, Start,
-};
+use au_contracts::engine::{Intent, PlayTarget, Query, QueryResult, QueueIntent, SourcesSlice, Start};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
@@ -11,7 +9,7 @@ use au_ui_kit::UiCx;
 use gpui_kit::{App, Context, ScrollStrategy};
 
 use super::filter::Filter;
-use super::model::{Hits, ItemKey, ItemKind, LibraryState, LiveHits, LiveSection, PendingSeek, find_item};
+use super::model::{Hits, ItemKey, ItemKind, LibraryState, LiveHits, LiveSection, find_item};
 
 impl super::SearchView {
     pub(super) fn text_changed(&mut self, text: String, cx: &mut Context<Self>) {
@@ -245,7 +243,16 @@ impl super::SearchView {
             ItemKind::Album(album) => open(&self.ui, RouteKind::Album, album.id.0, cx),
             ItemKind::Artist(artist) => open(&self.ui, RouteKind::Artist, artist.id.0, cx),
             ItemKind::Playlist(playlist) => open(&self.ui, RouteKind::Playlist, playlist.id.0, cx),
-            ItemKind::Lyric(hit) => self.choose_lyric(&hit),
+            ItemKind::Lyric(hit) => match hit.start_ms {
+                // Let the player own the start position. The search view can disappear
+                // as soon as the user activates a result, before a stream is ready.
+                Some(ms) => self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
+                    what: PlayTarget::Tracks(vec![hit.track.id]),
+                    start: Start::Bookmark { ms },
+                    shuffle: None,
+                })),
+                None => play_tracks(&self.ui, hit.track.id),
+            },
             ItemKind::Live { source, hit } => match hit.known.as_ref() {
                 Some(known) => play_tracks(&self.ui, known.id),
                 None => {
@@ -279,38 +286,6 @@ impl super::SearchView {
             start: Start::First,
             shuffle: None,
         }));
-    }
-
-    fn choose_lyric(&mut self, hit: &LyricHit) {
-        let after_play = self.ui.engine.slices().playback.borrow().play;
-        let id = hit.track.id;
-        play_tracks(&self.ui, id);
-        self.pending_seek = hit.start_ms.map(|ms| PendingSeek {
-            track: id,
-            ms,
-            after_play,
-        });
-    }
-
-    pub(super) fn playback_changed(&mut self, slice: &PlaybackSlice, cx: &mut Context<Self>) {
-        let Some(after_play) = self.pending_seek.as_ref().map(|pending| pending.after_play) else {
-            return;
-        };
-        if slice.play == after_play {
-            return;
-        }
-        let Some(pending) = self.pending_seek.take() else {
-            return;
-        };
-        if slice.track.as_ref().is_none_or(|track| track.id != pending.track) {
-            return;
-        }
-        self.ui.engine.dispatch(Intent::Playback(PlaybackIntent::SeekTo {
-            ms: pending.ms,
-            play: slice.play,
-            sequence: 0,
-        }));
-        cx.notify();
     }
 }
 

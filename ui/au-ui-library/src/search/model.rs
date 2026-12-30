@@ -190,10 +190,3 @@ pub(super) struct LiveHits {
     pub(super) text: String,
     pub(super) hits: Vec<LiveHit>,
 }
-
-pub(super) struct PendingSeek {
-    pub(super) track: TrackId,
-    pub(super) ms: u32,
-    /// The play the engine was on before the line was chosen. The line seeks once another play has begun.
-    pub(super) after_play: u64,
-}

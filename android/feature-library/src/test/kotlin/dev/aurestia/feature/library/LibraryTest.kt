@@ -220,6 +220,17 @@ class LibraryTest {
         }
     }
 
+    @Test fun lyric_hit_starts_at_the_line_without_waiting_for_another_playback_event() {
+        val model = LibraryModel(core) {}
+        val track = core.tracks.first()
+        model.playLine(LyricHit(track, "Verse 1", 12345))
+        model.playLine(LyricHit(track, "Verse 2", null))
+        assertEquals(listOf(
+            Intent.Queue(QueueIntent.Play(track.target(), Start.Bookmark(12345), null)),
+            Intent.Queue(QueueIntent.Play(track.target(), Start.First, null)),
+        ), core.intents)
+    }
+
     @Test fun search() {
         show(RouteKind.Search.route(text = "Window"))
         ui.mainClock.advanceTimeBy(250)

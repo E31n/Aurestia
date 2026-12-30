@@ -20,6 +20,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Start timed lyric search results at the matching line on Android and desktop, even when leaving Search immediately or loading a slow stream.
 - Improve Android search typing, cursor placement and Back navigation. Clear stale selections and old indexed matches while refreshing, keep blank searches on Library and announce selection actions and counts.
 - Refresh bookmarks after successful changes. Android saves the live playhead, opens other songs at the saved time and keeps the queue when jumping within the current song.
 - Use Play next, Play and Remove on the intended queue entry after dragging or when a song appears twice. Previewing another queue keeps Undo visible and lets you copy a track into the active queue.
