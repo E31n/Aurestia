@@ -1,6 +1,13 @@
 <resources>
     <string name="snd_title">Sound</string>
-    <string name="snd_eq">Equaliser</string>
+    <string name="snd_eq">Equalizer</string>
+    <string name="snd_bass">Bass</string>
+    <string name="snd_vocal">Vocal</string>
+    <string name="snd_treble">Treble</string>
+    <string name="snd_loudness">Loudness</string>
+    <string name="snd_reset_eq">Reset</string>
+    <string name="snd_khz">%1$sk</string>
+    <string name="snd_band">%1$s · %2$s</string>
     <string name="snd_flat">Flat</string>
     <string name="snd_preamp">Preamp</string>
     <string name="snd_frequency">%1$.0f Hz</string>

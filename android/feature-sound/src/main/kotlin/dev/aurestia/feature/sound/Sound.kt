@@ -18,6 +18,10 @@ import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+
+private val bypassKey = SettingKey.Ui("android.eq.bypassed")
 
 internal val flat = EqCurve(0f, listOf(31.5f, 63f, 125f, 250f, 500f, 1000f, 2000f, 4000f, 8000f, 16000f)
     .map { EqBand(EqShape.Peak, it, 0f, 1.41f, true) })
@@ -25,7 +29,7 @@ internal val flat = EqCurve(0f, listOf(31.5f, 63f, 125f, 250f, 500f, 1000f, 2000
 private fun CoreClient.send(intent: PlaybackIntent) = dispatch(Intent.Playback(intent))
 
 @Composable
-private fun Level(name: String, amount: Float, limits: ClosedFloatingPointRange<Float>,
+internal fun Level(name: String, amount: Float, limits: ClosedFloatingPointRange<Float>,
                   units: Int, scale: Float = 1f, change: (Float) -> Unit) {
     var pending by remember { mutableStateOf<Float?>(null) }
     val value = pending ?: amount
@@ -48,19 +52,16 @@ private fun Toggle(label: Int, on: Boolean, change: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun Presets(core: CoreClient, sound: SoundSlice, curve: EqCurve) {
+private fun Presets(core: CoreClient, sound: SoundSlice, curve: EqCurve, enabled: Boolean) {
     var editing by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var remove by remember { mutableStateOf<EqProfile?>(null) }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton({ core.send(PlaybackIntent.SetEq(flat)) }) { Text(stringResource(R.string.snd_flat)) }
-        for (profile in sound.eqProfiles) {
-            FilterChip(profile.curve == curve, { core.send(PlaybackIntent.SetEq(profile.curve)) }, { Text(profile.name) })
-        }
+    Equalizer(curve, enabled, sound.eqProfiles, { core.send(PlaybackIntent.SetEq(it)) }) {
+        importing = false
+        editing = true
     }
     if (sound.eqProfiles.isEmpty()) Text(stringResource(R.string.snd_none))
     Row(Modifier.horizontalScroll(rememberScrollState())) {
-        TextButton({ editing = true; importing = false }) { Text(stringResource(R.string.snd_save)) }
         TextButton({ editing = true; importing = true }) { Text(stringResource(R.string.snd_import)) }
         val active = sound.eqProfiles.firstOrNull { it.curve == curve && it.origin in listOf(EqOrigin.User, EqOrigin.Imported) }
         if (active != null) TextButton({ remove = active }) { Text(stringResource(R.string.snd_delete, active.name)) }
@@ -132,28 +133,37 @@ internal fun SoundScreen(core: CoreClient, back: () -> Unit, ambient: () -> Unit
     val playback by core.playback.collectAsState()
     val sound by core.sound.collectAsState()
     val dsp = playback.dsp
-    val curve = dsp.eq ?: flat
-    LazyColumn(contentPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { PageHeader(stringResource(R.string.snd_title), back) }
-        item {
-            Toggle(R.string.snd_eq, dsp.eq != null) { core.send(PlaybackIntent.SetEq(if (it) curve else null)) }
-            Presets(core, sound, curve)
+    var bypassed by remember(core) {
+        val saved = core.settings.value.values[bypassKey]
+        mutableStateOf(saved?.let { runCatching { contractJson.decodeFromJsonElement<EqCurve>(it) }.getOrNull() } ?: flat)
+    }
+    val curve = dsp.eq ?: bypassed
+    Column {
+        PageHeader(stringResource(R.string.snd_eq), back) {
+            val label = stringResource(R.string.snd_eq)
+            Switch(dsp.eq != null, { enabled ->
+                if (!enabled) {
+                    bypassed = curve
+                    core.dispatch(Intent.Settings(SettingsIntent.Set(bypassKey, contractJson.encodeToJsonElement(curve))))
+                }
+                core.send(PlaybackIntent.SetEq(if (enabled) curve else null))
+            }, Modifier.semantics { contentDescription = label })
         }
-        if (dsp.eq != null) {
-            item {
-                Level(stringResource(R.string.snd_preamp), curve.preampDb, -15f..15f, R.string.snd_db) {
-                    core.send(PlaybackIntent.SetEq(curve.copy(preampDb = it)))
-                }
-            }
-            itemsIndexed(curve.bands) { index, band ->
-                Level(stringResource(R.string.snd_frequency, band.freqHz), band.gainDb, -15f..15f, R.string.snd_db) {
-                    val bands = curve.bands.toMutableList()
-                    bands[index] = band.copy(gainDb = it, on = true)
-                    core.send(PlaybackIntent.SetEq(curve.copy(bands = bands)))
-                }
-            }
-        } else item { Text(stringResource(R.string.snd_enable)) }
+        SoundControls(core, ambient, sound, playback, curve)
+    }
+}
+
+@Composable
+private fun SoundControls(core: CoreClient, ambient: () -> Unit, sound: SoundSlice, playback: PlaybackSlice,
+                          curve: EqCurve) {
+    val dsp = playback.dsp
+    LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Presets(core, sound, curve, dsp.eq != null) }
+        item {
+            HorizontalDivider(color = Tokens.colors.border)
+            Text(stringResource(R.string.snd_title), Modifier.padding(top = 12.dp), style = Tokens.type.titleLarge)
+        }
         item { Headphones(core) }
         item {
             Level(stringResource(R.string.snd_speed), dsp.speed, 0.5f..2f, R.string.snd_rate) {

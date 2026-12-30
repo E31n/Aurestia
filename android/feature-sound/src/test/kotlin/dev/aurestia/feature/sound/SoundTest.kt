@@ -1,6 +1,7 @@
 package dev.aurestia.feature.sound
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
@@ -27,6 +28,18 @@ class SoundTest {
     private fun tap(text: String) {
         ui.onNodeWithText(text).assertIsDisplayed().performClick()
         ui.waitForIdle()
+    }
+
+    @Test fun selecting_an_imported_band_changes_only_that_band_in_the_original_order() {
+        val high = EqBand(EqShape.HighShelf, 8000f, 2f, .7f, true)
+        val low = EqBand(EqShape.LowShelf, 125f, 1f, .9f, false)
+        val curve = EqCurve(-3f, listOf(high, low))
+        core.playback.value = core.playback.value.copy(dsp = core.playback.value.dsp.copy(eq = curve))
+        show(RouteKind.Sound.route())
+        tap("8k")
+        ui.onNodeWithContentDescription("8000 Hz").performSemanticsAction(SemanticsActions.SetProgress) { it(4f) }
+        assertEquals(Intent.Playback(PlaybackIntent.SetEq(curve.copy(bands = listOf(high.copy(gainDb = 4f), low)))),
+            core.intents.last())
     }
 
     @Test fun preset_changes_all_ten_bands() {

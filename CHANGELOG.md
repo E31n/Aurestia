@@ -13,7 +13,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 - Android’s music Lobby shows recent albums and tracks above a compact player. The artwork Lobby and its shortcut editor remain available. Library, artist, album, playlist, search and download screens now put artwork and playback actions together.
 - Android’s Now Playing screen opens audio details from the format line and switches between playback, synchronized lyrics, the queue and a live visualizer. Practice loops, saved passages, speed and pitch controls are available from Lyrics.
-- Android Mixes highlights the daily selection and listening stats chart time by period.
+- Android Mixes highlights the daily selection, listening stats chart time by period, and the equalizer supports direct band adjustments and remembers the curve when bypassed.
 - WinGet now generates and validates the version, installer and English metadata manifests against Microsoft’s 1.28.0 schema.
 - Updated repository instructions in `AGENTS.md` to reflect that `E31n/Aurestia` is now public while keeping visibility changes, releases and sharing owner-only decisions.
 
