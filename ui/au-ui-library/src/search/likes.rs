@@ -15,7 +15,8 @@ use super::model::{ItemKey, ItemKind, SearchItem, find_item};
 #[derive(Default)]
 pub(super) struct Likes {
     local: BTreeMap<TrackId, bool>,
-    remote: BTreeMap<SourceId, BTreeMap<String, bool>>,
+    // Keep the item key after a missing read so a delayed library revision can still resolve it.
+    remote: BTreeMap<SourceId, BTreeMap<String, Option<bool>>>,
     refresh: Option<Task<()>>,
 }
 
@@ -41,6 +42,7 @@ impl Likes {
                 .get(source)
                 .and_then(|items| items.get(&hit.track.item))
                 .copied()
+                .flatten()
                 .or(hit.track.liked)
                 .unwrap_or(false),
         )
@@ -64,7 +66,7 @@ impl SearchView {
                 .remote
                 .entry(*source)
                 .or_default()
-                .insert(hit.track.item.clone(), on);
+                .insert(hit.track.item.clone(), Some(on));
             PlayTarget::Remote {
                 source: *source,
                 items: vec![hit.track.clone()],
@@ -91,7 +93,13 @@ impl SearchView {
                 ids.extend(answer.hits.iter().filter_map(|h| h.known.as_ref().map(|t| t.id)));
             }
         }
-        if ids.is_empty() {
+        let remote: Vec<_> = self
+            .likes
+            .remote
+            .iter()
+            .map(|(&source, items)| (source, items.keys().cloned().collect::<Vec<_>>()))
+            .collect();
+        if ids.is_empty() && remote.is_empty() {
             return;
         }
         // Collapse revision bursts while a library scan is active. Replacing the task on
@@ -99,20 +107,39 @@ impl SearchView {
         let engine = self.ui.engine.clone();
         self.likes.refresh = Some(cx.spawn(async move |view, cx| {
             cx.background_executor().timer(Duration::from_millis(250)).await;
-            let Ok(QueryResult::Tracks(page)) = engine
-                .query(Query::TracksByIds {
-                    ids: ids.into_iter().collect(),
-                })
-                .await
-            else {
-                return;
-            };
-            let _ = view.update(cx, |view, cx| {
-                view.likes
-                    .local
-                    .extend(page.items.into_iter().map(|track| (track.id, track.state.liked)));
-                cx.notify();
-            });
+            for (source, items) in remote {
+                let saved = match engine.query(Query::SourceLikes { source, items }).await {
+                    Ok(QueryResult::SourceLikes(saved)) => saved,
+                    _ => BTreeMap::new(),
+                };
+                let _ = view.update(cx, |view, cx| {
+                    if let Some(overrides) = view.likes.remote.get_mut(&source) {
+                        for (item, value) in overrides {
+                            *value = saved.get(item).copied();
+                        }
+                        cx.notify();
+                    }
+                });
+            }
+            if !ids.is_empty() {
+                let saved = match engine
+                    .query(Query::TracksByIds {
+                        ids: ids.into_iter().collect(),
+                    })
+                    .await
+                {
+                    Ok(QueryResult::Tracks(page)) => page
+                        .items
+                        .into_iter()
+                        .map(|track| (track.id, track.state.liked))
+                        .collect(),
+                    _ => BTreeMap::new(),
+                };
+                let _ = view.update(cx, |view, cx| {
+                    view.likes.local = saved;
+                    cx.notify();
+                });
+            }
         }));
     }
 }

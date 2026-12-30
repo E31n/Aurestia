@@ -1426,6 +1426,11 @@ sealed interface Query {
     data class TracksByIds(
         val ids: kotlin.collections.List<TrackId>,
     ) : Query
+    @Serializable @SerialName("sourceLikes")
+    data class SourceLikes(
+        val source: SourceId,
+        val items: kotlin.collections.List<String>,
+    ) : Query
     @Serializable @SerialName("mixes")
     data object Mixes : Query
     @Serializable @SerialName("headphones")
@@ -1546,6 +1551,10 @@ sealed interface QueryResult {
     @Serializable @SerialName("live")
     data class Live(
         val value: kotlin.collections.List<LiveHit>,
+    ) : QueryResult
+    @Serializable @SerialName("sourceLikes")
+    data class SourceLikes(
+        val value: Map<String, Boolean>,
     ) : QueryResult
     @Serializable @SerialName("queue")
     data class Queue(

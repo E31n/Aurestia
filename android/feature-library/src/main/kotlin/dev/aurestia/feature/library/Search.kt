@@ -111,21 +111,33 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
                             val likes = remember(hits) { mutableStateMapOf<String, Boolean>() }
                             // Reconcile changed songs locally. A revision must not resend the live query.
                             val initialRevision = remember(hits) { library.revision }
-                            LaunchedEffect(hits, library.revision) {
-                                if (initialRevision == library.revision) return@LaunchedEffect
-                                val ids = hits.mapNotNull { hit -> hit.known?.id }.distinct()
-                                if (ids.isEmpty()) return@LaunchedEffect
+                            var edits by remember(hits) { mutableIntStateOf(0) }
+                            val like: (LiveHit, Boolean) -> Unit = { hit, on ->
+                                likes[hit.likeKey()] = on
+                                edits++
+                            }
+                            LaunchedEffect(hits, library.revision, edits) {
+                                if (hits.isEmpty() || (edits == 0 && initialRevision == library.revision)) {
+                                    return@LaunchedEffect
+                                }
                                 delay(250)
-                                val answer = attempt { model.core.query(Query.TracksByIds(ids)) }.getOrNull()
-                                if (answer is QueryResult.Tracks) {
-                                    for (track in answer.value.items) likes["track-${track.id}"] = track.state.liked
+                                val answer = attempt {
+                                    model.core.query(Query.SourceLikes(source.config.id, hits.map { hit -> hit.track.item }))
+                                }.getOrNull()
+                                // A failed write may have no revision. Fall back to the provider snapshot
+                                // when there is no matching local row, and reconcile again on a late commit.
+                                likes.clear()
+                                if (answer is QueryResult.SourceLikes) {
+                                    for (hit in hits) {
+                                        answer.value[hit.track.item]?.let { saved -> likes[hit.likeKey()] = saved }
+                                    }
                                 }
                             }
-                            for (hit in songs) LiveResult(model, source.config.id, hit, likes, ::keep)
+                            for (hit in songs) LiveResult(model, source.config.id, hit, likes, like, ::keep)
                             if (videos.isNotEmpty()) {
                                 Text(stringResource(R.string.lib_videos), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                                     style = Tokens.type.titleMedium)
-                                for (hit in videos) LiveResult(model, source.config.id, hit, likes, ::keep)
+                                for (hit in videos) LiveResult(model, source.config.id, hit, likes, like, ::keep)
                             }
                         }
                     }
@@ -180,11 +192,13 @@ private fun NoResults(clear: () -> Unit) {
     }
 }
 
+private fun LiveHit.likeKey() = known?.let { "track-${it.id}" } ?: "remote-${track.item}"
+
 @Composable
-private fun LiveResult(model: LibraryModel, id: Long, hit: LiveHit, likes: MutableMap<String, Boolean>, keep: () -> Unit) {
+private fun LiveResult(model: LibraryModel, id: Long, hit: LiveHit, likes: Map<String, Boolean>,
+                       updateLike: (LiveHit, Boolean) -> Unit, keep: () -> Unit) {
     val target = hit.known?.target() ?: PlayTarget.Remote(id, listOf(hit.track))
-    val likeKey = hit.known?.let { "track-${it.id}" } ?: "remote-${hit.track.item}"
-    val liked = likes[likeKey] ?: hit.known?.state?.liked ?: hit.track.liked ?: false
+    val liked = likes[hit.likeKey()] ?: hit.known?.state?.liked ?: hit.track.liked ?: false
     val artists = hit.track.artists.joinToString()
     var add by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { keep(); model.play(target) }
@@ -198,7 +212,7 @@ private fun LiveResult(model: LibraryModel, id: Long, hit: LiveHit, likes: Mutab
             stringResource(R.string.lib_add_queue) to { keep(); model.append(target) },
             stringResource(if (liked) R.string.lib_unlike else R.string.lib_like) to {
                 keep()
-                likes[likeKey] = !liked
+                updateLike(hit, !liked)
                 model.like(target, !liked)
             },
             stringResource(R.string.lib_add_playlist) to { keep(); add = true },

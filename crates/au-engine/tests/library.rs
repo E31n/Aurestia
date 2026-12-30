@@ -831,6 +831,20 @@ fn live_result_can_be_liked() {
     let engine = kit.engine();
     kit.rt.run_until_idle();
     let first = Song::new("live-a", "Live One").album("Live Album", 2024, 1, 1).remote();
+    let saved_likes = || {
+        let QueryResult::SourceLikes(likes) = ask(
+            &kit,
+            &engine,
+            Query::SourceLikes {
+                source,
+                items: vec![first.item.clone(), "unknown".into()],
+            },
+        ) else {
+            panic!("expected local like state")
+        };
+        likes
+    };
+    assert!(saved_likes().is_empty());
     dispatch(
         &kit,
         &engine,
@@ -841,6 +855,10 @@ fn live_result_can_be_liked() {
             },
             on: true,
         }),
+    );
+    assert_eq!(
+        saved_likes(),
+        std::collections::BTreeMap::from([(first.item.clone(), true)])
     );
     let QueryResult::Tracks(page) = ask(
         &kit,

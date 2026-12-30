@@ -1,5 +1,7 @@
 //! What the screens ask for.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -115,6 +117,11 @@ pub enum Query {
     TracksByIds {
         ids: Vec<TrackId>,
     },
+    /// Read saved like state for live-source item IDs without contacting the provider.
+    SourceLikes {
+        source: SourceId,
+        items: Vec<String>,
+    },
     Mixes,
     Headphones {
         text: String,
@@ -191,6 +198,8 @@ pub enum QueryResult {
     Search(SearchHits),
     /// For `SearchSource`.
     Live(Vec<LiveHit>),
+    /// Items that have never been stored on this device are absent.
+    SourceLikes(BTreeMap<String, bool>),
     Queue(QueuePage),
     Recent(Vec<RecentItem>),
     Bookmarks(Vec<Bookmark>),

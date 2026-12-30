@@ -111,6 +111,10 @@ pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, C
             let cache = covers::covers(cx)?;
             Ok(QueryResult::Cover(cache.get(id, px).await?))
         }
+        Query::SourceLikes { source, mut items } => {
+            items.truncate(500);
+            Ok(QueryResult::SourceLikes(library.source_likes(source, items).await?))
+        }
         Query::TracksByIds { ids } => {
             let items = library.tracks_by_ids(ids).await?;
             let total = u32::try_from(items.len()).unwrap_or(u32::MAX);

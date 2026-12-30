@@ -121,6 +121,32 @@ impl LibraryRepo {
             .ok_or_else(|| not_found("source"))
     }
 
+    /// Read only the like flag for a live result, even if it gained a library ID after search.
+    pub async fn source_likes(
+        &self,
+        source: SourceId,
+        items: Vec<String>,
+    ) -> Result<std::collections::BTreeMap<String, bool>, CoreError> {
+        self.db
+            .read(move |conn| {
+                let mut lookup = conn.prepare_cached(
+                    "SELECT t.liked FROM track_versions v JOIN tracks t ON t.id = v.track_id \
+                 WHERE v.source_id = ?1 AND v.item = ?2",
+                )?;
+                let mut likes = std::collections::BTreeMap::new();
+                for item in items {
+                    if let Some(liked) = lookup
+                        .query_row((source.0, &item), |row| row.get::<_, bool>(0))
+                        .optional()?
+                    {
+                        likes.insert(item, liked);
+                    }
+                }
+                Ok(likes)
+            })
+            .await
+    }
+
     /// Restrict lookups to the current live-search page, even in a very large library.
     pub async fn matching_items(
         &self,
