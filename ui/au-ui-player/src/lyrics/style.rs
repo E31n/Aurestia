@@ -2,19 +2,21 @@
 
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent};
 use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, SliderEvent, SliderState, button, slider};
+use au_ui_kit::sung_line::LayerMetrics;
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FontWeight, IntoElement, ParentElement as _, Render, Styled as _,
-    Subscription, Window, div, px, text,
+    App, AppContext as _, Context, Entity, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Render, ScrollHandle, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
 };
 
 use super::metrics::Typography;
+use super::page::layout_width;
 
 struct Editor {
     ui: UiCx,
     style: Typography,
-    width: f32,
+    scroll: ScrollHandle,
     standalone: bool,
     slider: Entity<SliderState>,
     _change: Subscription,
@@ -25,8 +27,9 @@ fn thumb(style: Typography, width: f32, standalone: bool) -> f32 {
     (percent / 5.).round().clamp(10., 60.) * 5.
 }
 
-pub(super) fn open(ui: UiCx, width: f32, standalone: bool, window: &mut Window, cx: &mut App) {
+pub(super) fn open(ui: UiCx, scroll: ScrollHandle, standalone: bool, window: &mut Window, cx: &mut App) {
     let style = Typography::read(&ui.engine.slices().settings.borrow());
+    let width = layout_width(&scroll, window);
     let editor = cx.new(|cx| {
         let slider = cx.new(|_| {
             SliderState::new()
@@ -50,7 +53,7 @@ pub(super) fn open(ui: UiCx, width: f32, standalone: bool, window: &mut Window, 
         Editor {
             ui,
             style,
-            width,
+            scroll,
             standalone,
             slider,
             _change: change,
@@ -67,7 +70,7 @@ pub(super) fn open(ui: UiCx, width: f32, standalone: bool, window: &mut Window, 
 }
 
 impl Editor {
-    fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn reset(&mut self, cx: &mut Context<Self>) {
         for name in [
             "lyrics.scale",
             "lyrics-size",
@@ -86,35 +89,64 @@ impl Editor {
             roomy: false,
             ..self.style
         };
-        let value = thumb(self.style, self.width, self.standalone);
-        self.slider.update(cx, |state, cx| state.set_value(value, window, cx));
         cx.notify();
     }
 }
 
 impl Render for Editor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let style = self.style;
-        let size = style.sizes(self.width, self.standalone).0;
+        let width = layout_width(&self.scroll, window);
+        let (size, active) = style.sizes(width, self.standalone);
         let label = match style.scale {
-            Some(percent) => format!("{:.2}× · {size:.1} px", f32::from(percent) / 100.),
-            None => t!("lyrics.style-auto").to_string(),
+            Some(percent) => t!(
+                "lyrics.style-scale",
+                scale = format!("{:.2}", f32::from(percent) / 100.),
+                size = format!("{size:.1}")
+            ),
+            None => {
+                let value = thumb(style, width, self.standalone);
+                if self.slider.read(cx).value().end() != value {
+                    self.slider.update(cx, |state, cx| state.set_value(value, window, cx));
+                }
+                t!("lyrics.style-auto", size = format!("{size:.1}"))
+            }
         };
+        let spoken = format!("{}: {label}", t!("lyrics.size"));
+        let tokens = Tokens::get(cx);
+        // Keep the centered dialog and its slider still throughout a drag, even at 300%.
+        let largest = LayerMetrics::new(f32::from(style.root) * 3., false, false).main;
+        let widest_gap = Typography { roomy: true, ..style }.gap(width, self.standalone);
         let mut preview = div()
             .flex()
+            .flex_col()
+            .flex_shrink_0()
             .items_center()
             .justify_center()
-            .h(px(100.))
+            .gap(px(style.gap(width, self.standalone)))
+            .min_h(px((2. * largest + widest_gap + 16.).max(100.)))
+            .py(px(8.))
             .rounded(px(12.))
-            .bg(Tokens::get(cx).surface_raised)
-            .text_size(px(size))
-            .line_height(px(size * 1.25))
-            .overflow_hidden();
+            .bg(tokens.surface_raised);
         if style.bold {
             preview = preview.font_weight(FontWeight::BOLD);
         }
         if style.italic {
             preview = preview.italic();
+        }
+        for (id, sample, font, ink) in [
+            ("lyrics-preview-first", t!("lyrics.style-first"), size, tokens.lyric_idle),
+            ("lyrics-preview-second", t!("lyrics.style-second"), active, tokens.lyric_active),
+        ] {
+            preview = preview.child(
+                div()
+                    .id(id)
+                    .test_support()
+                    .text_size(px(font))
+                    .line_height(px(LayerMetrics::new(font, false, false).main))
+                    .text_color(ink)
+                    .child(text!(sample)),
+            );
         }
         let mut options = div().flex().flex_wrap().gap(px(8.));
         for (name, label, on) in [
@@ -142,20 +174,21 @@ impl Render for Editor {
             .flex()
             .flex_col()
             .gap(px(14.))
-            .child(preview.child(text!(t!("lyrics.title"))))
+            .child(preview)
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .justify_between()
                     .child(text!(t!("lyrics.size")))
                     .child(text!(label)),
             )
-            .child(slider(&self.slider, t!("lyrics.size")).comfortable())
+            .child(slider(&self.slider, spoken).comfortable())
             .child(options)
             .child(
                 button("lyrics-reset-style", t!("lyrics.style-reset"))
                     .ghost()
-                    .on_click(cx.listener(|editor, _, window, cx| editor.reset(window, cx))),
+                    .on_click(cx.listener(|editor, _, _, cx| editor.reset(cx))),
             )
     }
 }

@@ -20,7 +20,11 @@ translate = Translate into { $language }
 
 size = Text size
 style = Text style
-style-auto = Fit to width
+style-auto = Fit to width · { $size } px
+style-scale = { $scale }× · { $size } px
+# A pair of short sample lines for the lyric spacing preview.
+style-first = Rise
+style-second = Shine
 style-bold = Bold
 style-italic = Italic
 style-roomy = Extra spacing

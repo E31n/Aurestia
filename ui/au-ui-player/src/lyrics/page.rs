@@ -14,17 +14,25 @@ use au_ui_kit::sung_line::{JapaneseDictionaryPrompt, SungLook, sung_line};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::{
     AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
-    Render, Role, ScrollEvent, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, point,
-    px, text,
+    Render, Role, ScrollEvent, ScrollHandle, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
+    div, point, px, text,
 };
 
 use super::LyricsView;
 use super::dialogs;
 use super::menu;
 use super::metrics::{
-    self, BlurTier, Typography, blur_tier, frame_wait_ms, horizontal_pad, line_gap, line_opacity, voice_font_size,
-    voice_opacity,
+    self, BlurTier, Typography, blur_tier, frame_wait_ms, horizontal_pad, line_opacity, voice_font_size, voice_opacity,
 };
+
+pub(super) fn layout_width(scroll: &ScrollHandle, window: &Window) -> f32 {
+    let width = f32::from(scroll.bounds().size.width);
+    if width > 1.0 {
+        width
+    } else {
+        f32::from(window.viewport_size().width)
+    }
+}
 
 impl Render for LyricsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -35,13 +43,7 @@ impl Render for LyricsView {
         self.sync_slice(&slice, cx);
 
         let standalone = self.is_standalone(cx);
-        let viewport = window.viewport_size();
-        let width_hint = f32::from(self.scroll.bounds().size.width);
-        let layout_width = if width_hint > 1.0 {
-            width_hint
-        } else {
-            f32::from(viewport.width)
-        };
+        let layout_width = layout_width(&self.scroll, window);
         let reduce_motion = !Category::Lyrics.enabled(cx) || !window.is_visible();
         let now = self.ui.engine.mono_ms();
         let position = self.playhead.at(playback.as_ref(), now);
@@ -551,10 +553,11 @@ impl LyricsView {
         };
         let style = Typography::read(&self.ui.engine.slices().settings.borrow());
         let (base_size, active_size) = style.sizes(layout_width, standalone);
-        let gap = line_gap(standalone, layout_width) * if style.roomy { 1.6 } else { 1.0 };
+        let gap = style.gap(layout_width, standalone);
         let pad_x = horizontal_pad(standalone, layout_width);
 
-        let container_height = f32::from(self.scroll.bounds().size.height);
+        let measured = self.scroll.bounds().size;
+        let container_height = f32::from(measured.height);
         let top_spacer = if synced && container_height > 1.0 {
             (container_height * 0.40).round()
         } else if synced {
@@ -645,7 +648,24 @@ impl LyricsView {
 
         scroller = scroller.child(div().w_full().h(px(bottom_spacer)).flex_shrink_0());
 
+        // A width-only resize can rewrap every row without another playback tick while paused.
+        let weak = self.weak.clone();
         let mut wrap = div()
+            .on_children_prepainted(move |children, window, cx| {
+                if let Some(bounds) = children.first()
+                    && bounds.size != measured
+                    && bounds.size.width > px(1.)
+                    && bounds.size.height > px(1.)
+                {
+                    let weak = weak.clone();
+                    window.defer(cx, move |_, cx| {
+                        let _ = weak.update(cx, |view, cx| {
+                            view.reflow = true;
+                            cx.notify();
+                        });
+                    });
+                }
+            })
             .id(if synced { "lyrics-synced" } else { "lyrics-unsynced" })
             .test_support()
             .relative()

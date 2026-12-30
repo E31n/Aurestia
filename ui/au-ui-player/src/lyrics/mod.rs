@@ -53,9 +53,8 @@ pub struct LyricsView {
     pause_timer: Option<Task<()>>,
     scroll_epoch: usize,
     last_active: Option<usize>,
-    last_viewport_h: f32,
     needs_snap: bool,
-    typography_changed: bool,
+    reflow: bool,
     resume_from_y: Option<f32>,
     scheduled_for: Option<u64>,
     _tick: Option<Task<()>>,
@@ -87,7 +86,7 @@ impl LyricsView {
                 &ui.engine.slices().settings,
                 cx,
                 |before, after| metrics::Typography::read(before) != metrics::Typography::read(after),
-                |view: &mut Self, _, _| view.typography_changed = true,
+                |view: &mut Self, _, _| view.reflow = true,
             );
             Self {
                 ui,
@@ -109,9 +108,8 @@ impl LyricsView {
                 pause_timer: None,
                 scroll_epoch: 0,
                 last_active: None,
-                last_viewport_h: 0.0,
                 needs_snap: true,
-                typography_changed: false,
+                reflow: false,
                 resume_from_y: None,
                 scheduled_for: None,
                 _tick: None,
@@ -262,11 +260,9 @@ impl LyricsView {
             self.needs_snap = true;
             return;
         }
-        let resized = self.last_viewport_h > 1.0 && (self.last_viewport_h - container_h).abs() > 0.5;
-        if std::mem::take(&mut self.typography_changed) || resized {
-            self.last_viewport_h = container_h;
+        if std::mem::take(&mut self.reflow) {
             self.needs_snap = true;
-            // Re-run once after the resized prepaint updates child bounds so the active line stays anchored at 40%.
+            // The new font and spacers take effect in prepaint. Anchor again using those row bounds.
             let weak = self.weak.clone();
             window.on_next_frame(move |_, cx| {
                 let _ = weak.update(cx, |view, cx| {
@@ -274,9 +270,6 @@ impl LyricsView {
                     cx.notify();
                 });
             });
-        } else if self.last_viewport_h <= 1.0 {
-            self.last_viewport_h = container_h;
-            self.needs_snap = true;
         }
 
         if !self.following {

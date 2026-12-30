@@ -123,13 +123,7 @@ fn build_menu(
     menu = menu.item(menu_item(t!("lyrics.style"), IconName::Text, move |window, cx| {
         if let Some(view) = style.upgrade() {
             let view = view.read(cx);
-            let width = f32::from(view.scroll.bounds().size.width);
-            let width = if width > 1. {
-                width
-            } else {
-                f32::from(window.viewport_size().width)
-            };
-            super::style::open(view.ui.clone(), width, view.is_standalone(cx), window, cx);
+            super::style::open(view.ui.clone(), view.scroll.clone(), view.is_standalone(cx), window, cx);
         }
     }));
     menu = menu.separator();

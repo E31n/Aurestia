@@ -903,6 +903,27 @@ fn lyrics_menu_changes_weight_while_paused(cx: &mut TestAppContext) {
             value: Value::from(true),
         }))
     );
+
+    let gap = |view: &mut VisualTestContext| {
+        let first = bounds_of(view, "lyrics-preview-first");
+        let second = bounds_of(view, "lyrics-preview-second");
+        second.top() - first.bottom()
+    };
+    let regular = gap(view);
+    view.update(|window, cx| window.click("lyrics.roomy", cx));
+    frame(view);
+    assert!(gap(view) > regular);
+    view.update(|window, cx| window.click("lyrics-reset-style", cx));
+    frame(view);
+    assert!((gap(view) - regular).abs() <= px(1.));
+
+    let wide = bounds_of(view, "lyrics-preview-first").size.height;
+    view.simulate_resize(Size {
+        width: px(420.),
+        height: DESKTOP.height,
+    });
+    frame(view);
+    assert!(bounds_of(view, "lyrics-preview-first").size.height < wide);
 }
 
 #[test]
@@ -986,6 +1007,13 @@ fn resize_keeps_the_active_line_in_place(cx: &mut TestAppContext) {
     frame(view);
     frame(view);
     check_anchor(view, "resized shorter");
+
+    view.simulate_resize(Size {
+        width: px(400.0),
+        height: px(560.0),
+    });
+    frame(view);
+    check_anchor(view, "resized narrower");
 
     // Direct math check for anchor clamping.
     let anchored = active_anchor_y(100.0, 500.0, 600.0, 40.0, 800.0);

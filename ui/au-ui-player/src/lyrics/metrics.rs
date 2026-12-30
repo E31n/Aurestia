@@ -139,6 +139,10 @@ impl Typography {
         let factor = f32::from(self.legacy) / 100.;
         (base * factor, active * factor)
     }
+
+    pub fn gap(self, width: f32, standalone: bool) -> f32 {
+        line_gap(standalone, width) * if self.roomy { 1.6 } else { 1.0 }
+    }
 }
 
 /// Keep the responsive size and legacy presets until a specific root scale is chosen.
