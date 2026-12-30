@@ -1,8 +1,12 @@
 <resources>
+    <string name="disc_under_minute">&lt;1 min</string>
     <string name="disc_liked">Recently liked</string>
     <string name="disc_mixes">Mixes</string>
     <string name="disc_recent">Recent</string>
-    <string name="disc_stats">Statistics</string>
+    <string name="disc_stats">Listening stats</string>
+    <string name="disc_more">More listening pages</string>
+    <string name="disc_daily">DAILY MIX</string>
+    <string name="disc_library">Made from your library</string>
     <string name="disc_bookmarks">Bookmarks</string>
     <string name="disc_played">Played</string>
     <string name="disc_added">Added</string>
@@ -19,10 +23,17 @@
     <string name="disc_month">Month</string>
     <string name="disc_year">Year</string>
     <string name="disc_all">All time</string>
-    <string name="disc_summary">%1$d plays · %2$d minutes</string>
+    <string name="disc_summary">%1$d plays · %2$s</string>
     <string name="disc_streak">%1$d days in a row · %2$d new songs</string>
     <string name="disc_hours">Listening by hour</string>
     <string name="disc_days">Listening by day</string>
+    <string name="disc_months">Listening by month</string>
+    <string name="disc_years">Listening by year</string>
+    <string name="disc_period">%1$s – %2$s</string>
+    <string name="disc_duration">%1$dh %2$02dm</string>
+    <string name="disc_bar">%1$s · %2$s</string>
+    <string name="disc_hour">%1$02d:00</string>
+    <string name="disc_rank">%1$02d</string>
     <string name="disc_tracks">Top songs</string>
     <string name="disc_artists">Top artists</string>
     <string name="disc_albums">Top albums</string>

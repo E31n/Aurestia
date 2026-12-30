@@ -22,9 +22,9 @@ import kotlinx.coroutines.withContext
 
 class TotalsProvider : FileProvider()
 
-internal data class ListeningTotals(val plays: Int, val minutes: Long, val streak: Int, val discovered: Int)
+internal data class ListeningTotals(val plays: Int, val listenedMs: Long, val streak: Int, val discovered: Int)
 
-internal fun StatsReport.totals() = ListeningTotals(plays, listenedMs / 60000, streakDays, discovered)
+internal fun StatsReport.totals() = ListeningTotals(plays, listenedMs, streakDays, discovered)
 
 // The renderer receives only formatted aggregate counts. No library or source metadata crosses this boundary.
 private suspend fun picture(context: Context, lines: List<String>, colors: List<Int>) = withContext(Dispatchers.IO) {

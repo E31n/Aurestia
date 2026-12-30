@@ -13,6 +13,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w412dp-h892dp")
@@ -33,6 +35,24 @@ class DiscoverTest {
 
     private fun expect(target: PlayTarget) {
         assertEquals(Intent.Queue(QueueIntent.Play(target, Start.First, null)), core.intents.first())
+    }
+
+    @Test fun calendar_includes_silent_days_and_keeps_totals_across_year_boundaries() {
+        val today = LocalDate.of(2026, 1, 3)
+        val days = listOf(DayTotal(20251230, 60000), DayTotal(20260103, 120000))
+        val week = calendarBars(days, StatsRange.Week, today, Locale.US)
+        assertEquals(LocalDate.of(2025, 12, 28), week.start)
+        assertEquals(listOf(0L, 0L, 60000L, 0L, 0L, 0L, 120000L), week.bars.map { it.ms })
+        val year = calendarBars(days, StatsRange.Year, today, Locale.US)
+        assertEquals(180000L, year.bars.sumOf { it.ms })
+        assertEquals(listOf(60000L, 120000L), year.bars.takeLast(2).map { it.ms })
+    }
+
+    @Test fun daily_mix_uses_the_personal_mix_target() {
+        core.answer = { QueryResult.Mixes(listOf(MixCard(MixKind.ForYou, null, emptyList(), 5))) }
+        show(RouteKind.Mixes.route())
+        tap("For you")
+        expect(PlayTarget.Mix(MixKind.ForYou))
     }
 
     @Test fun mixes() {
@@ -57,11 +77,18 @@ class DiscoverTest {
         expect(PlayTarget.Tracks(listOf(1L)))
     }
 
+    @Test fun short_listens_count_toward_time_before_a_play_qualifies() {
+        core.answer = { QueryResult.Stats(StatsReport(0, 42_000, 0, 0, emptyList(),
+            emptyList(), emptyList(), emptyList(), emptyList())) }
+        show(RouteKind.Stats.route())
+        ui.onNodeWithText("<1 min").assertIsDisplayed()
+    }
+
     @Test fun stats_share_picture_contains_no_server_names() {
         val name = "Private device name"
         val ranked = listOf(Ranked(1, name, 2, 60000, 9))
         val stats = StatsReport(3, 120000, 1, 1, ranked, ranked, ranked, emptyList(), emptyList())
-        assertEquals(ListeningTotals(3, 2, 1, 1), stats.totals())
+        assertEquals(ListeningTotals(3, 120000, 1, 1), stats.totals())
         assertFalse(stats.totals().toString().contains(name))
     }
 

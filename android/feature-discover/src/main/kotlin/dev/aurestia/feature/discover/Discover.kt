@@ -1,6 +1,5 @@
 package dev.aurestia.feature.discover
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -9,12 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
@@ -29,7 +23,7 @@ fun registerDiscover(registry: ScreenRegistry) {
     }
 }
 
-private fun CoreClient.play(target: PlayTarget) =
+internal fun CoreClient.play(target: PlayTarget) =
     dispatch(Intent.Queue(QueueIntent.Play(target, Start.First, null)))
 
 @Composable
@@ -37,7 +31,7 @@ private fun Discover(core: CoreClient, route: Route, open: (Route) -> Unit, back
     val current = tabs.indexOfFirst { it.first == route.kind }
     val library by core.library.collectAsState()
     var recent by rememberSaveable { mutableStateOf(RecentKind.entries.firstOrNull { it.name == route.text } ?: RecentKind.Played) }
-    var range by rememberSaveable { mutableStateOf(StatsRange.Month) }
+    var range by rememberSaveable { mutableStateOf(StatsRange.Week) }
     var retry by remember { mutableIntStateOf(0) }
     val query = when (route.kind) {
         RouteKind.Mixes -> Query.Mixes
@@ -55,16 +49,29 @@ private fun Discover(core: CoreClient, route: Route, open: (Route) -> Unit, back
         catch (_: Exception) { failed = true }
     }
     Column {
-        PageHeader(stringResource(tabs[current].second), back)
-        Segmented(tabs.map { stringResource(it.second) }, current, Modifier.padding(horizontal = 12.dp)) {
-            if (it != current) open(tabs[it].first.route())
+        PageHeader(stringResource(tabs[current].second), back) {
+            if (route.kind == RouteKind.Mixes) {
+                IconButton({ open(RouteKind.Stats.route()) }) {
+                    AppIcon("chart-2", stringResource(R.string.disc_stats))
+                }
+            }
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                IconButton({ expanded = true }) { AppIcon("menu-dots", stringResource(R.string.disc_more)) }
+                DropdownMenu(expanded, { expanded = false }) {
+                    for ((kind, label) in tabs) if (kind != route.kind) {
+                        DropdownMenuItem({ Text(stringResource(label)) }, {
+                            expanded = false
+                            open(kind.route())
+                        })
+                    }
+                }
+            }
         }
         when (route.kind) {
             RouteKind.Recent -> Dropdown(listOf(stringResource(R.string.disc_added), stringResource(R.string.disc_played),
                 stringResource(R.string.disc_today), stringResource(R.string.disc_liked)), recent.ordinal, Modifier.padding(start = 12.dp)) { recent = RecentKind.entries[it] }
-            RouteKind.Stats -> Dropdown(listOf(stringResource(R.string.disc_week), stringResource(R.string.disc_month),
-                stringResource(R.string.disc_year), stringResource(R.string.disc_all)), range.ordinal,
-                Modifier.padding(start = 12.dp)) { range = StatsRange.entries[it] }
+            RouteKind.Stats -> StatsRanges(range) { range = it }
             RouteKind.Bookmarks -> {
                 val player by core.playback.collectAsState()
                 val label = stringResource(R.string.disc_default)
@@ -93,45 +100,9 @@ private fun Discover(core: CoreClient, route: Route, open: (Route) -> Unit, back
             data == null -> LinearProgressIndicator()
             data is QueryResult.Mixes -> if (data.value.isEmpty()) empty() else Mixes(core, data.value)
             data is QueryResult.Recent -> if (data.value.isEmpty()) empty() else Recent(core, data.value, open)
-            data is QueryResult.Stats -> if (data.value.plays == 0) empty() else Statistics(core, data.value, open)
+            data is QueryResult.Stats -> if (data.value.plays == 0 && data.value.listenedMs == 0L) empty()
+                else Statistics(core, data.value, range, open)
             data is QueryResult.Bookmarks -> if (data.value.isEmpty()) empty() else Bookmarks(core, data.value)
-        }
-    }
-}
-
-@Composable
-private fun Mixes(core: CoreClient, mixes: List<MixCard>) {
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        items(mixes) { mix ->
-            val title = when (mix.kind) {
-                MixKind.ForYou -> R.string.disc_for_you
-                MixKind.ForgottenFavorites -> R.string.disc_forgotten
-                MixKind.MostPlayed -> R.string.disc_most
-                MixKind.OnThisDay -> R.string.disc_today
-                MixKind.RecentlyAdded -> R.string.disc_added
-                is MixKind.SongRadio -> R.string.disc_radio
-                is MixKind.VibeRadio -> R.string.disc_vibe
-            }
-            Row(Modifier.fillMaxWidth().clickable { core.play(PlayTarget.Mix(mix.kind)) },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (mix.covers.size < 4) Cover(core, mix.covers.firstOrNull(), Modifier.size(100.dp))
-                else Column {
-                    repeat(2) { row -> Row {
-                        repeat(2) { col -> Cover(core, mix.covers[row * 2 + col], Modifier.size(50.dp)) }
-                    } }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(title), style = Tokens.type.titleLarge)
-                    val because = mix.because
-                    if (because != null) {
-                        Text(stringResource(R.string.disc_because, because), color = Tokens.colors.inkMuted)
-                    } else if (mix.kind == MixKind.ForYou) {
-                        Text(stringResource(R.string.disc_for_you_why), color = Tokens.colors.inkMuted)
-                    }
-                    Text(stringResource(R.string.disc_songs, mix.count), color = Tokens.colors.inkMuted)
-                }
-                AppIcon("play", stringResource(R.string.disc_play), tint = Tokens.colors.accent)
-            }
         }
     }
 }
@@ -168,52 +139,6 @@ private fun Bookmarks(core: CoreClient, marks: List<Bookmark>) {
                     AppIcon("trash-bin-trash", stringResource(R.string.disc_delete))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun Statistics(core: CoreClient, stats: StatsReport, open: (Route) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(20.dp)) {
-        item {
-            val counts = stats.totals()
-            val totals = stringResource(R.string.disc_summary, counts.plays, counts.minutes)
-            val streak = stringResource(R.string.disc_streak, counts.streak, counts.discovered)
-            Text(totals, style = Tokens.type.titleLarge)
-            Text(streak, color = Tokens.colors.inkMuted)
-            ShareTotals(totals, streak)
-            if (stats.byDay.isNotEmpty()) Bars(R.string.disc_days, stats.byDay.map { it.listenedMs })
-            if (stats.byHour.isNotEmpty()) Bars(R.string.disc_hours, stats.byHour)
-        }
-        val groups = listOf(Triple(R.string.disc_tracks, RouteKind.Tracks, stats.topTracks),
-            Triple(R.string.disc_artists, RouteKind.Artist, stats.topArtists),
-            Triple(R.string.disc_albums, RouteKind.Album, stats.topAlbums))
-        for ((label, kind, ranked) in groups) {
-            if (ranked.isNotEmpty()) item { Text(stringResource(label), Modifier.padding(vertical = 12.dp), style = Tokens.type.titleLarge) }
-            items(ranked) { entry ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable {
-                    if (kind == RouteKind.Tracks) core.play(PlayTarget.Tracks(listOf(entry.id))) else open(kind.route(entry.id))
-                }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Cover(core, entry.cover, Modifier.size(48.dp))
-                    Text(entry.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(stringResource(R.string.disc_plays, entry.plays), color = Tokens.colors.inkMuted)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Bars(label: Int, values: List<Long>) {
-    val title = stringResource(label)
-    val color = Tokens.colors.accent
-    val peak = values.maxOrNull()?.coerceAtLeast(1) ?: 1
-    Text(title, Modifier.padding(vertical = 8.dp))
-    Canvas(Modifier.fillMaxWidth().height(76.dp).semantics { contentDescription = title }) {
-        val width = size.width / values.size
-        values.forEachIndexed { i, amount ->
-            val height = size.height * amount / peak
-            drawRect(color, Offset(i * width, size.height - height), Size(width * .8f, height))
         }
     }
 }
