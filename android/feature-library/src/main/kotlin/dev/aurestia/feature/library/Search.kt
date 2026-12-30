@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
+import kotlinx.coroutines.delay
 
 private fun queryValue(text: String) = TextFieldValue(text, selection = TextRange(text.length))
 
@@ -106,12 +107,25 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
                         model.Read(Query.SearchSource(source.config.id, text, 40), 300) {
                             val hits = (it as QueryResult.Live).value
                             if (hits.isEmpty()) NoResults { edit("") }
-                            val (videos, songs) = hits.partition { it.video }
-                            for (hit in songs) LiveResult(model, source.config.id, hit, ::keep)
+                            val (videos, songs) = remember(hits) { hits.partition { it.video } }
+                            val likes = remember(hits) { mutableStateMapOf<String, Boolean>() }
+                            // Reconcile changed songs locally. A revision must not resend the live query.
+                            val initialRevision = remember(hits) { library.revision }
+                            LaunchedEffect(hits, library.revision) {
+                                if (initialRevision == library.revision) return@LaunchedEffect
+                                val ids = hits.mapNotNull { hit -> hit.known?.id }.distinct()
+                                if (ids.isEmpty()) return@LaunchedEffect
+                                delay(250)
+                                val answer = attempt { model.core.query(Query.TracksByIds(ids)) }.getOrNull()
+                                if (answer is QueryResult.Tracks) {
+                                    for (track in answer.value.items) likes["track-${track.id}"] = track.state.liked
+                                }
+                            }
+                            for (hit in songs) LiveResult(model, source.config.id, hit, likes, ::keep)
                             if (videos.isNotEmpty()) {
                                 Text(stringResource(R.string.lib_videos), Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                                     style = Tokens.type.titleMedium)
-                                for (hit in videos) LiveResult(model, source.config.id, hit, ::keep)
+                                for (hit in videos) LiveResult(model, source.config.id, hit, likes, ::keep)
                             }
                         }
                     }
@@ -167,9 +181,10 @@ private fun NoResults(clear: () -> Unit) {
 }
 
 @Composable
-private fun LiveResult(model: LibraryModel, id: Long, hit: LiveHit, keep: () -> Unit) {
+private fun LiveResult(model: LibraryModel, id: Long, hit: LiveHit, likes: MutableMap<String, Boolean>, keep: () -> Unit) {
     val target = hit.known?.target() ?: PlayTarget.Remote(id, listOf(hit.track))
-    val liked = hit.known?.state?.liked ?: hit.track.liked ?: false
+    val likeKey = hit.known?.let { "track-${it.id}" } ?: "remote-${hit.track.item}"
+    val liked = likes[likeKey] ?: hit.known?.state?.liked ?: hit.track.liked ?: false
     val artists = hit.track.artists.joinToString()
     var add by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable { keep(); model.play(target) }
@@ -181,7 +196,11 @@ private fun LiveResult(model: LibraryModel, id: Long, hit: LiveHit, keep: () -> 
         }
         SongActions(hit.track.title, artists, listOf(
             stringResource(R.string.lib_add_queue) to { keep(); model.append(target) },
-            stringResource(if (liked) R.string.lib_unlike else R.string.lib_like) to { keep(); model.like(target, !liked) },
+            stringResource(if (liked) R.string.lib_unlike else R.string.lib_like) to {
+                keep()
+                likes[likeKey] = !liked
+                model.like(target, !liked)
+            },
             stringResource(R.string.lib_add_playlist) to { keep(); add = true },
             stringResource(R.string.lib_download) to { keep(); model.download(target) },
         ))

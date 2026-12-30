@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Android live song and video menus switch between Like and Unlike immediately. Known tracks refresh from the device library without repeating online searches.
 - Start timed lyric search results at the matching line on Android and desktop, even when leaving Search immediately or loading a slow stream.
 - Improve Android search typing, cursor placement and Back navigation. Clear stale selections and old indexed matches while refreshing, keep blank searches on Library and announce selection actions and counts.
 - Refresh bookmarks after successful changes. Android saves the live playhead, opens other songs at the saved time and keeps the queue when jumping within the current song.
