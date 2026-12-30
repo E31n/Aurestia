@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep homepage, wiki and footer links under the GitHub Pages project path while preserving root-domain hosting.
+
 ## [0.0.4] - 2026-12-30
 
 ### Added
