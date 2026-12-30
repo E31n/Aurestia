@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -45,6 +46,9 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
     val settings by core.settings.collectAsStateWithLifecycle()
     val online = (settings.values[SettingKey.LyricsOnline] as? JsonPrimitive)?.booleanOrNull != false &&
         (settings.values[SettingKey.PrivacyOfflineOnly] as? JsonPrimitive)?.booleanOrNull != true
+    var practice by remember(track.id, playback.play) { mutableStateOf(false) }
+    val style = remember(settings) { settings.lyricStyle() }
+    if (practice) Practice(core, playback, slice, style) { practice = false }
     val doc = slice.doc?.takeIf { slice.track == track.id }
     var search by remember(track.id) { mutableStateOf(false) }
     var requested by remember(track.id) { mutableStateOf(false) }
@@ -88,7 +92,10 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
     }
     if (slice.track != track.id || slice.state == LyricsState.Loading || previous == slice) {
         EmptyState(stringResource(if (requested) R.string.lyrics_searching else R.string.lyrics_loading),
-            modifier = modifier) { CircularProgressIndicator() }
+            modifier = modifier) {
+            CircularProgressIndicator()
+            PracticeButton { practice = true }
+        }
         return
     }
     val hits = remember(slice.choices) { slice.choices.filter { it.foundAs != null } }
@@ -96,6 +103,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
     if ((requested || doc == null) && hits.isNotEmpty()) {
         LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
             item {
+                PracticeButton { practice = true }
                 Text(stringResource(R.string.lyrics_matches), style = Tokens.type.titleMedium)
                 Row {
                     if (online) TextButton({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
@@ -133,6 +141,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         EmptyState(stringResource(title),
             message = if (online) "" else stringResource(R.string.lyrics_search_disabled),
             modifier = modifier.verticalScroll(rememberScrollState())) {
+            PracticeButton { practice = true }
             if (online) TextButton({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
             TextButton({ pasting = true }) { Text(stringResource(R.string.lyrics_paste)) }
             if (doc != null && requested) {
@@ -151,7 +160,6 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         view.keepScreenOn = true
         onPauseOrDispose { view.keepScreenOn = before }
     }
-    val style = remember(settings) { settings.lyricStyle() }
     var editingStyle by remember(track.id) { mutableStateOf(false) }
     if (editingStyle) {
         LyricStyleDialog(style, core) { editingStyle = false }
@@ -174,39 +182,58 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
             manual = false
         }
     }
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        LaunchedEffect(active, manual, doc, maxHeight, style) {
-            if (active >= 0 && !manual) {
-                if (reduced || !list.layoutInfo.visibleItemsInfo.any { it.index == active }) list.scrollToItem(active)
-                else list.animateScrollToItem(active)
+    Column(modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                PracticeButton { practice = true }
+                if (doc.sync != SyncLevel.None) TimingMenu(core, slice, Modifier)
+                if (slice.translating) Text(stringResource(R.string.lyrics_translating),
+                    style = Tokens.type.bodySmall, color = Tokens.colors.inkMuted)
             }
+            LayerMenu(core, slice, Modifier, online,
+                style = { editingStyle = true }, paste = { pasting = true }, search = { search = true })
         }
-        LazyColumn(Modifier.fillMaxSize().padding(top = 44.dp), state = list,
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp,
-                top = if (doc.sync == SyncLevel.None) 12.dp else (maxHeight * .4f - 44.dp).coerceAtLeast(0.dp), bottom = maxHeight * .6f)) {
-            itemsIndexed(doc.lines) { index, line ->
-                val bright = active == index || doc.sync == SyncLevel.None
-                val fade = when {
-                    bright || manual -> Modifier
-                    blur -> Modifier.blur(.65.dp)
-                    else -> Modifier.graphicsLayer { alpha = .74f }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            LaunchedEffect(active, manual, doc, maxHeight, style) {
+                if (active >= 0 && !manual) {
+                    if (reduced || !list.layoutInfo.visibleItemsInfo.any { it.index == active }) list.scrollToItem(active)
+                    else list.animateScrollToItem(active)
                 }
-                SungLine(line, bright, slice.layers, { clock.value + slice.offsetMs },
-                    Modifier.clickable(enabled = doc.sync != SyncLevel.None, role = Role.Button) {
-                        manual = false
-                        core.seek(playback, line.startMs - slice.offsetMs)
-                    }.heightIn(min = 48.dp).padding(vertical = if (style.roomy) 20.dp else 12.dp).then(fade),
-                    typography = style)
+            }
+            val synced = doc.sync != SyncLevel.None
+            LazyColumn(Modifier.fillMaxSize(), state = list,
+                contentPadding = PaddingValues(start = 22.dp, end = 22.dp,
+                    top = if (synced) maxHeight * .38f else 12.dp, bottom = if (synced) maxHeight * .62f else 12.dp)) {
+                itemsIndexed(doc.lines) { index, line ->
+                    val bright = active == index || !synced
+                    val distant = active >= 0 && kotlin.math.abs(index - active) > 1
+                    val fade = when {
+                        bright || manual -> Modifier
+                        distant && blur -> Modifier.blur(.45.dp).graphicsLayer { alpha = .62f }
+                        else -> Modifier.graphicsLayer { alpha = if (distant) .62f else .88f }
+                    }
+                    GalleryLine(line, bright, slice.layers, { clock.value + slice.offsetMs }, style,
+                        Modifier.clickable(enabled = synced, role = Role.Button) {
+                            manual = false
+                            core.seek(playback, line.startMs - slice.offsetMs)
+                        }.heightIn(min = 48.dp).padding(vertical = if (style.roomy) 20.dp else 11.dp).then(fade))
+                }
+            }
+            if (manual && synced) {
+                FilledTonalButton({ manual = false }, Modifier.align(Alignment.BottomCenter)) {
+                    Text(stringResource(R.string.lyrics_back_to_now))
+                }
             }
         }
-        if (manual && doc.sync != SyncLevel.None) {
-            FilledTonalButton({ manual = false }, Modifier.align(Alignment.BottomCenter)) {
-                Text(stringResource(R.string.lyrics_back_to_now))
-            }
-        }
-        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd), online,
-            style = { editingStyle = true }, paste = { pasting = true }, search = { search = true })
-        if (doc.sync != SyncLevel.None) TimingMenu(core, slice, Modifier.align(Alignment.TopStart))
+    }
+}
+
+@Composable
+private fun PracticeButton(open: () -> Unit) {
+    TextButton(open) {
+        AppIcon("repeat", modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.lyrics_practice))
     }
 }
 

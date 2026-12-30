@@ -36,6 +36,30 @@ class LyricsTest {
         ui.waitForIdle()
     }
 
+    @Test fun practice_marks_stay_ordered_even_at_the_edges() {
+        val marks = Span(5000, 8000)
+        assertEquals(Span(7000, 8000), marks.markAt(7000, 10000, true))
+        assertEquals(Span(9000, 10000), marks.markAt(9000, 10000, true))
+        assertEquals(Span(0, 2000), marks.markAt(2000, 10000, false))
+        assertEquals(Span(9999, 10000), marks.markAt(10000, 10000, true))
+        assertEquals(Span(0, 1), marks.markAt(0, 10000, false))
+    }
+
+    @Test fun practice_uses_the_playhead_and_preserves_the_range_when_saving() {
+        show()
+        ui.onNodeWithText("Practice").performClick()
+        ui.onNodeWithText("Set A", substring = true).performClick()
+        ui.runOnIdle { core.playback.value = core.playback.value.copy(positionMs = 53000) }
+        ui.onNodeWithText("Set B", substring = true).performClick()
+        ui.onNodeWithContentDescription("A–B loop").performClick()
+        assertEquals(Intent.Playback(PlaybackIntent.SetLoop(Span(42000, 53000))), core.intents.last())
+        ui.onNodeWithText("Save loop").performScrollTo().performClick()
+        val mark = (core.intents.last() as Intent.Library).value as LibraryIntent.AddBookmark
+        assertEquals(core.tracks.first().id, mark.track)
+        assertEquals(42000, mark.startMs)
+        assertEquals(53000, mark.endMs)
+    }
+
     @Test fun click_seeks() {
         show()
         ui.onNodeWithText("Verse 21").performClick()
