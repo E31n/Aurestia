@@ -75,7 +75,8 @@ Open the queue beside Now Playing. Played tracks, the current song, explicit req
 - Change shuffle and repeat from the transport. Smart shuffle settings let you space out artists and albums, reduce the weight of recent plays, and skip short or low-rated tracks.
 - Use the seek bar to jump through a track. Seeking remotely depends on the server's range and transcoding support. Set the arrow-key seek step in Playback.
 - Open the technical readout to inspect the available codec, bitrate, sample rate, bit depth, output rate, buffering and transcoding information. Missing metadata stays unknown.
-- **Mixes** collects recent plays, additions and recommendations. The Statistics view summarizes listening history. Enable library analysis when you want features based on tempo, musical key or similarity. A first analysis can consume CPU and takes time on a large collection.
+- In **Mixes**, open **For you** for up to 24 songs from your library. The selection rotates with your local date and adapts to plays, skips, likes and ratings on this device. It leaves room for unfamiliar music and tries to avoid repeating an artist within four songs. With a new library, it starts with a rotating sample.
+- The Statistics view summarizes listening history. Enable library analysis when you want features based on tempo, musical key or similarity. A first analysis can consume CPU and takes time on a large collection.
 - A **smart playlist** stores rules. For example, match a genre, require four stars or more, sort by least played and limit the result to 30 tracks. Preview the matches before saving. Tempo and key rules omit tracks whose values are unknown.
 
 On desktop, reopening Aurestia resumes an unfinished song at its saved position, even if you paused before closing. A queue with no current song or a position of zero stays silent.
@@ -91,6 +92,10 @@ Aurestia uses embedded lyrics or a neighbouring LRC file first. A sidecar for `B
 Turn on **Settings → Lyrics → Prefer online lyrics** to look online even when the file has lyrics. Local lyrics stay visible while Aurestia looks for a match. Use **Search online for lyrics** to search by artist and title yourself. When both versions are available, choose **Local** or **Online** for this play. The lyrics menu lists individual matches and lets you paste your own text.
 
 Manual searches on desktop and Android use LRCLIB. The search tries the artist and title, then the title alone if there are no usable results. Pick the recording you want from the list. Automatic lookup still checks the artist, title and available duration. Lyrics posted only on a wiki will not appear in LRCLIB results.
+
+If a search misses, open **Paste your own** on desktop or Android. Paste plain text, LRC or enhanced LRC, then choose **Save**. This works offline. Saving replaces your custom version. To delete it, choose **Remove custom lyrics** and confirm.
+
+Open **Text style** from the lyrics menu to preview text between 0.5× and 3× the base size, turn on bold or italic, or add space between lines. Desktop changes take effect immediately. On Android, tap **Done** to save. **Restore defaults** brings back automatic sizing on desktop.
 
 Select a timed line to seek. Word highlighting requires word timestamps. Plain text stays readable without synchronization. Use the earlier and later controls to correct an offset in tenths of a second. **Back to now** returns from manual scrolling to the current line.
 
@@ -120,7 +125,9 @@ Track ReplayGain uses the loudness of each song. Album gain preserves level diff
 
 The ambient mixer has independent levels for rain, brown noise, vinyl crackle, café, fire, wind, train and waves. **Turn all off** clears the ambient layer.
 
-Press **S** to browse live previews of all 18 visualizers or use the arrow keys to cycle through them. Press **F** for fullscreen, **Esc** to leave it, **I** for song information, **L** for lyrics and **O** for options. Each style remembers its own settings. The same styles are available for lobby tiles.
+In the desktop Now Playing panel, click the visualizer’s fullscreen button or press **F** to expand it. **Esc** closes an open chooser or options panel first. Press **Esc** again to return to the previous window mode.
+
+On the visualizer page or in fullscreen, press **S** to browse live previews of all 18 visualizers or use the arrow keys to cycle through them. Press **I** for song information, **L** for lyrics and **O** for options. Each style remembers its own settings. The same styles are available for lobby tiles.
 
 | What you want to see | Styles |
 | --- | --- |
