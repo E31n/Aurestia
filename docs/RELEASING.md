@@ -1,6 +1,6 @@
 # Releasing Aurestia
 
-Builds are manual. Publishing a tag does not launch a workflow. The [workflow](../.github/workflows/release.yml) has read access and stores build products as Actions artifacts for 14 days. Signing and publication run on the maintainer’s computer. No Android private key belongs in Actions.
+Application builds are manual. Package registry workflows can run after publication. Publishing a tag does not launch a workflow. The [workflow](../.github/workflows/release.yml) has read access and stores build products as Actions artifacts for 14 days. Signing and publication run on the maintainer’s computer. No Android private key belongs in Actions.
 
 ## Check a build before tagging
 
@@ -30,7 +30,7 @@ gh run list --workflow release.yml --limit 1
 
 | Job | Output |
 | --- | --- |
-| windows-x86_64-setup | Per-user installer for `%LOCALAPPDATA%\Programs\Aurestia`, no administrator rights needed |
+| windows-x86_64-setup | Per-user MSI for `%LOCALAPPDATA%\Programs\Aurestia`, no administrator rights needed |
 | windows-x86_64-portable | Desktop ZIP with `portable.txt` for automatic portable mode |
 | windows-x86_64-relay | Separate ZIP with `aurestia-relay.exe` for the web client |
 | linux-x86_64 | Desktop and relay tarball, plus an Arch recipe in `aur.tar.gz` |
@@ -42,7 +42,7 @@ An all-products run groups the three Windows downloads in one Windows artifact. 
 
 Include the portable ZIP whenever you publish a Windows player update. Both Setup and Portable replace only the player executable from that archive. Setup keeps the system profile and Portable keeps its `portable.txt` marker. The relay updates separately.
 
-Install [Inno Setup](../packaging/windows/README.md) for the Setup target. To package Windows locally with the pinned Rust toolchain, use the commands below. On Unix source `tools/enter.sh` and select the matching platform name. The packaging command accepts `--bin` for a custom Cargo output folder.
+Install [WiX 5.0.2](../packaging/windows/README.md) for the Setup target. To package Windows locally with the pinned Rust toolchain, use the commands below. On Unix source `tools/enter.sh` and select the matching platform name. The packaging command accepts `--bin` for a custom Cargo output folder.
 
 ```powershell
 & ./tools/enter.ps1
@@ -75,22 +75,30 @@ Get-ChildItem ../artifacts -Recurse -File -Filter 'aurestia-0.1.0-*' | Copy-Item
 python tools/release.py publish windows-x86_64-setup windows-x86_64-portable windows-x86_64-relay linux-x86_64 macos-arm64 macos-x86_64 web android --out ../release --commit (git rev-parse HEAD)
 ```
 
-The final command publishes immediately. It checks the clean checkout and remote tag, checks the installer’s `MZ` header, signed APK and archive structure, and attaches the named products, `SHA256SUMS` and the signed update manifest when applicable. Leave out unavailable targets. Never replace a release tag to retry a build.
+The final command publishes immediately. It checks the clean checkout and remote tag, checks the Windows Installer file header, signed APK and archive structure, and attaches the named products, `SHA256SUMS` and the signed update manifest when applicable. Leave out unavailable targets. Never replace a release tag to retry a build.
 
 The Windows signing helper reads a PKCS#12 file and a DPAPI-protected password from `%LOCALAPPDATA%\AurestiaPublishing`. The encrypted password is tied to the Windows account and machine. **Back up the key and a recoverable password separately in secure storage before migrating the computer.** Losing either may prevent updates. Check the certificate fingerprint against [the installation guide](INSTALL.md#android).
 
-## Publish a released version to AUR or WinGet
+## Publish to package registries
 
-The [package registry workflow](../.github/workflows/distribute.yml) is manual. It appears in Actions once the workflow is on the default branch. It does not create a GitHub release or run automatically when one is published.
+[AUR](../.github/workflows/aur.yml) and [WinGet](../.github/workflows/winget.yml) are independent workflows. Each runs on publication of a stable GitHub release and can also be started by hand. Drafts and prereleases never trigger submissions.
 
-1. Publish a stable GitHub release with the Linux x86-64 archive for AUR or the Windows x86-64 Setup executable for WinGet. Include `SHA256SUMS`. Each file needs a matching GitHub asset digest.
-2. Open **Actions → Publish to AUR and WinGet → Run workflow**. Use `critical`, enter the complete tag such as `v0.1.0` and select `aur`, `winget` or `both`. The tag controls the binaries and package version. The selected branch supplies the workflow and templates.
-3. Leave **Publish** off for the first run. Inspect the recipe, generated `.SRCINFO` and WinGet manifests in the run artifacts. Preview uses GitHub’s read-only workflow token. It needs no registry accounts.
-4. After checking the artifacts, rerun with **Publish** enabled. The jobs submit independently. If one fails, select only that registry for the retry. AUR updates its package repository. Microsoft reviews the WinGet pull request before the version appears in the index.
+Each job reads the selected release from GitHub and verifies the artifact size, GitHub asset digest and matching `SHA256SUMS` entry. AUR needs the Linux x86-64 archive. WinGet needs the Windows x86-64 MSI. A missing or inconsistent file stops that job. No workflow builds the application or changes a release tag.
+
+On a release event, a configured registry submits automatically. A registry without a publishing key only prepares and validates its files. For automatic runs, publish with an account authorized to trigger Actions. A release created with a workflow’s default `GITHUB_TOKEN` will not start another workflow.
+
+### Manual run
+
+Open **Actions → Publish to AUR** or **Publish to WinGet** and choose **Run workflow**. Choose `critical` and enter the exact stable tag, such as `v0.1.0`. Leave **Publish** unchecked to preview the package files. Inspect the run artifacts and rerun with **Publish** checked when ready. AUR updates its package repository. Microsoft reviews the WinGet pull request before the version appears in the index.
+
+```powershell
+gh workflow run aur.yml --ref critical -f tag=v0.1.0 -f publish=false
+gh workflow run winget.yml --ref critical -f tag=v0.1.0 -f publish=false
+```
 
 ### One-time credentials
 
-Create GitHub **Environments** named `aur-publish` and `winget-publish` in the app repository. Restrict deployments to the protected `critical` branch and add an approval rule where available. Keep `distribution-preview` free of credentials. Store the following values under each environment, never in the workflow file or dispatch inputs.
+Create GitHub **Environments** named `aur-publish` and `winget-publish` in the app repository. Restrict deployments to the `critical` branch and protected release tags matching `v*`. Keep `distribution-preview` free of credentials. Store these values under each publishing environment. Do not paste credentials in dispatch inputs or commit them.
 
 | Environment | Type | Name | Value |
 | --- | --- | --- | --- |
@@ -101,4 +109,4 @@ Create GitHub **Environments** named `aur-publish` and `winget-publish` in the a
 
 Check the [Arch submission guidelines](https://wiki.archlinux.org/title/AUR_submission_guidelines) and confirm that `aurestia-bin` is available or maintained by your account. AUR accepts the recipe, desktop entry and `.SRCINFO` only. The workflow skips an already published version and refuses a downgrade. See the [Arch guide](../packaging/aur/README.md) for local checks.
 
-The WinGet package ID is `E31n.Aurestia`. It uses the per-user x64 Inno Setup installer. The workflow validates the manifests against Microsoft's schemas and checks for an existing version or open submission before calling [WinGetCreate submit](https://github.com/microsoft/winget-create/blob/main/doc/submit.md). See the [token guide](https://github.com/microsoft/winget-create/blob/main/doc/token.md) for permissions. Rotate the publishing secrets when they expire or access changes.
+The WinGet package ID is `E31n.Aurestia`. It uses the per-user x64 MSI. The workflow validates the manifests against Microsoft's schemas and checks for an existing version or open submission before calling [WinGetCreate submit](https://github.com/microsoft/winget-create/blob/main/doc/submit.md). See the [token guide](https://github.com/microsoft/winget-create/blob/main/doc/token.md) for permissions. Rotate the publishing secrets when they expire or access changes.

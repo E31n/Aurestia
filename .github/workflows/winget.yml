@@ -1,0 +1,75 @@
+name: Publish to WinGet
+run-name: "WinGet · ${{ github.event.release.tag_name || inputs.tag }} · ${{ (github.event_name == 'release' || inputs.publish) && 'publish' || 'preview' }}"
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release tag (for example v0.1.0)
+        required: true
+        type: string
+      publish:
+        description: Submit E31n.Aurestia. Leave off for a preview.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurestia-winget
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  guard:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Restrict submissions to stable releases or a manual run on critical
+        if: github.repository != 'E31n/Aurestia' || (inputs.publish && github.ref != 'refs/heads/critical')
+        run: |
+          echo "::error::Only E31n/Aurestia can submit packages. Use critical for manual publishing."
+          exit 1
+      - name: Check stable tag format
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+  winget:
+    needs: guard
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: ${{ (github.event_name == 'release' || inputs.publish) && 'winget-publish' || 'distribution-preview' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'release' && 'critical' || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install manifest validators
+        run: python -m pip install PyYAML==6.0.3 jsonschema==4.25.1
+      - name: Verify the MSI and validate all three manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/distribute.py winget
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winget-${{ env.RELEASE_TAG }}
+          path: distribution/E31n.Aurestia/
+          if-no-files-found: error
+      - name: Submit to microsoft/winget-pkgs
+        if: github.event_name == 'release' || inputs.publish
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: |
+          if (!$env:WINGET_CREATE_GITHUB_TOKEN -and $env:GITHUB_EVENT_NAME -eq 'release') {
+            Write-Output '::notice::WinGet credentials are not configured. Manifests validated without submitting.'
+            exit 0
+          }
+          ./packaging/winget/submit.ps1

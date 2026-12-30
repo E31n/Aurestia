@@ -38,7 +38,7 @@ gh run list --workflow release.yml --limit 1
 
 ## Local packaging commands
 
-For Windows Setup, install [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later and put `ISCC.exe` on `PATH`. Both ZIP targets work without it. Use the pinned Rust toolchain to build and package all three downloads.
+For Windows Setup, install [WiX 5.0.2](https://github.com/wixtoolset/wix/releases/tag/v5.0.2) and put `wix` on `PATH`. Both ZIP targets work without it. Use the pinned Rust toolchain to build and package all three downloads.
 
 ```powershell
 & ./tools/enter.ps1
@@ -71,3 +71,7 @@ Never replace a release tag to retry a build. The Windows Android signing helper
 - Always remove personal paths, server addresses, tokens, and private artwork from logs and screenshots.
 - Keep commits small and conventional. Every commit in the main repository must update `CHANGELOG.md` under `## [Unreleased]`.
 - Never commit secrets, server addresses, copyrighted art or lyrics, or AGPL code.
+
+## Package registries
+
+The [AUR and WinGet workflows](https://github.com/E31n/Aurestia/blob/critical/docs/RELEASING.md#publish-to-package-registries) process published stable releases independently. Each also supports a manual preview for a selected tag. WinGet availability depends on Microsoft accepting the submission.

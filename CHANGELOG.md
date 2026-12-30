@@ -7,7 +7,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Added
 
 - Windows Setup now ships as a per-user MSI with a Start menu shortcut. The WinGet manifests use its version-specific product code and checksum. The portable player and relay remain separate ZIPs.
-- Maintainers can preview a selected stable GitHub release for AUR and WinGet, then submit either registry or both from a manual workflow. The workflow checks published asset digests before packaging.
+- AUR and WinGet have separate workflows for published stable releases and manual runs. Each verifies the selected release and prepares a preview until its own publishing credentials are configured.
 
 ### Fixed
 

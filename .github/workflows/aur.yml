@@ -1,0 +1,86 @@
+name: Publish to AUR
+run-name: "AUR · ${{ github.event.release.tag_name || inputs.tag }} · ${{ (github.event_name == 'release' || inputs.publish) && 'publish' || 'preview' }}"
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable release tag (for example v0.1.0)
+        required: true
+        type: string
+      publish:
+        description: Submit aurestia-bin. Leave off for a preview.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurestia-aur
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  guard:
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Restrict submissions to stable releases or a manual run on critical
+        if: github.repository != 'E31n/Aurestia' || (inputs.publish && github.ref != 'refs/heads/critical')
+        run: |
+          echo "::error::Only E31n/Aurestia can submit packages. Use critical for manual publishing."
+          exit 1
+      - name: Check stable tag format
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+
+  aur:
+    needs: guard
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ (github.event_name == 'release' || inputs.publish) && 'aur-publish' || 'distribution-preview' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'release' && 'critical' || github.sha }}
+          persist-credentials: false
+      - name: Verify Linux release and generate aurestia-bin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/distribute.py aur
+      - name: Build the Arch package and generate .SRCINFO
+        run: |
+          docker run --rm --network none -v "$PWD/distribution:/release:ro" archlinux:base-devel bash -euc '
+            useradd -m builder
+            cp -r /release/aurestia-bin /home/builder/build
+            cp /release/*.tar.gz /home/builder/build/
+            chown -R builder /home/builder/build
+            cd /home/builder/build
+            runuser -u builder -- makepkg --nodeps --noconfirm >&2
+            runuser -u builder -- makepkg --printsrcinfo
+          ' > distribution/aurestia-bin/.SRCINFO
+          grep -Eq '^[[:space:]]*pkgname = aurestia-bin$' distribution/aurestia-bin/.SRCINFO
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aurestia-bin-${{ env.RELEASE_TAG }}
+          path: distribution/aurestia-bin/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Push recipe to AUR
+        if: github.event_name == 'release' || inputs.publish
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          AUR_KNOWN_HOSTS: ${{ vars.AUR_KNOWN_HOSTS }}
+          AUR_GIT_NAME: ${{ vars.AUR_GIT_NAME }}
+          AUR_GIT_EMAIL: ${{ vars.AUR_GIT_EMAIL }}
+        run: |
+          if [[ -z "$AUR_SSH_PRIVATE_KEY" && "$GITHUB_EVENT_NAME" == release ]]; then
+            echo "::notice::AUR credentials are not configured. Recipe validated without publishing."
+            exit 0
+          fi
+          bash packaging/aur/submit.sh

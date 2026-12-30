@@ -1,6 +1,6 @@
 # Aurestia on Arch Linux
 
-For a published stable release, use the [manual package registry workflow](../../docs/RELEASING.md#publish-a-released-version-to-aur-or-winget). It generates the recipe from the selected tag and verifies the release archive before building. The following steps are also available for local packaging.
+For a published stable release, use the [AUR workflow](../../docs/RELEASING.md#publish-to-package-registries). It generates the recipe from the selected tag and verifies the release archive before building. The following steps are also available for local packaging.
 
 
 The release workflow prepares **aurestia-bin** for x86-64. It packages the upstream Linux executable and relay, desktop entry, icon and notices. The files in this directory are templates. The generated PKGBUILD contains the current version and real checksums. See the [Arch submission guidelines](https://wiki.archlinux.org/title/AUR_submission_guidelines).
