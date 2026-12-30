@@ -1114,6 +1114,16 @@ fn not_found_offers_search_and_paste(cx: &mut TestAppContext) {
     // Paste dialog opens and dispatches LyricsIntent::SetText.
     view.update(|window, cx| window.click("lyrics-paste", cx));
     frame(view);
+    assert!(!present(view, "lyrics-paste-clear"));
+    view.update(|window, cx| window.click("lyrics-paste-save", cx));
+    frame(view);
+    assert!(present(view, "lyrics-paste-save"));
+    assert!(
+        !engine
+            .intents()
+            .iter()
+            .any(|intent| matches!(intent, Intent::Lyrics(LyricsIntent::SetText { .. })))
+    );
     view.simulate_input("Made up line for pasting");
     frame(view);
     view.update(|window, cx| window.click("lyrics-paste-save", cx));

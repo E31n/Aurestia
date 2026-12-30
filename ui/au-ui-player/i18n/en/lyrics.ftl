@@ -70,7 +70,10 @@ search-song-placeholder = Song title
 paste = Paste your own…
 paste-action = Paste your own
 paste-title = Paste lyrics
-paste-placeholder = Paste plain text or timed lyrics (LRC, Enhanced LRC, TTML)…
+paste-placeholder = Paste plain text, LRC or enhanced LRC…
+paste-confirm = Remove the lyrics you saved for this song?
+changed-song = The song has changed
+changed-song-help = Return to the original song to apply this edit. Your text is still in the dialog.
 paste-save = Save
 paste-clear = Remove custom lyrics
 
