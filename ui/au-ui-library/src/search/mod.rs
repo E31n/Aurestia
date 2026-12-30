@@ -6,6 +6,7 @@ mod filter;
 mod highlight;
 mod idle;
 mod item;
+mod likes;
 mod logic;
 mod menu;
 mod model;
@@ -47,6 +48,7 @@ struct SearchView {
     live_queries: std::collections::BTreeMap<au_contracts::ids::SourceId, Task<()>>,
     generation: u64,
     library: LibraryState,
+    likes: likes::Likes,
     live: Vec<LiveSection>,
     filter: Filter,
     /// Texts searched for lately, newest first.
@@ -142,6 +144,7 @@ impl SearchView {
                 live_queries: Default::default(),
                 generation: 0,
                 library: LibraryState::default(),
+                likes: Default::default(),
                 live: Vec::new(),
                 filter: Filter::default(),
                 recent,
@@ -170,8 +173,12 @@ impl SearchView {
                 cx,
                 |view: &mut SearchView, slice, _| view.recent = recent::read(slice.as_ref()),
             );
-            // Only to be drawn again: the empty page says whether there is a library.
-            follow(&view.ui.engine.slices().library, cx, |_: &mut SearchView, _, _| {});
+            au_ui_kit::follow_when(
+                &view.ui.engine.slices().library,
+                cx,
+                |before, after| before.revision != after.revision || before.tracks != after.tracks,
+                |view: &mut SearchView, _, cx| view.refresh_likes(cx),
+            );
             let sources = view.ui.engine.slices().sources.borrow().clone();
             view.sync_sources(sources.as_ref(), cx);
             if !view.text.trim().is_empty() {

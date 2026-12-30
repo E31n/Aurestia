@@ -1,7 +1,7 @@
 //! The menu of a live result the library does not have yet. It does what a song menu does, with `PlayTarget::Remote`.
 
 use au_contracts::engine::{
-    DownloadIntent, Intent, LibraryIntent, PlayTarget, PlaylistIntent, Query, QueryResult, QueueIntent, Start,
+    DownloadIntent, Intent, PlayTarget, PlaylistIntent, Query, QueryResult, QueueIntent, Start,
 };
 use au_contracts::ids::SourceId;
 use au_contracts::model::Playlist;
@@ -16,6 +16,7 @@ pub(super) fn remote_menu(
     mut menu: PopupMenu,
     source: SourceId,
     track: RemoteTrack,
+    like: PopupMenuItem,
     ui: &UiCx,
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
@@ -47,13 +48,7 @@ pub(super) fn remote_menu(
             RemoteAction::Append,
         ))
         .separator()
-        .item(entry(
-            t!("kit.menu.like"),
-            IconName::Heart,
-            &what,
-            ui,
-            RemoteAction::Like,
-        ));
+        .item(like);
 
     let submenu_what = what.clone();
     let submenu_ui = ui.clone();
@@ -100,7 +95,6 @@ enum RemoteAction {
     Play,
     PlayNext,
     Append,
-    Like,
     Download,
 }
 
@@ -125,10 +119,6 @@ fn run(action: RemoteAction, what: &PlayTarget, ui: &UiCx) {
         }),
         RemoteAction::PlayNext => Intent::Queue(QueueIntent::PlayNext { what: what.clone() }),
         RemoteAction::Append => Intent::Queue(QueueIntent::Append { what: what.clone() }),
-        RemoteAction::Like => Intent::Library(LibraryIntent::SetLiked {
-            what: what.clone(),
-            on: true,
-        }),
         RemoteAction::Download => {
             let quality = ui.engine.slices().settings.borrow().downloads_quality();
             Intent::Download(DownloadIntent::Add {

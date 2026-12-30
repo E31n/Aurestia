@@ -97,7 +97,7 @@ impl SearchView {
             .child(self.picture(item, &title, group, cx))
             .child(text_block)
             .on_click(click);
-        if let Some(liked) = item_liked(item)
+        if let Some(liked) = self.likes.liked(item)
             && let Some(like_id) = item.key.like_id()
         {
             let like_key = item.key.clone();
@@ -140,6 +140,9 @@ impl SearchView {
             let menu_rows = rows;
             let menu_key = item.key.clone();
             let menu_ui = self.ui.clone();
+            let owner = cx.weak_entity();
+            let generation = self.generation;
+            let liked = self.likes.liked(item).unwrap_or(false);
             base.context_menu(move |menu, window, cx| {
                 let Some(item) = find_item(menu_rows.as_slice(), &menu_key) else {
                     return menu;
@@ -149,7 +152,23 @@ impl SearchView {
                     ItemKind::Lyric(hit) => track_menu(vec![hit.track.id], &menu_ui).apply(menu, window, cx),
                     ItemKind::Live { source, hit } => match &hit.known {
                         Some(known) => track_menu(vec![known.id], &menu_ui).apply(menu, window, cx),
-                        None => remote_menu(menu, *source, hit.track.clone(), &menu_ui, window, cx),
+                        None => {
+                            let key = menu_key.clone();
+                            let owner = owner.clone();
+                            let label = if liked {
+                                t!("find.remove-like")
+                            } else {
+                                t!("kit.menu.like")
+                            };
+                            let like = au_ui_kit::controls::track_menu_item(label, IconName::Heart, move |_, cx| {
+                                let _ = owner.update(cx, |view, cx| {
+                                    if view.generation == generation {
+                                        view.toggle_like(&key, cx);
+                                    }
+                                });
+                            });
+                            remote_menu(menu, *source, hit.track.clone(), like, &menu_ui, window, cx)
+                        }
                     },
                     _ => menu,
                 }
@@ -257,18 +276,6 @@ fn item_cover(item: &SearchItem) -> AnyElement {
                 kit_cover::cover(hit.known.as_ref().and_then(|known| known.cover), size).into_any_element()
             }
         }
-    }
-}
-
-fn item_liked(item: &SearchItem) -> Option<bool> {
-    match &item.kind {
-        ItemKind::Track(track) => Some(track.state.liked),
-        ItemKind::Lyric(hit) => Some(hit.track.state.liked),
-        ItemKind::Live { hit, .. } => Some(match &hit.known {
-            Some(known) => known.state.liked,
-            None => hit.track.liked.unwrap_or(false),
-        }),
-        _ => None,
     }
 }
 

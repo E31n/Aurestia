@@ -927,6 +927,16 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
         }))
     );
 
+    assert_eq!(toggled(&tree(cx), &like_label).as_deref(), Some("False"));
+    click(cx, ("search-like-live", pack(10, 0)));
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Library(LibraryIntent::SetLiked {
+            what: PlayTarget::Tracks(vec![TrackId(20)]),
+            on: true,
+        }))
+    );
+
     right_click(cx, ("search-live", pack(10, 0)));
     let shown = tree(cx);
     assert!(has_text(&shown, t!("kit.menu.go-to-album").as_ref()));
@@ -957,6 +967,7 @@ fn live_sources_answer_one_by_one(cx: &mut TestAppContext) {
     );
 
     right_click(cx, ("search-live", pack(10, 1)));
+    assert!(has_text(&tree(cx), t!("find.remove-like").as_ref()));
     assert!(has_text(&tree(cx), t!("kit.menu.add-to-queue").as_ref()));
     key(cx, "down down down");
     key(cx, "enter");

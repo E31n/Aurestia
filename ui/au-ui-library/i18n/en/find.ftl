@@ -50,6 +50,7 @@ show-all = Show all { $count }
 nothing-title = Nothing found for “{ $text }”
 nothing-help = Check the spelling, or add a source that has it.
 like-song = Like { $title }
+remove-like = Remove from liked songs
 play-item = Play { $title }
 
 error-offline = You are offline

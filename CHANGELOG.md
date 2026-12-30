@@ -19,6 +19,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Keep desktop Search hearts in sync across song, lyric and live results. A second click can undo a like, including from the context menu of a remote result.
 - Keep existing lyrics and the selected version when pasted text contains only metadata or empty timestamps, or when saving fails.
 - Show selectable LRCLIB matches even when automatic matching fails. Manual searches ignore the current album and can retry by title alone.
 - Keep sidebar icons and playlist covers aligned while labels fade in and out.

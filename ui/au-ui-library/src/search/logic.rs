@@ -1,8 +1,7 @@
 //! What the search page does with answers, keys and clicks.
 
 use au_contracts::engine::{
-    Intent, LibraryIntent, LyricHit, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent,
-    SourcesSlice, Start,
+    Intent, LyricHit, PlayTarget, PlaybackIntent, PlaybackSlice, Query, QueryResult, QueueIntent, SourcesSlice, Start,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId};
@@ -28,6 +27,7 @@ impl super::SearchView {
     pub(super) fn schedule_query(&mut self, cx: &mut Context<Self>) {
         self.library_query = None;
         self.live_queries.clear();
+        self.likes = Default::default();
         let text = self.text.trim().to_owned();
         self.library = LibraryState::default();
         self.selected = None;
@@ -150,6 +150,7 @@ impl super::SearchView {
             .collect();
         let ids: Vec<SourceId> = live.iter().map(|(source, ..)| *source).collect();
         self.live.retain(|section| ids.contains(&section.source));
+        self.likes.retain_sources(&ids);
         self.live_queries.retain(|id, _| ids.contains(id));
         if let Filter::Source(source) = self.filter
             && !ids.contains(&source)
@@ -309,31 +310,6 @@ impl super::SearchView {
             play: slice.play,
             sequence: 0,
         }));
-        cx.notify();
-    }
-
-    pub(super) fn toggle_like(&mut self, key: &ItemKey, cx: &mut Context<Self>) {
-        let Some(item) = find_item(self.rows.as_slice(), key) else {
-            return;
-        };
-        let (what, on) = match &item.kind {
-            ItemKind::Track(track) => (PlayTarget::Tracks(vec![track.id]), !track.state.liked),
-            ItemKind::Lyric(hit) => (PlayTarget::Tracks(vec![hit.track.id]), !hit.track.state.liked),
-            ItemKind::Live { source, hit } => match &hit.known {
-                Some(known) => (PlayTarget::Tracks(vec![known.id]), !known.state.liked),
-                None => (
-                    PlayTarget::Remote {
-                        source: *source,
-                        items: vec![hit.track.clone()],
-                    },
-                    !hit.track.liked.unwrap_or(false),
-                ),
-            },
-            _ => return,
-        };
-        self.ui
-            .engine
-            .dispatch(Intent::Library(LibraryIntent::SetLiked { what, on }));
         cx.notify();
     }
 }
