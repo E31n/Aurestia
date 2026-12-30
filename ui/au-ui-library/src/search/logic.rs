@@ -1,6 +1,6 @@
 //! What the search page does with answers, keys and clicks.
 
-use au_contracts::engine::{Intent, PlayTarget, Query, QueryResult, QueueIntent, SourcesSlice, Start};
+use au_contracts::engine::{Intent, PlayTarget, PlaybackIntent, Query, QueryResult, QueueIntent, SourcesSlice, Start};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, TrackId};
 use au_contracts::nav::{Route, RouteKind};
@@ -246,11 +246,19 @@ impl super::SearchView {
             ItemKind::Lyric(hit) => match hit.start_ms {
                 // Let the player own the start position. The search view can disappear
                 // as soon as the user activates a result, before a stream is ready.
-                Some(ms) => self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
-                    what: PlayTarget::Tracks(vec![hit.track.id]),
-                    start: Start::Bookmark { ms },
-                    shuffle: None,
-                })),
+                Some(ms) => {
+                    let current = self.ui.engine.slices().playback.borrow().clone();
+                    if current.loop_range.is_some() && current.track.as_ref().is_some_and(|t| t.id == hit.track.id) {
+                        self.ui
+                            .engine
+                            .dispatch(Intent::Playback(PlaybackIntent::SetLoop { range: None }));
+                    }
+                    self.ui.engine.dispatch(Intent::Queue(QueueIntent::Play {
+                        what: PlayTarget::Tracks(vec![hit.track.id]),
+                        start: Start::Bookmark { ms },
+                        shuffle: None,
+                    }));
+                }
                 None => play_tracks(&self.ui, hit.track.id),
             },
             ItemKind::Live { source, hit } => match hit.known.as_ref() {

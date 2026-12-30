@@ -21,6 +21,8 @@ import dev.aurestia.design.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -176,15 +178,7 @@ private fun Bookmarks(core: CoreClient, marks: List<Bookmark>) {
                 )))
                 mark.endMs?.let { end ->
                     pendingLoop = scope.launch {
-                        val playing = withTimeoutOrNull(8000) {
-                            core.playback.first {
-                                if (it.track?.id == mark.track) it.durationMs > 0 else it.play != previous.play
-                            }
-                        }
-                        if (playing != null && playing.track?.id == mark.track &&
-                            playing.play == core.playback.value.play && end <= playing.durationMs) {
-                            core.dispatch(Intent.Playback(PlaybackIntent.SetLoop(Span(mark.startMs, end))))
-                        }
+                        core.loopWhenPlaying(mark.track, previous.play, Span(mark.startMs, end))
                     }
                 }
             }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -197,6 +191,21 @@ private fun Bookmarks(core: CoreClient, marks: List<Bookmark>) {
                 }
             }
         }
+    }
+}
+
+private suspend fun CoreClient.loopWhenPlaying(track: TrackId, previousPlay: Long, range: Span) {
+    val ready = withTimeoutOrNull(8000) {
+        // An in-place seek keeps its play ID. A new source can have a duration before
+        // loading finishes, and loading clears any loop sent to the backend too early.
+        val target = playback.first { it.track?.id == track || it.play != previousPlay }
+        playback.takeWhile { it.play == target.play && (it.track == null || it.track?.id == track) }
+            .firstOrNull { it.track?.id == track && it.status == PlayStatus.Playing && it.durationMs > 0 }
+    } ?: return
+    val current = playback.value
+    if (current.play == ready.play && current.track?.id == track &&
+        current.status == PlayStatus.Playing && range.endMs <= current.durationMs) {
+        dispatch(Intent.Playback(PlaybackIntent.SetLoop(range)))
     }
 }
 

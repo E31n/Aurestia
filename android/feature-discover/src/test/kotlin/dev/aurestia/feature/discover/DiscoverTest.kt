@@ -71,6 +71,47 @@ class DiscoverTest {
             core.intents.single())
     }
 
+    @Test fun range_waits_for_the_song_to_play_even_when_the_duration_is_known() {
+        core.answer = { QueryResult.Bookmarks(listOf(Bookmark(2, 3, 1000, 4000, "Chorus", "", 0))) }
+        show(RouteKind.Bookmarks.route())
+        tap("Chorus")
+        val loading = core.playback.value.copy(play = 2, track = core.tracks[2], status = PlayStatus.Loading)
+        ui.runOnIdle { core.playback.value = loading }
+        ui.waitForIdle()
+        assertEquals(Intent.Queue(QueueIntent.Play(PlayTarget.Tracks(listOf(3L)), Start.Bookmark(1000), null)),
+            core.intents.single())
+
+        ui.runOnIdle { core.playback.value = loading.copy(status = PlayStatus.Playing) }
+        ui.waitForIdle()
+        assertEquals(Intent.Playback(PlaybackIntent.SetLoop(Span(1000, 4000))), core.intents.drop(1).single())
+    }
+
+    @Test fun range_does_not_follow_a_later_play_of_the_same_song() {
+        core.answer = { QueryResult.Bookmarks(listOf(Bookmark(2, 3, 1000, 4000, "Chorus", "", 0))) }
+        show(RouteKind.Bookmarks.route())
+        tap("Chorus")
+        val loading = core.playback.value.copy(play = 2, track = core.tracks[2], status = PlayStatus.Loading)
+        ui.runOnIdle { core.playback.value = loading }
+        ui.runOnIdle { core.playback.value = loading.copy(play = 3, status = PlayStatus.Playing) }
+        ui.waitForIdle()
+        assertEquals(1, core.intents.size)
+    }
+
+    @Test fun paused_song_can_resume_a_range_without_changing_play_id() {
+        val paused = core.playback.value.copy(status = PlayStatus.Paused, loopRange = Span(1000, 4000))
+        core.playback.value = paused
+        core.answer = { QueryResult.Bookmarks(listOf(Bookmark(2, 1, 5000, 8000, "Bridge", "", 0))) }
+        show(RouteKind.Bookmarks.route())
+        tap("Bridge")
+        assertEquals(listOf(
+            Intent.Playback(PlaybackIntent.SetLoop(null)),
+            Intent.Queue(QueueIntent.Play(PlayTarget.Tracks(listOf(1L)), Start.Bookmark(5000), null)),
+        ), core.intents)
+        ui.runOnIdle { core.playback.value = paused.copy(status = PlayStatus.Playing, loopRange = null) }
+        ui.waitForIdle()
+        assertEquals(Intent.Playback(PlaybackIntent.SetLoop(Span(5000, 8000))), core.intents.drop(2).single())
+    }
+
     @Test fun save_at_current_playhead_and_refresh_when_write_finishes() {
         var marks = emptyList<Bookmark>()
         core.answer = { QueryResult.Bookmarks(marks) }

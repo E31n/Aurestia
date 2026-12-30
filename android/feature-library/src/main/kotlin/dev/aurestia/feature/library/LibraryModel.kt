@@ -46,6 +46,10 @@ internal class LibraryModel(val core: CoreClient, val open: (Route) -> Unit) {
     }
 
     fun playLine(hit: LyricHit) {
+        val current = core.playback.value
+        if (hit.startMs != null && current.track?.id == hit.track.id && current.loopRange != null) {
+            core.dispatch(Intent.Playback(PlaybackIntent.SetLoop(null)))
+        }
         // Opening the song and seeking are one operation, independent of the screen lifetime.
         play(hit.track.target(), hit.startMs?.let { Start.Bookmark(it) } ?: Start.First)
     }

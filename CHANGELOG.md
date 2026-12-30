@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Clear a previous loop before jumping to a timed lyric match on the same song. Android activates range bookmarks only after the intended song starts playing.
 - Follow capped Android streams whose server omits the total size. Use a known provider length or read on until the server confirms the end.
 - Bind desktop and Android lyric saves and removals to the intended track in the engine. A delayed edit cannot overwrite the next song or cancel its lyric lookup.
 - Resume a paused song when choosing a timed search result or a Play request at a bookmark, without replacing the current queue.

@@ -231,6 +231,20 @@ class LibraryTest {
         ), core.intents)
     }
 
+    @Test fun timed_line_clears_only_the_current_songs_loop_before_playing() {
+        val model = LibraryModel(core) {}
+        val current = core.tracks.first()
+        val other = core.tracks.last()
+        core.playback.value = core.playback.value.copy(loopRange = Span(1000, 4000))
+        model.playLine(LyricHit(other, "Other verse", 12345))
+        model.playLine(LyricHit(current, "Current verse", 12345))
+        assertEquals(listOf(
+            Intent.Queue(QueueIntent.Play(other.target(), Start.Bookmark(12345), null)),
+            Intent.Playback(PlaybackIntent.SetLoop(null)),
+            Intent.Queue(QueueIntent.Play(current.target(), Start.Bookmark(12345), null)),
+        ), core.intents)
+    }
+
     @Test fun search() {
         show(RouteKind.Search.route(text = "Window"))
         ui.mainClock.advanceTimeBy(250)

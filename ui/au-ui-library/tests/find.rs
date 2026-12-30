@@ -6,12 +6,12 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use au_contracts::audio::PcmTap;
+use au_contracts::audio::{PcmTap, Span};
 use au_contracts::engine::{
     DownloadIntent, EngineApi, FolderEntry, FolderPage, Intent, LibraryIntent, LibrarySlice, LiveHit, LyricHit, Notice,
-    PlayStatus, PlayTarget, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent, RecentItem,
-    RecentKind, SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus, SourcesSlice,
-    Start, TrackPage, UiRequest,
+    PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, PlaylistIntent, Quality, Query, QueryResult, QueueIntent,
+    RecentItem, RecentKind, SearchHits, SettingKey, SettingsIntent, SettingsSlice, Slices, SourceState, SourceStatus,
+    SourcesSlice, Start, TrackPage, UiRequest,
 };
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{AlbumId, ArtistId, PlaylistId, SourceId, TrackId};
@@ -1219,6 +1219,10 @@ fn lyric_hit_seeks(cx: &mut TestAppContext) {
         play: 9,
         track: Some(track(5, "Night Song")),
         duration_ms: 184_000,
+        loop_range: Some(Span {
+            start_ms: 1_000,
+            end_ms: 4_000,
+        }),
         ..PlaybackSlice::default()
     });
     frame(cx);
@@ -1227,6 +1231,20 @@ fn lyric_hit_seeks(cx: &mut TestAppContext) {
         engine.intents().len(),
         2,
         "the search page must not issue a second seek after playback starts"
+    );
+
+    key(cx, "enter");
+    assert_eq!(
+        &engine.intents()[2..],
+        &[
+            Intent::Playback(PlaybackIntent::SetLoop { range: None }),
+            Intent::Queue(QueueIntent::Play {
+                what: PlayTarget::Tracks(vec![TrackId(5)]),
+                start: Start::Bookmark { ms: 12_345 },
+                shuffle: None,
+            }),
+        ],
+        "a timed line on the current song leaves the old loop before seeking"
     );
 }
 
