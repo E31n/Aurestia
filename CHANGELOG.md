@@ -19,6 +19,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Restore window mode and keyboard focus when closing the desktop visualizer or its style picker. Escape dismisses panel controls before closing the panel.
 - Improve Android streaming on servers that reject range requests or return limited chunks. Detect incomplete transfers and keep buffering, lock-screen metadata and playback events aligned through pause, retry and gapless transitions.
 - Keep desktop Search hearts in sync across song, lyric and live results. A second click can undo a like, including from the context menu of a remote result.
 - Keep existing lyrics and the selected version when pasted text contains only metadata or empty timestamps, or when saving fails.

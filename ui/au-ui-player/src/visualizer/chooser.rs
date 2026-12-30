@@ -53,6 +53,8 @@ impl Visualizer {
                 }
                 row += styles.len().div_ceil(2);
             }
+        } else {
+            window.focus(&self.chooser_button, cx);
         }
         self.reveal(window, cx);
         cx.notify();

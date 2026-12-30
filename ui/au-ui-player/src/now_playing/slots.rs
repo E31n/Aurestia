@@ -21,11 +21,17 @@ struct Slot {
 }
 
 impl Slots {
-    pub(super) fn visualizer_expanded(&self, window: &Window, cx: &App) -> bool {
+    pub(super) fn visualizer_handles_key(&self, key: &str, window: &Window, cx: &App) -> bool {
         self.visualizer
             .view
             .as_ref()
-            .is_some_and(|view| crate::visualizer::expanded(view, window, cx))
+            .is_some_and(|view| crate::visualizer::handles_key(view, key, window, cx))
+    }
+
+    pub(super) fn close_visualizer(&mut self, window: &Window, cx: &App) {
+        if let Some(view) = std::mem::take(&mut self.visualizer).view {
+            crate::visualizer::close_panel(view, window, cx);
+        }
     }
 
     fn for_panel(&mut self, panel: Panel) -> Option<&mut Slot> {
@@ -42,7 +48,7 @@ impl NowPlaying {
     /// The view of the open side panel, created once if registered for its route.
     pub(super) fn slot(&mut self, panel: Panel, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyView> {
         if panel != Panel::Visualizer {
-            self.slots.visualizer = Slot::default();
+            self.slots.close_visualizer(window, cx);
         }
         let kind = match panel {
             Panel::Visualizer => RouteKind::Visualizer,

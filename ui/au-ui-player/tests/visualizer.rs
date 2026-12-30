@@ -220,6 +220,7 @@ fn keyboard_reveals_the_last_choice_on_a_phone(cx: &mut TestAppContext) {
     draw(view);
     assert!(!shown(view, "visualizer-chooser"));
     assert!(shown(view, "visualizer.text-wave"));
+    view.update(|window, _| assert_eq!(window.find("visualizer-select-style").focused(), Some(true)));
 }
 
 #[gpui_kit::test]
@@ -276,6 +277,55 @@ fn seeking_while_paused_updates_the_lyric_overlay(cx: &mut TestAppContext) {
         draw(view);
         assert_eq!(shown(view, "visualizer-lyric"), visible);
     }
+}
+
+#[gpui_kit::test]
+fn embedded_visualizer_dismisses_one_layer_at_a_time(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(sample_playback());
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(BTreeMap::from([(
+            SettingKey::Ui("now-playing".into()),
+            json!({ "panel": "visualizer" }),
+        )])),
+        ..SettingsSlice::default()
+    });
+    let (engine, view) = open_route(cx, RouteKind::Player, None, engine);
+    view.update(|window, cx| window.click("visualizer-choose", cx));
+    draw(view);
+    assert!(shown(view, "visualizer-chooser"));
+    view.simulate_keystrokes("escape");
+    draw(view);
+    assert!(!shown(view, "visualizer-chooser"));
+    view.update(|window, _| assert_eq!(window.find("visualizer-select-style").focused(), Some(true)));
+
+    view.update(|window, cx| window.click("visualizer-options-slot", cx));
+    draw(view);
+    assert!(shown(view, "visualizer-options-panel"));
+    view.simulate_keystrokes("f");
+    draw(view);
+    assert!(shown(view, "visualizer-transport"));
+    view.simulate_keystrokes("escape");
+    draw(view);
+    assert!(!shown(view, "visualizer-options-panel"));
+    assert!(shown(view, "visualizer-transport"));
+
+    engine.set_playback(PlaybackSlice::default());
+    draw(view);
+    assert!(!view.update(|window, _| window.is_fullscreen()));
+    view.simulate_keystrokes("f");
+    draw(view);
+    assert!(!view.update(|window, _| window.is_fullscreen()));
+
+    view.update(|window, _| window.toggle_fullscreen());
+    engine.set_playback(sample_playback());
+    draw(view);
+    view.simulate_keystrokes("f");
+    draw(view);
+    assert!(shown(view, "visualizer-transport"));
+    engine.set_playback(PlaybackSlice::default());
+    draw(view);
+    assert!(view.update(|window, _| window.is_fullscreen()));
 }
 
 #[gpui_kit::test]

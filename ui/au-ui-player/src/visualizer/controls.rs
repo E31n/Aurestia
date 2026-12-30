@@ -10,67 +10,74 @@ use gpui_kit::{
     TestSupportExt as _, div, hsla, point, px, text,
 };
 
-use super::Visualizer;
+use super::{Mode, Visualizer};
 
 impl Visualizer {
     pub(super) fn controls(&self, full: bool, compact: bool, height: f32, cx: &Context<Self>) -> AnyElement {
         let tokens = Tokens::get(cx);
         let label = style_label(self.style);
+        // In the side panel, Now Playing keeps its own shortcuts (especially L for lyrics).
+        let [choose_label, previous, next, info, lyrics, options] = if self.mode == Mode::Embedded && !full {
+            [
+                t!("visualizer.panel-choose"),
+                t!("visualizer.panel-previous"),
+                t!("visualizer.panel-next"),
+                t!("visualizer.panel-info"),
+                t!("visualizer.panel-lyrics"),
+                t!("visualizer.panel-options"),
+            ]
+        } else {
+            [
+                t!("visualizer.choose"),
+                t!("visualizer.previous"),
+                t!("visualizer.next"),
+                t!("visualizer.info"),
+                t!("visualizer.lyrics"),
+                t!("visualizer.options"),
+            ]
+        };
         let (icon, action) = if full {
             (IconName::QuitFullScreen, t!("visualizer.leave"))
         } else {
             (IconName::FullScreen, t!("visualizer.enter"))
         };
-        let previous = icon_button("visualizer-previous", IconName::AltArrowLeft, t!("visualizer.previous"))
+        let previous = icon_button("visualizer-previous", IconName::AltArrowLeft, previous)
             .sized(px(36.0), px(18.0))
             .on_click(cx.listener(|view, _, window, cx| view.step(false, window, cx)));
-        let next = icon_button("visualizer-next", IconName::AltArrowRight, t!("visualizer.next"))
+        let next = icon_button("visualizer-next", IconName::AltArrowRight, next)
             .sized(px(36.0), px(18.0))
             .on_click(cx.listener(|view, _, window, cx| view.step(true, window, cx)));
         let info = div().id("visualizer-toggle-info").test_support().child(
-            icon_toggle(
-                "visualizer-info-btn",
-                IconName::InfoCircle,
-                t!("visualizer.info"),
-                self.prefs.info,
-            )
-            .with_size(px(36.0))
-            .icon_size(px(18.0))
-            .on_click(cx.listener(|view, _, window, cx| view.toggle_info(window, cx))),
+            icon_toggle("visualizer-info-btn", IconName::InfoCircle, info, self.prefs.info)
+                .with_size(px(36.0))
+                .icon_size(px(18.0))
+                .on_click(cx.listener(|view, _, window, cx| view.toggle_info(window, cx))),
         );
         let lyrics = div().id("visualizer-toggle-lyrics").test_support().child(
-            icon_toggle(
-                "visualizer-lyrics-btn",
-                IconName::ChatSquareQuote,
-                t!("visualizer.lyrics"),
-                self.prefs.lyrics,
-            )
-            .with_size(px(36.0))
-            .icon_size(px(18.0))
-            .on_click(cx.listener(|view, _, window, cx| view.toggle_lyrics(window, cx))),
+            icon_toggle("visualizer-lyrics-btn", IconName::ChatSquareQuote, lyrics, self.prefs.lyrics)
+                .with_size(px(36.0))
+                .icon_size(px(18.0))
+                .on_click(cx.listener(|view, _, window, cx| view.toggle_lyrics(window, cx))),
         );
         let options = div().id("visualizer-options-slot").test_support().child(
-            icon_toggle(
-                "visualizer-options",
-                IconName::Settings,
-                t!("visualizer.options"),
-                self.options.is_some(),
-            )
-            .with_size(px(36.0))
-            .icon_size(px(18.0))
-            .on_click(cx.listener(|view, _, window, cx| view.toggle_options(window, cx))),
+            icon_toggle("visualizer-options", IconName::Settings, options, self.options.is_some())
+                .with_size(px(36.0))
+                .icon_size(px(18.0))
+                .on_click(cx.listener(|view, _, window, cx| view.toggle_options(window, cx))),
         );
         let fullscreen = icon_button("visualizer-fullscreen", icon, action)
             .sized(px(36.0), px(18.0))
             .on_click(cx.listener(|view, _, window, cx| view.toggle(window, cx)));
+        let style_name = t!(label);
         let choose = Button::new("visualizer-select-style")
+            .track_focus(&self.chooser_button)
             .ghost()
             .w_full()
             .h(px(36.0))
             .rounded(px(18.0))
-            .accessibility_label(t!("visualizer.choose"))
-            .tooltip(t!("visualizer.choose"))
-            .toggled(self.choosing)
+            .accessibility_label(format!("{choose_label} · {style_name}"))
+            .tooltip(choose_label)
+            .aria_expanded(self.choosing)
             .on_click(cx.listener(|view, _, window, cx| view.toggle_chooser(window, cx)))
             .child(
                 h_flex()
@@ -84,7 +91,7 @@ impl Visualizer {
                             .min_w_0()
                             .truncate()
                             .text_size(px(14.0))
-                            .child(text!(t!(label))),
+                            .child(text!(style_name)),
                     )
                     .child(
                         Icon::new(if self.choosing {

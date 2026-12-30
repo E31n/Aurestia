@@ -99,6 +99,7 @@ impl Render for NowPlaying {
             cx,
         );
         let Some(track) = slice.track.as_ref() else {
+            self.slots.close_visualizer(window, cx);
             return empty_page(&self.ui, &tokens, self.config.background);
         };
 

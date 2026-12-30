@@ -24,7 +24,7 @@ pub(super) fn handle(
         || view.upgrade().is_none_or(|view| {
             let player = view.read(cx);
             player.ui.nav.current(cx).kind != au_contracts::nav::RouteKind::Player
-                || player.slots.visualizer_expanded(window, cx)
+                || player.slots.visualizer_handles_key(&stroke.key, window, cx)
         })
     {
         return;

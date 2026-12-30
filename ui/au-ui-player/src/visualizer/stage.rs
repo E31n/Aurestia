@@ -302,7 +302,10 @@ impl Render for Visualizer {
                     .items_center()
                     .on_mouse_down_out(cx.listener(|view, _, window, cx| {
                         if view.choosing {
-                            view.toggle_chooser(window, cx);
+                            // An outside click should leave focus with the clicked control.
+                            view.choosing = false;
+                            view.reveal(window, cx);
+                            cx.notify();
                         }
                     }))
                     .children(

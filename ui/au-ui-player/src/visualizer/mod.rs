@@ -42,11 +42,20 @@ pub(crate) fn embedded(ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
         .into()
 }
 
-pub(crate) fn expanded(panel: &AnyView, window: &Window, cx: &App) -> bool {
+pub(crate) fn handles_key(panel: &AnyView, key: &str, window: &Window, cx: &App) -> bool {
     panel
         .clone()
         .downcast::<Visualizer>()
-        .is_ok_and(|view| view.read(cx).fullscreen(window))
+        .is_ok_and(|view| view.read(cx).handles_key(key, window))
+}
+
+pub(crate) fn close_panel(panel: AnyView, window: &Window, cx: &App) {
+    if let Ok(view) = panel.downcast::<Visualizer>()
+        && view.read(cx).panel_fullscreen == Some(false)
+        && window.is_fullscreen()
+    {
+        window.toggle_fullscreen();
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -98,6 +107,7 @@ struct Visualizer {
     details: Option<overlay::Details>,
     scene: stage::Scene,
     choosing: bool,
+    chooser_button: gpui_kit::FocusHandle,
     selected_choice: gpui_kit::FocusHandle,
     choices_scroll: gpui_kit::ScrollHandle,
     options: Option<Options>,
@@ -130,6 +140,14 @@ impl Visualizer {
         window.is_fullscreen() && (self.mode == Mode::Standalone || self.panel_fullscreen.is_some())
     }
 
+    // Now Playing intercepts keys first. Both interceptors must agree on who owns Escape.
+    fn handles_key(&self, key: &str, window: &Window) -> bool {
+        self.mode == Mode::Standalone
+            || self.fullscreen(window)
+            || key == "f"
+            || (key == "escape" && (self.choosing || self.options.is_some()))
+    }
+
     fn new(ui: UiCx, mode: Mode, route_style: Option<&str>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (style, prefs) = prefs::load(&ui, route_style);
         let handle = window.window_handle();
@@ -152,10 +170,7 @@ impl Visualizer {
                 return;
             }
             let handled = weak.update(cx, |view, cx| {
-                if !view.on_current_route(cx) {
-                    return false;
-                }
-                if mode == Mode::Embedded && !view.fullscreen(window) && key.key != "f" {
+                if !view.on_current_route(cx) || !view.handles_key(&key.key, window) {
                     return false;
                 }
                 // There the arrows move a slider.
@@ -168,6 +183,7 @@ impl Visualizer {
                     "s" => view.toggle_chooser(window, cx),
                     "escape" if view.options.is_some() => view.toggle_options(window, cx),
                     "o" => view.toggle_options(window, cx),
+                    "f" => view.toggle(window, cx),
                     "tab" => {
                         view.reveal(window, cx);
                         return false;
@@ -183,7 +199,6 @@ impl Visualizer {
                     _ if inside => return false,
                     "left" => view.step(false, window, cx),
                     "right" => view.step(true, window, cx),
-                    "f" => view.toggle(window, cx),
                     "i" => view.toggle_info(window, cx),
                     "l" => view.toggle_lyrics(window, cx),
                     "escape" if view.fullscreen(window) => view.toggle(window, cx),
@@ -309,6 +324,7 @@ impl Visualizer {
             style,
             prefs,
             choosing: false,
+            chooser_button: cx.focus_handle(),
             selected_choice: cx.focus_handle(),
             choices_scroll: gpui_kit::ScrollHandle::new(),
             options: None,
@@ -373,7 +389,9 @@ impl Visualizer {
     }
 
     fn choose(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
-        self.choosing = false;
+        if std::mem::take(&mut self.choosing) {
+            window.focus(&self.chooser_button, cx);
+        }
         if kind != self.style {
             self.scene.switch(self.style);
         }
