@@ -77,13 +77,14 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
     if (pasting) {
         val custom = doc?.origin == LyricsOrigin.User ||
             (slice.track == track.id && slice.choices.any { it.origin == LyricsOrigin.User })
-        CustomLyricsDialog(track, custom, { pasting = false }) { text ->
+        CustomLyricsEditor(track, custom, modifier, { pasting = false }) { text ->
             if (core.playback.value.track?.id == track.id) {
                 core.dispatch(Intent.Lyrics(LyricsIntent.SetTrackText(track.id, text)))
                 requested = false
             }
             pasting = false
         }
+        return
     }
     if (slice.track != track.id || slice.state == LyricsState.Loading || previous == slice) {
         EmptyState(stringResource(if (requested) R.string.lyrics_searching else R.string.lyrics_loading),
