@@ -14,8 +14,9 @@ else:
     import release, windows_msi
 
 PACKAGE = "E31n.Aurestia"
+WINGET_SCHEMA_VERSION = "1.28.0"
 SCHEMAS = ("https://raw.githubusercontent.com/microsoft/winget-cli/"
-           "3cd30920bb9b603bf350f92ec8578a9be9d68543/schemas/JSON/manifests/v1.12.0")
+           f"3cd30920bb9b603bf350f92ec8578a9be9d68543/schemas/JSON/manifests/v{WINGET_SCHEMA_VERSION}")
 SUFFIX = {"aur": "linux-x86_64.tar.gz", "winget": "windows-x86_64-setup.msi"}
 
 
@@ -75,7 +76,10 @@ def validate_winget(folder):
     for kind, data in manifests.items():
         if data["PackageIdentifier"] != PACKAGE or data["PackageVersion"] != folder.name:
             raise ValueError("Inconsistent WinGet package identity")
-        with urllib.request.urlopen(f"{SCHEMAS}/manifest.{kind}.1.12.0.json", timeout=30) as response:
+        if data.get("ManifestVersion") != WINGET_SCHEMA_VERSION:
+            raise ValueError(f"Unexpected WinGet schema version for {kind}")
+        url = f"{SCHEMAS}/manifest.{kind}.{WINGET_SCHEMA_VERSION}.json"
+        with urllib.request.urlopen(url, timeout=30) as response:
             schema = json.load(response)
         jsonschema.validate(data, schema)
 

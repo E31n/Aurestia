@@ -9,6 +9,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Windows Setup now ships as a per-user MSI with a Start menu shortcut. The WinGet manifests use its version-specific product code and checksum. The portable player and relay remain separate ZIPs.
 - AUR and WinGet have separate workflows for published stable releases and manual runs. Each verifies the selected release and prepares a preview until its own publishing credentials are configured.
 
+### Changed
+
+- WinGet now generates and validates the version, installer and English metadata manifests against Microsoft’s 1.28.0 schema.
+
 ### Fixed
 
 - The web client resolves a single compatible `getrandom` version for `ahash` and keeps the UI context available to the server library picker. Both build errors blocked the v0.1.0 web bundle.

@@ -54,6 +54,13 @@ class Distribution(unittest.TestCase):
             manifests = root / "E31n.Aurestia/1.2.3"
             distribute.winget(manifests, "1.2.3", msi)
             self.assertEqual(len(list(manifests.glob("*.yaml"))), 3)
+            for suffix, kind in [("", "version"), (".installer", "installer"), (".locale.en-US", "defaultLocale")]:
+                lines = (manifests / f"E31n.Aurestia{suffix}.yaml").read_text(encoding="utf-8").splitlines()
+                schema = distribute.WINGET_SCHEMA_VERSION
+                self.assertIn(f"ManifestVersion: {schema}", lines)
+                self.assertIn(f"ManifestType: {kind}", lines)
+                self.assertIn('PackageVersion: "1.2.3"', lines)
+                self.assertIn(f"https://aka.ms/winget-manifest.{kind}.{schema}.schema.json", lines[0])
             installer = (manifests / "E31n.Aurestia.installer.yaml").read_text()
             self.assertIn("/releases/download/v1.2.3/" + msi.name, installer)
             self.assertIn(release.sha(msi).upper(), installer)
