@@ -707,6 +707,18 @@ async fn own_text_wins() {
     assert!(user_row.lines.iter().all(|line| line.start_ms.is_none()));
     assert_eq!(user_row.lines[0].text, "plain own line");
 
+    for empty in ["[ar:Studio Ensemble]", "[00:01.00]\n[00:02.00]"] {
+        let error = finder.set_text(&track, Some(empty)).await.expect_err("no words");
+        assert_eq!(error.code, ErrorCode::InvalidInput);
+        let preserved = stored(&kit, &track)
+            .await
+            .into_iter()
+            .find(|row| row.origin == LyricsOrigin::User)
+            .expect("invalid replacements leave the saved lyrics intact");
+        assert!(preserved.chosen);
+        assert_eq!(preserved.lines[0].text, "plain own line");
+    }
+
     finder.set_text(&track, None).await.expect("remove own");
     let fourth = finder
         .find(

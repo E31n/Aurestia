@@ -18,6 +18,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Keep existing lyrics and the selected version when pasted text contains only metadata or empty timestamps, or when saving fails.
 - Show selectable LRCLIB matches even when automatic matching fails. Manual searches ignore the current album and can retry by title alone.
 - Keep sidebar icons and playlist covers aligned while labels fade in and out.
 - Open Now Playing from the entire highlighted song area. The heart still toggles favorites independently.

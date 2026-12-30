@@ -232,15 +232,18 @@ impl Finder {
 
     /// The user's own lyrics. `None` or blank removes them.
     pub async fn set_text(&self, track: &Track, text: Option<&str>) -> Result<(), CoreError> {
-        self.clear_selection(track.id);
         let Some(body) = text.filter(|body| !body.trim().is_empty()) else {
             self.media.remove_lyrics(track.id, &LyricsOrigin::User, None).await?;
+            self.clear_selection(track.id);
             return Ok(());
         };
         let mut doc = crate::lrc::parse_lrc(body);
-        if doc.lines.is_empty() {
-            self.media.remove_lyrics(track.id, &LyricsOrigin::User, None).await?;
-            return Ok(());
+        // Metadata and empty timing marks are not an instruction to erase a saved version.
+        if !doc.lines.iter().any(|line| !line.text.trim().is_empty()) {
+            return Err(CoreError::new(
+                ErrorCode::InvalidInput,
+                "no lyric text in the supplied lines",
+            ));
         }
         doc.origin = LyricsOrigin::User;
         doc.lang = None;
@@ -253,6 +256,7 @@ impl Finder {
         let candidate = candidates::from_doc(doc, format, body.to_owned(), &LyricsOrigin::User, false);
         let stored = candidates::to_stored(&candidate, track.id, self.rt.unix_ms(), true);
         self.media.save_lyrics(stored).await?;
+        self.clear_selection(track.id);
         Ok(())
     }
 }
