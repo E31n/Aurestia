@@ -68,7 +68,8 @@ pub(super) fn answerer(query: &Query) -> Part {
     match query {
         Query::ExportPreferences | Query::PreviewRestore { .. } => Part::Settings,
         Query::Queue { .. } => Part::Queue,
-        Query::TestSource { .. }
+        Query::PluginCatalog { .. }
+        | Query::TestSource { .. }
         | Query::SourceLibraries { .. }
         | Query::ArtistBio { .. }
         | Query::SearchSource { .. }

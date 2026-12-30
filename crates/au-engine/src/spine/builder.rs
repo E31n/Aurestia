@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use au_contracts::audio::AudioBackend;
-use au_contracts::engine::PluginChange;
+use au_contracts::engine::{PluginCatalog, PluginChange};
 use au_contracts::error::CoreError;
 use au_contracts::library::{LikeHook, Readings};
 use au_contracts::platform::{Files, Platform, Secret};
@@ -49,6 +49,7 @@ pub struct Hooks {
 pub trait PluginHost: MaybeSend + MaybeSync {
     fn stop(&self);
     fn current_run(&self, id: &str) -> Option<u64>;
+    fn catalog<'a>(&'a self, cx: &'a EngineCx, repository: &'a str) -> BoxFut<'a, Result<PluginCatalog, CoreError>>;
     fn change<'a>(&'a self, cx: &'a EngineCx, change: PluginChange) -> BoxFut<'a, Result<(), CoreError>>;
 }
 

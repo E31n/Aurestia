@@ -1,5 +1,6 @@
-//! The repository, asset endpoint and allowed redirect targets are all fixed here.
+//! Only GitHub release assets. The optional credential is scoped to the official repository.
 
+use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::platform::{Secret, Service};
 use au_net::http::{Net, Request, Retry};
 use serde::Deserialize;
@@ -7,7 +8,11 @@ use url::Url;
 
 use super::{DIGEST, archive::MAX_ZIP};
 
-const API: &str = "https://api.github.com/repos/E31n/Aurestia-Plugins/releases";
+pub(super) const OFFICIAL: &str = "E31n/Aurestia-Plugins";
+
+fn api(repo: &str) -> String {
+    format!("https://api.github.com/repos/{repo}/releases")
+}
 const META: u64 = 256 * 1024;
 
 #[derive(Deserialize)]
@@ -26,14 +31,14 @@ pub(super) struct Asset {
     pub digest: Option<String>,
 }
 
-fn request(path: &str, accept: &str, max: u64, access: Option<&Secret>) -> Option<Request> {
-    let url = Url::parse(&format!("{API}/{path}")).ok()?;
+fn request(repo: &str, path: &str, accept: &str, max: u64, access: Option<&Secret>) -> Option<Request> {
+    let url = Url::parse(&format!("{}/{path}", api(repo))).ok()?;
     let mut req = Request::get(url, Service::Assets);
     req.headers
         .insert("user-agent", concat!("Aurestia/", env!("CARGO_PKG_VERSION")));
     req.headers.insert("accept", accept);
     // The network layer strips authorization before any cross-origin redirect.
-    if let Some(access) = access {
+    if let Some(access) = access.filter(|_| repo.eq_ignore_ascii_case(OFFICIAL)) {
         req.headers
             .insert("authorization", format!("Bearer {}", access.expose()));
     }
@@ -44,18 +49,58 @@ fn request(path: &str, accept: &str, max: u64, access: Option<&Secret>) -> Optio
     Some(req)
 }
 
+fn bad_release() -> CoreError {
+    CoreError::new(ErrorCode::InvalidInput, "Invalid GitHub release data")
+}
+
+fn check_response(response: &au_net::http::Response) -> Result<(), CoreError> {
+    match response.status {
+        200 => Ok(()),
+        404 => Err(CoreError::new(ErrorCode::NotFound, "GitHub release or asset not found")),
+        429 | 403
+            if response.status == 429
+                || response.headers.get("x-ratelimit-remaining") == Some("0")
+                || response.headers.get("retry-after").is_some() =>
+        {
+            Err(CoreError::new(
+                ErrorCode::RateLimited {
+                    retry_after_ms: response.headers.retry_after_ms(),
+                },
+                "GitHub request limit reached. Try again later",
+            ))
+        }
+        401 | 403 => Err(CoreError::new(
+            ErrorCode::PermissionDenied,
+            "GitHub denied access to this release",
+        )),
+        _ => Err(CoreError::new(
+            ErrorCode::Internal,
+            "GitHub could not serve this release. Try again later",
+        )),
+    }
+}
+
 impl Release {
     pub async fn latest(net: &Net, access: Option<&Secret>) -> Option<Self> {
-        let req = request("latest", "application/vnd.github+json", META, access)?;
+        Self::from_repo(net, OFFICIAL, access).await.ok()
+    }
+
+    pub(super) async fn from_repo(net: &Net, repo: &str, access: Option<&Secret>) -> Result<Self, CoreError> {
+        let req = request(repo, "latest", "application/vnd.github+json", META, access).ok_or_else(bad_release)?;
         let response = net
-            .send_checked(req, |url| url.as_str() == format!("{API}/latest"))
-            .await
-            .ok()?;
-        if response.status != 200 {
-            return None;
-        }
-        let release: Self = response.json().ok()?;
-        (!release.draft && !release.prerelease).then_some(release)
+            .send_checked(req, |url| url.as_str() == format!("{}/latest", api(repo)))
+            .await?;
+        check_response(&response)?;
+        let release: Self = response.json().map_err(|_| bad_release())?;
+        (!release.draft && !release.prerelease)
+            .then_some(release)
+            .ok_or_else(bad_release)
+    }
+
+    pub(super) fn named(&self, name: &str, limit: u64) -> Option<&Asset> {
+        let mut matching = self.assets.iter().filter(|asset| asset.name == name);
+        let asset = matching.next()?;
+        (matching.next().is_none() && asset.state == "uploaded" && (1..=limit).contains(&asset.size)).then_some(asset)
     }
 
     pub fn asset(&self, id: &str) -> Option<&Asset> {
@@ -85,27 +130,35 @@ impl Release {
 
 impl Asset {
     pub async fn download(&self, net: &Net, access: Option<&Secret>) -> Option<Vec<u8>> {
+        self.download_from(net, OFFICIAL, access).await.ok()
+    }
+
+    pub(super) async fn download_from(
+        &self,
+        net: &Net,
+        repo: &str,
+        access: Option<&Secret>,
+    ) -> Result<Vec<u8>, CoreError> {
         // GitHub can serve the bytes itself or redirect to a signed storage URL.
-        let req = request(
-            &format!("assets/{}", self.id),
-            "application/octet-stream",
-            self.size,
-            access,
-        )?;
+        let path = format!("assets/{}", self.id);
+        let endpoint = format!("{}/{path}", api(repo));
+        let req = request(repo, &path, "application/octet-stream", self.size, access).ok_or_else(bad_release)?;
         let response = net
             .send_checked(req, |url| {
                 url.scheme() == "https"
                     && url.port().is_none()
                     && url.username().is_empty()
                     && url.password().is_none()
-                    && (url.as_str().starts_with(&format!("{API}/assets/"))
+                    && (url.as_str() == endpoint
                         || matches!(
                             url.host_str(),
                             Some("release-assets.githubusercontent.com" | "objects.githubusercontent.com")
                         ))
             })
-            .await
-            .ok()?;
-        (response.status == 200 && response.body.len() as u64 == self.size).then_some(response.body)
+            .await?;
+        check_response(&response)?;
+        (response.body.len() as u64 == self.size)
+            .then_some(response.body)
+            .ok_or_else(bad_release)
     }
 }

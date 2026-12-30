@@ -12,7 +12,7 @@ const MANIFEST: u64 = 64 * 1024;
 const SCRIPT: u64 = 2 * 1024 * 1024;
 pub(super) const MAX_ZIP: u64 = 3 * 1024 * 1024;
 
-fn hex(bytes: &[u8]) -> String {
+pub(super) fn hex(bytes: &[u8]) -> String {
     let mut result = String::with_capacity(64);
     for b in bytes {
         let _ = write!(result, "{b:02x}");
@@ -110,11 +110,36 @@ pub(super) fn unpack(old: &Manifest, bytes: &[u8], digest: &str) -> Option<Scrip
     if !verified(bytes, digest) {
         return None;
     }
+    let (manifest, main) = script_files(&old.id, bytes)?;
+    let new = parse_manifest(&manifest).ok()?;
+    if new.id != old.id
+        || new.author != old.author
+        || new.main.as_deref() != Some("main.js")
+        || !new.run.is_empty()
+        || new.page != old.page
+        || new.settings != old.settings
+        || new.hosts.iter().any(|host| !old.hosts.contains(host))
+        || version(&new.version)? <= version(&old.version)?
+    {
+        return None;
+    }
+    Some(Script {
+        manifest: new,
+        main,
+        digest: digest.to_owned(),
+    })
+}
+
+/// Read the original manifest as well as the script so imports retain their exact bytes.
+pub(super) fn script_files(id: &str, bytes: &[u8]) -> Option<(String, String)> {
+    if bytes.len() as u64 > MAX_ZIP {
+        return None;
+    }
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).ok()?;
     if !(2..=3).contains(&zip.len()) {
         return None;
     }
-    let prefix = format!("{}/", old.id);
+    let prefix = format!("{id}/");
     let mut manifest = None;
     let mut main = None;
     for i in 0..zip.len() {
@@ -143,21 +168,5 @@ pub(super) fn unpack(old: &Manifest, bytes: &[u8], digest: &str) -> Option<Scrip
         }
         *slot = Some(text);
     }
-    let new = parse_manifest(&manifest?).ok()?;
-    if new.id != old.id
-        || new.author != old.author
-        || new.main.as_deref() != Some("main.js")
-        || !new.run.is_empty()
-        || new.page != old.page
-        || new.settings != old.settings
-        || new.hosts.iter().any(|host| !old.hosts.contains(host))
-        || version(&new.version)? <= version(&old.version)?
-    {
-        return None;
-    }
-    Some(Script {
-        manifest: new,
-        main: main?,
-        digest: digest.to_owned(),
-    })
+    Some((manifest?, main?))
 }

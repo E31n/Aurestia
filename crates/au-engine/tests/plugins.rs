@@ -275,3 +275,75 @@ async fn on_and_off(rt: Arc<dyn Runtime>, write: fn(&Path)) {
     assert_eq!(only(&slice).state, PluginState::Off);
     app.shutdown().await;
 }
+
+/// Opt-in smoke test of the real release and script loader, using an isolated profile.
+#[test]
+#[ignore = "uses the public official release and starts the search-only script"]
+fn install_from_official_catalog() {
+    let rt = TokioRuntime::new().unwrap();
+    let worker = rt.clone();
+    let (done, result) = oneshot::channel();
+    let _task = rt.spawn(
+        "catalog test",
+        Box::pin(async move {
+            let dir = tempfile::tempdir().unwrap();
+            let paths = Paths::portable(dir.path());
+            let app = with_keychain(
+                paths.clone(),
+                worker.clone(),
+                Box::new(NullSink::new(worker.clone())),
+                Arc::new(MemoryKeychain::default()),
+            )
+            .await
+            .unwrap();
+            let answer = app
+                .engine
+                .query(Query::PluginCatalog {
+                    repository: "https://github.com/E31n/Aurestia-Plugins".to_owned(),
+                })
+                .await
+                .unwrap();
+            let QueryResult::PluginCatalog(catalog) = answer else {
+                panic!("expected catalog")
+            };
+            assert!(catalog.plugins.iter().any(|e| e.id == "youtube-music"));
+            assert!(app.engine.slices().sources.borrow().plugins.is_empty());
+            change(
+                app.engine.as_ref(),
+                PluginChange::Install {
+                    repository: catalog.repository,
+                    id: "youtube-music".into(),
+                    digest: catalog.digest,
+                },
+            );
+            let mut watch = app.engine.slices().sources.clone();
+            let finished = tokio::time::timeout(
+                Duration::from_secs(80),
+                watch.wait_for(|s| s.plugin_install.as_ref().is_some_and(|i| !i.busy)),
+            )
+            .await
+            .unwrap()
+            .unwrap()
+            .clone();
+            assert_eq!(finished.plugin_install.as_ref().unwrap().error, None);
+            let loaded = until(&app, |s| {
+                s.plugins
+                    .iter()
+                    .any(|p| p.id == "youtube-music" && p.state == PluginState::Running)
+            })
+            .await;
+            assert!(only(&loaded).on);
+            change(
+                app.engine.as_ref(),
+                PluginChange::Toggle {
+                    id: "youtube-music".into(),
+                    on: false,
+                },
+            );
+            until(&app, |s| !only(s).on).await;
+            app.shutdown().await;
+            done.send(()).unwrap();
+        }),
+    );
+    result.blocking_recv().expect("catalog smoke test");
+}

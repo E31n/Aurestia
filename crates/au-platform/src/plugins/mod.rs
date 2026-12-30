@@ -238,7 +238,7 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, String> {
 }
 
 /// A full name, or `*.` and one with at least two parts: nobody may ask for half of the internet.
-fn is_host(name: &str) -> bool {
+pub fn is_host(name: &str) -> bool {
     let name = name.strip_prefix("*.").unwrap_or(name);
     let part = |part: &str| {
         !part.is_empty()

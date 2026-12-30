@@ -10,7 +10,7 @@ use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use au_contracts::engine::{PluginChange, PluginOption, PluginState, PluginStatus};
+use au_contracts::engine::{PluginCatalog, PluginChange, PluginOption, PluginState, PluginStatus};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::ids::{SourceId, WidgetId};
 use au_contracts::platform::{Secret, Service};
@@ -72,6 +72,10 @@ struct Run {
 }
 
 impl PluginHost for Plugins {
+    fn catalog<'a>(&'a self, cx: &'a EngineCx, repository: &'a str) -> BoxFut<'a, Result<PluginCatalog, CoreError>> {
+        Box::pin(updates::browse(cx, repository))
+    }
+
     fn current_run(&self, id: &str) -> Option<u64> {
         self.0.now().runs.get(id).map(|run| run.number)
     }
@@ -88,6 +92,7 @@ impl PluginHost for Plugins {
     fn change<'a>(&'a self, cx: &'a EngineCx, change: PluginChange) -> BoxFut<'a, Result<(), CoreError>> {
         Box::pin(async move {
             match change {
+                PluginChange::Install { repository, id, digest } => self.install(cx, repository, id, digest).await,
                 PluginChange::Toggle { id, on } => self.toggle(cx, &id, on).await,
                 PluginChange::Set { id, key, value } => self.set(cx, &id, &key, value).await,
                 PluginChange::UpdateAccess { value } => {
@@ -142,6 +147,11 @@ impl Plugins {
 
     /// Looks into the folder and starts what is on and not running. Also what failed before.
     pub(super) async fn reload(&self, cx: &EngineCx) {
+        self.reload_except(cx, None).await;
+    }
+
+    // During a catalog install even a previously enabled plugin must wait for verification.
+    async fn reload_except(&self, cx: &EngineCx, deferred: Option<&str>) {
         let shared = &self.0;
         if let Err(error) = std::fs::create_dir_all(&shared.folder) {
             tracing::warn!(%error, "there can be no plugin folder");
@@ -173,7 +183,7 @@ impl Plugins {
                 .iter()
                 .filter_map(|plugin| plugin.manifest.as_ref().ok())
                 .map(|manifest| manifest.id.clone())
-                .filter(|id| now.book.0.get(id).is_some_and(|choice| choice.on))
+                .filter(|id| Some(id.as_str()) != deferred && now.book.0.get(id).is_some_and(|choice| choice.on))
                 .collect();
             now.found = found;
             now.runs
@@ -227,8 +237,12 @@ impl Plugins {
         {
             let mut now = shared.now();
             now.manifest(id)?;
+            let previous = now.book.0.get(id).is_some_and(|c| c.on);
             now.book.0.entry(id.to_owned()).or_default().on = on;
-            shared.save(&now)?;
+            if let Err(error) = shared.save(&now) {
+                now.book.0.entry(id.to_owned()).or_default().on = previous;
+                return Err(error);
+            }
             if !on {
                 now.runs.remove(id);
             }
@@ -260,6 +274,12 @@ impl Plugins {
         if setting.kind == Kind::Secret {
             let store = cx.platform.secrets();
             let name = secret_key(id, key);
+            if value.is_some() {
+                // Reserve even a disabled manual plugin's ID before storing its first secret.
+                let mut now = shared.now();
+                now.book.0.entry(id.to_owned()).or_default();
+                shared.save(&now)?;
+            }
             match &value {
                 Some(value) => store.set(&name, value).await?,
                 None => store.delete(&name).await?,

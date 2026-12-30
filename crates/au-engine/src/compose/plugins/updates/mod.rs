@@ -2,7 +2,10 @@
 //! editing that install stops the copy from being selected. The original stays intact.
 
 mod archive;
+mod catalog;
 mod github;
+
+pub(super) use self::catalog::browse;
 
 use std::collections::BTreeMap;
 use std::fs;

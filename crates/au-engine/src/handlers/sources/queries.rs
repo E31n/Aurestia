@@ -15,6 +15,12 @@ use crate::query::covers;
 use crate::spine::{EngineCx, unfilled};
 
 pub(crate) async fn answer(cx: &EngineCx, query: Query) -> Result<QueryResult, CoreError> {
+    if let Query::PluginCatalog { repository } = &query {
+        let Some(host) = &cx.hooks.plugins else {
+            return unfilled();
+        };
+        return host.catalog(cx, repository).await.map(QueryResult::PluginCatalog);
+    }
     let source = match &query {
         Query::SourceLibraries { source } | Query::SearchSource { source, .. } | Query::RemoteCover { source, .. } => {
             *source
