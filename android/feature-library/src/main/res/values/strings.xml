@@ -92,11 +92,39 @@
     <string name="lib_remove_download">Remove the download of %1$s?</string>
     <string name="lib_storage_settings">Storage settings</string>
     <string name="lib_appears">Appears on</string>
-    <string name="lib_top">Top songs</string>
+    <string name="lib_top">Top tracks</string>
     <string name="lib_parent">Parent folder</string>
     <string name="lib_no_likes">Like songs to find them here.</string>
     <string name="lib_empty_folder">This folder is empty.</string>
     <string name="lib_album">Album</string>
     <string name="lib_artist">Artist</string>
     <string name="lib_choose_playlist">Choose a playlist</string>
+    <plurals name="lib_tracks_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="lib_albums_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <string name="lib_minutes">%1$d min</string>
+    <string name="lib_releases">Releases</string>
+    <string name="lib_view_all">View all</string>
+    <string name="lib_like_artist">Like all tracks by %1$s?</string>
+    <string name="lib_like_tracks">Like all tracks</string>
+    <string name="lib_playlist">Playlist</string>
+    <string name="lib_favorites">Favorites</string>
+    <string name="lib_my_playlists">My playlists</string>
+    <string name="lib_updated">Recently updated</string>
+    <string name="lib_tracks">Tracks</string>
+    <string name="lib_manage">Manage</string>
+    <string name="lib_finish">Done</string>
+    <string name="lib_progress">In progress</string>
+    <string name="lib_on_device">On this device</string>
+    <string name="lib_percent">%1$d%% · %2$s</string>
+    <plurals name="lib_artists_count">
+        <item quantity="one">%1$d artist</item>
+        <item quantity="other">%1$d artists</item>
+    </plurals>
+    <string name="lib_browse">Browse library</string>
 </resources>

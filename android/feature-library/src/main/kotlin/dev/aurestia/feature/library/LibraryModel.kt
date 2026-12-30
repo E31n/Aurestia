@@ -7,8 +7,9 @@ import kotlinx.serialization.json.*
 internal class LibraryModel(val core: CoreClient, val open: (Route) -> Unit) {
     fun go(kind: RouteKind, id: Long? = null, text: String? = null) = open(Route(kind, id, text))
 
-    fun play(target: PlayTarget, start: Start = Start.First, shuffle: Boolean = false) =
-        core.dispatch(Intent.Queue(QueueIntent.Play(target, start, if (shuffle) ShuffleMode.Tracks else null)))
+    fun play(target: PlayTarget, start: Start = Start.First, shuffle: Boolean? = null) =
+        core.dispatch(Intent.Queue(QueueIntent.Play(target, start,
+            shuffle?.let { if (it) ShuffleMode.Tracks else ShuffleMode.Off })))
 
     fun append(target: PlayTarget) = core.dispatch(Intent.Queue(QueueIntent.Append(target)))
     fun like(target: PlayTarget, on: Boolean = true) = core.dispatch(Intent.Library(LibraryIntent.SetLiked(target, on)))

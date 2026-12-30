@@ -36,8 +36,8 @@ class LibraryTest {
     }
 
     private val song get() = core.tracks.first()
-    private fun expectPlay(target: PlayTarget, start: Start = Start.First) {
-        assertEquals(Intent.Queue(QueueIntent.Play(target, start, null)), core.intents.last())
+    private fun expectPlay(target: PlayTarget, start: Start = Start.First, shuffle: ShuffleMode? = null) {
+        assertEquals(Intent.Queue(QueueIntent.Play(target, start, shuffle)), core.intents.last())
     }
 
     @Test fun library() {
@@ -119,14 +119,14 @@ class LibraryTest {
         ui.onNodeWithText("No biography is available.").assertIsDisplayed()
         tap("Close")
         ui.onNodeWithContentDescription("Play").performClick()
-        expectPlay(PlayTarget.Artist(1))
+        expectPlay(PlayTarget.Artist(1), shuffle = ShuffleMode.Off)
     }
 
     @Test fun artist() {
         show(RouteKind.Artist.route(1))
         ui.onAllNodesWithText(song.artists.first().name).onFirst().assertIsDisplayed()
         ui.onNodeWithContentDescription("Play").performClick()
-        expectPlay(PlayTarget.Artist(1))
+        expectPlay(PlayTarget.Artist(1), shuffle = ShuffleMode.Off)
     }
 
     @Test fun liked_songs() {
@@ -148,7 +148,7 @@ class LibraryTest {
         show(RouteKind.Playlists.route())
         ui.onNodeWithText("Evening").assertIsDisplayed()
         ui.onNodeWithContentDescription("Play").performClick()
-        expectPlay(PlayTarget.Playlist(8))
+        expectPlay(PlayTarget.Playlist(8), shuffle = ShuffleMode.Off)
     }
 
     @Test fun playlist() {

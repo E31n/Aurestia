@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -11,14 +12,18 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,23 +69,30 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         val label = stringResource(R.string.lib_search)
         // Field accepts only a String. Keep the cursor and IME composition when editing a restored query.
-        TextField(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-            .focusRequester(focus).semantics { contentDescription = label }, singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
-            keyboardActions = KeyboardActions(onSearch = { keep() }),
-            shape = Tokens.shapes.large,
-            colors = fieldColors(),
-            leadingIcon = {
-                IconButton(::goBack) { AppIcon("arrow-left", stringResource(dev.aurestia.design.R.string.design_back)) }
-            },
-            placeholder = { Text(stringResource(R.string.lib_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingIcon = {
-                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    if (input.text.isNotEmpty()) IconButton({ edit("") }) {
-                        AppIcon("close", stringResource(R.string.lib_clear_search))
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            CollectionBack(::goBack)
+            val colors = Tokens.colors
+            TextField(input, { input = it }, Modifier.weight(1f).focusRequester(focus)
+                .semantics { contentDescription = label }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
+                keyboardActions = KeyboardActions(onSearch = { keep() }),
+                shape = CircleShape,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = colors.surfaceRaised, unfocusedContainerColor = colors.surfaceRaised,
+                    focusedTextColor = colors.ink, unfocusedTextColor = colors.ink, cursorColor = colors.accent,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
+                leadingIcon = { AppIcon("search", tint = colors.inkMuted) },
+                placeholder = { Text(stringResource(R.string.lib_search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                trailingIcon = {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        if (input.text.isNotEmpty()) IconButton({ edit("") }) {
+                            AppIcon("close", stringResource(R.string.lib_clear_search), tint = colors.inkMuted)
+                        }
                     }
-                }
-            })
+                })
+        }
         if (text.isEmpty()) {
             LazyColumn(Modifier.weight(1f)) {
                 if (recent.isNotEmpty()) item {
@@ -94,8 +106,8 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
             }
             return@Column
         }
-        Segmented(listOf(stringResource(R.string.lib_local), stringResource(R.string.lib_live),
-            stringResource(R.string.lib_lyrics)), tab, Modifier.padding(horizontal = 12.dp)) { tab = it }
+        LibrarySegments(listOf(stringResource(R.string.lib_local), stringResource(R.string.lib_live),
+            stringResource(R.string.lib_lyrics)), tab) { tab = it }
         key(tab, text) {
             if (tab == 1) {
                 val live = sources.sources.filter { it.config.enabled && it.capabilities and 3L == 2L }
@@ -157,22 +169,37 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
                     }
                 } else {
                     var add by remember { mutableStateOf<PlayTarget?>(null) }
+                    var all by rememberSaveable { mutableStateOf(false) }
                     LazyColumn(Modifier.weight(1f)) {
                         if (hits.tracks.isEmpty() && hits.artists.isEmpty() && hits.albums.isEmpty() && hits.playlists.isEmpty()) {
                             item { NoResults { edit("") } }
                         }
-                        itemsIndexed(hits.tracks) { index, song ->
+                        if (hits.tracks.isNotEmpty()) item {
+                            Section(stringResource(R.string.lib_tracks)) {
+                                if (!all && hits.tracks.size > 3) ViewAll { all = true }
+                            }
+                        }
+                        items(if (all) hits.tracks.size else minOf(3, hits.tracks.size)) { index ->
+                            val song = hits.tracks[index]
                             SongRow(model, song, settings.swipes(), selection, index, { add = it }, play = {
                                 keep()
                                 model.play(PlayTarget.Tracks(hits.tracks.map { it.id }), Start.Song(song.id))
                             })
                         }
-                        items(hits.albums) { album ->
-                            Link(album.title, "vinyl", stringResource(R.string.lib_album)) { keep(); model.go(RouteKind.Album, album.id) }
+                        if (hits.albums.isNotEmpty()) item {
+                            Section(stringResource(R.string.lib_albums))
+                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(hits.albums) { album ->
+                                    AlbumCard(model, album, Modifier.width(116.dp), ::keep)
+                                }
+                            }
                         }
+                        if (hits.artists.isNotEmpty()) item { Section(stringResource(R.string.lib_artists)) }
                         items(hits.artists) { artist ->
-                            Link(artist.name, "user", stringResource(R.string.lib_artist)) { keep(); model.go(RouteKind.Artist, artist.id) }
+                            ArtistResult(model, artist) { keep(); model.go(RouteKind.Artist, artist.id) }
                         }
+                        if (hits.playlists.isNotEmpty()) item { Section(stringResource(R.string.lib_playlists)) }
                         items(hits.playlists) { list ->
                             Link(list.name, "playlist") { keep(); model.go(RouteKind.Playlist, list.id) }
                         }
@@ -182,6 +209,22 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ArtistResult(model: LibraryModel, artist: Artist, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Cover(model.core, artist.cover, Modifier.size(44.dp).clip(CircleShape))
+        Column(Modifier.weight(1f)) {
+            Text(artist.name, style = Tokens.type.titleMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val albums = pluralStringResource(R.plurals.lib_albums_count, artist.albumCount, artist.albumCount)
+            Text(listOf(albums, trackCount(artist.trackCount)).joinToString(" · "),
+                style = Tokens.type.bodySmall, color = Tokens.colors.inkMuted)
+        }
+        AppIcon("alt-arrow-right", modifier = Modifier.size(18.dp), tint = Tokens.colors.inkMuted)
     }
 }
 
