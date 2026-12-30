@@ -35,7 +35,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Refresh bookmarks after successful changes. Android saves the live playhead, opens other songs at the saved time and keeps the queue when jumping within the current song.
 - Use Play next, Play and Remove on the intended queue entry after dragging or when a song appears twice. Previewing another queue keeps Undo visible and lets you copy a track into the active queue.
 - Prevent a desktop lyrics dialog from applying edits or searches to the next song. Saving blank text leaves lyrics alone, and removal now asks for confirmation.
-- Keep the current lyric anchored while resizing a paused desktop player. The style preview now reflects the actual column width, text sizes and line spacing.
+- Keep the current lyric anchored while resizing a paused desktop player. A two-line preview shows how active and inactive lyrics fit the column at your chosen size and spacing.
 - Restore window mode and keyboard focus when closing the desktop visualizer or its style picker. Escape dismisses panel controls before closing the panel.
 - Improve Android streaming on servers that reject range requests or return limited chunks. Detect incomplete transfers and keep buffering, lock-screen metadata and playback events aligned through pause, retry and gapless transitions.
 - Keep desktop Search hearts in sync across song, lyric and live results. A second click can undo a like, including from the context menu of a remote result.

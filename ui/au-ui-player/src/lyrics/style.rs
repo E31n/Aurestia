@@ -135,8 +135,18 @@ impl Render for Editor {
             preview = preview.italic();
         }
         for (id, sample, font, ink) in [
-            ("lyrics-preview-first", t!("lyrics.style-first"), size, tokens.lyric_idle),
-            ("lyrics-preview-second", t!("lyrics.style-second"), active, tokens.lyric_active),
+            (
+                "lyrics-preview-first",
+                t!("lyrics.style-first"),
+                size,
+                tokens.lyric_idle,
+            ),
+            (
+                "lyrics-preview-second",
+                t!("lyrics.style-second"),
+                active,
+                tokens.lyric_active,
+            ),
         ] {
             preview = preview.child(
                 div()
