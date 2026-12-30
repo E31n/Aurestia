@@ -331,6 +331,79 @@ fn for_you_learns_from_likes_and_plays_but_gives_recent_songs_a_break() {
 }
 
 #[test]
+fn for_you_does_not_recommend_because_of_a_rejected_favourite() {
+    let kit = Kit::new(3);
+    for days in 3..=5 {
+        kit.play(0, START - days * DAY);
+    }
+    kit.rt
+        .block_on(StateRepo::new(kit.db.clone()).set_state(
+            vec![kit.ids[0]],
+            StateField::Rating { stars: Some(1) },
+            vec![],
+            START,
+        ))
+        .unwrap();
+    // Song 2 shares the rejected track's genre. Neither its plays nor its rating
+    // should be presented as a positive reason to recommend that genre.
+    let cards = kit.rt.block_on(mixes::list(&kit.cx())).unwrap();
+    let card = cards.iter().find(|card| card.kind == MixKind::ForYou).unwrap();
+    assert!(card.because.is_none());
+    let ids = kit.build(card.kind);
+    assert!(ids.contains(&kit.ids[2]));
+    assert!(!ids.contains(&kit.ids[0]));
+}
+
+#[test]
+fn for_you_rotates_even_when_one_of_two_songs_always_scores_higher() {
+    let kit = Kit::new(2);
+    kit.rt
+        .block_on(StateRepo::new(kit.db.clone()).set_state(
+            vec![kit.ids[0]],
+            StateField::Liked { on: true },
+            vec![],
+            START,
+        ))
+        .unwrap();
+    let first = kit.build(MixKind::ForYou);
+    assert_eq!(first.len(), 1);
+    kit.rt.advance_ms(18 * HOUR as u64);
+    assert_eq!(kit.build(MixKind::ForYou), first);
+    // The fake platform is UTC+05:30. Cross local midnight without crossing UTC midnight.
+    kit.rt.advance_ms(HOUR as u64);
+    let second = kit.build(MixKind::ForYou);
+    assert_eq!(second.len(), 1);
+    assert_ne!(first, second);
+    kit.rt.advance_ms(DAY as u64);
+    assert_eq!(kit.build(MixKind::ForYou), first);
+}
+
+#[test]
+fn for_you_reserves_discovery_for_unknown_songs_and_spaces_their_artists() {
+    let kit = Kit::new(72);
+    // Three songs per band. The first is rated but has no recorded plays.
+    let rated = &kit.ids[..24];
+    kit.rt
+        .block_on(StateRepo::new(kit.db.clone()).set_state(
+            rated.to_vec(),
+            StateField::Rating { stars: Some(5) },
+            vec![],
+            START,
+        ))
+        .unwrap();
+    let ids = kit.build(MixKind::ForYou);
+    assert_eq!(ids.len(), 24);
+    assert!(ids.iter().skip(3).step_by(4).all(|id| !rated.contains(id)));
+    for window in ids.windows(4) {
+        let bands: BTreeSet<_> = window
+            .iter()
+            .map(|id| kit.ids.iter().position(|song| song == id).unwrap() % 24)
+            .collect();
+        assert_eq!(bands.len(), 4);
+    }
+}
+
+#[test]
 fn for_you_rechecks_playability_even_for_liked_songs() {
     let kit = Kit::new(2);
     let library = LibraryRepo::new(kit.db.clone());

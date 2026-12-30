@@ -8,7 +8,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 - Paste plain text or timed LRC lyrics on Android, including offline. Manual search shows progress, remembers the last query for retries and lets you return to the current lyrics after a miss.
 - Preview lyric text from 0.5× to 3× the root size on desktop and Android, toggle bold, italic and extra spacing, or restore the defaults. Settings backups include these preferences.
-- Find a daily For you mix on desktop and Android. It uses your library, plays, likes, ratings and skips on this device, and works before you have any listening history.
+- Find a daily For you mix on desktop and Android. It rotates songs from your library, spaces out artists, makes room for unfamiliar music and learns from local plays, likes, ratings and skips. It works even without listening history.
 
 ### Changed
 
