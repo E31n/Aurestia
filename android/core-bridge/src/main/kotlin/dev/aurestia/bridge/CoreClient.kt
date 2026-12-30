@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class Waiting<T>(val id: Long, val value: T)
 
 interface CoreClient {
+    val bookmarkPlayback: BookmarkPlayback
     val playback: StateFlow<PlaybackSlice>
     val queue: StateFlow<QueueSlice>
     val library: StateFlow<LibrarySlice>

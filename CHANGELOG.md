@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Android range bookmarks still start their loop when you leave Bookmarks while the song buffers.
 - Leaving Now Playing with Back or the sidebar restores the window mode that was active before expanding the visualizer.
 - Keep homepage, wiki and footer links under the GitHub Pages project path while preserving root-domain hosting.
 - Reconcile live-search hearts on desktop and Android with local saved likes, including first-time source items, so failed writes do not leave the wrong action visible.

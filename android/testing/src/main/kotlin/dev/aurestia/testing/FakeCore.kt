@@ -1,11 +1,14 @@
 package dev.aurestia.testing
 
 import dev.aurestia.bridge.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Preview data is fictional. Tests can replace each flow's value and the query handler. */
 class FakeCore : CoreClient {
+    override val bookmarkPlayback = BookmarkPlayback(this, CoroutineScope(Dispatchers.Unconfined))
     val intents = mutableListOf<Intent>()
     var now = 0L
     override fun monoMs() = now

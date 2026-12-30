@@ -1,6 +1,7 @@
 package dev.aurestia.feature.discover
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.aurestia.bridge.*
@@ -19,9 +20,10 @@ class DiscoverTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     private val core = FakeCore()
     private val visits = mutableListOf<Route>()
+    private val visible = mutableStateOf(true)
     private fun show(route: Route) {
         val registry = ScreenRegistry().also { registerDiscover(it) }
-        ui.setContent { AurestiaTheme(core.theme.value) { registry.Show(core, route, { visits.add(it) }, {}) } }
+        ui.setContent { if (visible.value) AurestiaTheme(core.theme.value) { registry.Show(core, route, { visits.add(it) }, {}) } }
     }
 
     private fun tap(text: String) {
@@ -83,6 +85,16 @@ class DiscoverTest {
 
         ui.runOnIdle { core.playback.value = loading.copy(status = PlayStatus.Playing) }
         ui.waitForIdle()
+        assertEquals(Intent.Playback(PlaybackIntent.SetLoop(Span(1000, 4000))), core.intents.drop(1).single())
+    }
+
+    @Test fun leaving_bookmarks_during_loading_keeps_the_selected_loop() {
+        core.answer = { QueryResult.Bookmarks(listOf(Bookmark(2, 3, 1000, 4000, "Chorus", "", 0))) }
+        show(RouteKind.Bookmarks.route())
+        tap("Chorus")
+        ui.runOnIdle { visible.value = false }
+        ui.onNodeWithText("Chorus").assertDoesNotExist()
+        core.playback.value = core.playback.value.copy(play = 2, track = core.tracks[2], status = PlayStatus.Playing)
         assertEquals(Intent.Playback(PlaybackIntent.SetLoop(Span(1000, 4000))), core.intents.drop(1).single())
     }
 

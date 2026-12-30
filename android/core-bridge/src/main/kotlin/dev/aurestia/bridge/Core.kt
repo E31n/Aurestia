@@ -77,6 +77,7 @@ class Core(context: Context, audio: AudioBackend, private val platform: Platform
         }, sub::close)
     }
 
+    override val bookmarkPlayback = BookmarkPlayback(this, scope)
     override val playback = observe<PlaybackSlice>("playback")
     override val queue = observe<QueueSlice>("queue")
     override val library = observe<LibrarySlice>("library")
