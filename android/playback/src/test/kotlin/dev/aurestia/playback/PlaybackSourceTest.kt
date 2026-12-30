@@ -151,19 +151,94 @@ class PlaybackSourceTest {
     }
 
     @Test fun capped_ranges_continue_at_the_next_byte_without_an_early_end() {
+        assertCappedRanges(stream, "10", "10", 8L, "bytes=6-9")
+    }
+
+    @Test fun wildcard_ranges_use_the_provider_length_to_finish_without_a_probe() {
+        assertCappedRanges(stream.copy(contentLength = 10L), "*", "*", 8L, "bytes=6-9")
+    }
+
+    @Test fun wildcard_range_can_learn_the_total_from_the_next_response() {
+        assertCappedRanges(stream, "*", "10", C.LENGTH_UNSET.toLong(), "bytes=6-")
+    }
+
+    private fun assertCappedRanges(
+        source: StreamSource.Http,
+        firstTotal: String,
+        secondTotal: String,
+        openLength: Long,
+        nextRange: String,
+    ) {
         val requests = mutableListOf<Response>()
-        val data = StreamDataSource(stream) { url ->
-            val range = if (requests.isEmpty()) "bytes 2-5/10" else "bytes 6-9/10"
+        val data = StreamDataSource(source) { url ->
+            val range = if (requests.isEmpty()) "bytes 2-5/$firstTotal" else "bytes 6-9/$secondTotal"
             Response(url, 206, range = range).also { requests += it }
         }
         try {
-            assertEquals(8L, data.open(spec))
+            assertEquals(openLength, data.open(spec))
             val bytes = ByteArray(8)
             assertEquals(4, data.read(bytes, 0, 8))
             assertEquals(4, data.read(bytes, 4, 4))
             assertEquals(C.RESULT_END_OF_INPUT, data.read(bytes, 0, 8))
-            assertEquals(listOf("bytes=2-", "bytes=6-9"), requests.map { it.getRequestProperty("Range") })
+            assertEquals(listOf("bytes=2-", nextRange), requests.map { it.getRequestProperty("Range") })
             assertArrayEquals(byteArrayOf(1, 2, 3, 4, 1, 2, 3, 4), bytes)
+        } finally {
+            data.close()
+        }
+    }
+
+    @Test fun wildcard_ranges_continue_until_an_exact_end_of_document_response() {
+        val requests = mutableListOf<Response>()
+        val data = StreamDataSource(stream) { url ->
+            when (requests.size) {
+                0 -> Response(url, 206, range = "bytes 2-5/*", length = null)
+                1 -> Response(url, 206, range = "bytes 6-9/*")
+                else -> Response(url, 416, range = "bytes */10")
+            }.also { requests += it }
+        }
+        try {
+            assertEquals(C.LENGTH_UNSET.toLong(), data.open(spec))
+            val bytes = ByteArray(8)
+            assertEquals(4, data.read(bytes, 0, 8))
+            assertEquals(4, data.read(bytes, 4, 4))
+            repeat(2) { assertEquals(C.RESULT_END_OF_INPUT, data.read(bytes, 0, 8)) }
+            assertEquals(listOf("bytes=2-", "bytes=6-", "bytes=10-"), requests.map { it.getRequestProperty("Range") })
+        } finally {
+            data.close()
+        }
+    }
+
+    @Test fun wildcard_ranges_reject_an_invalid_end_of_document_response() {
+        for (range in listOf(null, "bytes */7", "bytes 2-5/6")) {
+            var requests = 0
+            val data = StreamDataSource(stream) { url ->
+                if (++requests == 1) Response(url, 206, range = "bytes 2-5/*") else Response(url, 416, range = range)
+            }
+            try {
+                assertEquals(C.LENGTH_UNSET.toLong(), data.open(spec))
+                val bytes = ByteArray(4)
+                assertEquals(4, data.read(bytes, 0, 4))
+                val failure = assertThrows(StreamFailure::class.java) { data.read(bytes, 0, 4) }
+                assertEquals(ErrorCode.MediaUnplayable, failure.problem.code)
+            } finally {
+                data.close()
+            }
+        }
+    }
+
+    @Test fun bounded_wildcard_ranges_stop_at_the_requested_length() {
+        val requests = mutableListOf<Response>()
+        val data = StreamDataSource(stream) { url ->
+            val range = if (requests.isEmpty()) "bytes 2-5/*" else "bytes 6-9/*"
+            Response(url, 206, range = range).also { requests += it }
+        }
+        try {
+            assertEquals(6L, data.open(spec.buildUpon().setLength(6).build()))
+            val bytes = ByteArray(8)
+            assertEquals(4, data.read(bytes, 0, 8))
+            assertEquals(2, data.read(bytes, 4, 4))
+            assertEquals(C.RESULT_END_OF_INPUT, data.read(bytes, 0, 8))
+            assertEquals(listOf("bytes=2-7", "bytes=6-7"), requests.map { it.getRequestProperty("Range") })
         } finally {
             data.close()
         }

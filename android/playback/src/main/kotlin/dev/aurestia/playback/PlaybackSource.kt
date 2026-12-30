@@ -101,7 +101,11 @@ internal class StreamDataSource(
     private var remaining = C.LENGTH_UNSET.toLong()
     private var continuation: DataSpec? = null
     private var documentSize: Long? = null
-    private val bytesLeft get() = remaining + (continuation?.length ?: 0L)
+    private val bytesLeft get() = when (val pending = continuation?.length) {
+        null -> remaining
+        C.LENGTH_UNSET.toLong() -> pending
+        else -> remaining + pending
+    }
 
     override fun getUri(): Uri? = opened
 
@@ -173,7 +177,9 @@ internal class StreamDataSource(
 
     private fun openResponse(request: HttpURLConnection, status: Int, spec: DataSpec) {
         val contentRange = request.getHeaderField("Content-Range")
-        if (status == 416 && HttpUtil.getDocumentSize(contentRange) == spec.position) {
+        if (status == 416) {
+            val size = UNSATISFIED_RANGE.matchEntire(contentRange?.trim().orEmpty())?.groupValues?.get(1)?.toLongOrNull()
+            if (size != spec.position) throw StreamFailure(httpError(status))
             remaining = 0
             return
         }
@@ -235,7 +241,11 @@ internal class StreamDataSource(
         val position = spec.position
         val end = last.toLongOrNull() ?: invalid()
         if (start.toLongOrNull() != position || end < position || end == Long.MAX_VALUE) invalid()
-        if (size != "*") checkSize(size.toLongOrNull() ?: invalid())
+        if (size != "*") {
+            checkSize(size.toLongOrNull() ?: invalid())
+        } else if (documentSize == null && stream.supportsRange) {
+            stream.contentLength?.let(::checkSize)
+        }
         val total = documentSize
         if (total != null && end >= total) invalid()
         val count = end - position + 1
@@ -243,9 +253,14 @@ internal class StreamDataSource(
         // Some servers cap each GET. Only continue after the entire advertised interval was read.
         val available = total?.minus(position)
         val wanted = when {
-            spec.length == C.LENGTH_UNSET.toLong() -> available ?: count
+            spec.length == C.LENGTH_UNSET.toLong() -> available
             available == null -> spec.length
             else -> minOf(spec.length, available)
+        }
+        if (wanted == null) {
+            // A wildcard total only describes this interval. Probe the next offset for data or EOF.
+            continuation = spec.subrange(count)
+            return count
         }
         if (wanted > count) continuation = spec.subrange(count, wanted - count)
         return minOf(count, wanted)
@@ -258,10 +273,11 @@ internal class StreamDataSource(
             safely {
                 disconnect()
                 openConnection(next)
-                if (bytesLeft != next.length) {
+                if (next.length != C.LENGTH_UNSET.toLong() && bytesLeft != next.length) {
                     throw StreamFailure(sharedError(ErrorCode.Offline, "stream length changed"))
                 }
             }
+            if (remaining == 0L) return C.RESULT_END_OF_INPUT
         }
         val count = if (remaining < 0) length else minOf(length.toLong(), remaining).toInt()
         val n = safely { checkNotNull(input).read(buffer, offset, count) }
@@ -301,6 +317,7 @@ internal class StreamDataSource(
 
     private companion object {
         val BYTE_RANGE = Regex("""bytes ([0-9]+)-([0-9]+)/([0-9]+|\*)""", RegexOption.IGNORE_CASE)
+        val UNSATISFIED_RANGE = Regex("""bytes \*/([0-9]+)""", RegexOption.IGNORE_CASE)
     }
 
     private fun denied(reason: String): Nothing = throw StreamFailure(sharedError(ErrorCode.PermissionDenied, reason))
