@@ -42,8 +42,6 @@ fn request(repo: &str, path: &str, accept: &str, max: u64, access: Option<&Secre
         req.headers
             .insert("authorization", format!("Bearer {}", access.expose()));
     }
-    // Keep GitHub's rate-limit headers available to check_response, including on HTTP 403.
-    req.any_status = true;
     req.public_only = true;
     req.max_bytes = Some(max);
     req.timeout_ms = 20_000;
@@ -90,7 +88,7 @@ impl Release {
     pub(super) async fn from_repo(net: &Net, repo: &str, access: Option<&Secret>) -> Result<Self, CoreError> {
         let req = request(repo, "latest", "application/vnd.github+json", META, access).ok_or_else(bad_release)?;
         let response = net
-            .send_checked(req, |url| url.as_str() == format!("{}/latest", api(repo)))
+            .send_checked_success(req, |url| url.as_str() == format!("{}/latest", api(repo)))
             .await?;
         check_response(&response)?;
         let release: Self = response.json().map_err(|_| bad_release())?;
@@ -146,7 +144,7 @@ impl Asset {
         let endpoint = format!("{}/{path}", api(repo));
         let req = request(repo, &path, "application/octet-stream", self.size, access).ok_or_else(bad_release)?;
         let response = net
-            .send_checked(req, |url| {
+            .send_checked_success(req, |url| {
                 url.scheme() == "https"
                     && url.port().is_none()
                     && url.username().is_empty()
@@ -182,11 +180,12 @@ mod tests {
                     headers.insert("x-ratelimit-remaining", "0");
                     headers.insert("retry-after", "15");
                 }
+                headers.insert("content-length", "512");
                 Ok(BodyStream::from_stream(
                     self.0,
                     req.url,
                     headers,
-                    futures_util::stream::empty(),
+                    futures_util::stream::iter([Ok(vec![0; 512])]),
                 ))
             })
         }
@@ -214,6 +213,15 @@ mod tests {
             let net = Net::new(config, au_testkit::FakeRuntime::new());
             let result = Release::from_repo(&net, "team/music", None).await;
             assert_eq!(result.err().unwrap().code, code);
+            let asset = Asset {
+                id: 1,
+                name: "aurestia.plugin".into(),
+                state: "uploaded".into(),
+                size: 300,
+                digest: None,
+            };
+            let result = asset.download_from(&net, "team/music", None).await;
+            assert_eq!(result.unwrap_err().code, code);
         }
     }
 }

@@ -89,15 +89,23 @@ impl Net {
         req: Request,
         allowed: impl Fn(&Url) -> bool + Send + Sync,
     ) -> Result<Response, CoreError> {
-        match self.run(req, true, &allowed).await? {
-            Final::Response(response) => Ok(response),
-            Final::Stream(stream) => stream.into_response().await,
-        }
+        self.run(req, Collect::All, &allowed).await?.into_response().await
+    }
+
+    /// Check each destination and collect only successful bodies. Error statuses and
+    /// headers remain available even if the error page exceeds the asset's byte limit.
+    pub async fn send_checked_success(
+        &self,
+        mut req: Request,
+        allowed: impl Fn(&Url) -> bool + Send + Sync,
+    ) -> Result<Response, CoreError> {
+        req.any_status = true;
+        self.run(req, Collect::Success, &allowed).await?.into_response().await
     }
 
     /// Returns the response head and a streaming body. Dropping the stream cancels the request.
     pub async fn open(&self, req: Request) -> Result<BodyStream, CoreError> {
-        match self.run(req, false, &|_| true).await? {
+        match self.run(req, Collect::Stream, &|_| true).await? {
             Final::Stream(stream) => Ok(stream),
             Final::Response(response) => Ok(BodyStream::from_response(response)),
         }
@@ -152,7 +160,7 @@ impl Net {
     async fn run(
         &self,
         req: Request,
-        collect: bool,
+        collect: Collect,
         allowed: &(dyn Fn(&Url) -> bool + Sync),
     ) -> Result<Final, CoreError> {
         let Request {
@@ -295,7 +303,7 @@ impl Net {
     async fn attempt(
         &self,
         hop: HopSpec<'_>,
-        collect: bool,
+        collect: Collect,
         permit: OwnedSemaphorePermit,
     ) -> Result<Hop, AttemptFailure> {
         let request = TransportRequest {
@@ -328,6 +336,14 @@ impl Net {
                     retry_after_ms,
                 });
             }
+            if matches!(collect, Collect::Success) && !(200..300).contains(&status) {
+                return Ok(Hop::Final(Final::Response(Response {
+                    status,
+                    url: stream.url().clone(),
+                    headers: stream.headers().clone(),
+                    body: Vec::new(),
+                })));
+            }
             if let Some(limit) = max_bytes
                 && let Some(length) = stream.content_length()
                 && length > limit
@@ -338,7 +354,7 @@ impl Net {
             if let Some(limit) = max_bytes {
                 stream.set_limit(limit);
             }
-            if collect {
+            if !matches!(collect, Collect::Stream) {
                 let response = stream.into_response().await.map_err(AttemptFailure::fatal)?;
                 return Ok(Hop::Final(Final::Response(response)));
             }
@@ -379,6 +395,22 @@ struct HopSpec<'a> {
     max_bytes: Option<u64>,
     public_only: bool,
     any_status: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Collect {
+    Stream,
+    All,
+    Success,
+}
+
+impl Final {
+    async fn into_response(self) -> Result<Response, CoreError> {
+        match self {
+            Self::Response(response) => Ok(response),
+            Self::Stream(stream) => stream.into_response().await,
+        }
+    }
 }
 
 enum Final {
