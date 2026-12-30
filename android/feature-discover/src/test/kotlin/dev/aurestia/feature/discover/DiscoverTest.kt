@@ -67,7 +67,24 @@ class DiscoverTest {
         core.answer = { QueryResult.Bookmarks(listOf(Bookmark(2, 3, 1000, null, "Chorus", "", 0))) }
         show(RouteKind.Bookmarks.route())
         tap("Chorus")
-        expect(PlayTarget.Tracks(listOf(3L)))
+        assertEquals(Intent.Queue(QueueIntent.Play(PlayTarget.Tracks(listOf(3L)), Start.Bookmark(1000), null)),
+            core.intents.single())
+    }
+
+    @Test fun save_at_current_playhead_and_refresh_when_write_finishes() {
+        var marks = emptyList<Bookmark>()
+        core.answer = { QueryResult.Bookmarks(marks) }
+        core.playback.value = core.playback.value.copy(status = PlayStatus.Playing, atMonoMs = 0, positionMs = 900)
+        core.now = 600
+        show(RouteKind.Bookmarks.route())
+        tap("Bookmark now")
+        val add = (core.intents.single() as Intent.Library).value as LibraryIntent.AddBookmark
+        assertEquals(1500, add.startMs)
+        ui.runOnIdle {
+            marks = listOf(Bookmark(7, add.track, add.startMs, null, "New marker", "", 0))
+            core.library.value = core.library.value.copy(revision = core.library.value.revision + 1)
+        }
+        ui.onNodeWithText("New marker").assertIsDisplayed()
     }
 
     @Test fun empty_states() {

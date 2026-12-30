@@ -15,6 +15,10 @@ use crate::query;
 use crate::spine::{EngineCx, unfilled};
 
 pub(super) async fn handle(cx: &EngineCx, intent: LibraryIntent) -> Result<(), CoreError> {
+    let changes_bookmarks = matches!(
+        &intent,
+        LibraryIntent::AddBookmark { .. } | LibraryIntent::EditBookmark { .. } | LibraryIntent::RemoveBookmark { .. }
+    );
     match intent {
         LibraryIntent::SetLiked { what, on } => set_field(cx, &what, StateField::Liked { on }).await,
         LibraryIntent::SetRating { what, rating } => {
@@ -50,7 +54,12 @@ pub(super) async fn handle(cx: &EngineCx, intent: LibraryIntent) -> Result<(), C
         LibraryIntent::MergeTracks { keep, merge } => merge_tracks(cx, keep, merge).await,
         LibraryIntent::SetTrim { .. } => unfilled(),
         _ => unfilled(),
+    }?;
+    // Consumers must see the committed row, not the state before the asynchronous write.
+    if changes_bookmarks {
+        cx.slices.library.update(|slice| slice.revision += 1);
     }
+    Ok(())
 }
 
 async fn set_field(cx: &EngineCx, what: &PlayTarget, field: StateField) -> Result<(), CoreError> {

@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -71,13 +72,12 @@ private fun Discover(core: CoreClient, route: Route, open: (Route) -> Unit, back
             RouteKind.Bookmarks -> {
                 val player by core.playback.collectAsState()
                 val label = stringResource(R.string.disc_default)
-                player.track?.let { track ->
+                player.track?.takeIf { route.id == null || route.id == it.id }?.let { track ->
                     TextButton({
                         val currentPlay = core.playback.value
                         if (currentPlay.track?.id == track.id) {
-                            core.dispatch(Intent.Library(LibraryIntent.AddBookmark(track.id, currentPlay.positionMs,
-                                null, track.title.ifBlank { label }, "")))
-                            retry++
+                            core.dispatch(Intent.Library(LibraryIntent.AddBookmark(track.id,
+                                currentPlay.positionAt(core.monoMs()), null, track.title.ifBlank { label }, "")))
                         }
                     }, Modifier.padding(start = 12.dp)) { Text(stringResource(R.string.disc_save)) }
                 }
@@ -98,7 +98,7 @@ private fun Discover(core: CoreClient, route: Route, open: (Route) -> Unit, back
             data is QueryResult.Mixes -> if (data.value.isEmpty()) empty() else Mixes(core, data.value)
             data is QueryResult.Recent -> if (data.value.isEmpty()) empty() else Recent(core, data.value, open)
             data is QueryResult.Stats -> if (data.value.plays == 0) empty() else Statistics(core, data.value, open)
-            data is QueryResult.Bookmarks -> if (data.value.isEmpty()) empty() else Bookmarks(core, data.value) { retry++ }
+            data is QueryResult.Bookmarks -> if (data.value.isEmpty()) empty() else Bookmarks(core, data.value)
         }
     }
 }
@@ -158,18 +158,33 @@ private fun Recent(core: CoreClient, recent: List<RecentItem>, open: (Route) -> 
 }
 
 @Composable
-private fun Bookmarks(core: CoreClient, marks: List<Bookmark>, refresh: () -> Unit) {
+private fun Bookmarks(core: CoreClient, marks: List<Bookmark>) {
     val scope = rememberCoroutineScope()
+    var pendingLoop by remember { mutableStateOf<Job?>(null) }
     LazyColumn {
         items(marks, key = { it.id }) { mark ->
             Row(Modifier.fillMaxWidth().heightIn(min = 68.dp).clickable {
-                val previous = core.playback.value.play
-                core.play(PlayTarget.Tracks(listOf(mark.track)))
-                scope.launch {
-                    val playing = withTimeoutOrNull(8000) { core.playback.first { it.play != previous } }
-                    if (playing != null && playing.track?.id == mark.track) {
-                        core.dispatch(Intent.Playback(PlaybackIntent.SeekTo(mark.startMs, playing.play, 0)))
-                        mark.endMs?.let { core.dispatch(Intent.Playback(PlaybackIntent.SetLoop(Span(mark.startMs, it)))) }
+                pendingLoop?.cancel()
+                val previous = core.playback.value
+                // Start at the mark on first load. The core seeks in place for the current song,
+                // preserving the rest of its queue even if the play ID doesn't change.
+                if (previous.track?.id == mark.track && previous.loopRange != null) {
+                    core.dispatch(Intent.Playback(PlaybackIntent.SetLoop(null)))
+                }
+                core.dispatch(Intent.Queue(QueueIntent.Play(
+                    PlayTarget.Tracks(listOf(mark.track)), Start.Bookmark(mark.startMs), null
+                )))
+                mark.endMs?.let { end ->
+                    pendingLoop = scope.launch {
+                        val playing = withTimeoutOrNull(8000) {
+                            core.playback.first {
+                                if (it.track?.id == mark.track) it.durationMs > 0 else it.play != previous.play
+                            }
+                        }
+                        if (playing != null && playing.track?.id == mark.track &&
+                            playing.play == core.playback.value.play && end <= playing.durationMs) {
+                            core.dispatch(Intent.Playback(PlaybackIntent.SetLoop(Span(mark.startMs, end))))
+                        }
                     }
                 }
             }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,7 +192,7 @@ private fun Bookmarks(core: CoreClient, marks: List<Bookmark>, refresh: () -> Un
                     Text(mark.label.ifBlank { stringResource(R.string.disc_default) }, style = Tokens.type.titleMedium)
                     Text(trackTime(mark.startMs) + " " + mark.note, color = Tokens.colors.inkMuted)
                 }
-                IconButton({ core.dispatch(Intent.Library(LibraryIntent.RemoveBookmark(mark.id))); refresh() }) {
+                IconButton({ core.dispatch(Intent.Library(LibraryIntent.RemoveBookmark(mark.id))) }) {
                     AppIcon("trash-bin-trash", stringResource(R.string.disc_delete))
                 }
             }

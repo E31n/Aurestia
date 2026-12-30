@@ -1522,6 +1522,8 @@ fn bookmarks_add_edit_remove() {
     let engine = kit.engine();
     kit.rt.run_until_idle();
 
+    let revision = || engine.slices().library.borrow().revision;
+    let before = revision();
     dispatch(
         &kit,
         &engine,
@@ -1544,6 +1546,7 @@ fn bookmarks_add_edit_remove() {
     );
     assert_eq!((bookmark.label.as_str(), bookmark.note.as_str()), ("Chorus", "part"));
     assert_eq!(bookmark.created_at, kit.rt.unix_ms());
+    assert_eq!(revision(), before + 1);
 
     dispatch(
         &kit,
@@ -1559,6 +1562,7 @@ fn bookmarks_add_edit_remove() {
     };
     assert_eq!(list[0].label, "Chorus 2");
     assert_eq!(list[0].note, "new");
+    assert_eq!(revision(), before + 2);
 
     dispatch(
         &kit,
@@ -1579,6 +1583,7 @@ fn bookmarks_add_edit_remove() {
         panic!("expected bookmarks");
     };
     assert!(list.is_empty(), "removing it again only gives a notice");
+    assert_eq!(revision(), before + 3, "failed deletes do not refresh the list");
 }
 
 #[test]
