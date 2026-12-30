@@ -12,6 +12,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Android Search uses the shared text field palette, including focused text, cursor and icon colors.
 - Updated the feature guide with daily mix behavior, offline lyric entry, text styling and desktop fullscreen shortcuts.
 - Expand the Now Playing visualizer with its fullscreen button or F. Escape returns to the panel and preserves the previous window mode.
 - Pace Android player and Lobby visualizers to the display, smooth the response between audio bursts and stop sampling when playback pauses or the app is in the background.

@@ -100,7 +100,7 @@ fun Field(
     shape = Tokens.shapes.large, colors = fieldColors())
 
 @Composable
-internal fun fieldColors(): TextFieldColors {
+fun fieldColors(): TextFieldColors {
     val c = Tokens.colors
     return TextFieldDefaults.colors(
         focusedContainerColor = c.accentSoft, unfocusedContainerColor = c.surfaceRaised,

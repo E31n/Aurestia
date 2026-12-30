@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -63,21 +62,13 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
     BackHandler(!selection.empty) { selection.clear() }
     Column(Modifier.fillMaxSize()) {
         val label = stringResource(R.string.lib_search)
-        val c = Tokens.colors
         // Field accepts only a String. Keep the cursor and IME composition when editing a restored query.
         TextField(input, { input = it }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
             .focusRequester(focus).semantics { contentDescription = label }, singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
             keyboardActions = KeyboardActions(onSearch = { keep() }),
             shape = Tokens.shapes.large,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = c.accentSoft, unfocusedContainerColor = c.surfaceRaised,
-                focusedTextColor = c.accentSoftInk, unfocusedTextColor = c.ink, cursorColor = c.accentSoftInk,
-                focusedPlaceholderColor = c.accentSoftInk, unfocusedPlaceholderColor = c.inkMuted,
-                focusedLeadingIconColor = c.accentSoftInk, unfocusedLeadingIconColor = c.inkMuted,
-                focusedTrailingIconColor = c.accentSoftInk, unfocusedTrailingIconColor = c.inkMuted,
-                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-            ),
+            colors = fieldColors(),
             leadingIcon = {
                 IconButton(::goBack) { AppIcon("arrow-left", stringResource(dev.aurestia.design.R.string.design_back)) }
             },
