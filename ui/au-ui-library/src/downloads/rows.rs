@@ -1,14 +1,15 @@
-//! The plain rows of the downloads page: cover, title, state, progress and one action.
+//! Download progress, recovery actions and removal by version.
 
 use std::ops::Range;
 
 use au_contracts::engine::{
-    DownloadIntent, DownloadItem, DownloadState, Intent, PlayTarget, Quality, SettingKey, SettingsIntent,
+    DownloadIntent, DownloadItem, DownloadState, DownloadsSlice, Intent, PlayTarget, Quality, SettingKey,
+    SettingsIntent,
 };
 use au_contracts::error::ErrorCode;
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::platform::Network;
-use au_ui_kit::controls::button;
+use au_ui_kit::controls::{ContextMenuExt as _, IconName, button, popup_menu, track_menu_item};
 use au_ui_kit::cover::cover;
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::button::Button;
@@ -34,22 +35,28 @@ enum Action {
 }
 
 impl DownloadsView {
-    pub(super) fn render_rows(&mut self, range: Range<usize>, narrow: bool, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn render_rows(
+        &mut self,
+        slice: &DownloadsSlice,
+        range: Range<usize>,
+        narrow: bool,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let tokens = *Tokens::get(cx);
-        let slice = self.ui.engine.slices().downloads.borrow().clone();
-        self.load_covers(&slice, range.clone(), cx);
-        let metered_blocked = {
-            let system = self.ui.engine.slices().system.borrow();
-            let settings = self.ui.engine.slices().settings.borrow();
-            system.network == Network::Metered && !settings.downloads_metered()
+        self.load_covers(slice, range.clone(), cx);
+        let settings = self.ui.engine.slices().settings.borrow().clone();
+        let blocked_by = match self.ui.engine.slices().system.borrow().network {
+            Network::Metered if !settings.downloads_metered() => Some(Network::Metered),
+            Network::Offline => Some(Network::Offline),
+            _ => None,
         };
-        let quality = self.ui.engine.slices().settings.borrow().downloads_quality();
+        let quality = settings.downloads_quality();
         let mut rows = Vec::with_capacity(range.len());
         for index in range {
             let Some(item) = slice.items.get(index) else {
                 continue;
             };
-            rows.push(self.render_row(item, metered_blocked, quality, narrow, &tokens));
+            rows.push(self.render_row(item, blocked_by, quality, narrow, &tokens));
         }
         rows
     }
@@ -57,17 +64,19 @@ impl DownloadsView {
     fn render_row(
         &self,
         item: &DownloadItem,
-        metered_blocked: bool,
+        blocked_by: Option<Network>,
         quality: Quality,
         narrow: bool,
         tokens: &Tokens,
     ) -> AnyElement {
         let state_word = state_word(item.state);
         let state_colour = state_colour(item, tokens);
-        let reason = reason(item, metered_blocked);
-        let detail = detail_text(item);
+        let reason = reason(item, blocked_by);
+        let total = item.bytes_total.filter(|&total| total > 0 && total >= item.bytes_done);
+        let detail = detail_text(item, total);
         let cover_id = self.covers.get(&item.track).copied().flatten();
-        let action = self.action_button(item, action_for(item, metered_blocked), quality);
+        let primary = action_for(item, blocked_by == Some(Network::Metered));
+        let action = self.action_button(item, primary, quality);
         let title = SharedString::from(item.title.clone());
         let mut content = v_flex()
             .flex_1()
@@ -103,7 +112,7 @@ impl DownloadsView {
                     }),
             );
         if !matches!(item.state, DownloadState::Done)
-            && let Some(bar) = fraction(item.bytes_done, item.bytes_total)
+            && let Some(bar) = fraction(item.bytes_done, total)
         {
             content = content.child(
                 div()
@@ -136,7 +145,7 @@ impl DownloadsView {
             );
         }
         right = right.child(if narrow { action.h(px(44.)) } else { action });
-        div()
+        let row = div()
             .id(("download-row", item.version.0 as u64))
             .test_support()
             .role(Role::ListItem)
@@ -148,8 +157,22 @@ impl DownloadsView {
             .px_1()
             .when(!narrow, |this| this.child(cover(cover_id, px(40.0))))
             .child(content)
-            .child(right)
-            .into_any_element()
+            .child(right);
+        if matches!(primary, Action::Stop | Action::Delete) {
+            return row.into_any_element();
+        }
+        let engine = self.ui.engine.clone();
+        let version = item.version;
+        let label = t!("downloads.delete-track", title = item.title.as_str());
+        row.context_menu(move |menu, window, _| {
+            let engine = engine.clone();
+            popup_menu(menu, window).item(track_menu_item(
+                label.clone(),
+                IconName::TrashBinMinimalistic,
+                move |_, _| engine.dispatch(Intent::Download(DownloadIntent::Cancel { version })),
+            ))
+        })
+        .into_any_element()
     }
 
     fn action_button(&self, item: &DownloadItem, action: Action, quality: Quality) -> Button {
@@ -234,7 +257,7 @@ fn bar_colour(item: &DownloadItem, tokens: &Tokens) -> Hsla {
     }
 }
 
-fn reason(item: &DownloadItem, metered_blocked: bool) -> Option<SharedString> {
+fn reason(item: &DownloadItem, blocked_by: Option<Network>) -> Option<SharedString> {
     match item.state {
         DownloadState::Failed => Some(error_sentence(item.error.as_ref())),
         DownloadState::Paused => {
@@ -246,16 +269,20 @@ fn reason(item: &DownloadItem, metered_blocked: bool) -> Option<SharedString> {
                 Some(t!("downloads.reason-paused"))
             }
         }
-        DownloadState::Queued if metered_blocked => Some(t!("downloads.reason-metered")),
+        DownloadState::Queued => match blocked_by {
+            Some(Network::Metered) => Some(t!("downloads.reason-metered")),
+            Some(Network::Offline) => Some(t!("downloads.reason-offline")),
+            _ => None,
+        },
         _ => None,
     }
 }
 
-fn detail_text(item: &DownloadItem) -> Option<SharedString> {
+fn detail_text(item: &DownloadItem, total: Option<u64>) -> Option<SharedString> {
     if matches!(item.state, DownloadState::Done) {
         return Some(SharedString::from(format_bytes(item.bytes_done)));
     }
-    match item.bytes_total {
+    match total {
         Some(total) => {
             let done = format_bytes(item.bytes_done);
             let total = format_bytes(total);

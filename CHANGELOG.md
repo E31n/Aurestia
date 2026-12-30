@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Keep the desktop Downloads list consistent as progress changes. Explain offline waits, hide invalid totals and let you remove failed or blocked versions from the context menu.
 - Keep paused and failed downloads unchanged during automatic sync, avoid duplicate requests for overlapping collections and remember individual removals until you add the songs again.
 - Android live song and video menus switch between Like and Unlike immediately. Known tracks refresh from the device library without repeating online searches.
 - Start timed lyric search results at the matching line on Android and desktop, even when leaving Search immediately or loading a slow stream.

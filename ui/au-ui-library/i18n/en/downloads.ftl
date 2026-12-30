@@ -13,6 +13,7 @@ state-failed = Failed
 state-paused = Paused
 state-unknown = In progress
 reason-paused = Downloads are paused.
+reason-offline = Waiting for an internet connection.
 reason-metered = Waiting for an unmetered network.
 bytes-of = { $done } of { $total }
 stop = Stop

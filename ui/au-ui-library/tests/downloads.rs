@@ -358,6 +358,63 @@ fn cache_can_be_cleared_without_saved_downloads(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn progress_and_cache_follow_the_latest_downloads(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut slice = sample_slice(None);
+    slice.items.truncate(1);
+    slice.items[0].bytes_total = Some(0);
+    engine.set_downloads(slice.clone());
+    engine.set_system(SystemSlice {
+        network: Network::Offline,
+        ..SystemSlice::default()
+    });
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Downloads, None));
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, "5 MB"));
+    assert!(!contains_text(&shown, "5 MB of 0 B"));
+
+    slice.items[0].bytes_done = 7 * MIB;
+    slice.items[0].bytes_total = Some(40 * MIB);
+    slice.items[0].state = DownloadState::Queued;
+    slice.cache_bytes = 0;
+    engine.set_downloads(slice);
+    frame(cx);
+    frame(cx);
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, "7 MB of 40 MB"));
+    assert!(contains_text(&shown, t!("downloads.reason-offline").as_str()));
+    assert!(contains_text(&shown, "0 B of 2 GB"));
+    cx.update(|window, cx| window.click("downloads-clear-cache", cx));
+    frame(cx);
+    assert!(!contains_text(
+        &tree_nodes(cx),
+        t!("settings.storage.clear-title").as_str()
+    ));
+}
+
+#[gpui_kit::test]
+fn failed_download_can_be_removed_without_retrying(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_downloads(sample_slice(None));
+    let (_, cx) = open(cx, engine.clone(), at(RouteKind::Downloads, None));
+    cx.update(|window, cx| window.right_click(("download-row", 14u64), cx));
+    frame(cx);
+    frame(cx);
+    assert!(contains_text(
+        &tree_nodes(cx),
+        t!("downloads.delete-track", title = "Last Train").as_str()
+    ));
+    cx.simulate_keystrokes("down");
+    frame(cx);
+    cx.simulate_keystrokes("enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Download(DownloadIntent::Cancel { version: VersionId(14) }))
+    );
+}
+
+#[gpui_kit::test]
 fn space_adds_up(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_downloads(sample_slice(Some(12 * GIB)));

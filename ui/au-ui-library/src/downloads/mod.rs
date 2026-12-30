@@ -183,15 +183,17 @@ impl Render for DownloadsView {
                 .into_any_element()
         } else {
             let count = slice.items.len();
+            // The virtual list must read its rows from the same snapshot as its count.
+            let rows = slice.clone();
             let list = uniform_list(
                 "downloads-list",
                 count,
                 cx.processor(
-                    |view: &mut DownloadsView,
-                     range: Range<usize>,
-                     window: &mut Window,
-                     cx: &mut Context<DownloadsView>| {
-                        view.render_rows(range, crate::page::narrow(window), cx)
+                    move |view: &mut DownloadsView,
+                          range: Range<usize>,
+                          window: &mut Window,
+                          cx: &mut Context<DownloadsView>| {
+                        view.render_rows(&rows, range, crate::page::narrow(window), cx)
                     },
                 ),
             )
