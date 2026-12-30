@@ -17,7 +17,7 @@ use std::sync::Arc;
 use au_contracts::engine::{Intent, Query, QueueIntent, QueueItem, QueueSlice};
 use au_contracts::ids::QueueId;
 use au_contracts::nav::RouteKind;
-use au_ui_kit::controls::empty_state;
+use au_ui_kit::controls::{ContextMenuExt as _, empty_state};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
@@ -45,6 +45,7 @@ pub struct QueueView {
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
     selected: Option<u32>,
+    menu_target: Option<song_actions::SongActions>,
     optimistic: Option<Optimistic>,
     clear: Option<PendingClear>,
     pending_scroll: Option<usize>,
@@ -89,6 +90,7 @@ impl QueueView {
             scroll,
             focus,
             selected: None,
+            menu_target: None,
             optimistic: None,
             clear: None,
             pending_scroll: None,
@@ -369,6 +371,34 @@ impl Render for QueueView {
         if focused {
             area = area.border_1().border_color(tokens.focus);
         }
+        // Advancing playback can insert a Played header and move the target to a
+        // different virtual row. Own the popup on the stable list, not that row.
+        let area = if self.tab == Tab::Tracks {
+            let owner = cx.weak_entity();
+            area.context_menu(move |menu, window, cx| {
+                let target = owner.update(cx, |view, _| {
+                    view.menu_target.take().or_else(|| {
+                        if !window.last_input_was_keyboard() {
+                            return None;
+                        }
+                        let selected = view.selected?;
+                        view.rows.iter().find_map(|row| match row {
+                            rows::Row::Item { item, current, .. } if item.ordinal == selected => {
+                                Some(view.song_actions(item, *current))
+                            }
+                            _ => None,
+                        })
+                    })
+                });
+                match target {
+                    Ok(Some(actions)) => actions.menu(menu, window, &owner),
+                    _ => menu,
+                }
+            })
+            .into_any_element()
+        } else {
+            area.into_any_element()
+        };
         root.child(area).child(self.render_footer(&tokens, cx))
     }
 }

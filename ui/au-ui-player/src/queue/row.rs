@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use au_contracts::engine::{Intent, QueueIntent, QueueItem};
 use au_contracts::ids::QueueId;
-use au_ui_kit::controls::{ContextMenuExt as _, skeleton};
+use au_ui_kit::controls::skeleton;
 use au_ui_kit::cover;
 use au_ui_kit::{Tokens, t};
 use gpui_kit::component::v_flex;
@@ -188,6 +188,7 @@ impl QueueView {
             .on_mouse_down(
                 gpui_kit::MouseButton::Right,
                 cx.listener(move |view, _, window, cx| {
+                    view.menu_target = Some(actions);
                     view.selected = Some(ordinal);
                     window.focus(&view.focus, cx);
                     cx.notify();
@@ -223,24 +224,12 @@ impl QueueView {
                 }));
         }
         let row = row.test_support();
-        let row = if active && !current && !selected {
+        if active && !current && !selected {
             let row = row.active(|style| style.bg(tokens.press));
             au_ui_kit::controls::hover_background(row, tokens.hover).into_any_element()
         } else {
             row.into_any_element()
-        };
-        let owner = cx.weak_entity();
-        // Two queues can use the same ordinal for different songs. Keep their popup state separate.
-        div()
-            .id(gpui_kit::ElementId::NamedInteger(
-                format!("queue-song-menu-{}", viewed.0).into(),
-                u64::from(ordinal),
-            ))
-            .w_full()
-            .h(px(ROW_HEIGHT))
-            .child(row)
-            .context_menu(move |menu, window, _| actions.menu(menu, window, &owner))
-            .into_any_element()
+        }
     }
 
     pub(super) fn drop_entry(&mut self, drag: &DragEntry, before: Option<u32>, cx: &mut Context<Self>) {

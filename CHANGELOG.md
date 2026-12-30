@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Keep a song’s queue menu open and targeted when playback advances and inserts a Played section.
 - Use a full-height, keyboard-aware editor for Android lyric entry. Back cancels a removal without losing the draft.
 - Android range bookmarks still start their loop when you leave Bookmarks while the song buffers.
 - Leaving Now Playing with Back or the sidebar restores the window mode that was active before expanding the visualizer.
