@@ -20,11 +20,17 @@ impl QueueView {
         let show_clear = self.viewed == self.slice.active && self.slice.count > 0 && self.clear.is_none();
         let mut actions = h_flex().items_center().gap_2();
         if show_clear {
+            let queue = self.viewed;
+            let revision = self.slice.revision;
             let clear = button("queue-clear-button", t!("queue.clear"))
                 .ghost()
                 .small()
                 .icon(IconName::TrashBinTrash)
-                .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.begin_clear(cx)));
+                .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| {
+                    if view.viewed == queue && view.slice.revision == revision {
+                        view.begin_clear(cx);
+                    }
+                }));
             actions = actions.child(div().id("queue-clear").test_support().flex().child(clear));
         }
         h_flex()
@@ -134,11 +140,18 @@ impl QueueView {
             panel = panel.child(tabs);
         }
         if self.viewed != slice.active {
+            let queue = self.viewed;
+            let active = slice.active;
             let switch = button("queue-switch-button", t!("queue.switch"))
                 .primary()
                 .small()
                 .icon(IconName::Play)
-                .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.switch_to_viewed()));
+                .on_click(cx.listener(move |view, _: &ClickEvent, _, _| {
+                    let latest = view.ui.engine.slices().queue.borrow().clone();
+                    if view.viewed == queue && latest.active == active && latest.queues.iter().any(|q| q.id == queue) {
+                        view.ui.engine.dispatch(Intent::Queue(QueueIntent::Switch { queue }));
+                    }
+                }));
             row = row.child(div().id("queue-switch").test_support().flex().child(switch));
         }
         if self.can_remove_empty_queue(self.viewed) {
@@ -212,6 +225,11 @@ impl QueueView {
     }
 
     pub(super) fn render_undo_bar(&self, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+        let message = if self.viewed == self.slice.active {
+            t!("queue.cleared")
+        } else {
+            t!("queue.active-cleared")
+        };
         let undo = button("queue-undo-button", t!("queue.undo"))
             .small()
             .on_click(cx.listener(|view, _: &ClickEvent, _, cx| view.undo_clear(cx)));
@@ -234,7 +252,7 @@ impl QueueView {
                     .min_w_0()
                     .truncate()
                     .text_size(px(13.0))
-                    .child(text!(id = "queue-cleared-text", t!("queue.cleared"))),
+                    .child(text!(id = "queue-cleared-text", message)),
             )
             .child(div().id("queue-undo").test_support().flex().child(undo))
             .test_support()
@@ -293,15 +311,9 @@ impl QueueView {
         cx.notify();
     }
 
-    fn switch_to_viewed(&self) {
-        if self.viewed != self.slice.active {
-            self.ui
-                .engine
-                .dispatch(Intent::Queue(QueueIntent::Switch { queue: self.viewed }));
-        }
-    }
-
-    fn create_queue(&self) {
+    fn create_queue(&mut self) {
+        // Create also activates the new queue. A prior preview must not hide it.
+        self.pinned = None;
         self.ui.engine.dispatch(Intent::Queue(QueueIntent::Create {
             name: t!("queue.new-name").to_string(),
             icon: IconName::Playlist.name().to_owned(),

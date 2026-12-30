@@ -305,10 +305,6 @@ impl Render for QueueView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
         let clear_shown = self.clear.as_ref().is_some_and(|clear| clear.queue == self.viewed);
-        let show_undo = self
-            .clear
-            .as_ref()
-            .is_some_and(|clear| clear.queue == self.viewed && !clear.fired);
         let mut root = div()
             .size_full()
             .min_w_0()
@@ -318,11 +314,11 @@ impl Render for QueueView {
             .text_color(tokens.ink)
             .child(self.render_header(&tokens, cx))
             .child(self.render_switcher(&tokens, cx));
+        if self.clear.as_ref().is_some_and(|clear| !clear.fired) {
+            root = root.child(self.render_undo_bar(&tokens, cx));
+        }
         if clear_shown {
             self.pause_groups();
-            if show_undo {
-                root = root.child(self.render_undo_bar(&tokens, cx));
-            }
             return root.child(self.empty_view());
         }
         if self.rows.is_empty() {

@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use au_contracts::engine::{
-    Intent, ItemOrigin, Query, QueryResult, QueueIntent, QueueItem, QueuePage, QueueSlice, QueueSummary, TrackPage,
+    Intent, ItemOrigin, PlayTarget, Query, QueryResult, QueueIntent, QueueItem, QueuePage, QueueSlice, QueueSummary,
+    TrackPage,
 };
 use au_contracts::ids::{AlbumId, ArtistId, QueueId, TrackId};
 use au_contracts::model::{AlbumRef, ArtistRef, Track};
@@ -332,6 +333,53 @@ fn row_actions_move_one_occurrence_or_remove_it_without_jumping(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn song_menu_follows_playback_and_targets_the_chosen_duplicate(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut all = items(4, ItemOrigin::Context);
+    all[3].track = all[1].track;
+    all[3].ordinal = 17;
+    let publish = |at: usize| {
+        engine.set_queue(queue_slice(
+            1,
+            1,
+            4,
+            Some(at as u32),
+            Some(all[at].clone()),
+            all[at + 1..].to_vec(),
+            vec![summary(1, "Main", "playlist", 4, Some(&all[at].title), 0)],
+        ));
+    };
+    publish(0);
+    answer_page(&engine, None, 0, all.clone(), 4, 1);
+    let (_view, cx) = open(cx, engine.clone());
+    cx.update(|window, cx| window.right_click(("queue-item", 17u32), cx));
+    frame(cx);
+    assert!(engine.intents().is_empty());
+    publish(1);
+    frame(cx);
+    cx.simulate_keystrokes("down down enter");
+    frame(cx);
+    cx.update(|window, cx| window.right_click(("queue-item", 17u32), cx));
+    frame(cx);
+    cx.simulate_keystrokes("down down down enter");
+    frame(cx);
+    assert_eq!(
+        engine.intents(),
+        vec![
+            Intent::Queue(QueueIntent::Move {
+                queue: QueueId(1),
+                ordinal: 17,
+                before: Some(2),
+            }),
+            Intent::Queue(QueueIntent::Remove {
+                queue: QueueId(1),
+                ordinals: vec![17],
+            }),
+        ]
+    );
+}
+
+#[gpui_kit::test]
 fn drag_reorders(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let all = vec![
@@ -371,6 +419,17 @@ fn drag_reorders(cx: &mut TestAppContext) {
     assert!(
         order.windows(2).all(|pair| pair[0] < pair[1]),
         "shows the new order at once: {order:?}"
+    );
+    click_id(cx, ("queue-play-next", 2u32));
+    assert_eq!(engine.intents().len(), 1, "the displayed next song is already next");
+    click_id(cx, ("queue-play-next", 1u32));
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Queue(QueueIntent::Move {
+            queue: QueueId(1),
+            ordinal: 1,
+            before: Some(2),
+        }))
     );
 }
 
@@ -708,6 +767,73 @@ fn queue_switcher(cx: &mut TestAppContext) {
     });
     let intents = engine.intents();
     assert_eq!(intents.last(), Some(&created));
+}
+
+#[gpui_kit::test]
+fn creating_a_queue_from_a_preview_follows_the_new_active_queue(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut queues = vec![
+        summary(1, "Main", "playlist", 0, None, 0),
+        summary(2, "Other", "playlist", 1, Some("Other song"), 0),
+    ];
+    engine.set_queue(queue_slice(1, 1, 0, None, None, vec![], queues.clone()));
+    answer_pages(&engine, Some(QueueId(2)), &items(1, ItemOrigin::Context), 7);
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, ("queue-tab", 2usize));
+    assert!(row_present(cx, 0));
+    click_id(cx, "queue-new");
+    assert!(matches!(
+        engine.intents().as_slice(),
+        [Intent::Queue(QueueIntent::Create { .. })]
+    ));
+    queues.push(summary(3, "New queue", "playlist", 0, None, 0));
+    engine.set_queue(queue_slice(3, 2, 0, None, None, vec![], queues));
+    frame(cx);
+    assert!(!present(cx, "queue-switch"));
+    assert!(!row_present(cx, 0));
+    assert!(labelled(&nodes(cx), "The queue is empty"));
+}
+
+#[gpui_kit::test]
+fn preview_keeps_undo_and_only_adds_a_copy_to_the_active_queue(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let main = item(0, "Main song", ItemOrigin::Context);
+    let mut other = item(0, "Other song", ItemOrigin::Context);
+    other.track = TrackId(42);
+    engine.set_queue(queue_slice(
+        1,
+        1,
+        1,
+        Some(0),
+        Some(main.clone()),
+        vec![],
+        vec![
+            summary(1, "Main", "playlist", 1, Some("Main song"), 0),
+            summary(2, "Other", "playlist", 1, Some("Other song"), 0),
+        ],
+    ));
+    answer_page(&engine, None, 0, vec![main], 1, 1);
+    answer_page(&engine, Some(QueueId(2)), 0, vec![other], 1, 7);
+    let (_view, cx) = open(cx, engine.clone());
+    click_id(cx, "queue-clear");
+    click_id(cx, ("queue-tab", 2usize));
+    assert!(present(cx, "queue-undo-bar"));
+    assert!(labelled(&nodes(cx), "Other song"));
+    assert!(!present(cx, ("queue-remove", 0u32)));
+    click_id(cx, ("queue-play-next", 0u32));
+    assert!(engine.intents().is_empty());
+    click_id(cx, "queue-undo");
+    cx.update(|window, cx| window.right_click(("queue-item", 0u32), cx));
+    frame(cx);
+    cx.simulate_keystrokes("down enter");
+    cx.executor().advance_clock(Duration::from_secs(9));
+    frame(cx);
+    assert_eq!(
+        engine.intents(),
+        vec![Intent::Queue(QueueIntent::PlayNext {
+            what: PlayTarget::Tracks(vec![TrackId(42)]),
+        })]
+    );
 }
 
 #[gpui_kit::test]

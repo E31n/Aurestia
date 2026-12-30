@@ -20,6 +20,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Use Play next, Play and Remove on the intended queue entry after dragging or when a song appears twice. Previewing another queue keeps Undo visible and lets you copy a track into the active queue.
 - Prevent a desktop lyrics dialog from applying edits or searches to the next song. Saving blank text leaves lyrics alone, and removal now asks for confirmation.
 - Keep the current lyric anchored while resizing a paused desktop player. The style preview now reflects the actual column width, text sizes and line spacing.
 - Restore window mode and keyboard focus when closing the desktop visualizer or its style picker. Escape dismisses panel controls before closing the panel.
