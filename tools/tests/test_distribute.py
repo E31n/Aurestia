@@ -49,12 +49,14 @@ class Distribution(unittest.TestCase):
             recipe = (root / "aurestia-bin/PKGBUILD").read_text()
             self.assertIn("pkgver=1.2.3\n", recipe)
             self.assertIn(release.sha(archive), recipe)
-            exe = root / "aurestia-1.2.3-windows-x86_64-setup.exe"
-            exe.write_bytes(b"MZinstaller")
+            msi = root / "aurestia-1.2.3-windows-x86_64-setup.msi"
+            msi.write_bytes(distribute.windows_msi.SIGNATURE)
             manifests = root / "E31n.Aurestia/1.2.3"
-            distribute.winget(manifests, "1.2.3", exe)
+            distribute.winget(manifests, "1.2.3", msi)
             self.assertEqual(len(list(manifests.glob("*.yaml"))), 3)
             installer = (manifests / "E31n.Aurestia.installer.yaml").read_text()
-            self.assertIn("/releases/download/v1.2.3/" + exe.name, installer)
-            self.assertIn(release.sha(exe).upper(), installer)
+            self.assertIn("/releases/download/v1.2.3/" + msi.name, installer)
+            self.assertIn(release.sha(msi).upper(), installer)
             self.assertIn("Scope: user", installer)
+            self.assertIn(distribute.windows_msi.product_code("1.2.3"), installer)
+            self.assertIn("InstallerType: wix", installer)

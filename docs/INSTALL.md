@@ -38,9 +38,9 @@ If GitHub only lists pre-releases, the player reports that no stable release is 
 
 For the archived **v0.0.1 alpha** only, extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive also includes the relay. Pass `--portable` to keep your profile beside the executable.
 
-For v0.0.2 and later, identify the available Windows packages by their filename suffix.
+Choose the package by its filename suffix.
 
-- **Setup** (`-windows-x86_64-setup.exe`) installs for your account in `%LOCALAPPDATA%\Programs\Aurestia` by default. No administrator rights are needed. Use the Start menu or choose a desktop shortcut during setup. Uninstalling from Settings keeps your profile.
+- **Setup** (`-windows-x86_64-setup.msi`) installs for your account in `%LOCALAPPDATA%\Programs\Aurestia` and adds a Start menu shortcut. Quit the app and uninstall an older EXE installation before switching to MSI. Your regular profile is kept.
 - **Portable** (`-windows-x86_64-portable.zip`) runs from a writable folder. Extract the whole ZIP and double-click `aurestia-desktop.exe`. The included `portable.txt` beside the executable makes Aurestia store its profile there automatically.
 - **Relay** (`-windows-x86_64-relay.zip`) contains `aurestia-relay.exe` for [web hosting](#web-and-relay). Neither desktop download includes it.
 

@@ -9,14 +9,14 @@ import subprocess
 import urllib.request
 
 if __package__:
-    from . import release
+    from . import release, windows_msi
 else:
-    import release
+    import release, windows_msi
 
 PACKAGE = "E31n.Aurestia"
 SCHEMAS = ("https://raw.githubusercontent.com/microsoft/winget-cli/"
            "3cd30920bb9b603bf350f92ec8578a9be9d68543/schemas/JSON/manifests/v1.12.0")
-SUFFIX = {"aur": "linux-x86_64.tar.gz", "winget": "windows-x86_64-setup.exe"}
+SUFFIX = {"aur": "linux-x86_64.tar.gz", "winget": "windows-x86_64-setup.msi"}
 
 
 def version_number(tag):
@@ -53,11 +53,12 @@ def verify(folder, name, assets):
 
 
 def winget(folder, version, setup):
-    release.check_setup(setup)
+    windows_msi.check_setup(setup)
     digest = release.sha(setup).upper()
     folder.mkdir(parents=True)
     for template in sorted((release.ROOT / "packaging/winget").glob("*.yaml.in")):
         text = template.read_text(encoding="utf-8").replace("@VERSION@", version).replace("@SHA256@", digest)
+        text = text.replace("@PRODUCTCODE@", windows_msi.product_code(version))
         (folder / template.stem).write_text(text, encoding="utf-8", newline="\n")
 
 

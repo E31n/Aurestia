@@ -223,7 +223,7 @@ class Distribution(unittest.TestCase):
 
     def test_product_names(self):
         self.assertEqual(len(set(map(release.filename, release.PLATFORMS))), 8)
-        for suffix in ("setup.exe", "portable.zip", "relay.zip"):
+        for suffix in ("setup.msi", "portable.zip", "relay.zip"):
             target = "windows-x86_64-" + suffix.split(".")[0]
             self.assertEqual(release.filename(target), f"{release.NAME}-windows-x86_64-{suffix}")
         self.assertIn('versionName = "' + release.VERSION + '"',
@@ -259,16 +259,10 @@ class Distribution(unittest.TestCase):
                 self.assertIn(hashlib.sha256(path.read_bytes()).hexdigest(), pkg)
             self.assertNotIn("@VERSION@", pkg)
 
-    def test_setup_compiler_locations(self):
-        with tempfile.TemporaryDirectory() as temp, patch.object(release.shutil, "which", return_value=None):
-            for key, folder in (("ProgramFiles(x86)", "Inno Setup 6"),
-                                ("ProgramFiles", "Inno Setup 7"),
-                                ("LOCALAPPDATA", "Programs/Inno Setup 7")):
-                with self.subTest(key=key), patch.dict(release.os.environ, {key: temp}, clear=True):
-                    compiler = Path(temp) / folder / "ISCC.exe"
-                    compiler.parent.mkdir(parents=True)
-                    compiler.touch()
-                    self.assertEqual(release.iscc(), str(compiler))
+    def test_msi_identity_is_versioned(self):
+        msi = release.windows_msi
+        self.assertEqual(msi.product_code("0.1.0"), "{C32DF765-C4BA-533E-A55C-BE9B61A73C74}")
+        self.assertNotEqual(msi.product_code("0.1.0"), msi.product_code("0.1.1"))
 
     def test_setup_staging(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -278,11 +272,18 @@ class Distribution(unittest.TestCase):
 
             def compile_setup(args, check):
                 self.assertTrue(check)
-                self.assertEqual(args[0], "iscc")
-                self.assertTrue(Path(args[-1]).is_file())
-                defines = dict(arg[2:].split("=", 1) for arg in args[1:-1])
+                if "validate" in args:
+                    self.assertTrue(Path(args[-1]).is_file())
+                    return
+                self.assertIn("build", args)
+                self.assertIn("x64", args)
+                xml = Path(args[-1]).read_text(encoding="utf-8")
+                self.assertIn('Scope="perUser"', xml)
+                self.assertIn("RemoveFolder", xml)
+                self.assertNotIn("portable.txt", xml)
+                defines = dict(args[i + 1].split("=", 1) for i, flag in enumerate(args) if flag == "-d")
                 self.assertEqual(defines["AppVersion"], release.VERSION)
-                self.assertEqual(Path(defines["OutputDir"]), out.resolve())
+                self.assertEqual(Path(args[args.index("-o") + 1]).parent, out.resolve())
                 stage = Path(defines["InputDir"])
                 self.assertEqual({p.name for p in stage.iterdir()},
                                  {"LICENSE", "NOTICE.md", "notices", "aurestia-desktop.exe", "aurestia.svg",
@@ -291,21 +292,20 @@ class Distribution(unittest.TestCase):
                 for notice in release.ROOT.glob("crates/*/src/**/NOTICE.md"):
                     packaged = stage / "notices" / notice.relative_to(release.ROOT)
                     self.assertEqual(packaged.read_bytes(), notice.read_bytes())
-                (out / release.filename("windows-x86_64-setup")).write_bytes(b"MZtest")
+                (out / release.filename("windows-x86_64-setup")).write_bytes(release.windows_msi.SIGNATURE)
 
-            with patch.object(release.shutil, "which", return_value="iscc"), \
-                    patch.object(release.subprocess, "run", side_effect=compile_setup) as compiler:
+            with patch.object(release.subprocess, "run", side_effect=compile_setup) as compiler:
                 release.pack("windows-x86_64-setup", out, root)
-                compiler.assert_called_once()
+                self.assertEqual(compiler.call_count, 2)
 
     def test_setup_publish(self):
         target = "windows-x86_64-setup"
         with tempfile.TemporaryDirectory() as temp, patch.object(release.subprocess, "run") as run:
             path = Path(temp) / release.filename(target)
-            for data in (b"", b"bad", b"MZtest"):
+            for data in (b"", b"bad", b"MZtest", release.windows_msi.SIGNATURE):
                 path.write_bytes(data)
                 with patch.object(release.subprocess, "check_output", side_effect=["", "commit", "commit ref"]):
-                    if data.startswith(b"MZ"):
+                    if data == release.windows_msi.SIGNATURE:
                         release.publish(path.parent, [target], "commit")
                         self.assertIn(path, run.call_args.args[0])
                     else:
@@ -313,10 +313,24 @@ class Distribution(unittest.TestCase):
                             release.publish(path.parent, [target], "commit")
                         run.assert_not_called()
 
+    def test_packager_must_match_tagged_version_and_update_key(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(subprocess, "run") as run:
+            checkout = Path(tmp)
+            cargo = checkout / "Cargo.toml"
+            key = checkout / update_manifest.PUBLIC.relative_to(release.ROOT)
+            key.parent.mkdir(parents=True)
+            key.write_bytes(b"different public key")
+            for version, error in (("0.0.0", "version"), (release.VERSION, "verification key")):
+                cargo.write_text(f'[workspace.package]\nversion = "{version}"\n')
+                with patch.object(subprocess, "check_output", side_effect=["", "commit", "commit ref"]), \
+                        self.assertRaisesRegex(ValueError, error):
+                    release.publish(checkout, ["windows-x86_64-setup"], "commit", checkout=checkout)
+            run.assert_not_called()
+
     def test_windows_updates_use_only_the_portable_player_archive(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
-            (out / release.filename("windows-x86_64-setup")).write_bytes(b"MZtest")
+            (out / release.filename("windows-x86_64-setup")).write_bytes(release.windows_msi.SIGNATURE)
             for product in ("windows-x86_64-portable", "windows-x86_64-relay"):
                 with zipfile.ZipFile(out / release.filename(product), "w") as archive:
                     archive.writestr("aurestia/LICENSE", "test")

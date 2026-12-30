@@ -64,6 +64,6 @@ Aurestia works with or optionally integrates with:
 
 ## Packaging, tooling & community
 
-- **[Inno Setup](https://jrsoftware.org/isinfo.php)** — Per-user Windows installer (`packaging/windows/aurestia.iss`).
+- **[WiX Toolset](https://github.com/wixtoolset/wix)** builds the per-user Windows MSI. The earlier EXE installers used [Inno Setup](https://jrsoftware.org/isinfo.php).
 - **[GitHub Actions](https://github.com/features/actions)** — Reproducible manual release builds.
 - **Everyone who tests, files issues, reports bugs, shares feedback, or supports Aurestia on [Ko-fi](https://ko-fi.com/thunderblaze)** — thank you.

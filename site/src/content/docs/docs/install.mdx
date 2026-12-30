@@ -41,9 +41,9 @@ shasum -a 256 FILE
 
 For the archived **v0.0.1 alpha** only, extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive includes the relay. Pass `--portable` to keep your profile beside the player.
 
-For v0.0.2 and later, identify the available Windows packages by their filename suffix.
+Choose the package by its filename suffix.
 
-- **Setup** (`-windows-x86_64-setup.exe`) installs for your account without administrator privileges. Uninstalling keeps your profile.
+- **Setup** (`-windows-x86_64-setup.msi`) installs for your account in `%LOCALAPPDATA%\Programs\Aurestia` and adds a Start menu shortcut. Quit the app and uninstall an older EXE installation before switching to MSI. Your regular profile is kept.
 - **Portable** (`-windows-x86_64-portable.zip`) stores your profile beside the player automatically using `portable.txt`. Keep that folder when upgrading.
 - **Relay** (`-windows-x86_64-relay.zip`) supplies `aurestia-relay.exe` for [self-hosting the browser player](/docs/deploy/).
 

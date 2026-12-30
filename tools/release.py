@@ -14,9 +14,9 @@ import tomllib
 import zipfile
 
 if __package__:
-    from . import update_manifest
+    from . import update_manifest, windows_msi
 else:
-    import update_manifest
+    import update_manifest, windows_msi
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'^version = "([\d.]+)"', (ROOT / "Cargo.toml").read_text(), re.M)[1]
@@ -28,7 +28,7 @@ REPO = "E31n/Aurestia"
 
 
 def filename(target):
-    ext = {"android": "apk", "windows-x86_64-setup": "exe"}.get(target, "zip")
+    ext = {"android": "apk", "windows-x86_64-setup": "msi"}.get(target, "zip")
     if target.startswith(("linux", "macos")):
         ext = "tar.gz"
     return f"{NAME}-{target}.{ext}"
@@ -216,28 +216,6 @@ def android_notices(dest):
         json.dump(dict(notice_texts(collect_notices())), stream, ensure_ascii=False)
 
 
-def iscc():
-    compiler = shutil.which("iscc")
-    if compiler:
-        return compiler
-    for key in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
-        if key in os.environ:
-            base = Path(os.environ[key])
-            if key == "LOCALAPPDATA":
-                base /= "Programs"
-            for version in (7, 6):
-                path = base / f"Inno Setup {version}/ISCC.exe"
-                if path.is_file():
-                    return str(path)
-    raise FileNotFoundError("Install Inno Setup 6.3 or later or add ISCC.exe to PATH to build Windows Setup")
-
-
-def check_setup(path):
-    with path.open("rb") as exe:
-        if exe.read(2) != b"MZ":
-            raise ValueError("Invalid Windows Setup executable")
-
-
 def pack(target, out, binary):
     out.mkdir(parents=True, exist_ok=True)
     if target == "android":
@@ -299,10 +277,7 @@ def pack(target, out, binary):
                 subprocess.run(["codesign", "--force", "--sign", "-", bundle.parent], check=True)
         archive = out / filename(target)
         if target == "windows-x86_64-setup":
-            subprocess.run([iscc(), f"/DAppVersion={VERSION}", f"/DInputDir={folder.resolve()}",
-                            f"/DOutputDir={out.resolve()}", str(ROOT / "packaging/windows/aurestia.iss")],
-                           check=True)
-            check_setup(archive)
+            windows_msi.build(folder, archive, VERSION)
         elif archive.suffix == ".zip":
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
                 for path in sorted(folder.rglob("*")):
@@ -332,7 +307,7 @@ def release_text(targets):
     if not title or VERSION not in title:
         raise ValueError("Add a versioned title to the release notes")
     labels = {
-        "windows-x86_64-setup": ("Windows Setup", "64-bit installer · no administrator rights needed"),
+        "windows-x86_64-setup": ("Windows Setup", "64-bit MSI · per-user installation"),
         "windows-x86_64-portable": ("Windows Portable", "Extract and run `aurestia-desktop.exe`"),
         "windows-x86_64-relay": ("Windows Relay", "Extract `aurestia-relay.exe` for the web client"),
         "linux-x86_64": ("Linux", "x86-64 · extract and run `aurestia-desktop`"),
@@ -354,20 +329,28 @@ def release_text(targets):
     return title, body.strip().replace("<!-- downloads -->", table) + "\n"
 
 
-def publish(out, targets, commit, *, prerelease=False):
+def publish(out, targets, commit, *, prerelease=False, checkout=ROOT):
     # Require a clean checkout of the reviewed commit and its exact remote tag.
     def git(*args):
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+        return subprocess.check_output(["git", *args], cwd=checkout, text=True).strip()
     if not targets or git("status", "--porcelain") or git("rev-parse", "HEAD") != commit:
         raise ValueError("Use a clean checkout and supply its full commit ID")
     if git("ls-remote", "origin", "refs/tags/" + TAG).split()[:1] != [commit]:
         raise ValueError("Expected a lightweight remote tag on this commit")
+    # A separate copy of the reviewed packaging tools may run against a clean
+    # tagged checkout. Never mix application versions or update signing identities.
+    if checkout != ROOT:
+        source = tomllib.loads((checkout / "Cargo.toml").read_text(encoding="utf-8"))
+        if source["workspace"]["package"]["version"] != VERSION:
+            raise ValueError("Tagged checkout does not match packaging version")
+        if (checkout / update_manifest.PUBLIC.relative_to(ROOT)).read_bytes() != update_manifest.PUBLIC.read_bytes():
+            raise ValueError("Update verification key differs from tagged checkout")
     paths = [out / filename(target) for target in sorted(set(targets))]
     for path in paths:
         if not path.stat().st_size:
             raise ValueError(f"Empty release file: {path.name}")
-        if path.suffix == ".exe":
-            check_setup(path)
+        if path.suffix == ".msi":
+            windows_msi.check_setup(path)
         elif path.suffix == ".apk":
             subprocess.run([os.environ["APKSIGNER"], "verify", str(path)], check=True)
         elif path.suffix == ".zip":
