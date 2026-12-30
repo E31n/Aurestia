@@ -3,6 +3,9 @@ package dev.aurestia.feature.lyrics
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
@@ -19,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,32 +30,76 @@ import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.live.*
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 @Composable
 fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
     val slice by core.lyrics.collectAsStateWithLifecycle()
     val playback by core.playback.collectAsStateWithLifecycle()
     val track = playback.track
-    val doc = slice.doc?.takeIf { slice.track == track?.id }
-    var search by remember(track?.id) { mutableStateOf(false) }
-    var requested by remember(track?.id) { mutableStateOf(false) }
-    if (search && track != null) {
-        LyricsSearch(track, modifier, { search = false }) { artist, title ->
-            requested = true
+    if (track == null) {
+        EmptyState(stringResource(R.string.lyrics_no_track), modifier = modifier)
+        return
+    }
+    val settings by core.settings.collectAsStateWithLifecycle()
+    val online = (settings.values[SettingKey.LyricsOnline] as? JsonPrimitive)?.booleanOrNull != false &&
+        (settings.values[SettingKey.PrivacyOfflineOnly] as? JsonPrimitive)?.booleanOrNull != true
+    val doc = slice.doc?.takeIf { slice.track == track.id }
+    var search by remember(track.id) { mutableStateOf(false) }
+    var requested by remember(track.id) { mutableStateOf(false) }
+    var pasting by remember(track.id) { mutableStateOf(false) }
+    var query by remember(track.id) { mutableStateOf<LyricsIntent.Search?>(null) }
+    // The bridge dispatches asynchronously. Keep previous results out of the new search
+    // until the engine publishes Loading or the answer. Very fast identical answers
+    // can be conflated by StateFlow, so don't depend on seeing a separate Loading event.
+    var previous by remember(track.id) { mutableStateOf<LyricsSlice?>(null) }
+    LaunchedEffect(previous, slice) {
+        if (previous != null) {
+            if (previous == slice) delay(400)
+            previous = null
+        }
+    }
+    if (search && online) {
+        BackHandler { search = false }
+        LyricsSearch(track, query, modifier, { search = false }) { artist, title ->
+            if (core.playback.value.track?.id == track.id) {
+                val request = LyricsIntent.Search(artist, title)
+                query = request
+                previous = slice
+                requested = true
+                core.dispatch(Intent.Lyrics(request))
+            }
             search = false
-            core.dispatch(Intent.Lyrics(LyricsIntent.Search(artist, title)))
         }
         return
     }
+    if (pasting) {
+        val custom = doc?.origin == LyricsOrigin.User ||
+            (slice.track == track.id && slice.choices.any { it.origin == LyricsOrigin.User })
+        CustomLyricsDialog(track, custom, { pasting = false }) { text ->
+            if (core.playback.value.track?.id == track.id) {
+                core.dispatch(Intent.Lyrics(LyricsIntent.SetText(text)))
+                requested = false
+            }
+            pasting = false
+        }
+    }
+    if (slice.track != track.id || slice.state == LyricsState.Loading || previous == slice) {
+        EmptyState(stringResource(if (requested) R.string.lyrics_searching else R.string.lyrics_loading),
+            modifier = modifier) { CircularProgressIndicator() }
+        return
+    }
     val hits = remember(slice.choices) { slice.choices.filter { it.foundAs != null } }
-    if (track != null && slice.track == track.id && (requested || doc == null) &&
-        slice.state != LyricsState.Loading && hits.isNotEmpty()) {
+    if (requested && doc != null) BackHandler { requested = false }
+    if ((requested || doc == null) && hits.isNotEmpty()) {
         LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
             item {
                 Text(stringResource(R.string.lyrics_matches), style = Tokens.type.titleMedium)
                 Row {
-                    TextButton({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
+                    if (online) TextButton({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
                     if (doc != null) TextButton({ requested = false }) { Text(stringResource(R.string.lyrics_cancel)) }
+                    else TextButton({ pasting = true }) { Text(stringResource(R.string.lyrics_paste)) }
                 }
             }
             items(hits, key = { it.key }) { hit ->
@@ -66,23 +114,32 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                     },
                     modifier = Modifier.clickable(role = Role.Button) {
                         requested = false
-                        core.dispatch(Intent.Lyrics(LyricsIntent.Select(hit.key)))
+                        if (core.playback.value.track?.id == track.id) {
+                            core.dispatch(Intent.Lyrics(LyricsIntent.Select(hit.key)))
+                        }
                     },
                 )
             }
         }
         return
     }
-    if (doc == null || doc.lines.isEmpty()) {
-        when (slice.state) {
-            LyricsState.Loading -> EmptyState(stringResource(R.string.lyrics_loading), modifier = modifier)
-            LyricsState.Instrumental -> EmptyState(stringResource(R.string.lyrics_instrumental_title),
-                stringResource(R.string.lyrics_instrumental_help), modifier) {
-                TextButton({ search = true }, enabled = track != null) { Text(stringResource(R.string.lyrics_search)) }
-            }
-            else -> EmptyState(stringResource(R.string.lyrics_not_found_title), modifier = modifier) {
-                TextButton({ search = true }, enabled = track != null) { Text(stringResource(R.string.lyrics_search)) }
-                TextButton({ core.dispatch(Intent.Lyrics(LyricsIntent.Refetch)) }) { Text(stringResource(R.string.lyrics_refetch)) }
+    if (doc == null || doc.lines.isEmpty() || requested) {
+        val title = when {
+            requested -> R.string.lyrics_search_empty
+            slice.state == LyricsState.Instrumental -> R.string.lyrics_instrumental_title
+            else -> R.string.lyrics_not_found_title
+        }
+        EmptyState(stringResource(title),
+            message = if (online) "" else stringResource(R.string.lyrics_search_disabled),
+            modifier = modifier.verticalScroll(rememberScrollState())) {
+            if (online) TextButton({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
+            TextButton({ pasting = true }) { Text(stringResource(R.string.lyrics_paste)) }
+            if (doc != null && requested) {
+                TextButton({ requested = false }) { Text(stringResource(R.string.lyrics_keep)) }
+            } else {
+                TextButton({ requested = false; core.dispatch(Intent.Lyrics(LyricsIntent.Refetch)) }) {
+                    Text(stringResource(R.string.lyrics_refetch))
+                }
             }
         }
         return
@@ -93,9 +150,8 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         view.keepScreenOn = true
         onPauseOrDispose { view.keepScreenOn = before }
     }
-    val settings by core.settings.collectAsStateWithLifecycle()
     val style = remember(settings) { settings.lyricStyle() }
-    var editingStyle by remember { mutableStateOf(false) }
+    var editingStyle by remember(track.id) { mutableStateOf(false) }
     if (editingStyle) {
         LyricStyleDialog(style, core) { editingStyle = false }
     }
@@ -147,7 +203,8 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                 Text(stringResource(R.string.lyrics_back_to_now))
             }
         }
-        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd), { editingStyle = true }) { search = true }
+        LayerMenu(core, slice, Modifier.align(Alignment.TopEnd), online,
+            style = { editingStyle = true }, paste = { pasting = true }, search = { search = true })
         if (doc.sync != SyncLevel.None) TimingMenu(core, slice, Modifier.align(Alignment.TopStart))
     }
 }
@@ -199,19 +256,26 @@ private fun TimingMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier)
 }
 
 @Composable
-private fun LyricsSearch(track: Track, modifier: Modifier, dismiss: () -> Unit, submit: (String, String) -> Unit) {
-    var artist by remember { mutableStateOf(track.artists.joinToString { it.name }) }
-    var title by remember { mutableStateOf(track.title) }
+private fun LyricsSearch(track: Track, last: LyricsIntent.Search?, modifier: Modifier, dismiss: () -> Unit,
+                         submit: (String, String) -> Unit) {
+    var artist by remember(track.id) { mutableStateOf(last?.artist ?: track.artists.joinToString { it.name }) }
+    var title by remember(track.id) { mutableStateOf(last?.title ?: track.title) }
+    fun search() {
+        if (title.isNotBlank()) submit(artist.trim(), title.trim())
+    }
     Column(modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.lyrics_search_title), style = Tokens.type.titleMedium)
         Field(title, { title = it }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(stringResource(R.string.lyrics_search_song_label)) })
+            label = { Text(stringResource(R.string.lyrics_search_song_label)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
         Field(artist, { artist = it }, Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(stringResource(R.string.lyrics_search_artist_label)) })
+            label = { Text(stringResource(R.string.lyrics_search_artist_label)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { search() }))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             TextButton(dismiss) { Text(stringResource(R.string.lyrics_cancel)) }
-            Button({ submit(artist.trim(), title.trim()) }, enabled = title.isNotBlank()) {
+            Button({ search() }, enabled = title.isNotBlank()) {
                 Text(stringResource(R.string.lyrics_search_action))
             }
         }
@@ -219,14 +283,21 @@ private fun LyricsSearch(track: Track, modifier: Modifier, dismiss: () -> Unit, 
 }
 
 @Composable
-private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier, style: () -> Unit, search: () -> Unit) {
+private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier, online: Boolean,
+                      style: () -> Unit, paste: () -> Unit, search: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton({ open = true }) { AppIcon("tuning-3", stringResource(R.string.lyrics_menu)) }
         DropdownMenu(open, { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_search)) }, onClick = {
+            DropdownMenuItem(text = {
+                Text(stringResource(if (online) R.string.lyrics_search else R.string.lyrics_search_disabled))
+            }, enabled = online, onClick = {
                 open = false
                 search()
+            })
+            DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_paste)) }, onClick = {
+                open = false
+                paste()
             })
             DropdownMenuItem(text = { Text(stringResource(R.string.lyrics_style)) }, onClick = {
                 open = false

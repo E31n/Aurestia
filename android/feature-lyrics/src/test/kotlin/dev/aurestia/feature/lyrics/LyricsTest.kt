@@ -62,6 +62,51 @@ class LyricsTest {
         assertEquals(Intent.Lyrics(LyricsIntent.Select("choice-7")), core.intents.last())
     }
 
+    @Test fun search_shows_progress_even_with_an_existing_version_and_can_return_to_it() {
+        show()
+        ui.onNodeWithContentDescription("Lyrics options").performClick()
+        ui.onNodeWithText("Search lyrics…").performClick()
+        ui.onNodeWithText("Search").performClick()
+        ui.runOnIdle { core.lyrics.value = core.lyrics.value.copy(state = LyricsState.Loading) }
+        ui.onNodeWithText("Searching LRCLIB…").assertExists()
+        ui.onNodeWithText("Verse 21").assertDoesNotExist()
+        ui.runOnIdle { core.lyrics.value = core.lyrics.value.copy(state = LyricsState.Ready) }
+        ui.onNodeWithText("No lyrics found on search").assertExists()
+        ui.onNodeWithText("Keep current lyrics").performClick()
+        ui.onNodeWithText("Verse 21").assertExists()
+    }
+
+    @Test fun offline_paste_keeps_timestamps_and_rejects_an_empty_save() {
+        show()
+        ui.runOnIdle {
+            core.lyrics.value = core.lyrics.value.copy(doc = null, state = LyricsState.NotFound)
+            core.settings.value = core.settings.value.copy(
+                values = mapOf(SettingKey.PrivacyOfflineOnly to kotlinx.serialization.json.JsonPrimitive(true))
+            )
+        }
+        ui.onNodeWithText("Search lyrics…").assertDoesNotExist()
+        ui.onNodeWithText("Paste your own…").performClick()
+        ui.onNodeWithText("Save").assertIsNotEnabled()
+        val body = "[00:03.00]Verse 1\n[00:06.00]Verse 2"
+        ui.onNode(hasSetTextAction()).performTextInput(body)
+        ui.onNodeWithText("Save").performClick()
+        assertEquals(Intent.Lyrics(LyricsIntent.SetText(body)), core.intents.last())
+    }
+
+    @Test fun custom_lyrics_removal_needs_confirmation() {
+        show()
+        ui.runOnIdle {
+            val lyrics = core.lyrics.value
+            core.lyrics.value = lyrics.copy(doc = lyrics.doc!!.copy(origin = LyricsOrigin.User))
+        }
+        ui.onNodeWithContentDescription("Lyrics options").performClick()
+        ui.onNodeWithText("Paste your own…").performClick()
+        ui.onNodeWithText("Remove custom lyrics").performClick()
+        assertTrue(core.intents.none { it is Intent.Lyrics && it.value is LyricsIntent.SetText })
+        ui.onNode(hasText("Remove custom lyrics") and hasClickAction()).performClick()
+        assertEquals(Intent.Lyrics(LyricsIntent.SetText("")), core.intents.last())
+    }
+
     @Test fun layers_switch() {
         show()
         ui.onNodeWithContentDescription("Lyrics options").performClick()

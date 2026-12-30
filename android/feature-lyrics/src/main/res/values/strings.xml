@@ -46,6 +46,13 @@
     <string name="lyrics_speed_slower">Slower</string>
     <string name="lyrics_speed_faster">Faster</string>
     <string name="lyrics_search">Search lyrics…</string>
+    <string name="lyrics_searching">Searching LRCLIB…</string>
+    <string name="lyrics_search_empty">No lyrics found on search</string>
+    <string name="lyrics_search_disabled">Online lyrics search is off in Settings.</string>
+    <string name="lyrics_no_track">Play a song to see its lyrics</string>
+    <string name="lyrics_keep">Keep current lyrics</string>
+    <string name="lyrics_remove_prompt">Remove your saved lyrics for %1$s?</string>
+    <string name="lyrics_replace_hint">Saving replaces your custom lyrics for this song.</string>
     <string name="lyrics_search_action">Search</string>
     <string name="lyrics_search_title">Search LRCLIB</string>
     <string name="lyrics_matches">Choose lyrics from LRCLIB</string>
@@ -56,7 +63,7 @@
     <string name="lyrics_paste">Paste your own…</string>
     <string name="lyrics_paste_action">Paste your own</string>
     <string name="lyrics_paste_title">Paste lyrics</string>
-    <string name="lyrics_paste_placeholder">Paste plain text or timed lyrics (LRC, Enhanced LRC, TTML)…</string>
+    <string name="lyrics_paste_placeholder">Paste plain text, LRC or enhanced LRC…</string>
     <string name="lyrics_paste_save">Save</string>
     <string name="lyrics_paste_clear">Remove custom lyrics</string>
     <string name="lyrics_cancel">Cancel</string>
