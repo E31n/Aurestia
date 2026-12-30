@@ -5,6 +5,7 @@ import android.net.Uri
 import android.security.NetworkSecurityPolicy
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
@@ -29,7 +30,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 @UnstableApi
-internal fun playbackSource(context: Context, item: PlayItem): MediaSource {
+internal fun playbackSource(context: Context, item: PlayItem, metadata: MediaMetadata = MediaMetadata.EMPTY): MediaSource {
     val factory: DataSource.Factory
     val uri = when (val stream = item.source) {
         is StreamSource.File -> {
@@ -51,7 +52,7 @@ internal fun playbackSource(context: Context, item: PlayItem): MediaSource {
     val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(trim.startMs.toLong())
     trim.endMs?.let { clip.setEndPositionMs(it.toLong()) }
     val media = MediaItem.Builder().setMediaId(item.token.toString()).setUri(uri)
-        .setClippingConfiguration(clip.build()).build()
+        .setClippingConfiguration(clip.build()).setMediaMetadata(metadata).build()
     // Resolve returns audio bytes, including extensionless streams and signed URLs.
     val source = ProgressiveMediaSource.Factory(factory)
         .setLoadErrorHandlingPolicy(StreamRetryPolicy)
@@ -87,7 +88,7 @@ internal class PreloadListener(private val failed: (IOException) -> Unit) : Medi
     }
 }
 
-/** One progressive GET per Media3 open. Follow redirects explicitly because any provider
+/** Progressive GETs. Follow redirects explicitly because any provider
  * header, including nonstandard ones, may contain a credential. Use platform TLS and policy. */
 @UnstableApi
 internal class StreamDataSource(
@@ -98,6 +99,9 @@ internal class StreamDataSource(
     private var input: InputStream? = null
     private var opened: Uri? = null
     private var remaining = C.LENGTH_UNSET.toLong()
+    private var continuation: DataSpec? = null
+    private var documentSize: Long? = null
+    private val bytesLeft get() = remaining + (continuation?.length ?: 0L)
 
     override fun getUri(): Uri? = opened
 
@@ -109,6 +113,14 @@ internal class StreamDataSource(
 
     override fun open(dataSpec: DataSpec): Long = safely {
         transferInitializing(dataSpec)
+        openConnection(dataSpec)
+        opened = dataSpec.uri
+        transferStarted(dataSpec)
+        if (dataSpec.length == C.LENGTH_UNSET.toLong()) bytesLeft else dataSpec.length
+    }
+
+    private fun openConnection(dataSpec: DataSpec) {
+        continuation = null
         var url = URL(stream.url.value)
         var credentials = true
         var redirects = 0
@@ -127,14 +139,18 @@ internal class StreamDataSource(
             request.readTimeout = 15000
             if (credentials) {
                 for (header in stream.headers) {
-                    if (!header.name.equals("Host", true) && !header.name.equals("Range", true)) {
+                    if (!header.name.equals("Host", true) && !header.name.equals("Range", true) &&
+                        (stream.supportsRange || !header.name.equals("If-Range", true))) {
                         request.addRequestProperty(header.name, header.value.value)
                     }
                 }
             }
             request.setRequestProperty("Accept-Encoding", "identity")
-            HttpUtil.buildRangeRequestHeader(dataSpec.position, dataSpec.length)?.let {
-                request.setRequestProperty("Range", it)
+            // Transcoding endpoints can reject ranges. For those, skip the prefix of the full response.
+            if (stream.supportsRange) {
+                HttpUtil.buildRangeRequestHeader(dataSpec.position, dataSpec.length)?.let {
+                    request.setRequestProperty("Range", it)
+                }
             }
             val status = request.responseCode
             if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
@@ -151,11 +167,8 @@ internal class StreamDataSource(
                 continue
             }
             openResponse(request, status, dataSpec)
-            opened = dataSpec.uri
-            transferStarted(dataSpec)
-            break
+            return
         }
-        remaining
     }
 
     private fun openResponse(request: HttpURLConnection, status: Int, spec: DataSpec) {
@@ -165,10 +178,6 @@ internal class StreamDataSource(
             return
         }
         if (status !in 200..299) throw StreamFailure(httpError(status))
-        if (status == 206 && contentRange != null &&
-            contentRange.substringAfter("bytes ", "").substringBefore('-').toLongOrNull() != spec.position) {
-            throw StreamFailure(httpError(416))
-        }
         val type = request.getHeaderField("Content-Type")?.substringBefore(';')?.trim()?.lowercase().orEmpty()
         if (type == "text/html") throw StreamFailure(sharedError(ErrorCode.Offline, "server returned a web page"))
         if (type.endsWith("/json") || type.endsWith("+json") || type.endsWith("/xml") || type.endsWith("+xml")) {
@@ -186,12 +195,14 @@ internal class StreamDataSource(
             throw StreamFailure(serverReplyError(String(bytes, 0, size, Charsets.UTF_8)))
         }
         val skip = if (status == 200) spec.position else 0L
-        val length = request.getHeaderField("Content-Length")?.toLongOrNull()
-            ?: if (status == 200 && stream.supportsRange) stream.contentLength else null
+        val declared = request.getHeaderField("Content-Length")?.trim()?.toLongOrNull()
+        val length = declared ?: if (status == 200 && stream.supportsRange) stream.contentLength else null
+        if (status == 200 && length != null) checkSize(length)
         remaining = when {
-            spec.length != C.LENGTH_UNSET.toLong() -> spec.length
-            length == null -> C.LENGTH_UNSET.toLong()
+            status == 206 -> partialLength(contentRange, spec, declared)
+            length == null -> spec.length
             length < skip -> throw StreamFailure(httpError(416))
+            spec.length != C.LENGTH_UNSET.toLong() -> minOf(spec.length, length - skip)
             else -> length - skip
         }
         val body = request.inputStream
@@ -209,9 +220,49 @@ internal class StreamDataSource(
         }
     }
 
+    private fun checkSize(size: Long) {
+        if (documentSize != null && documentSize != size) {
+            throw StreamFailure(sharedError(ErrorCode.Offline, "stream length changed"))
+        }
+        documentSize = size
+    }
+
+    // A chunked 206 may have no Content-Length. Its byte interval still promises a precise body size.
+    private fun partialLength(header: String?, spec: DataSpec, declared: Long?): Long {
+        fun invalid(): Nothing = throw StreamFailure(httpError(416))
+        val match = BYTE_RANGE.matchEntire(header?.trim() ?: invalid()) ?: invalid()
+        val (start, last, size) = match.destructured
+        val position = spec.position
+        val end = last.toLongOrNull() ?: invalid()
+        if (start.toLongOrNull() != position || end < position || end == Long.MAX_VALUE) invalid()
+        if (size != "*") checkSize(size.toLongOrNull() ?: invalid())
+        val total = documentSize
+        if (total != null && end >= total) invalid()
+        val count = end - position + 1
+        if (declared != null && declared != count) invalid()
+        // Some servers cap each GET. Only continue after the entire advertised interval was read.
+        val available = total?.minus(position)
+        val wanted = when {
+            spec.length == C.LENGTH_UNSET.toLong() -> available ?: count
+            available == null -> spec.length
+            else -> minOf(spec.length, available)
+        }
+        if (wanted > count) continuation = spec.subrange(count, wanted - count)
+        return minOf(count, wanted)
+    }
+
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
-        if (remaining == 0L) return C.RESULT_END_OF_INPUT
+        if (remaining == 0L) {
+            val next = continuation ?: return C.RESULT_END_OF_INPUT
+            safely {
+                disconnect()
+                openConnection(next)
+                if (bytesLeft != next.length) {
+                    throw StreamFailure(sharedError(ErrorCode.Offline, "stream length changed"))
+                }
+            }
+        }
         val count = if (remaining < 0) length else minOf(length.toLong(), remaining).toInt()
         val n = safely { checkNotNull(input).read(buffer, offset, count) }
         if (n < 0) {
@@ -223,13 +274,22 @@ internal class StreamDataSource(
         return n
     }
 
-    override fun close() {
+    private fun disconnect() {
         try {
-            safely { input?.close() }
+            input?.close()
         } finally {
             input = null
             connection?.disconnect()
             connection = null
+        }
+    }
+
+    override fun close() {
+        try {
+            safely { disconnect() }
+        } finally {
+            continuation = null
+            documentSize = null
             if (opened != null) {
                 opened = null
                 transferEnded()
@@ -238,6 +298,10 @@ internal class StreamDataSource(
     }
 
     private val URL.effectivePort get() = if (port == -1) defaultPort else port
+
+    private companion object {
+        val BYTE_RANGE = Regex("""bytes ([0-9]+)-([0-9]+)/([0-9]+|\*)""", RegexOption.IGNORE_CASE)
+    }
 
     private fun denied(reason: String): Nothing = throw StreamFailure(sharedError(ErrorCode.PermissionDenied, reason))
 

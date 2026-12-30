@@ -126,6 +126,8 @@ class TwoFilesTest {
             }
             backend.load(first, 0, true)
             backend.preloadNext(second)
+            backend.preloadNext(null)
+            backend.preloadNext(second)
             backend.seek(99, 800, 1)
         }
         try {
@@ -134,7 +136,51 @@ class TwoFilesTest {
             assertEquals(10L, handoff.from)
             assertEquals(11L, handoff.to)
             assertTrue(handoff.heardMs in 900..1100)
+            assertEquals(listOf(10L, 11L), received.filterIsInstance<AudioEvent.Loaded>().map { it.token })
+            assertEquals(listOf(10L, 11L), received.filterIsInstance<AudioEvent.Started>().map { it.token })
             assertEquals(11L, received.filterIsInstance<AudioEvent.Ended>().single().token)
+        } finally {
+            backend.close()
+            instrumentation.waitForIdleSync()
+            for (item in listOf(first, second)) File((item.source as StreamSource.File).path).delete()
+        }
+    }
+
+    @Test fun rapid_switch_ignores_old_seeks_and_counts_only_the_unskipped_audio() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext
+        val first = fixture(app, 31)
+        val second = fixture(app, 32)
+        val received = CopyOnWriteArrayList<AudioEvent>()
+        val ended = CountDownLatch(1)
+        lateinit var backend: ExoAudioBackend
+        instrumentation.runOnMainSync {
+            backend = ExoAudioBackend(app, startSession = {})
+            backend.start { event ->
+                received += event
+                if (event is AudioEvent.Loaded && event.token == second.token) {
+                    backend.seek(second.token, 600, 2)
+                    backend.seek(first.token, 900, 3)
+                    backend.seek(second.token, 0, 1)
+                    backend.play()
+                }
+                if (event is AudioEvent.Failed || event is AudioEvent.Ended) ended.countDown()
+            }
+            backend.load(first, 0, false)
+            backend.load(second, 0, false)
+        }
+        try {
+            assertTrue(ended.await(15, TimeUnit.SECONDS))
+            assertTrue(received.none { it is AudioEvent.Failed || it is AudioEvent.Advanced })
+            val positions = received.filterIsInstance<AudioEvent.Position>()
+            val seek = positions.first { it.seq == 2 }
+            assertEquals(second.token, seek.token)
+            assertEquals(600, seek.ms)
+            assertEquals(0, seek.heardMs)
+            assertTrue(positions.none { it.seq == 1 || it.seq == 3 })
+            val finish = received.filterIsInstance<AudioEvent.Ended>().single()
+            assertEquals(second.token, finish.token)
+            assertTrue(finish.heardMs in 300..500)
         } finally {
             backend.close()
             instrumentation.waitForIdleSync()

@@ -7,6 +7,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import dev.aurestia.bridge.*
+import dev.aurestia.testing.FakeCore
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.SSLHandshakeException
@@ -31,7 +32,13 @@ class PlaybackSourceTest {
     private val item = PlayItem(8, 1, stream, format, ReplayGain(null, null, null, null), Trim(0, null), 1000, null, null)
     private val spec = DataSpec.Builder().setUri("https://playback.invalid/8").setPosition(2).build()
 
-    private class Response(url: URL, val status: Int, val location: String? = null) : HttpURLConnection(url) {
+    private class Response(
+        url: URL,
+        val status: Int,
+        val location: String? = null,
+        val range: String? = if (status == 206) "bytes 2-5/6" else null,
+        val length: String? = "4",
+    ) : HttpURLConnection(url) {
         override fun connect() = Unit
         override fun usingProxy() = false
         override fun disconnect() = Unit
@@ -39,8 +46,8 @@ class PlaybackSourceTest {
         override fun getInputStream() = byteArrayOf(1, 2, 3, 4).inputStream()
         override fun getHeaderField(name: String?) = when (name) {
             "Location" -> location
-            "Content-Range" -> if (status == 206) "bytes 2-5/6" else null
-            "Content-Length" -> "4"
+            "Content-Range" -> range
+            "Content-Length" -> length
             else -> null
         }
     }
@@ -89,6 +96,91 @@ class PlaybackSourceTest {
             val bytes = ByteArray(4)
             assertEquals(2, data.read(bytes, 0, bytes.size))
             assertArrayEquals(byteArrayOf(3, 4, 0, 0), bytes)
+        } finally {
+            data.close()
+        }
+    }
+
+    @Test fun sequential_stream_seeks_without_requesting_a_range() {
+        val sequential = stream.copy(
+            supportsRange = false,
+            headers = stream.headers + Header("If-Range", Private("old")),
+        )
+        val requests = mutableListOf<Response>()
+        val data = StreamDataSource(sequential) { url ->
+            (if (requests.isEmpty()) Response(url, 307, "/audio") else Response(url, 200)).also { requests += it }
+        }
+        try {
+            assertEquals(2L, data.open(spec))
+            for (request in requests) {
+                assertNull(request.getRequestProperty("Range"))
+                assertNull(request.getRequestProperty("If-Range"))
+            }
+            val bytes = ByteArray(2)
+            assertEquals(2, data.read(bytes, 0, bytes.size))
+            assertArrayEquals(byteArrayOf(3, 4), bytes)
+        } finally {
+            data.close()
+        }
+    }
+
+    @Test fun partial_response_must_match_the_requested_offset_and_body_size() {
+        for (range in listOf(null, "bytes 0-3/6", "bytes 2-1/6", "bytes 2-5/5", "bytes 2-4/6")) {
+            val data = StreamDataSource(stream) { Response(it, 206, range = range) }
+            try {
+                val failure = assertThrows(StreamFailure::class.java) { data.open(spec) }
+                assertEquals(ErrorCode.MediaUnplayable, failure.problem.code)
+            } finally {
+                data.close()
+            }
+        }
+    }
+
+    @Test fun chunked_range_does_not_treat_a_truncated_track_as_finished() {
+        val data = StreamDataSource(stream) { Response(it, 206, range = "Bytes 2-6/7", length = null) }
+        try {
+            assertEquals(5L, data.open(spec))
+            val bytes = ByteArray(5)
+            assertEquals(4, data.read(bytes, 0, bytes.size))
+            val failure = assertThrows(StreamFailure::class.java) { data.read(bytes, 0, bytes.size) }
+            assertEquals(ErrorCode.Offline, failure.problem.code)
+            assertTrue(failure.problem.retryable)
+        } finally {
+            data.close()
+        }
+    }
+
+    @Test fun capped_ranges_continue_at_the_next_byte_without_an_early_end() {
+        val requests = mutableListOf<Response>()
+        val data = StreamDataSource(stream) { url ->
+            val range = if (requests.isEmpty()) "bytes 2-5/10" else "bytes 6-9/10"
+            Response(url, 206, range = range).also { requests += it }
+        }
+        try {
+            assertEquals(8L, data.open(spec))
+            val bytes = ByteArray(8)
+            assertEquals(4, data.read(bytes, 0, 8))
+            assertEquals(4, data.read(bytes, 4, 4))
+            assertEquals(C.RESULT_END_OF_INPUT, data.read(bytes, 0, 8))
+            assertEquals(listOf("bytes=2-", "bytes=6-9"), requests.map { it.getRequestProperty("Range") })
+            assertArrayEquals(byteArrayOf(1, 2, 3, 4, 1, 2, 3, 4), bytes)
+        } finally {
+            data.close()
+        }
+    }
+
+    @Test fun capped_ranges_reject_a_changed_document_before_mixing_bytes() {
+        var requests = 0
+        val data = StreamDataSource(stream) { url ->
+            Response(url, 206, range = if (++requests == 1) "bytes 2-5/10" else "bytes 6-9/11")
+        }
+        try {
+            assertEquals(8L, data.open(spec))
+            val bytes = ByteArray(8)
+            assertEquals(4, data.read(bytes, 0, 8))
+            val failure = assertThrows(StreamFailure::class.java) { data.read(bytes, 4, 4) }
+            assertEquals(ErrorCode.Offline, failure.problem.code)
+            assertTrue(failure.problem.retryable)
         } finally {
             data.close()
         }
@@ -149,6 +241,49 @@ class PlaybackSourceTest {
             assertTrue(failed.error.message.startsWith("android:"))
             assertFalse(failed.error.message.contains("secret"))
             assertFalse(backend.player.playWhenReady)
+        } finally {
+            backend.close()
+            main.idle()
+        }
+    }
+
+    @Test fun pause_and_resume_during_initial_buffering_toggle_waiting_for_the_current_token() {
+        val main = shadowOf(Looper.getMainLooper())
+        val events = mutableListOf<AudioEvent>()
+        val backend = ExoAudioBackend(RuntimeEnvironment.getApplication(), startSession = {})
+        try {
+            backend.start { events += it }
+            backend.load(item.copy(source = StreamSource.File("content://music/1")), 0, false)
+            backend.play()
+            backend.pause()
+            backend.play()
+            backend.stop()
+            main.idle()
+            assertEquals(
+                listOf(AudioEvent.Waiting(8, true), AudioEvent.Waiting(8, false), AudioEvent.Waiting(8, true)),
+                events.filterIsInstance<AudioEvent.Waiting>(),
+            )
+            assertEquals(listOf(AudioEvent.Paused(8)), events.filterIsInstance<AudioEvent.Paused>())
+            assertFalse(backend.player.playWhenReady)
+            assertEquals(0, backend.player.mediaItemCount)
+        } finally {
+            backend.close()
+            main.idle()
+        }
+    }
+
+    @Test fun metadata_arriving_before_load_is_bound_only_to_its_own_track() {
+        val main = shadowOf(Looper.getMainLooper())
+        val backend = ExoAudioBackend(RuntimeEnvironment.getApplication(), startSession = {})
+        val track = FakeCore().tracks.first()
+        val local = item.copy(track = track.id, source = StreamSource.File("content://music/1"))
+        try {
+            backend.metadata(track)
+            backend.load(local, 0, false)
+            backend.preloadNext(local.copy(track = track.id + 1, token = 9))
+            main.idle()
+            assertEquals(track.title, backend.player.getMediaItemAt(0).mediaMetadata.title)
+            assertNull(backend.player.getMediaItemAt(1).mediaMetadata.title)
         } finally {
             backend.close()
             main.idle()
