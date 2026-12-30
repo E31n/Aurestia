@@ -1245,7 +1245,8 @@ fn settings_looks_right() {
             });
             let engine = FakeEngine::new();
             engine.set_system(SystemSlice {
-                version: env!("CARGO_PKG_VERSION").into(),
+                // Use a stable fixture so a workspace version bump doesn't invalidate the image.
+                version: "0.0.4".into(),
                 ..Default::default()
             });
             picture(window, cx, engine)
@@ -1433,4 +1434,53 @@ fn cancelling_install_and_use_ignores_late_success(cx: &mut TestAppContext) {
     finish.send(Ok(())).expect("deliver the late result");
     frame(view);
     assert!(element(view, "dictionary-0-Use").is_some());
+}
+
+#[gpui_kit::test]
+fn catalog_shortcut_loads_without_installing(cx: &mut TestAppContext) {
+    use au_contracts::engine::{CatalogPlugin, PluginCatalog, Query, QueryResult};
+    let engine = FakeEngine::new();
+    engine.set_sources(SourcesSlice {
+        plugin_folder: Some("plugins".into()),
+        ..Default::default()
+    });
+    let repository = "E31n/Aurestia-Plugins".to_string();
+    let query = Query::PluginCatalog {
+        repository: repository.clone(),
+    };
+    engine.answer(
+        query.clone(),
+        QueryResult::PluginCatalog(PluginCatalog {
+            repository,
+            version: "1.2.0".into(),
+            digest: "a".repeat(64),
+            plugins: vec![CatalogPlugin {
+                id: "radio".into(),
+                title: "Test radio".into(),
+                description: "Local fixture".into(),
+                version: "1.0.0".into(),
+                author: "Studio".into(),
+                asset: "radio.zip".into(),
+                hosts: vec!["example.org".into()],
+                sha256: "b".repeat(64),
+            }],
+        }),
+    );
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-plugins");
+    assert!(!engine.asked().contains(&query));
+    click(cx, ("plugins-open", 0usize));
+    frame(cx);
+    assert!(engine.asked().contains(&query));
+    assert!(labelled(&tree_nodes(cx), "Test radio"));
+    click(cx, ("catalog-switch-slot", 0usize));
+    assert!(!engine.intents().iter().any(|i| matches!(
+        i,
+        Intent::Source(SourceIntent::Plugin {
+            change: PluginChange::Install { .. }
+        })
+    )));
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    assert!(labelled(&tree_nodes(cx), "Test radio"));
 }

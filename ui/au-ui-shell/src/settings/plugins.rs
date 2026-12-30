@@ -1,4 +1,6 @@
-//! The programs in the plugin folder, each with its switch and what it asks for.
+//! Browse plugin releases and manage the programs in the plugin folder.
+
+mod catalog;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -20,12 +22,15 @@ use gpui_kit::{
     px, text,
 };
 
-pub(super) fn list(_: Route, ui: UiCx, _: &mut Window, cx: &mut App) -> AnyView {
+pub(super) fn list(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
     cx.new(|cx| {
         follow(&ui.engine.slices().sources, cx, |_: &mut PluginsView, _, _| {});
         follow(&ui.engine.slices().settings, cx, |_: &mut PluginsView, _, _| {});
+        let browsing = ui.engine.slices().sources.borrow().plugins.is_empty();
         PluginsView {
             ui,
+            browsing,
+            browser: catalog::Browser::new(window, cx),
             open: BTreeSet::new(),
             fields: BTreeMap::new(),
         }
@@ -37,6 +42,8 @@ type Place = (String, String);
 
 struct PluginsView {
     ui: UiCx,
+    browsing: bool,
+    browser: catalog::Browser,
     /// Whose settings are shown.
     open: BTreeSet<String>,
     fields: BTreeMap<Place, (Entity<InputState>, Subscription)>,
@@ -404,24 +411,41 @@ impl Render for PluginsView {
                 .text_color(tokens.ink_muted)
                 .child(text!(t!("settings.plugins.help"))),
         );
-        page = page.child(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_2()
-                .child(
-                    button("plugins-folder", t!("settings.plugins.folder"))
-                        .icon(IconName::Folder)
-                        .on_click(move |_, _, cx| cx.open_with_system(Path::new(&folder))),
-                )
-                .child(
-                    button("plugins-reload", t!("settings.plugins.reload"))
-                        .ghost()
-                        .icon(IconName::Refresh)
-                        .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.change(PluginChange::Reload))),
-                ),
-        );
+        let mut actions = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(
+                button("plugins-folder", t!("settings.plugins.folder"))
+                    .icon(IconName::Folder)
+                    .on_click(move |_, _, cx| cx.open_with_system(Path::new(&folder))),
+            )
+            .child(
+                button("plugins-reload", t!("settings.plugins.reload"))
+                    .ghost()
+                    .icon(IconName::Refresh)
+                    .on_click(cx.listener(|view, _: &ClickEvent, _, _| view.change(PluginChange::Reload))),
+            );
+        if !sources.plugins.is_empty() {
+            let label = if self.browsing {
+                t!("settings.plugins.close")
+            } else {
+                t!("settings.plugins.find")
+            };
+            actions = actions.child(
+                button("plugins-find", label)
+                    .aria_expanded(self.browsing)
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        view.browsing = !view.browsing;
+                        if !view.browsing {
+                            view.browser.clear(cx);
+                        }
+                        cx.notify();
+                    })),
+            );
+        }
+        page = page.child(actions);
         if self.ui.engine.slices().settings.borrow().plugins_auto_update() || sources.plugin_update_access {
             let access = PluginOption {
                 key: "release-access".into(),
@@ -447,6 +471,10 @@ impl Render for PluginsView {
                     .child(input),
             );
         }
+        page = Self::install_status(page, &sources, &tokens);
+        if self.browsing || sources.plugins.is_empty() {
+            page = page.child(self.catalog(&sources, cx));
+        }
         if sources.plugins.is_empty() {
             return page
                 .child(div().h(px(260.0)).child(empty_state(
@@ -455,6 +483,13 @@ impl Render for PluginsView {
                     t!("settings.plugins.none-help"),
                 )))
                 .into_any_element();
+        }
+        if self.browsing {
+            page = page.child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(text!(t!("settings.plugins.installed"))),
+            );
         }
         for (index, plugin) in sources.plugins.iter().enumerate() {
             page = page.child(self.plugin(index, plugin, window, cx));
