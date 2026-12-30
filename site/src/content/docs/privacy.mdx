@@ -17,7 +17,7 @@ This page documents Aurestia's actual network behavior and privacy controls base
 - **No ads.** Aurestia contains no advertising SDKs or trackers.
 - **Local storage.** Aurestia keeps your library database, playlists, bookmarks, settings, downloads and playback cache in your device profile or private browser storage. You choose where to save exported backups.
 
-## Music and backups in the alpha
+## Music and backups
 
 On Android, you can [index shared device audio or selected folders](/docs/features/#music-access-on-android). Playback uses the original files. Choosing folders limits the scan. To revoke previously granted device-wide audio access, use Android settings. **Import files** makes separate private copies.
 
@@ -25,7 +25,9 @@ On Android and Windows, [portable backups](/docs/features/#back-up-and-restore-s
 
 ## Plugin updates
 
-In the [v0.0.4 alpha](/docs/release-v0-0-4/), automatic official script updates are **off by default**. Opting in allows release checks and downloads from GitHub. **Offline only** pauses checks. This setting is independent of desktop application updates.
+When you [browse plugins](/docs/features/#browse-plugins), Aurestia requests the selected repository’s latest stable catalog from GitHub. Confirming **Install and enable** downloads the selected ZIP and starts the script. The [official repository](https://github.com/E31n/Aurestia-Plugins) is public.
+
+Automatic official script updates are **off by default**. Opting in allows release checks and downloads from GitHub. **Offline only** pauses checks. This setting is independent of desktop application updates.
 
 For private releases, use a fine-grained token with read-only **Contents** access to `E31n/Aurestia-Plugins` on an account that already has access. The updater stores it in the device credential store, separately from plugin settings and portable backups. You can forget it in **Settings → Plugins** even with updates off.
 
@@ -51,7 +53,7 @@ The following services depend on your sources, settings and platform.
 | **Dictionaries and fonts** | Project assets downloaded on first demand (no personal data is sent). | Project/configured pack host or local catalog file. |
 | **Lobby artwork** | Requests for linked images when you display a portrait or background. | The linked image host, including jsDelivr for Arkpedia portraits. |
 | **Desktop app updates** | Supported builds check for stable releases according to the separate **Automatic updates** setting in About. Preview releases require manual installation. | GitHub Releases. |
-| **Script plugins (desktop and Android alpha)** | Searches, playback requests and source credentials as required by the plugin. | The allowed hosts shown in **Settings → Plugins**. |
+| **Script plugins (desktop and Android)** | Searches, playback requests and source credentials as required by the plugin. | The allowed hosts shown in **Settings → Plugins**. |
 | **External program plugins (desktop)** | These programs run with your account's permissions. | The program controls its own connections. |
 
 ## Self-hosted relay privacy

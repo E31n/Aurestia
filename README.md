@@ -6,13 +6,13 @@
 
 **One library for your files and music servers. A home screen you can build yourself.**
 
-[![Version 0.0.4 alpha](https://img.shields.io/badge/alpha-0.0.4-318477?style=flat-square)](docs/releases/v0.0.4.md)
+[![Version 0.1.0 stable](https://img.shields.io/badge/stable-0.1.0-318477?style=flat-square)](docs/releases/v0.1.0.md)
 [![Platforms](https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-46516a?style=flat-square)](docs/INSTALL.md)
 [![Clients](https://img.shields.io/badge/clients-Android%20%C2%B7%20Web-356e7e?style=flat-square)](docs/INSTALL.md#android)
 [![GPL](https://img.shields.io/badge/license-GPL--3.0--only-694e80?style=flat-square)](LICENSE)
 [![Support ThunderBlaze on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20ThunderBlaze-ff5e5b?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/thunderblaze)
 
-[Download](https://github.com/E31n/Aurestia/releases/tag/v0.0.4) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
+[Download](https://github.com/E31n/Aurestia/releases) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
 
 </div>
 
@@ -20,7 +20,7 @@
 
 Aurestia is a music player for **Windows, Linux, macOS, Android and the web**. Open a local file, connect Navidrome or Jellyfin, or browse them together. No Aurestia account is required.
 
-The **v0.0.4 alpha** targets Android and Windows. [v0.0.3](https://github.com/E31n/Aurestia/releases/tag/v0.0.3) remains the latest package for Linux, macOS and web.
+[**v0.1.0**](docs/releases/v0.1.0.md) is the first stable release after v0.0.4 alpha. Check [GitHub release assets](https://github.com/E31n/Aurestia/releases/tag/v0.1.0) for available packages. If your copy is the [first alpha](docs/releases/v0.0.1.md), install stable manually. The old files and About screen also say 0.1.0.
 
 On desktop, switch between a custom lobby, a lyric sheet and a fullscreen visualizer without losing your place. The [platform guide](docs/FEATURES.md#scope-of-the-first-release) explains where the clients differ.
 
@@ -167,9 +167,11 @@ Use **album ReplayGain** to preserve the volume changes between tracks, or **tra
 
 [![Plugins settings showing Monster Siren Records, Spotify and YouTube Music with individual switches and permitted sites](docs/screenshots/plugins.webp)](docs/SCREENSHOTS.md#plugins)
 
-On Android, extract the ZIP and use **Settings → Plugins → Import plugin folder**. Review the requested network hosts, then enable the script. [Automatic updates](docs/FEATURES.md#automatic-plugin-updates) are optional and start off.
+On desktop and Android, open **Settings → Plugins**. Browse the public [E31n/Aurestia-Plugins catalog (v1.2.0)](https://github.com/E31n/Aurestia-Plugins/releases/tag/v1.2.0) or paste a GitHub repository URL and browse it. Switch on the plugin you want, review its author, ID and allowed sites, then choose **Install and enable** only if you trust the repository. The script runs immediately.
 
-On desktop, install an optional source by opening the plugin folder in **Settings → Plugins**, copying in the plugin directory and choosing **Look again**. Review the sites each plugin can contact before switching it on. The three plugins shown here are optional. Monster Siren Records adds a catalogue and lyrics. The Spotify plugin reads saved music and playlists and uses YouTube Music for playback. YouTube Music 1.1.0 can find regular videos as well as songs.
+[How to install or publish plugins](docs/FEATURES.md#browse-plugins) · [Automatic updates](docs/FEATURES.md#automatic-plugin-updates) are optional and off by default.
+
+The three plugins shown here are optional. Monster Siren Records adds a catalogue and lyrics. The Spotify plugin reads saved music and playlists and uses YouTube Music for playback. YouTube Music 1.1.0 can find regular videos as well as songs.
 
 ## Discord Rich Presence
 
@@ -187,7 +189,7 @@ ListenBrainz and Last.fm scrobbling are separate opt-ins. **Offline only** disab
 
 See [Contributing](CONTRIBUTING.md) for local setup and pull requests. Report sensitive issues through the [security policy](SECURITY.md).
 
-The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.0.4 release notes](docs/releases/v0.0.4.md) for packaging details.
+The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.1.0 release notes](docs/releases/v0.1.0.md) for packaging details.
 
 On Windows, run these in the same PowerShell session with Visual Studio C++ tools and Rust installed.
 

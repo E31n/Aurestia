@@ -1,0 +1,41 @@
+---
+title: Aurestia v0.0.1 — First Pre-release
+description: Release notes for Aurestia v0.0.1 preview.
+---
+
+import { Image } from 'astro:assets';
+import snowline from '../../../assets/screenshots/snowline.webp';
+
+This first alpha is archived as [v0.0.1](https://github.com/E31n/Aurestia/releases/tag/v0.0.1) and [archive/v0.1.0-alpha](https://github.com/E31n/Aurestia/tree/archive/v0.1.0-alpha). Its original filenames, checksum entries and About screen still say 0.1.0. The [v0.1.0 stable release](/docs/release-v0-1-0/) came later and contains different code.
+
+Bring local folders, Navidrome, OpenSubsonic, and Jellyfin into one music library. Open a song to start listening, then build a home screen around the controls, artwork, and lyrics you want to see.
+
+- [Installation guide](/docs/install/)
+- [Screenshot gallery](/docs/screenshots/)
+- [GitHub release assets (v0.0.1)](https://github.com/E31n/Aurestia/releases/tag/v0.0.1)
+- [Full CHANGELOG.md](https://github.com/E31n/Aurestia/blob/v0.0.1/CHANGELOG.md)
+
+## Downloads
+
+Choose the build for your device from the [release assets](https://github.com/E31n/Aurestia/releases/tag/v0.0.1). Keep a backup of any existing profile and verify your download against **`SHA256SUMS`**.
+
+## Try these on desktop
+
+- **Make the lobby yours.** Start with one of 13 themes, then move and resize tiles, edit widgets, and choose a separate character and background.
+- **Pick up where you left off.** Keep separate queues, play songs in selection order, filter albums and artists, and build smart playlists.
+- **Follow a song line by line.** Display synced lyrics, romanization, and translation together when available. Correct timing in `0.1` or `1` second steps.
+- **See and shape the sound.** Choose from 18 visualizers, set a ten-band equalizer per output device, and mix in ambient audio.
+- **Set your own pace.** Customize keyboard shortcuts, pick a mini player, and adjust 16 types of animation independently.
+
+<Image src={snowline} alt="Aurestia desktop with the Snowline lobby" widths={[900, 1500]} sizes="(max-width: 900px) 95vw, 820px" />
+
+## Before you install
+
+- Windows builds in v0.0.1 have no Authenticode publisher signature.
+- macOS bundles are ad hoc signed and have no Apple notarization.
+- Android streaming requires **HTTPS**.
+- The desktop archives include the optional relay for [self-hosting](/docs/deploy/).
+- This is an early release. Feature coverage varies by platform — casting, handoff, and listening rooms remain experimental.
+- Music, third-party animation packs, and the optional Japanese dictionary are separate downloads. Linked portraits may need a network connection.
+
+[Report a bug or suggest a feature](https://github.com/E31n/Aurestia/issues/new/choose) · [Support development on Ko-fi](https://ko-fi.com/thunderblaze)

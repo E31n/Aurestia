@@ -2,9 +2,9 @@
 
 [Overview](../README.md) · [Install](INSTALL.md) · [Screenshots](SCREENSHOTS.md) · [Architecture](ARCHITECTURE.md)
 
-This guide follows the desktop interface in 0.0.3. Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
+This guide follows the desktop interface in [v0.1.0 stable](releases/v0.1.0.md). Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
 
-## Desktop changes in development
+## Desktop controls
 
 - In **Sources**, choose which music libraries to include on each Jellyfin or Subsonic server. All libraries are included by default. Subsonic needs music folder filtering support. Open **Biography** on an artist page to request text from the server.
 - In **Scrobbling**, turn on **Share playback status with music servers** to report the current track, position, pauses and stops. It starts off. Offline-only mode disables live reporting. Completed listens use the existing separate mechanism.
@@ -49,6 +49,23 @@ In **Sources → Add source → On this phone**, choose **All device audio** for
 Aurestia scans subfolders in the background and plays the original files. **Edit** changes the current selection. **Scan again** picks up changes without restarting. If a folder becomes inaccessible, reconnect the storage or grant access again in **Edit**. Switching to folders limits what Aurestia scans. You can revoke a previous device-wide audio permission in Android settings.
 
 Existing private imports stay in place. **Import files** remains available when you want separate private copies.
+
+### Browse plugins
+
+1. On desktop or Android, go online and open **Settings → Plugins**.
+2. Choose **Official · E31n/Aurestia-Plugins** on desktop or **Browse official plugins** on Android. The [public E31n/Aurestia-Plugins catalog (v1.2.0)](https://github.com/E31n/Aurestia-Plugins/releases/tag/v1.2.0) needs no token. For another catalog, paste a GitHub repository URL such as `https://github.com/owner/repo` or enter `owner/repo`, then choose **Browse** on desktop or **Browse repository** on Android.
+3. Switch on a plugin to open the trust prompt. Check the repository, author, ID, version and allowed network hosts. A script can send searches and playback requests to those hosts and reuse credentials saved for its ID.
+4. Choose **Install and enable** only if you trust the source. The script starts immediately. Manage it under **Installed plugins**.
+
+If the catalog is missing, check the repository’s latest stable release for `aurestia.plugin` and the individual ZIP files. To install a local plugin on desktop, copy its directory into the plugin folder, select **Look again** and review the allowed sites before enabling it.
+
+### Publish a plugin catalog
+
+Attach `aurestia.plugin` and each individual plugin ZIP as assets of the **same latest stable GitHub release**. The app reads release assets, so committing these files alone won’t make them available. The [public catalog.py script](https://github.com/E31n/Aurestia-Plugins/blob/v1.2.0/catalog.py) generates the files from `plugins/<id>/` folders. In a checkout of the plugin repository, run `python catalog.py 1.2.0 --out dist` with your release version.
+
+- Use a UTF-8 JSON object with `schemaVersion` set to the number `1`, a `version` string such as `"1.2.0"` and a `plugins` array.
+- Each entry requires `id`, `title`, `version`, `author`, `description`, `hosts`, `asset` and `sha256`. Use an array of allowed network hosts for `hosts`. Match the metadata and permissions in the packaged manifest. Set `asset` to the ZIP filename and `sha256` to the SHA-256 digest of that ZIP in 64 lowercase hexadecimal characters.
+- Each ZIP contains exactly `<id>/plugin.json` and `<id>/main.js`. Replace `<id>` with the plugin ID.
 
 ### Script plugins on Android
 
@@ -162,4 +179,4 @@ Wi-Fi and metered streaming quality are independent of download quality. Whether
 
 ## Scope of the first release
 
-The desktop build is the reference for this guide. The command-line controller, casting, remote handoff and synchronized rooms are not advertised as working end-to-end in this version. Native media integration, device output choices, offline storage and background playback vary by client. See the [release notes](releases/v0.0.3.md) for what to test first.
+The desktop build is the reference for this guide. The command-line controller, casting, remote handoff and synchronized rooms are not advertised as working end-to-end in this version. Native media integration, device output choices, offline storage and background playback vary by client. See the [release notes](releases/v0.1.0.md) for upgrade instructions.

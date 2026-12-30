@@ -13,14 +13,16 @@ gh workflow run release.yml --ref develop -f tag=verify -f target=android
 
 ## Prepare a version
 
+The commands below illustrate a stable release using v0.1.0. Use a fresh version and tag for each future release. The [first alpha](https://github.com/E31n/Aurestia/releases/tag/v0.0.1) is preserved as v0.0.1 and [archive/v0.1.0-alpha](https://github.com/E31n/Aurestia/tree/archive/v0.1.0-alpha). The v0.1.0 tag now identifies the stable release.
+
 1. Update the workspace version, lockfile, Android version name and increasing version code. Add release notes under `docs/releases/vX.Y.Z.md`. Keep `tools/release.py` and the Android version in agreement.
 2. Run `python -m unittest tools.tests.test_release` and the repository checks for the release commit. Review the changes and promote the approved commit to `critical`. Use a clean checkout at that exact commit.
 3. Create a lightweight tag. Dispatch from `critical`. Preparation rejects a version mismatch or a tag pointing at a different commit.
 
 ```powershell
-git tag v0.0.3
-git push origin refs/tags/v0.0.3
-gh workflow run release.yml --ref critical -f tag=v0.0.3 -f target=all
+git tag v0.1.0
+git push origin refs/tags/v0.1.0
+gh workflow run release.yml --ref critical -f tag=v0.1.0 -f target=all
 gh run list --workflow release.yml --limit 1
 ```
 
@@ -67,12 +69,12 @@ Use a new output directory outside the checkout. Download only artifacts from a 
 ```powershell
 gh run download 123456 --dir ../artifacts
 New-Item -ItemType Directory -Path ../release
-Get-ChildItem ../artifacts -Recurse -File -Filter 'aurestia-0.0.3-*' | Copy-Item -Destination ../release
+Get-ChildItem ../artifacts -Recurse -File -Filter 'aurestia-0.1.0-*' | Copy-Item -Destination ../release
 & ./tools/enter.ps1
 & ./packaging/sign-android.ps1 -Directory ../release
-python tools/release.py publish windows-x86_64-setup windows-x86_64-portable windows-x86_64-relay linux-x86_64 macos-arm64 macos-x86_64 web android --out ../release --commit (git rev-parse HEAD) --prerelease
+python tools/release.py publish windows-x86_64-setup windows-x86_64-portable windows-x86_64-relay linux-x86_64 macos-arm64 macos-x86_64 web android --out ../release --commit (git rev-parse HEAD)
 ```
 
-The final command publishes immediately. It checks the clean checkout and remote tag, checks the installer’s `MZ` header, signed APK and archive structure, and attaches only the named products and SHA256SUMS. Leave out unavailable targets. Never replace a release tag to retry a build.
+The final command publishes immediately. It checks the clean checkout and remote tag, checks the installer’s `MZ` header, signed APK and archive structure, and attaches the named products, `SHA256SUMS` and the signed update manifest when applicable. Leave out unavailable targets. Never replace a release tag to retry a build.
 
 The Windows signing helper reads a PKCS#12 file and a DPAPI-protected password from `%LOCALAPPDATA%\AurestiaPublishing`. The encrypted password is tied to the Windows account and machine. **Back up the key and a recoverable password separately in secure storage before migrating the computer.** Losing either may prevent updates. Check the certificate fingerprint against [the installation guide](INSTALL.md#android).

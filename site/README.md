@@ -56,4 +56,6 @@ Because the output is pure static HTML/CSS/JS in `dist/`, it also deploys cleanl
 
 ## Updating downloads
 
-Keep the hero button, landing page and installation guide on v0.0.3 until publication. When the Windows and Android alpha assets and checksums are available, update those links and labels manually. Keep Linux, macOS and web on v0.0.3 and preserve the versioned release history.
+Point the hero and landing page to [GitHub Releases](https://github.com/E31n/Aurestia/releases). Keep the release notes, sidebar and installation guide in sync with the stable version. Only name downloadable packages after checking the published assets and checksums.
+
+Keep the first alpha under [v0.0.1](src/content/docs/docs/release-v0-0-1.mdx), even though its files still display 0.1.0. The [v0.1.0 page](src/content/docs/docs/release-v0-1-0.mdx) covers the later stable release.

@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
+First stable release. See the [release notes](docs/releases/v0.1.0.md) for downloads and upgrade instructions.
+
 ### Added
 
 - Android Settings → Plugins now remembers repositories, shows download progress and lets you review and install scripts without copying folders.
@@ -195,7 +199,7 @@ Second pre-release. See the [release notes](docs/releases/v0.0.2.md) for upgrade
 
 ## [0.0.1] - 2026-12-27
 
-First pre-release. The original binaries and filenames still use 0.1.0. The original v0.1.0 tag and v0.0.1 point to the same source. See the [release notes](docs/releases/v0.1.0.md) and [installation guide](docs/INSTALL.md).
+First pre-release. The original binaries and filenames still use 0.1.0. Its source is retained under v0.0.1 and archive/v0.1.0-alpha. See the [release notes](docs/releases/v0.0.1.md) and [installation guide](docs/INSTALL.md).
 
 ### Library and playback
 
@@ -226,7 +230,8 @@ First pre-release. The original binaries and filenames still use 0.1.0. The orig
 - Desktop, web and Android feature sets differ. Casting, handoff and listening rooms remain experimental.
 - The relay needs external access controls for exposure beyond loopback. Third-party animation packs, music and the optional Japanese dictionary are excluded from standard builds.
 
-[Unreleased]: https://github.com/E31n/Aurestia/compare/v0.0.4...develop
+[Unreleased]: https://github.com/E31n/Aurestia/compare/v0.1.0...develop
+[0.1.0]: https://github.com/E31n/Aurestia/releases/tag/v0.1.0
 [0.0.4]: https://github.com/E31n/Aurestia/releases/tag/v0.0.4
 [0.0.3]: https://github.com/E31n/Aurestia/releases/tag/v0.0.3
 [0.0.2]: https://github.com/E31n/Aurestia/releases/tag/v0.0.2

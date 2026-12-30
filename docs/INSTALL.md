@@ -2,24 +2,26 @@
 
 [Downloads](https://github.com/E31n/Aurestia/releases) · [First steps](FEATURES.md) · [Screenshots](SCREENSHOTS.md)
 
-Use [v0.0.4 alpha](https://github.com/E31n/Aurestia/releases/tag/v0.0.4) for Android and Windows and [v0.0.3](https://github.com/E31n/Aurestia/releases/tag/v0.0.3) for Linux, macOS and web.
+Open **Assets** on the [v0.1.0 stable release page](https://github.com/E31n/Aurestia/releases/tag/v0.1.0) to see which packages are available. If your platform is missing, [build from source](#building-from-source) or check [earlier releases](https://github.com/E31n/Aurestia/releases). GitHub’s source archives require a separate build.
 
-Choose a file listed under **Assets** for your operating system. Source code archives contain the project, not a runnable application.
+[What’s new in v0.1.0](releases/v0.1.0.md) · [Install plugins on desktop or Android](FEATURES.md#browse-plugins)
 
-**Back up your profile before upgrading from v0.0.2 or earlier.** The v0.0.3 migration upgrades the library database for playlist artwork. To return to v0.0.2, restore the backup you made before the upgrade.
+**Back up your profile before upgrading from v0.0.2 or earlier.** The v0.0.3 migration changed the library database for playlist artwork. Keep your backup if you plan to go back.
+
+**Coming from the [first alpha (v0.0.1)](releases/v0.0.1.md)?** Install stable manually. The old download filenames, checksum entries and About screen also say 0.1.0. Verify the file against the release you chose.
 
 ## Check a download
 
-Compare the SHA-256 hash with the matching line of `SHA256SUMS` from the same release. A checksum detects an incomplete or different download.
+Compare the SHA-256 hash with the matching line of `SHA256SUMS` from the same release. Replace `FILE` below with your download’s filename.
 
 ```powershell
-Get-FileHash .\aurestia-0.0.4-windows-x86_64-setup.exe -Algorithm SHA256
+Get-FileHash .\FILE -Algorithm SHA256
 ```
 
 ```sh
-sha256sum aurestia-0.0.3-linux-x86_64.tar.gz
+sha256sum FILE
 # On macOS
-shasum -a 256 aurestia-0.0.3-macos-arm64.tar.gz
+shasum -a 256 FILE
 ```
 
 ## Desktop updates
@@ -30,13 +32,13 @@ For a private repository, enable **Use GitHub CLI** only if you already use `gh`
 
 Keep the small `aurestia.updates` marker beside the Windows or Linux player. macOS includes it in the app bundle. Use a writable install folder and store profiles outside the macOS bundle. Package-manager installations should omit the marker. Update the optional standalone relay separately.
 
-If GitHub only lists pre-releases, the player reports that no stable release is available. Choose **View releases** to install a pre-release manually. The first pre-release (v0.0.1) still displays the original build number 0.1.0.
+If GitHub only lists pre-releases, the player reports that no stable release is available. Choose **View releases** to install a pre-release manually.
 
 ## Windows
 
-For **v0.0.1** (original build 0.1.0), extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive also includes the relay. Pass `--portable` to keep your profile beside the executable.
+For the archived **v0.0.1 alpha** only, extract `aurestia-0.1.0-windows-x86_64.zip` to a writable folder and run `aurestia-desktop.exe`. This archive also includes the relay. Pass `--portable` to keep your profile beside the executable.
 
-Starting with v0.0.2, Windows has three packages. Choose one according to its filename.
+For v0.0.2 and later, identify the available Windows packages by their filename suffix.
 
 - **Setup** (`-windows-x86_64-setup.exe`) installs for your account in `%LOCALAPPDATA%\Programs\Aurestia` by default. No administrator rights are needed. Use the Start menu or choose a desktop shortcut during setup. Uninstalling from Settings keeps your profile.
 - **Portable** (`-windows-x86_64-portable.zip`) runs from a writable folder. Extract the whole ZIP and double-click `aurestia-desktop.exe`. The included `portable.txt` beside the executable makes Aurestia store its profile there automatically.

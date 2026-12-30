@@ -5,15 +5,32 @@ description: Complete guide to Aurestia's lobby, widgets, themes, characters, li
 
 import { Aside } from '@astrojs/starlight/components';
 
-This guide follows the **v0.0.3** desktop interface. Android has its own controls and browser capabilities vary. The following section covers the [v0.0.4 alpha](/docs/release-v0-0-4/).
+This guide follows the [v0.1.0 stable](/docs/release-v0-1-0/) desktop interface. Android has its own controls and browser capabilities vary.
 
-## New in v0.0.4
+## Sources, plugins and backups
 
 ### Music access on Android
 
 Open **Sources → Add source → On this phone**. Choose **All device audio** for audio Android has indexed on shared storage, including mounted SD cards. To limit the scan, use **Choose one folder** or **Choose multiple folders**. For multiple folders, pick each in turn and tap **Save**.
 
 Aurestia scans subfolders in the background and plays the original files in place. Use **Edit** to change the selection or renew folder access and **Scan again** to pick up changes. To keep private copies, use **Import files**. Existing imports stay available.
+
+### Browse plugins
+
+1. On desktop or Android, go online and open **Settings → Plugins**.
+2. Choose **Official · E31n/Aurestia-Plugins** on desktop or **Browse official plugins** on Android. The [public E31n/Aurestia-Plugins catalog (v1.2.0)](https://github.com/E31n/Aurestia-Plugins/releases/tag/v1.2.0) needs no token. For another catalog, paste a GitHub repository URL such as `https://github.com/owner/repo` or enter `owner/repo`, then choose **Browse** on desktop or **Browse repository** on Android.
+3. Switch on a plugin to open the trust prompt. Check the repository, author, ID, version and allowed network hosts. A script can send searches and playback requests to those hosts and reuse credentials saved for its ID.
+4. Choose **Install and enable** only if you trust the source. The script starts immediately. Manage it under **Installed plugins**.
+
+If the catalog is missing, check the repository’s latest stable release for `aurestia.plugin` and the individual ZIP files. To install a local plugin on desktop, copy its directory into the plugin folder, select **Look again** and review the allowed sites before enabling it.
+
+### Publish a plugin catalog
+
+Attach `aurestia.plugin` and each individual plugin ZIP as assets of the **same latest stable GitHub release**. The app reads release assets, so committing these files alone won’t make them available. The [public catalog.py script](https://github.com/E31n/Aurestia-Plugins/blob/v1.2.0/catalog.py) generates the files from `plugins/<id>/` folders. In a checkout of the plugin repository, run `python catalog.py 1.2.0 --out dist` with your release version.
+
+- Use a UTF-8 JSON object with `schemaVersion` set to the number `1`, a `version` string such as `"1.2.0"` and a `plugins` array.
+- Each entry requires `id`, `title`, `version`, `author`, `description`, `hosts`, `asset` and `sha256`. Use an array of allowed network hosts for `hosts`. Match the metadata and permissions in the packaged manifest. Set `asset` to the ZIP filename and `sha256` to the SHA-256 digest of that ZIP in 64 lowercase hexadecimal characters.
+- Each ZIP contains exactly `<id>/plugin.json` and `<id>/main.js`. Replace `<id>` with the plugin ID.
 
 ### Script plugins on Android
 
@@ -23,7 +40,7 @@ Android keeps a private copy of the manifest and script. It rejects desktop exec
 
 ### Automatic plugin updates
 
-On Android and Windows, **Settings → Plugins → Update official plugins automatically** is **off by default**. This switch is separate from desktop app updates. If enabled, Aurestia checks GitHub for stable releases of `E31n/Aurestia-Plugins` when you opt in, at startup and daily while open. **Offline only** pauses these checks.
+On desktop and Android, **Settings → Plugins → Update official plugins automatically** is **off by default**. This switch is separate from desktop app updates. If enabled, Aurestia checks GitHub for stable releases of `E31n/Aurestia-Plugins` when you opt in, at startup and daily while open. **Offline only** pauses these checks.
 
 Only recognized official scripts qualify. Custom scripts and executable plugins are left alone. Updates that need access to additional hosts require manual review and installation. Restart Aurestia to apply a downloaded update. Disabled plugins stay off. For private releases, see [how the updater handles credentials](/privacy/#plugin-updates).
 
@@ -35,7 +52,7 @@ Choose **Restore from JSON** and review the changes before confirming. Only incl
 
 The restore tool accepts up to 2 MiB of UTF-8 JSON. Backups exclude passwords, tokens, permissions, plugins, music, artwork and the library database. Windows also offers **Save database copy** for a separate SQLite archive. Keep that private too. The JSON restore tool cannot import a database snapshot.
 
-## Desktop changes in development
+## Desktop controls
 
 - Open Settings in the titlebar. Packaged desktop builds show update status there. Choose **Restart to update** after the download is ready. In **Appearance**, drag the font size from 8 to 24 px. Reset it to 14 px without changing the font family or window zoom.
 - Choose **Gradient** or **Single colour** in Appearance or the visualizer options. The two controls stay in sync.
@@ -76,6 +93,7 @@ Open the queue beside **Now Playing**. Played tracks, the current song, explicit
 - Use **New queue** to start a second listening session without clearing the first; switch back to resume it. Clearing a queue offers undo.
 - **Smart shuffle** lets you space out artists and albums, reduce the weight of recent plays, and skip short or low-rated tracks.
 - **Technical readout** shows available codec, bitrate, sample rate, bit depth, output rate, buffering, and transcoding information (missing metadata stays unknown).
+- **For you** refreshes daily on desktop and Android. It draws from your library, spaces out artists and adapts to plays, likes, ratings and skips. It also works without listening history.
 - **Mixes & Statistics** summarize recent plays, additions, recommendations, and listening history. Enable background **library analysis** for tempo, key, and similarity features (note: an initial analysis consumes CPU on large libraries).
 - **Smart playlists** store live rules (for example: match a genre, require 4+ stars, sort by least played, limit to 30 tracks) with a live match preview before saving. Tempo and key rules omit tracks whose values are unknown.
 
@@ -88,7 +106,9 @@ Aurestia checks lyrics in order:
 3. Your configured music server
 4. **LRCLIB** (when enabled — falls back to Apple's music catalogue for original titles if none are found)
 
-You can also search for another version or paste your own text. Click a timed line to seek. Word highlighting requires word timestamps; plain text stays readable without sync. Adjust timing offset in tenths of a second (`0.1 s`) or `1 s` steps, and use **Back to now** after manual scrolling.
+On Android, search LRCLIB directly from the lyrics screen or paste plain text or timed LRC offline. On desktop and Android, use **Text style** to preview sizes from 0.5× to 3×, bold, italics and spacing.
+
+Click a timed line to seek. Word highlighting requires word timestamps; plain text stays readable without sync. Adjust timing offset in tenths of a second (`0.1 s`) or `1 s` steps, and use **Back to now** after manual scrolling.
 
 Show **readings**, **romanization**, and **translation** layers independently. Japanese readings require the optional IPADIC dictionary pack under **Settings → Lyrics** (works offline once installed). Translation uses a configured service (**MyMemory** or **LibreTranslate**) and sends lyric text to that service when used.
 
@@ -127,4 +147,4 @@ Enable **Offline only** in **Settings → Network and privacy** to pause outside
 
 ## Scope of the first release
 
-The desktop build is the reference for this guide. The command-line controller, casting, remote handoff, and synchronized listening rooms are **not** advertised as working end-to-end in v0.0.3. Native media integration, device output selection, offline storage, and background playback vary by client. See [Release Notes v0.0.3](/docs/release-v0-0-3/).
+The desktop build is the reference for this guide. The command-line controller, casting, remote handoff, and synchronized listening rooms are **not** advertised as working end-to-end in v0.1.0. Native media integration, device output selection, offline storage, and background playback vary by client. See [Release Notes v0.1.0](/docs/release-v0-1-0/).

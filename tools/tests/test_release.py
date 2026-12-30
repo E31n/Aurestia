@@ -331,6 +331,7 @@ class Distribution(unittest.TestCase):
                 self.assertIn(out / release.filename(product), publish.call_args.args[0])
 
     def test_no_unverified_release(self):
-        with patch.object(release.subprocess, "check_output", side_effect=["", "commit", "other refs/tags/v0.1.0"]):
+        responses = ["", "commit", f"other refs/tags/{release.TAG}"]
+        with patch.object(release.subprocess, "check_output", side_effect=responses):
             with self.assertRaises(ValueError):
                 release.publish(Path("."), ["android"], "commit")
