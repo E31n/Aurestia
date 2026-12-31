@@ -67,7 +67,9 @@ impl Page<'_> {
         if artist {
             meta = meta.child(self.artists());
         }
-        meta = meta.child(self.format_button());
+        if !self.audio_open {
+            meta = meta.child(self.format_button());
+        }
         if loading {
             meta = meta.child(self.loading_line());
         }
@@ -78,6 +80,7 @@ impl Page<'_> {
             .items_start()
             .justify_between()
             .gap(px(16.0))
+            .children(self.inset_cover.then(|| self.cover_element(52.)))
             .child(meta)
             .child(like)
             .into_any_element()
@@ -209,16 +212,8 @@ impl Page<'_> {
             .h(px(30.0))
             .px(px(10.0))
             .rounded(px(999.0))
-            .bg(if self.audio_open {
-                self.tokens.accent_soft
-            } else {
-                self.tokens.pressable(0.08)
-            })
-            .text_color(if self.audio_open {
-                self.tokens.accent_soft_ink
-            } else {
-                self.tokens.ink_muted
-            })
+            .bg(self.tokens.pressable(0.08))
+            .text_color(self.tokens.ink_muted)
             .accessibility_label(label)
             .tooltip(value)
             .child(if advanced {
@@ -386,13 +381,7 @@ impl Page<'_> {
         } else {
             (IconName::Play, t!("now_playing.play"))
         };
-        let play_size = if self.audio_open {
-            44.0
-        } else if self.phone || self.split {
-            64.0
-        } else {
-            68.0
-        };
+        let play_size = if self.phone || self.split { 64.0 } else { 68.0 };
 
         let shuffle_on = self.shuffle != ShuffleMode::Off;
         let shuffle_engine = self.ui.engine.clone();
@@ -474,11 +463,11 @@ impl Page<'_> {
             .items_center()
             .justify_between()
             .gap(px(2.0))
-            .children((!self.audio_open).then(|| div().id("now-playing-shuffle-slot").test_support().child(shuffle)))
+            .child(div().id("now-playing-shuffle-slot").test_support().child(shuffle))
             .child(div().id("now-playing-previous-slot").test_support().child(previous))
             .child(div().id("now-playing-play-slot").test_support().child(play))
             .child(div().id("now-playing-next-slot").test_support().child(next))
-            .children((!self.audio_open).then(|| div().id("now-playing-repeat-slot").test_support().child(repeat)))
+            .child(div().id("now-playing-repeat-slot").test_support().child(repeat))
             .into_any_element()
     }
 

@@ -41,6 +41,7 @@ pub(super) struct Signal {
     pub source_rate: Option<u32>,
     pub device_rate: Option<u32>,
     pub block_ms: Option<f64>,
+    pub gain: Option<f32>,
     pub cast: bool,
 }
 
@@ -72,6 +73,7 @@ impl Signal {
             stages: vec![decoder(&facts, slice.format.is_some())],
             changes: Vec::new(),
             metered: levels.is_some(),
+            gain: levels.map(|(gain, _)| gain),
             source_rate: facts.format.and_then(|fmt| fmt.sample_rate_hz).filter(|hz| *hz > 0),
             device_rate: stream
                 .as_ref()
@@ -391,7 +393,7 @@ fn decibels(db: f32) -> SharedString {
     }
 }
 
-fn gain_db(linear: f32) -> SharedString {
+pub(super) fn gain_db(linear: f32) -> SharedString {
     if linear <= 0. {
         return t!("sound.db", value = "−∞");
     }

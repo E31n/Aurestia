@@ -155,9 +155,6 @@ impl NowPlaying {
     }
 
     pub(super) fn set_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
-        if self.audio_open {
-            self.toggle_audio(cx);
-        }
         if self.config.panel == panel {
             return;
         }
@@ -168,11 +165,7 @@ impl NowPlaying {
     }
 
     pub(super) fn toggle_panel(&mut self, panel: Panel, cx: &mut Context<Self>) {
-        let next = if !self.audio_open && self.config.panel == panel {
-            Panel::None
-        } else {
-            panel
-        };
+        let next = if self.config.panel == panel { Panel::None } else { panel };
         self.set_panel(next, cx);
     }
 

@@ -43,6 +43,7 @@ pub(super) struct Page<'a> {
     pub(super) split: bool,
     pub(super) audio_open: bool,
     pub(super) audio_details: bool,
+    pub(super) inset_cover: bool,
     panel_left: f32,
     pub(super) slide: f32,
     pub(super) alpha: f32,
@@ -74,14 +75,7 @@ impl Render for NowPlaying {
         let size = self.area.unwrap_or(viewport);
         let width = f32::from(size.width);
         let height = f32::from(size.height);
-        if slice.track.is_none() {
-            self.audio_open = false;
-        }
-        let panel = if self.audio_open {
-            Panel::None
-        } else {
-            self.config.panel
-        };
+        let panel = self.config.panel;
         let split = panel != Panel::None;
         // The compact layout already stacks the cover above controls. Preserve the side
         // panel on wide screens when a listener explicitly asks for lyrics or the queue.
@@ -89,6 +83,9 @@ impl Render for NowPlaying {
             || f32::from(viewport.width) < 720.0
             || width < if split { 648.0 } else { 500.0 };
         let stage = !(phone && split) && slice.track.is_some();
+        if !stage {
+            self.audio_open = false;
+        }
         let show_seek =
             stage && (self.audio_open || self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
         let show_quality = stage && self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds);
@@ -115,7 +112,9 @@ impl Render for NowPlaying {
         let title_size = title_px(split, phone, width);
         let controls_w = controls_width_px(split, phone, width);
         // Reserve room for the Like button and its gap next to the title.
-        let title_available = (controls_w - 54.0).max(80.0);
+        let inset_cover =
+            self.audio_open && (phone || split) && height < 630. && !self.config.hidden.contains(&Hidden::Cover);
+        let title_available = (controls_w - if inset_cover { 122. } else { 54. }).max(80.0);
         let title_width = if self.config.hidden.contains(&Hidden::Title) || (phone && split) {
             0.0
         } else {
@@ -160,6 +159,7 @@ impl Render for NowPlaying {
             split,
             audio_open: self.audio_open,
             audio_details: self.audio_details,
+            inset_cover,
             panel_left,
             slide,
             alpha: 1.0 - 0.55 * slide * slide,
@@ -194,52 +194,7 @@ impl Page<'_> {
             root = root.child(veil());
         }
 
-        let content = if self.audio_open {
-            let weak = self.weak.clone();
-            let close = icon_button(
-                "now-playing-panel-close",
-                IconName::Close,
-                t!("now_playing.close-panel"),
-            )
-            .sized(px(34.), px(17.))
-            .rounded_full()
-            .text_color(self.tokens.ink_muted)
-            .on_click(move |_, _, cx| {
-                let _ = weak.update(cx, |view, cx| view.toggle_audio(cx));
-            });
-            let player = self.weak.clone();
-            let label = if self.audio_details {
-                t!("audio_info.overview")
-            } else {
-                t!("audio_info.details")
-            };
-            let switch = button("audio-info-toggle", label)
-                .ghost()
-                .small()
-                .rounded(px(16.))
-                .text_color(self.tokens.accent)
-                .bg(self.tokens.accent.opacity(0.10))
-                .on_click(move |_, _, cx| {
-                    let _ = player.update(cx, |view, cx| {
-                        view.audio_details = !view.audio_details;
-                        cx.notify();
-                    });
-                });
-            crate::nerds::panel(
-                &self.ui,
-                self.slice,
-                self.track,
-                &self.tokens,
-                (self.width, self.height),
-                crate::nerds::StudioControls {
-                    close: close.into_any_element(),
-                    expanded: self.audio_details,
-                    switch: switch.into_any_element(),
-                    transport: self.transport(),
-                    seek: self.seek_block(),
-                },
-            )
-        } else if self.phone {
+        let content = if self.phone {
             if self.split {
                 div()
                     .relative()
@@ -298,7 +253,16 @@ impl Page<'_> {
         cover_px(self.split, self.config.cover_small, self.phone, self.width, self.height)
     }
 
-    fn cover_element(&self, size: f32) -> AnyElement {
+    // Reserve room for transport and the footer even when the signal path is expanded.
+    fn stage_cover_size(&self) -> f32 {
+        if self.audio_open && (self.split || self.phone) {
+            self.cover_size().min((self.height - 495.).max(96.))
+        } else {
+            self.cover_size()
+        }
+    }
+
+    pub(super) fn cover_element(&self, size: f32) -> AnyElement {
         div()
             .id("now-playing-cover")
             .test_support()
@@ -317,9 +281,57 @@ impl Page<'_> {
             .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(gap))
+            .gap(px(if self.audio_open {
+                if self.height < 480. { 5. } else { 10. }
+            } else {
+                gap
+            }))
             .child(self.header_row());
-        if self.slice.download_percent.is_some() || self.trimming.is_some() || self.shows(Hidden::Seek) {
+        if self.audio_open {
+            let weak = self.weak.clone();
+            let close = icon_button("audio-info-close", IconName::Close, t!("now_playing.close-panel"))
+                .sized(px(34.), px(17.))
+                .rounded_full()
+                .text_color(self.tokens.ink_muted)
+                .on_click(move |_, _, cx| {
+                    let _ = weak.update(cx, |view, cx| view.toggle_audio(cx));
+                });
+            let player = self.weak.clone();
+            let label = if self.audio_details {
+                t!("audio_info.overview")
+            } else {
+                t!("audio_info.details")
+            };
+            let switch = button("audio-info-toggle", label)
+                .ghost()
+                .small()
+                .rounded(px(16.))
+                .text_color(self.tokens.accent)
+                .bg(self.tokens.accent.opacity(0.10))
+                .on_click(move |_, _, cx| {
+                    let _ = player.update(cx, |view, cx| {
+                        view.audio_details = !view.audio_details;
+                        cx.notify();
+                    });
+                });
+            let mut available = self.height - if self.split { 32. } else { 0. };
+            if (self.phone || self.split) && self.shows(Hidden::Cover) && !self.inset_cover {
+                available -= self.stage_cover_size() + 20.;
+            }
+            column = column.child(crate::nerds::strip(
+                &self.ui,
+                self.slice,
+                self.track,
+                &self.tokens,
+                (controls_width_px(self.split, self.phone, self.width), available),
+                crate::nerds::StudioControls {
+                    close: close.into_any_element(),
+                    expanded: self.audio_details,
+                    switch: switch.into_any_element(),
+                    seek: self.seek_block(),
+                },
+            ));
+        } else if self.slice.download_percent.is_some() || self.trimming.is_some() || self.shows(Hidden::Seek) {
             column = column.child(self.seek_block());
         }
         if self.shows(Hidden::Transport) {
@@ -355,8 +367,8 @@ impl Page<'_> {
         } else {
             content.gap(px(stage_gap(self.width))).px(px(stage_pad(self.width)))
         };
-        if self.shows(Hidden::Cover) {
-            content = content.child(self.cover_element(self.cover_size()));
+        if self.shows(Hidden::Cover) && !self.inset_cover {
+            content = content.child(self.cover_element(self.stage_cover_size()));
         }
         stage
             .child(

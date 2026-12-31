@@ -1139,8 +1139,17 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
     assert!(!present(view, "now-playing-nerds"));
     view.update(|window, cx| window.click("now-playing-audio-info", cx));
     let overview = tree_nodes(view);
-    assert!(labelled(&overview, "96  →  48 kHz"));
+    assert!(labelled(&overview, "96 → 48 kHz"));
     assert!(labelled(&overview, "10.0 ms"));
+    for id in [
+        "now-playing-cover",
+        "now-playing-shuffle-slot",
+        "now-playing-repeat-slot",
+        "now-playing-volume",
+        "now-playing-lyrics-toggle",
+    ] {
+        assert!(present(view, id), "missing {id} in the inline player");
+    }
     view.update(|window, cx| window.click("audio-info-toggle", cx));
     let live = tree_nodes(view);
     assert!(present(view, "audio-inspector"));
@@ -1194,6 +1203,21 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
     assert!(panel.left() >= px(0.) && panel.right() <= px(360.));
     assert!(panel.top() >= px(0.) && panel.bottom() <= px(400.));
     assert!(present(view, "now-playing-play-slot"));
+    for id in [
+        "audio-info-close",
+        "now-playing-play-slot",
+        "now-playing-volume",
+        "now-playing-more",
+    ] {
+        let bounds = bounds_of(view, id);
+        assert!(
+            bounds.left() >= px(0.)
+                && bounds.right() <= px(360.)
+                && bounds.top() >= px(0.)
+                && bounds.bottom() <= px(400.),
+            "{id} is outside the compact player: {bounds:?}"
+        );
+    }
     let path = bounds_of(view, "audio-info-path");
     assert!(path.left() >= px(0.) && path.right() <= px(360.));
     assert!(path.size.height > px(400.), "the panel must let its body scroll");
@@ -1685,6 +1709,13 @@ const PHONE: Size<Pixels> = Size {
 fn audio_info_after_clicking_the_format() {
     for (name, size) in [
         (
+            "now_playing/audio-info-details",
+            Size {
+                width: px(1160.),
+                height: px(740.),
+            },
+        ),
+        (
             "now_playing/audio-info",
             Size {
                 width: px(1160.),
@@ -1730,7 +1761,12 @@ fn audio_info_after_clicking_the_format() {
                 registry.install(cx);
                 Registry::open(route(RouteKind::Player), &ui, window, cx)
             },
-            |window, cx| window.click("now-playing-audio-info", cx),
+            |window, cx| {
+                window.click("now-playing-audio-info", cx);
+                if name.ends_with("-details") {
+                    window.click("audio-info-toggle", cx);
+                }
+            },
         );
     }
 }
