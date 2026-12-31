@@ -678,6 +678,59 @@ fn songs_albums_and_artists_are_consecutive_keyboard_stops(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn floating_strip_overlays_artwork_but_reserves_space_on_lists(cx: &mut TestAppContext) {
+    struct Page;
+    impl Render for Page {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use gpui_kit::{InteractiveElement as _, TestSupportExt as _};
+            div()
+                .id("page-background")
+                .test_support()
+                .size_full()
+                .relative()
+                .child(au_ui_kit::backdrop::veil())
+        }
+    }
+    let mut reg = Registry::default();
+    for kind in [RouteKind::Lyrics, RouteKind::Visualizer, RouteKind::Tracks] {
+        reg.view(kind, |_, _, _, cx| cx.new(|_| Page).into());
+    }
+    au_ui_shell::register(&mut reg);
+    let (session, view) = open(cx, reg, route(RouteKind::Tracks), |engine| {
+        engine.set_playback(paused_slice());
+        let mut settings = SettingsSlice::default();
+        Arc::make_mut(&mut settings.values).insert(SettingKey::Ui("player-bar".into()), json!({"style":"floating"}));
+        engine.set_settings(settings);
+    });
+    for width in [1280., 420.] {
+        view.simulate_resize(Size {
+            width: px(width),
+            height: px(800.),
+        });
+        for kind in [RouteKind::Lyrics, RouteKind::Visualizer, RouteKind::Tracks] {
+            go(&session, view, kind);
+            frame(view);
+            let page = bounds_of(view, "page-background");
+            let bar = bounds_of(view, "shell-player-bar");
+            let inset = view.update(|_, cx| session.ui.nav.player_inset(cx));
+            if kind == RouteKind::Tracks {
+                assert_eq!(inset, px(0.));
+                assert!(page.bottom() < bar.top());
+            } else {
+                assert!(
+                    page.bottom() > bar.bottom(),
+                    "{kind:?}: backdrop must extend below the bar"
+                );
+                assert!(
+                    page.bottom() - inset < bar.top(),
+                    "{kind:?}: leave a gap above the controls"
+                );
+            }
+        }
+    }
+}
+
+#[gpui_kit::test]
 fn fullscreen_visualizer_keeps_mouse_history_without_the_covered_shell(cx: &mut TestAppContext) {
     struct Full;
     impl Render for Full {

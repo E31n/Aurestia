@@ -343,7 +343,7 @@ impl Shell {
         travel: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<Div> {
+    ) -> (Option<Div>, f32) {
         let shown = spring_with_travel(
             "shell-player-strip",
             if visible { 1.0_f32 } else { 0.0 },
@@ -357,7 +357,7 @@ impl Shell {
             if !visible {
                 self.player_bar = None;
             }
-            return None;
+            return (None, 0.);
         }
         let bar = self.player_bar.get_or_insert_with(|| {
             let ui = self.ui.clone();
@@ -368,6 +368,7 @@ impl Shell {
         });
         bar.update(cx, |bar, cx| bar.set_frame_width(frame_width, cx));
         let inset = bar.read(cx).inset(phone);
+        let height = (bar.read(cx).height(phone) + 2. * inset) * shown;
         let mut slot = div().relative().w_full().flex_shrink_0();
         slot = if inset > 0. {
             slot.child(div().w_full().p(px(inset)).child(bar.clone()))
@@ -375,14 +376,13 @@ impl Shell {
             slot.child(bar.clone())
         };
         if shown < 1. {
-            let height = bar.read(cx).height(phone) + 2. * inset;
-            slot = slot.h(px(height * shown)).overflow_hidden().opacity(shown);
+            slot = slot.h(px(height)).overflow_hidden().opacity(shown);
         }
         if !visible {
             // A press during dismissal must not activate a control sliding under the pointer.
             slot = slot.child(div().absolute().inset_0().occlude());
         }
-        Some(slot)
+        (Some(slot), if inset > 0. { height } else { 0. })
     }
 
     fn bottom_nav(
@@ -501,6 +501,7 @@ impl Render for Shell {
         // A fullscreen visualizer paints its own viewport. Don't also paint the
         // shelf, title bar and a second transport under its opaque backdrop.
         if route.kind == RouteKind::Visualizer && window.is_fullscreen() {
+            self.ui.nav.set_player_inset(px(0.), cx);
             self.player_bar = None;
             self.shelf = None;
             return root.children(page);
@@ -509,7 +510,11 @@ impl Render for Shell {
         let target: f32 = if wide { 220.0 } else { 56.0 };
         let still = !Category::Navigation.enabled(cx) || self.ui.engine.slices().theme.borrow().reduce_motion;
         let frame_width = if phone { width } else { width - target - FRAME_MARGIN };
-        let mut bar = self.playback_strip(!immersive, phone, frame_width, !still, window, cx);
+        let (mut bar, floating_height) = self.playback_strip(!immersive, phone, frame_width, !still, window, cx);
+        let overlay = floating_height > 0. && matches!(route.kind, RouteKind::Lyrics | RouteKind::Visualizer);
+        self.ui
+            .nav
+            .set_player_inset(px(if overlay { floating_height } else { 0. }), cx);
         let rail_width = spring_with_travel(
             "shell-rail-width",
             target,
@@ -535,6 +540,11 @@ impl Render for Shell {
             );
         }
 
+        // Keep the entire backdrop in one coordinate system. Only the content
+        // inside these pages reserves the strip, so its margins show the artwork.
+        if overlay && let Some(strip) = bar.take() {
+            page_area = page_area.child(strip.absolute().bottom_0().left_0().right_0());
+        }
         root = root.bg(if phone { tokens.background } else { tokens.surface });
         if frosted_frame {
             root = root.child(veil());

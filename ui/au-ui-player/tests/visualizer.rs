@@ -156,6 +156,32 @@ fn controls_and_options_fit_a_phone(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn floating_bar_preserves_the_backdrop_and_clears_the_visualizer_tools(cx: &mut TestAppContext) {
+    let view = open(cx);
+    let bounds = |view: &mut VisualTestContext| {
+        view.update(|window, _| {
+            (
+                window.find("visualizer-backdrop").bounds(),
+                window.find("visualizer-controls").bounds(),
+            )
+        })
+    };
+    let (background, tools) = bounds(view);
+    view.update(|window, cx| {
+        let nav = UiCx::shared(cx).unwrap().nav.clone();
+        nav.set_player_inset(px(124.), cx);
+        window.refresh();
+    });
+    draw(view);
+    draw(view);
+    let (full, raised) = bounds(view);
+    assert_eq!(background, full);
+    let fade = view.update(|window, _| window.find("visualizer-bottom-scrim").bounds());
+    assert_eq!(fade.bottom(), full.bottom());
+    assert_eq!(raised.bottom(), tools.bottom() - px(124.));
+}
+
+#[gpui_kit::test]
 fn chooser_fits_a_phone_and_dismisses_before_fullscreen(cx: &mut TestAppContext) {
     let view = open(cx);
     view.simulate_resize(gpui_kit::size(px(320.0), px(480.0)));

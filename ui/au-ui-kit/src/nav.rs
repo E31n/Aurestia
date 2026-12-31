@@ -4,7 +4,7 @@ use std::any::{Any, TypeId};
 use std::collections::{HashMap, VecDeque};
 
 use au_contracts::nav::{Route, RouteKind};
-use gpui_kit::{App, AppContext, Entity};
+use gpui_kit::{App, AppContext, Entity, Pixels};
 
 /// So many pages one can go back.
 pub const LONGEST: usize = 50;
@@ -15,6 +15,8 @@ pub struct Nav(Entity<History>);
 
 /// Notifies whoever observes it when another page opens.
 pub struct History {
+    /// Layout space occupied by the floating player on this navigation host.
+    player_inset: Pixels,
     /// Never empty. The last one is open.
     places: VecDeque<Place>,
 }
@@ -36,6 +38,7 @@ impl Place {
 impl Nav {
     pub fn new(first: Route, cx: &mut App) -> Self {
         Self(cx.new(|_| History {
+            player_inset: Pixels::default(),
             places: VecDeque::from([Place::new(first)]),
         }))
     }
@@ -70,6 +73,19 @@ impl Nav {
 
     pub fn current(&self, cx: &App) -> Route {
         self.0.read(cx).open().route.clone()
+    }
+
+    /// A full-bleed page paints behind the strip, but its controls stay above it.
+    pub fn player_inset(&self, cx: &App) -> Pixels {
+        self.0.read(cx).player_inset
+    }
+
+    /// Set during shell layout, before rendering the page. This isn't navigation
+    /// and must not invalidate the history or reset the forward stack.
+    pub fn set_player_inset(&self, inset: Pixels, cx: &mut App) {
+        if self.player_inset(cx) != inset {
+            self.0.update(cx, |history, _| history.player_inset = inset);
+        }
     }
 
     /// Something that belongs to this visit of the page, like where its list is scrolled to. It is there again when the user

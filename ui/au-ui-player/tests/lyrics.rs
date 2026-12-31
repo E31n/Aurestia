@@ -1398,6 +1398,32 @@ fn open_timing(cx: &mut TestAppContext) -> (Arc<FakeEngine>, &mut VisualTestCont
 }
 
 #[gpui_kit::test]
+fn floating_player_keeps_the_full_lyrics_backdrop_but_shortens_the_scroller(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(playback(PlayStatus::Paused, 1500));
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Ready,
+        doc: Some(invented_word_doc()),
+        ..Default::default()
+    });
+    let (ui, view) = open(cx, engine, true);
+    let page = bounds_of(view, "lyrics-view");
+    let scroll = bounds_of(view, "lyrics-scroll");
+    for inset in [124., 88., 0.] {
+        view.update(|window, cx| {
+            ui.nav.set_player_inset(px(inset), cx);
+            window.refresh();
+        });
+        frame(view);
+        assert_eq!(bounds_of(view, "lyrics-view"), page);
+        let visible = bounds_of(view, "lyrics-scroll");
+        assert_eq!(visible.top(), scroll.top());
+        assert_eq!(visible.bottom(), scroll.bottom() - px(inset));
+    }
+}
+
+#[gpui_kit::test]
 fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
     let (engine, view) = open_timing(cx);
     // The engine uses positive offsets for earlier lyrics, the opposite of a delay.

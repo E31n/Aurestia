@@ -123,7 +123,10 @@ impl Render for LyricsView {
             .text_color(tokens.ink);
 
         if standalone {
-            root = root.bg(tokens.background).child(veil());
+            root = root
+                .bg(tokens.background)
+                .child(veil())
+                .pb(self.ui.nav.player_inset(cx));
         }
 
         let prompt = if slice.state == LyricsState::Ready && slice.layers.romanized && self.missing_japanese {

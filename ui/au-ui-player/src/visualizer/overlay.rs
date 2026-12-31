@@ -34,18 +34,20 @@ pub(super) fn top_scrim(tokens: &Tokens, radius: Pixels) -> AnyElement {
 }
 
 /// Soft bottom fade so overlay text stays legible over bright artwork without boxes or borders.
-pub(super) fn bottom_scrim(tokens: &Tokens, radius: Pixels) -> AnyElement {
+pub(super) fn bottom_scrim(tokens: &Tokens, radius: Pixels, inset: Pixels) -> AnyElement {
     let shade = linear_gradient(
         180.0,
         linear_color_stop(tokens.background.opacity(0.0), 0.0),
         linear_color_stop(tokens.background.opacity(0.72), 1.0),
     );
     div()
+        .id("visualizer-bottom-scrim")
+        .test_support()
         .absolute()
         .bottom_0()
         .left_0()
         .right_0()
-        .h(px(220.0))
+        .h(px(220.0) + inset)
         .max_h_full()
         .rounded(radius)
         .bg(shade)

@@ -139,12 +139,23 @@ impl Render for Visualizer {
             );
         }
 
+        let mut backdrop = stage;
+        let inset = if self.mode == Mode::Standalone && !full {
+            self.ui.nav.player_inset(cx)
+        } else {
+            px(0.)
+        };
+        let mut stage = div().absolute().inset_0().bottom(inset).overflow_hidden();
         let motion = Category::Visualizer.enabled(cx);
         let area = if full {
             window.viewport_size()
         } else {
             stage = stage.child(self.measure(cx));
-            self.scene.measured.unwrap_or_else(|| window.viewport_size())
+            self.scene.measured.unwrap_or_else(|| {
+                let mut area = window.viewport_size();
+                area.height = (area.height - inset).max(px(0.));
+                area
+            })
         };
         let layers = self.ui.engine.slices().lyrics.borrow().layers;
         let layout = Layout::new(area, full, &self.prefs, layers);
@@ -192,10 +203,10 @@ impl Render for Visualizer {
             cx,
         )));
         if info.is_some() {
-            stage = stage.child(overlay::top_scrim(&tokens, radius));
+            backdrop = backdrop.child(overlay::top_scrim(&tokens, radius));
         }
         if self.prefs.lyrics || self.prefs.watermark {
-            stage = stage.child(overlay::bottom_scrim(&tokens, radius));
+            backdrop = backdrop.child(overlay::bottom_scrim(&tokens, radius, inset));
         }
         stage = stage.child(
             div()
@@ -333,6 +344,7 @@ impl Render for Visualizer {
                     .child(self.controls(full, layout.pill_width < 396.0, layout.pill_height, cx)),
             );
         }
+        let stage = backdrop.child(stage);
         if full {
             let viewport = window.viewport_size();
             // Draw over the rail and player bar without changing the layout of the shell beneath.
