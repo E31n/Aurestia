@@ -149,6 +149,26 @@ class Checks(unittest.TestCase):
                     self.assertEqual(len(errors), 1)
                     self.assertIn(event, errors[0])
 
+    def test_only_package_jobs_may_follow_stable_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / ".github" / "workflows"
+            folder.mkdir(parents=True)
+            config = ("on:\n  release:\n    types: [published]\n  workflow_dispatch:\n"
+                      "jobs:\n  guard:\n    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease\n")
+            for name in ("aur.yml", "winget.yml"):
+                path = folder / name
+                for content, allowed in (
+                    (config, True),
+                    (config.replace("[published]", "[created]"), False),
+                    (config.replace("!github.event.release.prerelease", "true"), False),
+                    (config.replace("  release:", "  push:\n  release:"), False),
+                ):
+                    path.write_text(content, encoding="utf-8")
+                    self.assertEqual(not workflows.check_workflows(Path(tmp)), allowed)
+                path.unlink()
+            (folder / "ci.yml").write_text(config, encoding="utf-8")
+            self.assertTrue(workflows.check_workflows(Path(tmp)))
+
     test_layer_violation_fails = layer_violation_fails
     test_changed_dependents = changed_dependents
     test_docs_only_is_quick = docs_only_is_quick

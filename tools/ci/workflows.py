@@ -1,4 +1,4 @@
-"""Workflow triggers, so every workflow stays hand-started (ADR-24)."""
+"""Manual workflow triggers and the two stable package publication hooks (ADR-24)."""
 from __future__ import annotations
 
 import re
@@ -82,12 +82,19 @@ def check_workflows(root: Path) -> list[str]:
     for path in files:
         rel = path.relative_to(root).as_posix()
         try:
-            triggers = workflow_triggers(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
+            triggers = workflow_triggers(text)
         except OSError as exc:
             problems.append(f"{rel}: cannot read: {exc}")
             continue
         if "workflow_dispatch" not in triggers:
             problems.append(f"{rel}: missing workflow_dispatch trigger")
         for name in sorted(triggers - {"workflow_dispatch"}):
+            if name == "release" and rel in (".github/workflows/aur.yml", ".github/workflows/winget.yml"):
+                # Restrict the exception to the repository's published-only
+                # release block and its explicit prerelease guard.
+                if (re.search(r"(?m)^  release:\s*\n    types: \[published\]\s*$", text)
+                        and re.search(r"(?m)^    if: github\.event_name == 'workflow_dispatch' \|\| !github\.event\.release\.prerelease\s*$", text)):
+                    continue
             problems.append(f"{rel}: automatic trigger '{name}' is not allowed")
     return problems

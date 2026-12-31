@@ -50,6 +50,7 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
+- Release checks recognize the approved stable-release hooks for AUR and WinGet while continuing to reject automatic builds and other publication triggers.
 - Sleep countdowns use the full queue beyond the 50-song preview, respect known trims and show an unknown duration when an upcoming length is missing.
 - A trim preview is unavailable until the song reloads if the new marker falls outside the saved cut. The control explains why.
 - The sleep menu updates its countdown while open and accounts for playback speed when timing the end of a song or queue. It flags unknown durations instead of guessing.
