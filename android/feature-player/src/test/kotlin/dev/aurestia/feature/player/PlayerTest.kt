@@ -34,8 +34,17 @@ class PlayerTest {
             }
         }
         ui.onNodeWithText("Halo").performClick().assertIsSelected()
+        for (unused in listOf("Tips", "Thickness", "Second layer", "Fade the colour")) {
+            ui.onNodeWithText(unused).assertDoesNotExist()
+        }
+        ui.onNodeWithText("Tonal").performClick()
+        ui.onNodeWithText("Expressive").performClick()
+        ui.onNodeWithContentDescription("Blurred background").performClick()
         val setting = (core.intents.last() as Intent.Settings).value as SettingsIntent.Set
-        assertEquals(SpectrumStyle.Halo, readSpectrum(setting.value as JsonObject).style)
+        val saved = readSpectrum(setting.value as JsonObject)
+        assertEquals(SpectrumStyle.Halo, saved.style)
+        assertEquals("Expressive", saved.colorStyle.name)
+        assertFalse(saved.blurredBackground)
     }
 
     private fun player(modifier: Modifier = Modifier, open: (Route) -> Unit = {}) {

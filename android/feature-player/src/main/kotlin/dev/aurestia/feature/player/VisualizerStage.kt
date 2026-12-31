@@ -27,7 +27,7 @@ import dev.aurestia.live.*
 @Composable
 internal fun VisualizerStage(
     core: CoreClient, track: Track, playback: PlaybackSlice, stage: MutableState<SpectrumSettings>,
-    immersive: Boolean,
+    immersive: Boolean, colors: SpectrumColors,
 ) {
     var configuring by rememberSaveable { mutableStateOf(false) }
     val settings = stage.value
@@ -40,7 +40,7 @@ internal fun VisualizerStage(
             Column(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(track.title, style = Tokens.type.headlineLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artists.joinToString { it.name }, style = Tokens.type.titleMedium, color = c.accent,
+                Text(track.artists.joinToString { it.name }, style = Tokens.type.titleMedium, color = c.ink,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 playback.format?.let {
                     Text(formatParts(it).joinToString(stringResource(R.string.player_format_separator)),
@@ -51,11 +51,11 @@ internal fun VisualizerStage(
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)
             .clickable(role = Role.Button, onClickLabel = action) { core.control(PlaybackIntent.Toggle) }
             .drawWithCache {
-                val glow = Brush.radialGradient(listOf(c.viz1.copy(alpha = .33f), Color.Transparent),
+                val glow = Brush.radialGradient(listOf(colors.viz1.copy(alpha = .14f), Color.Transparent),
                     radius = size.minDimension.coerceAtLeast(1f) * .62f)
                 onDrawBehind { drawRect(glow) }
             }, contentAlignment = Alignment.Center) {
-            Spectrum(playing, settings, Modifier.fillMaxSize()) { cover ->
+            Spectrum(playing, settings, Modifier.fillMaxSize(), palette = colors) { cover ->
                 Cover(core, track.cover, cover.clip(CircleShape), px = 768)
             }
             if (!pause) {
