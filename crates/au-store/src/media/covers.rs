@@ -1,7 +1,7 @@
 //! Cover rows: where a cover comes from, its content hash and its palette.
 
 use au_contracts::error::{CoreError, ErrorCode};
-use au_contracts::ids::{CoverId, SourceId};
+use au_contracts::ids::{CoverId, SourceId, TrackId};
 use au_contracts::rt::BoxFut;
 use rusqlite::{OptionalExtension, params};
 
@@ -33,6 +33,31 @@ fn not_found(what: &str) -> CoreError {
 }
 
 impl MediaRepo {
+    /// The original artwork key for a managed plugin. Keys are private unless
+    /// the caller recognizes a specific provider's public artwork format.
+    pub fn plugin_cover_key(
+        &self,
+        track: TrackId,
+        plugin: &'static str,
+    ) -> BoxFut<'static, Result<Option<String>, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(move |conn| {
+                conn.query_row(
+                    "SELECT c.cover_key FROM tracks t
+                     JOIN covers c ON c.id = t.cover_id
+                     JOIN sources s ON s.id = c.source_id
+                     WHERE t.id = ?1 AND t.hidden = 0 AND s.kind = 'httpPlugin'
+                       AND json_extract(s.options_json, '$.plugin') = ?2",
+                    params![track.0, plugin],
+                    |row| row.get(0),
+                )
+                .optional()
+            })
+            .await
+        })
+    }
+
     /// One cover row.
     pub fn cover(&self, id: CoverId) -> BoxFut<'static, Result<Option<CoverRecord>, CoreError>> {
         let db = self.db.clone();

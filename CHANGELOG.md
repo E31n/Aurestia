@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Discord Rich Presence uses the original public Monster Siren artwork even after a failed album search. It refreshes when a track gains artwork and keeps pending lookups through unrelated settings changes.
 - Settings changed during startup now survive the initial load. Preferences backups keep valid sources, repair unusable display names and warn when a damaged source must be skipped.
 - Logging resumes after temporary write failures and keeps archived logs intact when rotation retries. The log writer masks private fields across write boundaries and replaces lines over 5 MiB with a marker.
 - The web client resolves a single compatible `getrandom` version for `ahash` and keeps the UI context available to the server library picker. Both build errors blocked the v0.1.0 web bundle.

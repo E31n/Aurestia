@@ -932,6 +932,51 @@ async fn video_site_song_finds_its_cover() {
 }
 
 #[tokio::test]
+async fn discord_prefers_public_msr_art_even_after_a_search_miss() {
+    let kit = Kit::new(vec![]).await;
+    let engine = kit.build(&[
+        (SettingKey::CoversOnline, Value::Bool(false)),
+        (SettingKey::DiscordPresence, Value::Bool(true)),
+    ]);
+    let source = kit.add_source();
+    let art = "https://web.hycdn.cn/siren/pic/20250101/0123456789abcdef0123456789abcdef.jpg";
+    let (track, key) = kit.seed_with_cover(source, "id1", "Song", "Artist", Some("Album"), None, Some(art));
+    let cx = engine.cx(Part::Covers);
+    let lookup = |id| au_engine::handlers::covers::playing_cover_url(&cx, id);
+    assert_eq!(drive(&kit, lookup(track)).await, None, "a local file key is private");
+    kit.rt
+        .block_on(kit.db.write("plugin fixture", move |tx| {
+            tx.execute(
+                r#"UPDATE sources SET kind = 'httpPlugin', options_json = '{"plugin":"monster-siren"}' WHERE id = ?1"#,
+                [source.0],
+            )?;
+            Ok(())
+        }))
+        .unwrap();
+    kit.rt
+        .block_on(MediaRepo::new(kit.db.clone()).mark_cover_not_found(&key, kit.rt.unix_ms()))
+        .unwrap();
+    assert_eq!(drive(&kit, lookup(track)).await.as_deref(), Some(art));
+    let (signed, _) = kit.seed_with_cover(
+        source,
+        "id2",
+        "Second",
+        "Artist",
+        None,
+        None,
+        Some(&format!("{art}?sig=test")),
+    );
+    assert_eq!(drive(&kit, lookup(signed)).await, None);
+    engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::PrivacyOfflineOnly,
+        value: Value::Bool(true),
+    }));
+    settle(&kit).await;
+    assert_eq!(drive(&kit, lookup(track)).await, None);
+    assert!(seen(&kit).is_empty());
+}
+
+#[tokio::test]
 async fn discord_cover_uses_cache_and_keeps_local_cover() {
     let kit = Kit::new(vec![Route::new("/caa", picture(500)).kind("image/png")]).await;
     let engine = kit.build(&[

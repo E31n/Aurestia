@@ -35,14 +35,37 @@ enum Saved {
     Stop,
 }
 
-/// Looks up a public HTTPS cover URL for the currently playing track when Discord presence is on.
-/// Checks `found_covers` first (including cached 30-day misses) and never returns local or server URLs.
+// MSR publishes static cover files in a date directory with a hex filename.
+// Never forward arbitrary plugin URLs, query strings or local source addresses.
+fn public_msr_cover(key: &str) -> bool {
+    let Some((date, file)) = key
+        .strip_prefix("https://web.hycdn.cn/siren/pic/")
+        .and_then(|p| p.split_once('/'))
+    else {
+        return false;
+    };
+    let Some((name, ext)) = file.split_once('.') else {
+        return false;
+    };
+    date.len() == 8
+        && date.bytes().all(|b| b.is_ascii_digit())
+        && name.len() == 32
+        && name.bytes().all(|b| b.is_ascii_hexdigit())
+        && matches!(ext, "jpg" | "png" | "jpeg" | "webp")
+}
+
+/// Prefer the public original over a potentially unrelated search match or a cached miss.
 pub async fn playing_cover_url(cx: &EngineCx, track: TrackId) -> Option<String> {
     if !discord_allowed(cx) {
         return None;
     }
     let db = cx.db().ok()?.clone();
     let repo = MediaRepo::new(db);
+    if let Ok(Some(key)) = repo.plugin_cover_key(track, "monster-siren").await
+        && public_msr_cover(&key)
+    {
+        return discord_allowed(cx).then_some(key);
+    }
     let (target, _) = repo.track_cover_target(track).await.ok()??;
     match cached_outcome(&repo, &target.match_key, cx.rt.unix_ms()).await? {
         Cached::Hit(url) => return Some(url),

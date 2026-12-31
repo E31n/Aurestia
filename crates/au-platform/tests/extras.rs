@@ -367,6 +367,11 @@ fn position_ticks_do_not_cancel_cover_lookup_or_discord_handshake() {
     assert_eq!(calls.load(Ordering::Relaxed), 1);
     assert_eq!(OPENS.load(Ordering::Relaxed), 1);
     assert_eq!(SENT.load(Ordering::Relaxed), 1);
+    // A non-cover preference update must not discard the pending result.
+    let mut changed = enabled_discord_settings();
+    Arc::make_mut(&mut changed.values).insert(SettingKey::LyricsOnline, json!(false));
+    engine.set_settings(changed);
+    rt.run_until_idle();
     rt.advance_ms(14_999);
     assert_eq!(SENT.load(Ordering::Relaxed), 1);
     rt.advance_ms(1);
@@ -514,6 +519,18 @@ fn discord_sends_https_cover_url_and_falls_back() {
         );
     }
 
+    // Library sync can deliver the public cover after the track has started.
+    let msr = "https://web.hycdn.cn/siren/pic/20250101/0123456789abcdef0123456789abcdef.jpg";
+    *answer.lock().unwrap_or_else(|e| e.into_inner()) = Some(msr.to_owned());
+    song.track.as_mut().expect("track").cover = Some(CoverId(8));
+    engine.set_playback(song.clone());
+    rt.advance_ms(15_000);
+    assert_eq!(calls.load(Ordering::Relaxed), 3);
+    assert_eq!(
+        PUBLISHED.lock().unwrap_or_else(|e| e.into_inner())[3]["assets"]["large_image"],
+        msr
+    );
+
     // Offline-only clears presence and performs no cover lookups.
     engine.set_settings(offline);
     rt.run_until_idle();
@@ -522,7 +539,7 @@ fn discord_sends_https_cover_url_and_falls_back() {
     song.track.as_mut().expect("track").id = TrackId(12);
     engine.set_playback(song);
     rt.advance_ms(15_000);
-    assert_eq!(calls.load(Ordering::Relaxed), 2);
+    assert_eq!(calls.load(Ordering::Relaxed), 3);
 
     drop(task);
     assert!(rt.tasks().is_empty());

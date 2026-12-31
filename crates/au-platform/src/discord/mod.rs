@@ -220,6 +220,7 @@ pub fn start_with_covers<C: Connection>(
             let mut published_time = None;
             let mut resolved: Option<(TrackId, Option<String>)> = None;
             let mut deferred = None;
+            let mut cover_context = None;
             let mut next = 0_u64;
             loop {
                 let current_settings = settings.borrow_and_update().clone();
@@ -235,10 +236,16 @@ pub fn start_with_covers<C: Connection>(
                     connection = None;
                     published = None;
                 }
-                if !current_settings.discord_presence() || current_settings.privacy_offline_only() {
+                // A track can gain art after playback starts. Retain a slow lookup
+                // across unrelated settings updates, but discard it on pause or
+                // when the artwork or permission to search changes.
+                let context = base
+                    .as_ref()
+                    .and_then(|_| current_playback.track.as_ref())
+                    .map(|track| (track.id, track.cover, current_settings.covers_online()));
+                if context != cover_context {
+                    cover_context = context;
                     resolved = None;
-                }
-                if base.is_none() || resolved.as_ref().map(|(id, _)| *id) != track_id {
                     deferred = None;
                 }
                 let cached_cover = resolved
@@ -335,7 +342,6 @@ pub fn start_with_covers<C: Connection>(
                 tokio::select! {
                     biased;
                     result = settings.changed() => {
-                        deferred = None;
                         if result.is_err() { break; }
                     },
                     result = playback.wait_for(|p| {
