@@ -1,2 +1,32 @@
+#include <winver.h>
+
 // GPUI takes the icon with the number 1 for its windows, Windows takes it for the file.
 1 ICON "../../assets/brand/aurestia.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION AU_MAJOR,AU_MINOR,AU_PATCH,0
+PRODUCTVERSION AU_MAJOR,AU_MINOR,AU_PATCH,0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Aurestia authors"
+            VALUE "FileDescription", "Aurestia music player"
+            VALUE "FileVersion", AU_VERSION
+            VALUE "InternalName", "aurestia-desktop"
+            VALUE "OriginalFilename", "aurestia-desktop.exe"
+            VALUE "ProductName", "Aurestia"
+            VALUE "ProductVersion", AU_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

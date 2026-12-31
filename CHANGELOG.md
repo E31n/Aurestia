@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Windows file properties now identify the desktop player and its Cargo version. The proposed portable signing configuration follows the MSI packaging layout and leaves Authenticode disabled.
 - The Lobby now sizes portraits to their on-screen height and reuses decoded frames for blur, reducing texture memory and temporary image copies.
 - Lobby widgets share a 30 Hz playback clock. Elapsed time and line lyrics wake at display changes, ornaments rest on pause, and mixer controls skip unrelated position updates.
 - Android dropdowns highlight the selected option and support keyboard navigation. Escape returns focus to the mini player, and keyboard controls can seek and reorder queue entries.
