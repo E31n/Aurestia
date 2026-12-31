@@ -40,6 +40,32 @@ private val SpectrumColorStyle.label: Int
         SpectrumColorStyle.Mono -> R.string.visualizer_mono
     }
 
+private val rotatingStyles = listOf("ring", "spokes", "halo")
+
+private fun JsonObject.rotates() = (get("rotate") as? JsonPrimitive)?.booleanOrNull == true
+
+private fun JsonObject?.rotation(): Boolean {
+    val active = (this?.get("style") as? JsonPrimitive)?.content?.lowercase()
+    val setups = this?.get("setups") as? JsonObject ?: return false
+    // Match desktop's tie breaker for older installations with separate rotation switches.
+    if (active != null && active in rotatingStyles) {
+        (setups[active] as? JsonObject)?.let { return it.rotates() }
+    }
+    return rotatingStyles.any { (setups[it] as? JsonObject)?.rotates() == true }
+}
+
+private fun JsonObject?.defaultBars() = when ((this?.get("density") as? JsonPrimitive)?.content) {
+    "few" -> 32
+    "many" -> 96
+    else -> 64
+}
+
+private fun JsonObject?.defaultGain() = when ((this?.get("sensitivity") as? JsonPrimitive)?.content) {
+    "calm" -> 70
+    "strong" -> 145
+    else -> 100
+}
+
 internal fun readSpectrum(value: JsonObject?, requested: SpectrumStyle? = null): SpectrumSettings {
     val active = SpectrumStyle.entries.firstOrNull {
         it.name.equals((value?.get("style") as? JsonPrimitive)?.content, true)
@@ -53,10 +79,11 @@ internal fun readSpectrum(value: JsonObject?, requested: SpectrumStyle? = null):
     // The active selection follows desktop, while switching back restores each Android setup.
     val selected = if (style == active) color(value) ?: color(setup) else color(setup) ?: color(value)
     return SpectrumSettings(
-        style, (setup?.get("bars") as? JsonPrimitive)?.intOrNull ?: 64,
-        ((setup?.get("gain") as? JsonPrimitive)?.intOrNull ?: 100) / 100f, look ?: SpectrumLook(),
+        style, (setup?.get("bars") as? JsonPrimitive)?.intOrNull ?: value.defaultBars(),
+        ((setup?.get("gain") as? JsonPrimitive)?.intOrNull ?: value.defaultGain()) / 100f, look ?: SpectrumLook(),
         selected ?: SpectrumColorStyle.Tonal,
         (value?.get("blurredBackground") as? JsonPrimitive)?.booleanOrNull ?: true,
+        style.circular && value.rotation(),
     )
 }
 
@@ -69,6 +96,7 @@ private fun saveSetup(previous: JsonElement?, next: SpectrumSettings): JsonObjec
         put("gain", (next.sensitivity * 100).roundToInt())
         put("look", JsonObject(look))
         put("colorStyle", next.colorStyle.name.lowercase())
+        if (next.style.circular) put("rotate", next.rotate)
     }
 }
 
@@ -83,6 +111,20 @@ internal fun saveSpectrum(prefs: JsonObject, next: SpectrumSettings): JsonObject
             else JsonObject(existing + ("colorStyle" to JsonPrimitive(current.colorStyle.name.lowercase())))
     }
     setups[name] = saveSetup(setups[name], next)
+    val previousRotation = prefs.rotation()
+    val rotate = if (next.style.circular) next.rotate else previousRotation
+    for (style in rotatingStyles) {
+        val existing = setups[style] as? JsonObject
+        // Resolve legacy conflicts before another style becomes the active tie breaker.
+        if (rotate == previousRotation && (existing == null || existing.rotates() == rotate)) continue
+        setups[style] = buildJsonObject {
+            // Desktop requires bars and gain even for a style Android cannot draw.
+            put("bars", prefs.defaultBars())
+            put("gain", prefs.defaultGain())
+            for ((key, value) in existing.orEmpty()) put(key, value)
+            put("rotate", rotate)
+        }
+    }
     return JsonObject(prefs + mapOf(
         "style" to JsonPrimitive(name),
         "setups" to JsonObject(setups),
@@ -188,6 +230,7 @@ internal fun StageOptions(core: CoreClient, state: MutableState<SpectrumSettings
         update(s.copy(colorStyle = SpectrumColorStyle.entries[it]))
     }
     Toggle(R.string.visualizer_blur, s.blurredBackground) { update(s.copy(blurredBackground = it)) }
+    if (s.style.circular) Toggle(R.string.visualizer_rotate, s.rotate) { update(s.copy(rotate = it)) }
     if (s.style != SpectrumStyle.Wave) Amount(R.string.visualizer_bars_count, s.bars, 8, 128, 1) { update(s.copy(bars = it)) }
     Amount(R.string.visualizer_sensitivity, (s.sensitivity * 100).roundToInt(), 30, 250) { update(s.copy(sensitivity = it / 100f)) }
     if (s.style != SpectrumStyle.Halo) {

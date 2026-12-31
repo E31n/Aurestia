@@ -107,6 +107,8 @@ class LiveTest {
 
     @Test fun spectrum_reads_each_frame_only_while_playing_and_resumed() {
         val core = FakeCore()
+        val clock = SpectrumClock()
+        val settings = SpectrumSettings(SpectrumStyle.Halo, rotate = true)
         val playing = mutableStateOf(true)
         val owner = object : LifecycleOwner {
             override val lifecycle = LifecycleRegistry(this)
@@ -126,22 +128,26 @@ class LiveTest {
             AurestiaTheme(core.theme.value) {
                 CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalSpectrum provides source) {
                     SideEffect { compositions++ }
-                    Spectrum(playing.value, SpectrumSettings(), Modifier.size(96.dp))
+                    Spectrum(playing.value, settings, Modifier.size(96.dp), clock = clock)
                 }
             }
         }
         try {
             ui.mainClock.advanceTimeBy(96)
             val initial = reads
+            val initialTurn = clock.radians
             val composed = compositions
             ui.mainClock.advanceTimeBy(96)
             assertTrue("Expected continuous frame reads, got $initial then $reads", reads >= initial + 4)
+            assertTrue(clock.radians > initialTurn)
             assertEquals(composed, compositions)
             ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.STARTED }
             ui.mainClock.advanceTimeBy(32)
             val background = reads
+            val backgroundTurn = clock.radians
             ui.mainClock.advanceTimeBy(96)
             assertEquals(background, reads)
+            assertEquals(backgroundTurn, clock.radians, 0f)
             ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
             ui.mainClock.advanceTimeBy(96)
             assertTrue(reads > background)
@@ -151,14 +157,17 @@ class LiveTest {
             }
             ui.mainClock.advanceTimeBy(32)
             val paused = reads
+            val pausedTurn = clock.radians
             ui.mainClock.advanceTimeBy(96)
             assertEquals(paused, reads)
+            assertEquals(pausedTurn, clock.radians, 0f)
             ui.runOnUiThread {
                 playing.value = true
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             }
             ui.mainClock.advanceTimeBy(96)
             assertTrue("resuming playback must restart analysis", reads > paused)
+            assertTrue(clock.radians > pausedTurn)
         } finally {
             ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.DESTROYED }
             ui.mainClock.autoAdvance = true

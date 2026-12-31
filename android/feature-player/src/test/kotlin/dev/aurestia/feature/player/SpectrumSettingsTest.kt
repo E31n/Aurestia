@@ -9,6 +9,44 @@ import org.junit.Test
 
 class SpectrumSettingsTest {
     @Test
+    fun rotationFollowsTheActiveRadialStyleAndPreservesOtherSetups() {
+        val prefs = Json.parseToJsonElement(
+            """{"style":"spokes","setups":{"ring":{"rotate":false,"bars":42,"gain":80},
+                "spokes":{"rotate":true,"bars":32,"gain":140,"artGap":20},"burst":{"rotate":true}}}""",
+        ).jsonObject
+        val halo = readSpectrum(prefs, SpectrumStyle.Halo)
+        assertEquals(true, halo.rotate)
+        val switched = saveSpectrum(prefs, readSpectrum(prefs, SpectrumStyle.Bars))
+        assertEquals(true, readSpectrum(switched, SpectrumStyle.Ring).rotate)
+        val off = saveSpectrum(prefs, halo.copy(rotate = false))
+        val setups = off.getValue("setups").jsonObject
+        for (style in listOf("ring", "spokes", "halo")) {
+            assertEquals("false", setups.getValue(style).jsonObject["rotate"].toString())
+        }
+        assertEquals("20", setups.getValue("spokes").jsonObject["artGap"].toString())
+        assertEquals("140", setups.getValue("spokes").jsonObject["gain"].toString())
+        assertEquals("42", setups.getValue("ring").jsonObject["bars"].toString())
+        assertEquals("true", setups.getValue("burst").jsonObject["rotate"].toString())
+        val ring = readSpectrum(off, SpectrumStyle.Ring)
+        assertEquals(false, ring.rotate)
+        val on = saveSpectrum(off, ring.copy(rotate = true))
+        assertEquals(true, readSpectrum(on, SpectrumStyle.Halo).rotate)
+        assertEquals("true", on.getValue("setups").jsonObject.getValue("spokes").jsonObject["rotate"].toString())
+    }
+
+    @Test
+    fun enablingRotationCreatesCompleteDesktopSetupsFromLegacyDefaults() {
+        val legacy = Json.parseToJsonElement("""{"density":"few","sensitivity":"strong"}""").jsonObject
+        val on = saveSpectrum(legacy, readSpectrum(legacy).copy(rotate = true))
+        for (style in listOf("ring", "spokes", "halo")) {
+            val setup = on.getValue("setups").jsonObject.getValue(style).jsonObject
+            assertEquals("32", setup["bars"].toString())
+            assertEquals("145", setup["gain"].toString())
+            assertEquals("true", setup["rotate"].toString())
+        }
+    }
+
+    @Test
     fun legacyDefaultsAndSharedColorPreferencesSurviveSwitchingStyles() {
         val legacy = readSpectrum(null)
         assertEquals(SpectrumColorStyle.Tonal, legacy.colorStyle)

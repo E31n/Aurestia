@@ -27,7 +27,7 @@ import dev.aurestia.live.*
 @Composable
 internal fun VisualizerStage(
     core: CoreClient, track: Track, playback: PlaybackSlice, stage: MutableState<SpectrumSettings>,
-    immersive: Boolean, colors: SpectrumColors,
+    immersive: Boolean, colors: SpectrumColors, clock: SpectrumClock,
 ) {
     var configuring by rememberSaveable { mutableStateOf(false) }
     val settings = stage.value
@@ -55,7 +55,7 @@ internal fun VisualizerStage(
                     radius = size.minDimension.coerceAtLeast(1f) * .62f)
                 onDrawBehind { drawRect(glow) }
             }, contentAlignment = Alignment.Center) {
-            Spectrum(playing, settings, Modifier.fillMaxSize(), palette = colors) { cover ->
+            Spectrum(playing, settings, Modifier.fillMaxSize(), palette = colors, clock = clock) { cover ->
                 Cover(core, track.cover, cover.clip(CircleShape), px = 768)
             }
             if (!pause) {

@@ -12,10 +12,12 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -23,12 +25,15 @@ import dev.aurestia.bridge.CoreClient
 import dev.aurestia.bridge.CoverId
 import dev.aurestia.design.Tokens
 import dev.aurestia.design.rememberCoverModel
+import dev.aurestia.live.SpectrumClock
 import dev.aurestia.live.SpectrumColorStyle
 import dev.aurestia.live.SpectrumColors
 import dev.aurestia.live.SpectrumSettings
 import java.io.File
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -88,12 +93,13 @@ internal fun blurCover(pixels: IntArray): IntArray {
     return pass(pass(pixels, true), false)
 }
 
-/** The visualizer owns a static backdrop. Playback, FFT and layout changes don't repeat the blur. */
+/** Only the prepared image moves. Playback, FFT and layout changes don't repeat the blur. */
 @Composable
 internal fun StageBackdrop(
     core: CoreClient,
     cover: CoverId?,
     settings: SpectrumSettings,
+    clock: SpectrumClock,
     modifier: Modifier,
 ): SpectrumColors = key(core, cover) {
     val theme = Tokens.colors
@@ -129,7 +135,17 @@ internal fun StageBackdrop(
             }.value
         }
         if (image != null) {
-            Image(image, null, modifier, contentScale = ContentScale.FillBounds)
+            // A centred 7% overscan gives the image 3.5% of travel in each direction.
+            val reduced = Tokens.reduceMotion
+            Image(image, null, modifier.clipToBounds().graphicsLayer {
+                if (!reduced) {
+                    val turn = clock.radians
+                    scaleX = 1.07f
+                    scaleY = 1.07f
+                    translationX = size.width * .035f * sin(turn)
+                    translationY = size.height * .035f * cos(turn)
+                }
+            }, contentScale = ContentScale.FillBounds)
         } else {
             Box(modifier.background(Brush.linearGradient(listOf(
                 colors.viz1.copy(alpha = .22f), colors.viz3.copy(alpha = .08f),
