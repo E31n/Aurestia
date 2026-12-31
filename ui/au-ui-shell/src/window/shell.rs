@@ -232,7 +232,7 @@ impl Shell {
                 || window.default_prevented()
                 || window.has_active_dialog(cx)
                 || window.has_active_sheet(cx)
-                || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
+                || au_ui_kit::player_keys::in_popup(event, cx)
             {
                 return;
             }

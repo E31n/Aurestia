@@ -696,6 +696,7 @@ fn escape_unwinds_utility_pages_and_stops_at_a_library_tab(cx: &mut TestAppConte
     for kind in [RouteKind::Tracks, RouteKind::Player, RouteKind::Visualizer] {
         go(&session, cx, kind);
     }
+    let _other_window = cx.update(|_, cx| gpui_kit::base::GlobalState::register_deferred_popover(cx));
     for expected in [RouteKind::Player, RouteKind::Tracks, RouteKind::Tracks] {
         cx.simulate_keystrokes("escape");
         frame(cx);

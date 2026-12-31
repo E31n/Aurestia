@@ -206,7 +206,7 @@ impl Visualizer {
                             return false;
                         }
                     }
-                    "tab" => {
+                    "tab" if !key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform => {
                         view.reveal(window, cx);
                         return false;
                     }

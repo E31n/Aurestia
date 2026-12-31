@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Escape now follows the focused popup, and visualizer commands can use modified Tab keys without taking over Tab or Shift+Tab.
 - Now Playing’s visualizer fills its panel up to the top edge. Practice puts A/B loop points, speed and pitch on a compact bar, with help available on hover.
 - Live Bars, Mirror, Wave, Line and Fill can redraw at up to 60 Hz. Small widgets keep their lower cadence. Tips and Second layer start off, and Fade works even with one colour.
 - Lyrics → Text style now controls size, weight, italics and spacing separately for original lines, readings, romanization and translation. Reset one layer or all four.

@@ -516,7 +516,7 @@ fn remapping_a_style_key_releases_its_default(cx: &mut TestAppContext) {
     Arc::make_mut(&mut settings.values).insert(
         SettingKey::Ui("shortcuts".into()),
         json!({
-            "player.next-style": "ctrl-8", "player.previous-style":""
+        "player.next-style": "ctrl-tab", "player.previous-style":""
         }),
     );
     engine.set_settings(settings);
@@ -526,7 +526,7 @@ fn remapping_a_style_key_releases_its_default(cx: &mut TestAppContext) {
         draw(view);
         assert!(shown(view, "visualizer.bars"));
     }
-    view.simulate_keystrokes("ctrl-8");
+    view.simulate_keystrokes("ctrl-tab");
     draw(view);
     assert!(shown(view, "visualizer.mirror"));
 }
