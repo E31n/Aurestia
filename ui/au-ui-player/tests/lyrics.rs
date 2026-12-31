@@ -903,13 +903,56 @@ fn lyrics_menu_changes_weight_while_paused(cx: &mut TestAppContext) {
     frame(view);
     view.update(|window, cx| window.click("lyrics.bold", cx));
     frame(view);
-    assert_eq!(
-        engine.intents().last(),
-        Some(&Intent::Settings(SettingsIntent::Set {
-            key: SettingKey::Ui("lyrics.bold".into()),
-            value: Value::from(true),
-        }))
-    );
+    let saved = || {
+        let Some(Intent::Settings(SettingsIntent::Set { key, value })) = engine.intents().pop() else {
+            panic!("expected a saved lyric style");
+        };
+        assert_eq!(key, SettingKey::Ui("lyrics.style".into()));
+        value
+    };
+    assert_eq!(saved()["original"]["bold"], true);
+    assert_eq!(saved()["reading"]["bold"], false);
+
+    let original = bounds_of(view, "lyrics-preview-first").size.height;
+    view.update(|window, cx| window.click("lyrics-style-reading", cx));
+    frame(view);
+    assert!(bounds_of(view, "lyrics-preview-first").size.height < original);
+    view.update(|window, cx| window.click("lyrics.italic", cx));
+    frame(view);
+    let slider = bounds_of(view, "lyrics-style-slider");
+    let at = point(slider.right() - px(5.), slider.center().y);
+    let before = engine.intents().len();
+    view.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    assert_eq!(engine.intents().len(), before);
+    view.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    assert_eq!(saved()["reading"]["scale"], 300);
+
+    for (tab, option) in [
+        ("lyrics-style-romanized", "lyrics.roomy"),
+        ("lyrics-style-translation", "lyrics.bold"),
+    ] {
+        view.update(|window, cx| window.click(tab, cx));
+        frame(view);
+        view.update(|window, cx| window.click(option, cx));
+        frame(view);
+    }
+    let prefs = saved();
+    assert_eq!(prefs["original"]["bold"], true);
+    assert_eq!(prefs["original"]["italic"], false);
+    assert_eq!(prefs["reading"]["italic"], true);
+    assert_eq!(prefs["reading"]["scale"], 300);
+    assert_eq!(prefs["romanized"]["roomy"], true);
+    assert_eq!(prefs["translation"]["bold"], true);
+    assert!(prefs["translation"]["scale"].is_null());
+    view.update(|window, cx| window.click("lyrics-reset-layer", cx));
+    frame(view);
+    assert_eq!(saved()["translation"]["bold"], false);
+    assert_eq!(saved()["reading"]["scale"], 300);
+    view.update(|window, cx| window.click("lyrics-style-original", cx));
+    frame(view);
+    assert_eq!(bounds_of(view, "lyrics-preview-first").size.height, original);
 
     let gap = |view: &mut VisualTestContext| {
         let first = bounds_of(view, "lyrics-preview-first");

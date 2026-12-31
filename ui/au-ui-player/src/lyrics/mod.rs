@@ -6,6 +6,7 @@ pub mod metrics;
 mod page;
 mod style;
 mod tuning;
+mod typography;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -85,7 +86,7 @@ impl LyricsView {
             au_ui_kit::follow_when(
                 &ui.engine.slices().settings,
                 cx,
-                |before, after| metrics::Typography::read(before) != metrics::Typography::read(after),
+                |before, after| typography::Typography::read(before) != typography::Typography::read(after),
                 |view: &mut Self, _, _| view.reflow = true,
             );
             Self {

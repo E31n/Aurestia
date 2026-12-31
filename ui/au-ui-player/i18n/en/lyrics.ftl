@@ -12,6 +12,7 @@ not-asked-help = They could not be looked up online. Search again or paste your 
 
 back-to-now = Back to now
 menu = Lyrics options
+layer-original = Original
 layer-reading = Reading
 layer-romanized = Romanization
 romanization-dictionary = Romanization · Choose Japanese dictionary…
@@ -23,6 +24,7 @@ translate = Translate into { $language }
 size = Text size
 style = Text style
 style-auto = Fit to width · { $size } px
+style-inherited = Inherited · { $size } px
 style-scale = { $scale }× · { $size } px
 # A pair of short sample lines for the lyric spacing preview.
 style-first = Rise
@@ -30,7 +32,8 @@ style-second = Shine
 style-bold = Bold
 style-italic = Italic
 style-roomy = Extra spacing
-style-reset = Restore defaults
+style-reset-layer = Reset this layer
+style-reset = Reset all layers
 
 source-section = Source
 source-local = Local

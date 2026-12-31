@@ -1,5 +1,7 @@
 //! Laying out and painting one sung line.
 
+mod ruby;
+
 use au_contracts::lyrics::{Cursor, LyricLine};
 use gpui_kit::{
     AnyElement, App, AvailableSpace, Bounds, ContentMask, DecorationRun, Element, ElementId, Font, FontFallbacks,
@@ -7,9 +9,9 @@ use gpui_kit::{
     SharedString, Size, Style, TextAlign, TextRun, Window, point, px, relative, size,
 };
 
-use super::SungLook;
 use super::breaks::{self, is_rtl, units, wrap_rows};
 use super::fill::{Fill, shares};
+use super::{AnnotationStyles, LyricFont, SungLook};
 
 const MAIN_LINE_HEIGHT: f32 = 1.35;
 const READING_SCALE: f32 = 0.45;
@@ -48,12 +50,47 @@ impl LayerMetrics {
     }
 }
 
-pub(super) fn element(line: &LyricLine, now: Cursor, look: &SungLook, longest: Option<f32>) -> AnyElement {
+impl LyricFont {
+    pub fn line_height(self, reading: bool) -> f32 {
+        let ratio = if reading {
+            READING_LINE_HEIGHT / READING_SCALE
+        } else {
+            SECONDARY_LINE_HEIGHT / SECONDARY_SCALE
+        };
+        self.size.as_f32() * ratio * if self.roomy { 1.3 } else { 1. }
+    }
+}
+
+impl AnnotationStyles {
+    /// The proportions used by plain and width-fitted lines.
+    pub fn scaled(size: f32, bold: bool, italic: bool) -> Self {
+        let layer = |scale| LyricFont {
+            size: px(size * scale),
+            bold,
+            italic,
+            roomy: false,
+        };
+        Self {
+            reading: layer(READING_SCALE),
+            romanized: layer(SECONDARY_SCALE),
+            translation: layer(SECONDARY_SCALE),
+        }
+    }
+}
+
+pub(super) fn element(
+    line: &LyricLine,
+    now: Cursor,
+    look: &SungLook,
+    longest: Option<f32>,
+    annotations: Option<AnnotationStyles>,
+) -> AnyElement {
     SungLine {
         line: line.clone(),
         now,
         look: *look,
         longest,
+        annotations,
     }
     .into_any_element()
 }
@@ -63,6 +100,7 @@ struct SungLine {
     now: Cursor,
     look: SungLook,
     longest: Option<f32>,
+    annotations: Option<AnnotationStyles>,
 }
 
 fn fitted(mut look: SungLook, longest: Option<f32>, available: Option<Pixels>) -> SungLook {
@@ -111,6 +149,7 @@ impl Element for SungLine {
         let now = self.now;
         let look = self.look;
         let longest = self.longest;
+        let annotations = self.annotations;
         let style = Style {
             size: Size {
                 width: relative(1.0).into(),
@@ -127,6 +166,7 @@ impl Element for SungLine {
                 &line,
                 now,
                 &fitted(look, longest, wrap),
+                annotations,
                 wrap.map(|width| width.as_f32()),
                 !crate::motion::Category::Lyrics.enabled(cx),
                 window,
@@ -150,6 +190,7 @@ impl Element for SungLine {
             &self.line,
             self.now,
             &fitted(self.look, self.longest, Some(bounds.size.width)),
+            self.annotations,
             Some(bounds.size.width.as_f32()),
             !crate::motion::Category::Lyrics.enabled(cx),
             window,
@@ -175,13 +216,11 @@ impl Element for SungLine {
 struct Prepared {
     rows: Vec<Row>,
     readings: Vec<PlacedRuby>,
-    romanized: Vec<PlacedText>,
-    translation: Vec<PlacedText>,
+    secondary: Vec<PlacedText>,
     height: Pixels,
     content_width: f32,
     main_line_height: Pixels,
     reading_line_height: Pixels,
-    secondary_line_height: Pixels,
 }
 
 struct Row {
@@ -191,8 +230,6 @@ struct Row {
 
 struct PlacedUnit {
     unit_index: usize,
-    from: usize,
-    to: usize,
     word: Option<usize>,
     x: f32,
     width: f32,
@@ -211,6 +248,7 @@ struct PlacedRuby {
 }
 
 struct PlacedText {
+    line_height: Pixels,
     shaped: ShapedLine,
     x: f32,
     y: f32,
@@ -251,10 +289,22 @@ fn shape(window: &Window, text: &str, size: Pixels, font: &Font, colour: Hsla) -
         .shape_line(SharedString::new(text), size, &[run], None)
 }
 
+fn styled_font(base: &Font, bold: bool, italic: bool) -> Font {
+    let mut font = base.clone();
+    if bold {
+        font.weight = gpui_kit::FontWeight::BOLD;
+    }
+    if italic {
+        font.style = gpui_kit::FontStyle::Italic;
+    }
+    font
+}
+
 fn build(
     line: &LyricLine,
     now: Cursor,
     look: &SungLook,
+    annotations: Option<AnnotationStyles>,
     max_width: Option<f32>,
     reduced_motion: bool,
     window: &Window,
@@ -263,18 +313,10 @@ fn build(
     let main_size = px(size);
     let main_line_height = px(size * MAIN_LINE_HEIGHT);
     let main_height = main_line_height.as_f32();
-    let reading_line_height = px(size * READING_LINE_HEIGHT);
-    let reading_size = px(size * READING_SCALE);
-    let secondary_line_height = px(size * SECONDARY_LINE_HEIGHT);
-    let secondary_height = secondary_line_height.as_f32();
-    let secondary_size = px(size * SECONDARY_SCALE);
-    let mut font = lyric_font();
-    if look.bold {
-        font.weight = gpui_kit::FontWeight::BOLD;
-    }
-    if look.italic {
-        font.style = gpui_kit::FontStyle::Italic;
-    }
+    let styles = annotations.unwrap_or_else(|| AnnotationStyles::scaled(size, look.bold, look.italic));
+    let reading_line_height = px(styles.reading.line_height(true));
+    let base = lyric_font();
+    let font = styled_font(&base, look.bold, look.italic);
     let text = line.text.as_str();
     let max_width = max_width.map(|width| width.max(0.0));
     let align = window.text_style().text_align;
@@ -289,29 +331,45 @@ fn build(
         shaped_lines.push(Some(shaped));
     }
 
-    let show_reading = look.reading
-        && line
-            .ruby
-            .iter()
-            .any(|ruby| !ruby.reading.trim().is_empty() && ruby_range(text, ruby.from, ruby.to).is_some());
-    let band = if show_reading {
+    let mut slots = if look.reading && !line.ruby.is_empty() {
+        let reading_font = styled_font(&base, styles.reading.bold, styles.reading.italic);
+        ruby::slots(
+            line,
+            &pieces,
+            &widths,
+            |text| shape(window, text, styles.reading.size, &reading_font, look.idle),
+            |text| shape(window, text, main_size, &font, look.idle).width().as_f32(),
+        )
+    } else {
+        Vec::new()
+    };
+    let band = if slots.iter().any(|slot| slot.reading.is_some()) {
         reading_line_height.as_f32()
     } else {
         0.0
     };
+    let mut advances = std::borrow::Cow::Borrowed(widths.as_slice());
+    for (index, slot) in slots.iter().enumerate() {
+        if slot.before + slot.after > 0. {
+            advances.to_mut()[index] += slot.before + slot.after;
+        }
+    }
     let row_height = main_height + band;
-    let row_ranges = wrap_rows(
-        &widths,
+    let row_ranges = ruby::wrap(
+        &slots,
+        &advances,
         max_width.unwrap_or(f32::INFINITY),
         look.max_lines.unwrap_or(usize::MAX).max(1),
     );
     let row_count = row_ranges.len().max(1);
 
+    let lit = shares(line, now, reduced_motion);
+    let mut readings = Vec::new();
     let mut rows = Vec::with_capacity(row_ranges.len());
     let mut content_width = 0.0_f32;
     for (row_index, range) in row_ranges.iter().enumerate() {
         let main_y = row_index as f32 * row_height + band;
-        let row_width: f32 = widths
+        let row_width: f32 = advances
             .get(range.start..range.end)
             .map(|slice| slice.iter().copied().sum())
             .unwrap_or(0.0);
@@ -334,12 +392,15 @@ fn build(
         let mut placed_units = Vec::with_capacity(range.len());
         for unit_index in range.clone() {
             let width = widths.get(unit_index).copied().unwrap_or(0.0);
+            let advance = advances[unit_index];
+            let inset = slots.get(unit_index).map_or(0., |slot| slot.before);
             let x = if row_rtl {
-                cursor_x -= width;
-                cursor_x
+                let x = cursor_x - inset - width;
+                cursor_x -= advance;
+                x
             } else {
-                let x = cursor_x;
-                cursor_x += width;
+                let x = cursor_x + inset;
+                cursor_x += advance;
                 x
             };
             let Some(unit) = pieces.get(unit_index) else {
@@ -353,10 +414,29 @@ fn build(
                 Some(index) => word_is_rtl(line, index),
                 None => row_rtl || is_rtl(slice),
             };
+            if let Some(reading) = slots.get_mut(unit_index).and_then(|slot| slot.reading.take()) {
+                let center = if row_rtl {
+                    x + width - reading.base_width / 2.
+                } else {
+                    x + reading.base_width / 2.
+                };
+                let reading_width = reading.shaped.width().as_f32();
+                let share = match unit.word {
+                    Some(index) => lit.words.get(index).copied().unwrap_or(0.0),
+                    None if line.words.is_empty() => lit.whole,
+                    None => 0.0,
+                };
+                readings.push(PlacedRuby {
+                    shaped: reading.shaped,
+                    x: center - reading_width / 2.,
+                    y: main_y - band,
+                    width: reading_width,
+                    fill: share.clamp(0., 1.),
+                    rtl,
+                });
+            }
             placed_units.push(PlacedUnit {
                 unit_index,
-                from: unit.from,
-                to: unit.to,
                 word: unit.word,
                 x,
                 width,
@@ -372,136 +452,43 @@ fn build(
         });
     }
 
-    let lit = shares(line, now, reduced_motion);
     apply_fill(line, &pieces, &widths, &lit, &mut rows);
 
-    let mut readings = Vec::new();
-    if show_reading {
-        for ruby in &line.ruby {
-            if ruby.reading.trim().is_empty() {
-                continue;
-            }
-            let Some((from, to)) = ruby_range(text, ruby.from, ruby.to) else {
-                continue;
-            };
-            let mut left = f32::INFINITY;
-            let mut right = f32::NEG_INFINITY;
-            let mut first_row = None;
-            let mut word = None;
-            let mut rtl = false;
-            for (row_index, row) in rows.iter().enumerate() {
-                for unit in &row.units {
-                    if unit.from < to && from < unit.to {
-                        let raw = text.get(unit.from..unit.to).unwrap_or("");
-                        let visible = raw.trim_end();
-                        let glyph_width = if visible.len() == raw.len() {
-                            unit.width
-                        } else if visible.is_empty() {
-                            0.0
-                        } else {
-                            shape(window, visible, main_size, &font, look.idle).width().as_f32()
-                        };
-                        if glyph_width <= 0.0 {
-                            continue;
-                        }
-                        let (unit_left, unit_right) = if unit.rtl {
-                            (unit.x + unit.width - glyph_width, unit.x + unit.width)
-                        } else {
-                            (unit.x, unit.x + glyph_width)
-                        };
-                        left = left.min(unit_left);
-                        right = right.max(unit_right);
-                        if first_row.is_none() {
-                            first_row = Some(row_index);
-                            word = unit.word;
-                            rtl = unit.rtl;
-                        }
-                    }
-                }
-            }
-            let Some(row_index) = first_row else {
-                continue;
-            };
-            if right <= left {
-                continue;
-            }
-            let shaped = shape(window, &ruby.reading, reading_size, &font, look.idle);
-            let width = shaped.width().as_f32();
-            let main_y = rows.get(row_index).map(|row| row.y).unwrap_or(0.0);
-            let share = match word {
-                Some(index) => lit.words.get(index).copied().unwrap_or(0.0),
-                None if line.words.is_empty() => lit.whole,
-                None => 0.0,
-            };
-            readings.push(PlacedRuby {
-                shaped,
-                x: left + (right - left - width) / 2.0,
-                y: main_y - band,
-                width,
-                fill: share.clamp(0.0, 1.0),
-                rtl,
-            });
-            content_width = content_width.max(left + (right - left - width) / 2.0 + width);
-        }
-    }
-
-    let romanized = if look.romanized {
-        line.romanized
-            .as_deref()
-            .filter(|text| !text.trim().is_empty())
-            .map(|text| secondary_rows(text, max_width, secondary_size, &font, look.idle, align, window))
-            .unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-    let translation = if look.translation {
-        line.translation
-            .as_deref()
-            .filter(|text| !text.trim().is_empty())
-            .map(|text| secondary_rows(text, max_width, secondary_size, &font, look.idle, align, window))
-            .unwrap_or_default()
-    } else {
-        Vec::new()
-    };
-
     let mut y = row_count as f32 * row_height;
-    let mut placed_romanized = Vec::with_capacity(romanized.len());
-    if !romanized.is_empty() {
-        y += GAP;
-        for row in romanized {
-            content_width = content_width.max(row.width);
-            placed_romanized.push(PlacedText {
-                shaped: row.shaped,
-                x: row.x,
-                y,
-            });
-            y += secondary_height;
+    let mut secondary = Vec::new();
+    for (visible, text, style) in [
+        (look.romanized, line.romanized.as_deref(), styles.romanized),
+        (look.translation, line.translation.as_deref(), styles.translation),
+    ] {
+        let Some(text) = text.filter(|s| visible && !s.trim().is_empty()) else {
+            continue;
+        };
+        let font = styled_font(&base, style.bold, style.italic);
+        let rows = secondary_rows(text, max_width, style.size, &font, look.idle, align, window);
+        if !rows.is_empty() {
+            y += GAP;
         }
-    }
-    let mut placed_translation = Vec::with_capacity(translation.len());
-    if !translation.is_empty() {
-        y += GAP;
-        for row in translation {
+        let height = style.line_height(false);
+        for row in rows {
             content_width = content_width.max(row.width);
-            placed_translation.push(PlacedText {
+            secondary.push(PlacedText {
                 shaped: row.shaped,
                 x: row.x,
                 y,
+                line_height: px(height),
             });
-            y += secondary_height;
+            y += height;
         }
     }
 
     Prepared {
         rows,
         readings,
-        romanized: placed_romanized,
-        translation: placed_translation,
+        secondary,
         height: px(y),
         content_width,
         main_line_height,
         reading_line_height,
-        secondary_line_height,
     }
 }
 
@@ -609,15 +596,6 @@ fn secondary_rows(
     out
 }
 
-fn ruby_range(text: &str, from: u32, to: u32) -> Option<(usize, usize)> {
-    let from = from as usize;
-    let to = to as usize;
-    if from >= to || to > text.len() || !text.is_char_boundary(from) || !text.is_char_boundary(to) {
-        return None;
-    }
-    Some((from, to))
-}
-
 fn word_is_rtl(line: &LyricLine, index: usize) -> bool {
     line.words
         .get(index)
@@ -686,11 +664,11 @@ fn paint_prepared(prepared: &Prepared, bounds: Bounds<Pixels>, look: &SungLook, 
             );
         }
     }
-    for row in prepared.romanized.iter().chain(prepared.translation.iter()) {
+    for row in &prepared.secondary {
         paint_text(
             &row.shaped,
             point(origin.x + px(row.x), origin.y + px(row.y)),
-            prepared.secondary_line_height,
+            row.line_height,
             look.idle,
             window,
             cx,

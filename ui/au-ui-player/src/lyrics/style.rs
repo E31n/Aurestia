@@ -2,7 +2,7 @@
 
 use au_contracts::engine::{Intent, SettingKey, SettingsIntent};
 use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, SliderEvent, SliderState, button, slider};
-use au_ui_kit::sung_line::LayerMetrics;
+use au_ui_kit::sung_line::{LayerMetrics, LyricFont};
 use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
@@ -10,49 +10,34 @@ use gpui_kit::{
     Render, ScrollHandle, Styled as _, Subscription, TestSupportExt as _, Window, div, px, text,
 };
 
-use super::metrics::Typography;
 use super::page::layout_width;
+use super::typography::{Layer, STYLE_KEY, Typography};
 
 struct Editor {
     ui: UiCx,
     style: Typography,
+    layer: Layer,
     scroll: ScrollHandle,
     standalone: bool,
     slider: Entity<SliderState>,
     _change: Subscription,
 }
 
-fn thumb(style: Typography, width: f32, standalone: bool) -> f32 {
-    let percent = style.sizes(width, standalone).0 * 100. / f32::from(style.root);
-    (percent / 5.).round().clamp(10., 60.) * 5.
+fn thumb(style: Typography, layer: Layer, width: f32, standalone: bool) -> f32 {
+    let percent = style.sizes(layer, width, standalone).0 * 100. / f32::from(style.root);
+    ((percent / 5.).round() * 5.).clamp(f32::from(layer.minimum()), 300.)
 }
 
 pub(super) fn open(ui: UiCx, scroll: ScrollHandle, standalone: bool, window: &mut Window, cx: &mut App) {
     let style = Typography::read(&ui.engine.slices().settings.borrow());
     let width = layout_width(&scroll, window);
     let editor = cx.new(|cx| {
-        let slider = cx.new(|_| {
-            SliderState::new()
-                .min(50.)
-                .max(300.)
-                .step(5.)
-                .default_value(thumb(style, width, standalone))
-        });
-        let change = cx.subscribe(&slider, |editor: &mut Editor, _, event: &SliderEvent, cx| {
-            let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
-            let percent = value.end().round() as u16;
-            editor.style.scale = Some(percent);
-            if matches!(event, SliderEvent::Release(_)) {
-                editor.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                    key: SettingKey::Ui("lyrics.scale".into()),
-                    value: percent.into(),
-                }));
-            }
-            cx.notify();
-        });
+        let layer = Layer::Original;
+        let (slider, change) = size_control(style, layer, width, standalone, cx);
         Editor {
             ui,
             style,
+            layer,
             scroll,
             standalone,
             slider,
@@ -69,7 +54,41 @@ pub(super) fn open(ui: UiCx, scroll: ScrollHandle, standalone: bool, window: &mu
     });
 }
 
+fn size_control(
+    style: Typography,
+    layer: Layer,
+    width: f32,
+    standalone: bool,
+    cx: &mut Context<Editor>,
+) -> (Entity<SliderState>, Subscription) {
+    let slider = cx.new(|_| {
+        SliderState::new()
+            .min(f32::from(layer.minimum()))
+            .max(300.)
+            .step(5.)
+            .default_value(thumb(style, layer, width, standalone))
+    });
+    let change = cx.subscribe(&slider, move |editor, _, event: &SliderEvent, cx| {
+        let (SliderEvent::Change(value) | SliderEvent::Release(value)) = event;
+        editor.style.styles.get_mut(layer).scale = Some(value.end().round() as u16);
+        if matches!(event, SliderEvent::Release(_)) {
+            editor.save();
+        }
+        cx.notify();
+    });
+    (slider, change)
+}
+
 impl Editor {
+    fn save(&self) {
+        if let Ok(value) = serde_json::to_value(self.style.styles) {
+            self.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+                key: SettingKey::Ui(STYLE_KEY.into()),
+                value,
+            }));
+        }
+    }
+
     fn reset(&mut self, cx: &mut Context<Self>) {
         for name in [
             "lyrics.scale",
@@ -77,18 +96,12 @@ impl Editor {
             "lyrics.bold",
             "lyrics.italic",
             "lyrics.roomy",
+            STYLE_KEY,
         ] {
             let key = SettingKey::Ui(name.into());
             self.ui.engine.dispatch(Intent::Settings(SettingsIntent::Reset { key }));
         }
-        self.style = Typography {
-            scale: None,
-            legacy: 100,
-            bold: false,
-            italic: false,
-            roomy: false,
-            ..self.style
-        };
+        self.style.reset();
         cx.notify();
     }
 }
@@ -96,42 +109,96 @@ impl Editor {
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let style = self.style;
+        let layer = self.layer;
+        let selected = style.styles.get(layer);
+        let mut layers = div().grid().grid_cols(2).gap(px(6.));
+        for (target, id, label) in [
+            (Layer::Original, "lyrics-style-original", t!("lyrics.layer-original")),
+            (Layer::Reading, "lyrics-style-reading", t!("lyrics.layer-reading")),
+            (Layer::Romanized, "lyrics-style-romanized", t!("lyrics.layer-romanized")),
+            (
+                Layer::Translation,
+                "lyrics-style-translation",
+                t!("lyrics.layer-translation"),
+            ),
+        ] {
+            let on = target == layer;
+            layers = layers.child(
+                button(id, label)
+                    .w_full()
+                    .selected(on)
+                    .toggled(on)
+                    .on_click(cx.listener(move |editor, _, window, cx| {
+                        if editor.layer != target {
+                            editor.layer = target;
+                            let width = layout_width(&editor.scroll, window);
+                            (editor.slider, editor._change) =
+                                size_control(editor.style, target, width, editor.standalone, cx);
+                            cx.notify();
+                        }
+                    })),
+            );
+        }
         let width = layout_width(&self.scroll, window);
-        let (size, active) = style.sizes(width, self.standalone);
-        let label = match style.scale {
+        let (size, active) = style.sizes(layer, width, self.standalone);
+        let label = match selected.scale {
             Some(percent) => t!(
                 "lyrics.style-scale",
                 scale = format!("{:.2}", f32::from(percent) / 100.),
                 size = format!("{size:.1}")
             ),
             None => {
-                let value = thumb(style, width, self.standalone);
+                let value = thumb(style, layer, width, self.standalone);
                 if self.slider.read(cx).value().end() != value {
                     self.slider.update(cx, |state, cx| state.set_value(value, window, cx));
                 }
-                t!("lyrics.style-auto", size = format!("{size:.1}"))
+                if size == active {
+                    t!("lyrics.style-inherited", size = format!("{size:.1}"))
+                } else {
+                    t!("lyrics.style-auto", size = format!("{size:.1}"))
+                }
             }
         };
         let spoken = format!("{}: {label}", t!("lyrics.size"));
         let tokens = Tokens::get(cx);
         // Keep the centered dialog and its slider still throughout a drag, even at 300%.
-        let largest = LayerMetrics::new(f32::from(style.root) * 3., false, false).main;
-        let widest_gap = Typography { roomy: true, ..style }.gap(width, self.standalone);
+        let height = |size, roomy| {
+            if layer == Layer::Original {
+                LayerMetrics::new(size, false, false).main
+            } else {
+                LyricFont {
+                    size: px(size),
+                    bold: selected.bold,
+                    italic: selected.italic,
+                    roomy,
+                }
+                .line_height(layer == Layer::Reading)
+            }
+        };
+        let largest = height(f32::from(style.root) * 3., true);
+        let (gap, widest_gap) = if layer == Layer::Original {
+            (
+                style.gap(width, self.standalone),
+                super::metrics::line_gap(self.standalone, width) * 1.6,
+            )
+        } else {
+            (0., 0.)
+        };
         let mut preview = div()
             .flex()
             .flex_col()
             .flex_shrink_0()
             .items_center()
             .justify_center()
-            .gap(px(style.gap(width, self.standalone)))
+            .gap(px(gap))
             .min_h(px((2. * largest + widest_gap + 16.).max(100.)))
             .py(px(8.))
             .rounded(px(12.))
             .bg(tokens.surface_raised);
-        if style.bold {
+        if selected.bold {
             preview = preview.font_weight(FontWeight::BOLD);
         }
-        if style.italic {
+        if selected.italic {
             preview = preview.italic();
         }
         for (id, sample, font, ink) in [
@@ -153,29 +220,27 @@ impl Render for Editor {
                     .id(id)
                     .test_support()
                     .text_size(px(font))
-                    .line_height(px(LayerMetrics::new(font, false, false).main))
+                    .line_height(px(height(font, selected.roomy)))
                     .text_color(ink)
                     .child(text!(sample)),
             );
         }
         let mut options = div().flex().flex_wrap().gap(px(8.));
         for (name, label, on) in [
-            ("lyrics.bold", t!("lyrics.style-bold"), style.bold),
-            ("lyrics.italic", t!("lyrics.style-italic"), style.italic),
-            ("lyrics.roomy", t!("lyrics.style-roomy"), style.roomy),
+            ("lyrics.bold", t!("lyrics.style-bold"), selected.bold),
+            ("lyrics.italic", t!("lyrics.style-italic"), selected.italic),
+            ("lyrics.roomy", t!("lyrics.style-roomy"), selected.roomy),
         ] {
             options = options.child(button(name, label).selected(on).toggled(on).on_click(cx.listener(
                 move |editor, _, _, cx| {
+                    let selected = editor.style.styles.get_mut(layer);
                     let flag = match name {
-                        "lyrics.bold" => &mut editor.style.bold,
-                        "lyrics.italic" => &mut editor.style.italic,
-                        _ => &mut editor.style.roomy,
+                        "lyrics.bold" => &mut selected.bold,
+                        "lyrics.italic" => &mut selected.italic,
+                        _ => &mut selected.roomy,
                     };
                     *flag = !*flag;
-                    editor.ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
-                        key: SettingKey::Ui(name.into()),
-                        value: (*flag).into(),
-                    }));
+                    editor.save();
                     cx.notify();
                 },
             )));
@@ -184,6 +249,7 @@ impl Render for Editor {
             .flex()
             .flex_col()
             .gap(px(14.))
+            .child(layers)
             .child(preview)
             .child(
                 div()
@@ -193,12 +259,33 @@ impl Render for Editor {
                     .child(text!(t!("lyrics.size")))
                     .child(text!(label)),
             )
-            .child(slider(&self.slider, spoken).comfortable())
+            .child(
+                div()
+                    .id("lyrics-style-slider")
+                    .test_support()
+                    .min_w_0()
+                    .child(slider(&self.slider, spoken).comfortable()),
+            )
             .child(options)
             .child(
-                button("lyrics-reset-style", t!("lyrics.style-reset"))
-                    .ghost()
-                    .on_click(cx.listener(|editor, _, _, cx| editor.reset(cx))),
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .justify_between()
+                    .child(
+                        button("lyrics-reset-layer", t!("lyrics.style-reset-layer"))
+                            .ghost()
+                            .on_click(cx.listener(move |editor, _, _, cx| {
+                                *editor.style.styles.get_mut(layer) = Default::default();
+                                editor.save();
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        button("lyrics-reset-style", t!("lyrics.style-reset"))
+                            .ghost()
+                            .on_click(cx.listener(|editor, _, _, cx| editor.reset(cx))),
+                    ),
             )
     }
 }

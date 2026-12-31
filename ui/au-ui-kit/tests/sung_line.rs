@@ -9,7 +9,9 @@ use au_contracts::lyrics::{Cursor, LyricLine, LyricWord, LyricsDoc, LyricsOrigin
 use au_contracts::theme::ThemeMode;
 use au_lyrics::timing::Timing;
 use au_ui_kit::Tokens;
-use au_ui_kit::sung_line::{Fill, SungLook, is_rtl, shares, sung_line, units, wrap_rows};
+use au_ui_kit::sung_line::{
+    AnnotationStyles, Fill, SungLook, is_rtl, shares, styled_line, sung_line, units, wrap_rows,
+};
 use au_ui_kit::testing::{draw, shot, theme};
 use gpui_kit::{
     App, AppContext as _, Context, Hsla, IntoElement, ParentElement as _, Pixels, Render, Styled as _, Window, div, px,
@@ -29,6 +31,7 @@ struct Rows {
     lines: Vec<LyricLine>,
     cursors: Vec<Cursor>,
     look: SungLook,
+    styles: Option<AnnotationStyles>,
     width: Pixels,
     background: Hsla,
 }
@@ -37,7 +40,10 @@ impl Render for Rows {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let mut column = div().flex().flex_col().w(self.width).bg(self.background);
         for (line, cursor) in self.lines.iter().zip(self.cursors.iter()) {
-            column = column.child(sung_line(line, *cursor, &self.look));
+            column = column.child(match self.styles {
+                Some(styles) => styled_line(line, *cursor, &self.look, styles),
+                None => sung_line(line, *cursor, &self.look),
+            });
         }
         div().size_full().bg(self.background).child(column)
     }
@@ -123,6 +129,16 @@ fn load_japanese_font(cx: &mut App) {
 }
 
 fn draw_rows(lines: Vec<LyricLine>, cursors: Vec<Cursor>, look: SungLook, canvas: &Canvas) -> RgbaImage {
+    draw_styled_rows(lines, cursors, look, canvas, None)
+}
+
+fn draw_styled_rows(
+    lines: Vec<LyricLine>,
+    cursors: Vec<Cursor>,
+    look: SungLook,
+    canvas: &Canvas,
+    styles: Option<AnnotationStyles>,
+) -> RgbaImage {
     let Canvas {
         width,
         height,
@@ -140,6 +156,7 @@ fn draw_rows(lines: Vec<LyricLine>, cursors: Vec<Cursor>, look: SungLook, canvas
                 lines,
                 cursors,
                 look,
+                styles,
                 width: px(column),
                 background,
             })
@@ -543,6 +560,84 @@ fn romanization_and_translation_below_each_switchable() {
         2,
         "romanisation and translation are two rows below the line"
     );
+}
+
+#[test]
+fn independent_subtitle_sizes_affect_both_paint_and_placement() {
+    let mut lyric = line("rise", Vec::new());
+    lyric.romanized = Some("bright".into());
+    lyric.translation = Some("bright".into());
+    let mut look = look_for(20.);
+    look.romanized = true;
+    look.translation = true;
+    let canvas = Canvas {
+        width: 400,
+        height: 200,
+        column: 400.,
+        motion: false,
+    };
+    let mut styles = AnnotationStyles::scaled(20., false, false);
+    styles.romanized.size = px(12.);
+    styles.translation.size = px(36.);
+    styles.translation.bold = true;
+    styles.translation.italic = true;
+    let render = |styles| {
+        draw_styled_rows(
+            vec![lyric.clone()],
+            vec![Cursor::default()],
+            look,
+            &canvas,
+            Some(styles),
+        )
+    };
+    let image = render(styles);
+    let split = (27. + 4. + styles.romanized.line_height(false)) as u32;
+    let upper = positions(&image, 28, split, is_ink);
+    let lower = positions(&image, split, canvas.height, is_ink);
+    let width = |points: &[(u32, u32)]| {
+        let (left, right) = x_range(points).expect("the subtitle is visible");
+        right - left
+    };
+    assert!(width(&lower) > 2 * width(&upper));
+    styles.translation.roomy = true;
+    let roomy = render(styles);
+    assert_eq!(positions(&image, 0, split, is_ink), positions(&roomy, 0, split, is_ink));
+    assert!(bottom(&positions(&roomy, split, canvas.height, is_ink)) > bottom(&lower));
+}
+
+#[test]
+fn enlarged_readings_wrap_with_their_characters() {
+    let mut lyric = line("星歌", Vec::new());
+    lyric.ruby = vec![
+        Ruby {
+            from: 0,
+            to: 3,
+            reading: "ほし".into(),
+        },
+        Ruby {
+            from: 3,
+            to: 6,
+            reading: "うた".into(),
+        },
+    ];
+    let mut look = look_for(20.);
+    look.reading = true;
+    let canvas = Canvas {
+        width: 160,
+        height: 190,
+        column: 90.,
+        motion: false,
+    };
+    let mut styles = AnnotationStyles::scaled(20., false, false);
+    styles.reading.size = px(30.);
+    let image = draw_styled_rows(vec![lyric], vec![Cursor::default()], look, &canvas, Some(styles));
+    for top in [0, 77] {
+        let reading = positions(&image, top, top + 50, is_ink);
+        let base = positions(&image, top + 50, top + 77, is_ink);
+        let (left, right) = x_range(&reading).expect("a reading on each row");
+        let (start, end) = x_range(&base).expect("a character below each reading");
+        assert!(left < start && end < right && right < 90);
+    }
 }
 
 #[test]

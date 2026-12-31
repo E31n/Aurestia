@@ -10,7 +10,7 @@ use au_ui_kit::controls::{
     ButtonVariants as _, Disableable as _, IconSized as _, Sizable as _, button, empty_state, icon_button, skeleton,
 };
 use au_ui_kit::motion::Category;
-use au_ui_kit::sung_line::{JapaneseDictionaryPrompt, SungLook, sung_line};
+use au_ui_kit::sung_line::{JapaneseDictionaryPrompt, SungLook, styled_line};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::{
     AnyElement, Context, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _,
@@ -21,9 +21,8 @@ use gpui_kit::{
 use super::LyricsView;
 use super::dialogs;
 use super::menu;
-use super::metrics::{
-    self, BlurTier, Typography, blur_tier, frame_wait_ms, horizontal_pad, line_opacity, voice_font_size, voice_opacity,
-};
+use super::metrics::{self, BlurTier, blur_tier, frame_wait_ms, horizontal_pad, line_opacity, voice_opacity};
+use super::typography::Typography;
 
 pub(super) fn layout_width(scroll: &ScrollHandle, window: &Window) -> f32 {
     let width = f32::from(scroll.bounds().size.width);
@@ -231,6 +230,11 @@ impl LyricsView {
         )
         .sized(px(32.0), px(18.0))
         .rounded(px(999.0))
+        .tooltip(if self.timing.is_some() {
+            t!("practice.help")
+        } else {
+            t!("practice.help-plain")
+        })
         .text_color(if practising { tokens.accent } else { tokens.ink_muted })
         .disabled(playback.track.is_none())
         .on_click(move |_, window, cx| {
@@ -540,7 +544,6 @@ impl LyricsView {
             None
         };
         let style = Typography::read(&self.ui.engine.slices().settings.borrow());
-        let (base_size, active_size) = style.sizes(layout_width, standalone);
         let gap = style.gap(layout_width, standalone);
         let pad_x = horizontal_pad(standalone, layout_width);
 
@@ -605,8 +608,8 @@ impl LyricsView {
                 has_active,
                 cursor,
                 layers,
-                base_size,
-                active_size,
+                layout_width,
+                standalone,
                 style,
                 reduce_motion,
                 tokens,
@@ -718,8 +721,8 @@ impl LyricsView {
         has_active: bool,
         cursor: Cursor,
         layers: LyricLayers,
-        base_size: f32,
-        active_size: f32,
+        layout_width: f32,
+        standalone: bool,
         style: Typography,
         reduce_motion: bool,
         tokens: &Tokens,
@@ -730,12 +733,12 @@ impl LyricsView {
         // Ensure fade-only fallback never loses blur classification check in debug assertions.
         debug_assert!(!reduce_motion || _blur == BlurTier::None);
 
-        let size_px = voice_font_size(if is_active { active_size } else { base_size }, line.voice);
+        let (original, annotations) = style.resolve(layout_width, standalone, is_active, line.voice);
         let line_cursor = if is_active { cursor } else { Cursor::default() };
         let look = SungLook {
-            size: px(size_px),
-            bold: style.bold,
-            italic: style.italic,
+            size: original.size,
+            bold: original.bold,
+            italic: original.italic,
             active: if !synced || is_active {
                 tokens.lyric_active
             } else {
@@ -778,7 +781,7 @@ impl LyricsView {
             }
         }
 
-        row = row.child(sung_line(line, line_cursor, &look));
+        row = row.child(styled_line(line, line_cursor, &look, annotations));
 
         if synced {
             let start_ms = line.start_ms;

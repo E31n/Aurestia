@@ -105,49 +105,10 @@ pub(super) fn size_percent(settings: &SettingsSlice) -> u8 {
         .unwrap_or(100)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) struct Typography {
-    pub root: u8,
-    pub scale: Option<u16>,
-    pub legacy: u8,
-    pub bold: bool,
-    pub italic: bool,
-    pub roomy: bool,
-}
-
-impl Typography {
-    pub fn read(settings: &SettingsSlice) -> Self {
-        Self {
-            root: settings
-                .ui::<u8>("font.size")
-                .unwrap_or(au_ui_kit::ROOT_FONT_SIZE)
-                .clamp(8, 24),
-            scale: settings.ui::<u16>("lyrics.scale").filter(|n| (50..=300).contains(n)),
-            legacy: size_percent(settings),
-            bold: settings.ui("lyrics.bold").unwrap_or(false),
-            italic: settings.ui("lyrics.italic").unwrap_or(false),
-            roomy: settings.ui("lyrics.roomy").unwrap_or(false),
-        }
-    }
-
-    pub fn sizes(self, width: f32, standalone: bool) -> (f32, f32) {
-        if let Some(percent) = self.scale {
-            let size = f32::from(self.root) * f32::from(percent) / 100.;
-            return (size, size);
-        }
-        let (base, active) = font_sizes(width, standalone);
-        let factor = f32::from(self.legacy) / 100.;
-        (base * factor, active * factor)
-    }
-
-    pub fn gap(self, width: f32, standalone: bool) -> f32 {
-        line_gap(standalone, width) * if self.roomy { 1.6 } else { 1.0 }
-    }
-}
-
 /// Keep the responsive size and legacy presets until a specific root scale is chosen.
 pub fn scaled_font_sizes(width: f32, standalone: bool, settings: &SettingsSlice) -> (f32, f32) {
-    Typography::read(settings).sizes(width, standalone)
+    let style = super::typography::Typography::read(settings);
+    style.sizes(super::typography::Layer::Original, width, standalone)
 }
 
 /// Adjusts a line's font size for secondary / background voices.

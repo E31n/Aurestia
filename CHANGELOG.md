@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Lyrics → Text style now controls size, weight, italics and spacing separately for original lines, readings, romanization and translation. Reset one layer or all four.
 - On Songs, the page controls sit beside All songs and wrap above the list in narrow windows.
 - The mouse Back and Forward buttons work over the fullscreen visualizer even when it covers the entire desktop frame.
 - Saved shortcuts take priority over new defaults, including in visualizer hints. Practice ignores keys handled by other controls. Visualizer lyrics continue updating when a stream reports its duration late.

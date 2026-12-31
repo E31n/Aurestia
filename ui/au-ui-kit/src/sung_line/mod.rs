@@ -24,7 +24,7 @@ impl Global for JapaneseDictionaryPrompt {}
 pub struct SungLook {
     /// Font size of the lyric text.
     pub size: Pixels,
-    /// Shape all visible layers with the same face used to measure them.
+    /// Also used for the annotations unless independent styles are supplied.
     pub bold: bool,
     pub italic: bool,
     /// Colour of what is already sung.
@@ -47,12 +47,33 @@ pub struct SungLook {
 /// A page that draws every line clears the cursor for the lines that are not current, so
 /// each line is drawn in its own state. A line without words lights up as a whole.
 pub fn sung_line(line: &LyricLine, now: Cursor, look: &SungLook) -> AnyElement {
-    draw::element(line, now, look, None)
+    draw::element(line, now, look, None, None)
 }
 
 pub use draw::{LayerMetrics, longest_line_em};
 
+/// A resolved font for one lyric layer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LyricFont {
+    pub size: Pixels,
+    pub bold: bool,
+    pub italic: bool,
+    pub roomy: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AnnotationStyles {
+    pub reading: LyricFont,
+    pub romanized: LyricFont,
+    pub translation: LyricFont,
+}
+
+/// Use independent annotation fonts while retaining the line's timing, colours and visibility.
+pub fn styled_line(line: &LyricLine, now: Cursor, look: &SungLook, styles: AnnotationStyles) -> AnyElement {
+    draw::element(line, now, look, None, Some(styles))
+}
+
 /// Scale to the longest line of the song using the actual layout width.
 pub fn fitted_line(line: &LyricLine, now: Cursor, look: &SungLook, longest_em: f32) -> AnyElement {
-    draw::element(line, now, look, Some(longest_em))
+    draw::element(line, now, look, Some(longest_em), None)
 }

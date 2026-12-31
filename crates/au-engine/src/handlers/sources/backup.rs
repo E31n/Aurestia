@@ -89,7 +89,7 @@ fn portable(key: &SettingKey, value: &Value) -> bool {
                 }
                 "backdrop.blur" => reset || matches!(value.as_u64(), Some(0..=100)),
                 "lyrics-size" => reset || matches!(value.as_u64(), Some(85 | 100 | 120 | 145)),
-                "player-bar" | "now-playing" | "visualizer" => reset || value.is_object(),
+                "player-bar" | "now-playing" | "visualizer" | "lyrics.style" => reset || value.is_object(),
                 "lyrics.scale" => reset || matches!(value.as_u64(), Some(50..=300)),
                 "lyrics.bold"
                 | "lyrics.italic"
