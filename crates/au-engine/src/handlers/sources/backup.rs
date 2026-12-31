@@ -10,6 +10,7 @@ use au_contracts::platform::Private;
 use au_contracts::provider::{SourceConfig, SourceKind};
 use au_store::settings::SettingsRepo;
 use au_store::sources::SourceRepo;
+use au_theme::palette::visualizer::ColorStyle;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::oneshot;
@@ -83,6 +84,9 @@ fn portable(key: &SettingKey, value: &Value) -> bool {
                 }
                 "font.size" => reset || matches!(value.as_u64(), Some(8..=24)),
                 "zoom" => reset || value.as_f64().is_some_and(|v| (0.5..=2.5).contains(&v)),
+                ColorStyle::SETTING => {
+                    reset || ColorStyle::ALL.iter().any(|style| value.as_str() == Some(style.name()))
+                }
                 "backdrop.blur" => reset || matches!(value.as_u64(), Some(0..=100)),
                 "lyrics-size" => reset || matches!(value.as_u64(), Some(85 | 100 | 120 | 145)),
                 "player-bar" | "now-playing" | "visualizer" => reset || value.is_object(),
@@ -371,4 +375,20 @@ pub(super) async fn apply(cx: &EngineCx, plan: Preferences) -> Result<(), CoreEr
         crate::handlers::library::shown_again(cx).await;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod color_tests {
+    use super::*;
+
+    #[test]
+    fn only_known_styles_and_reset_are_portable() {
+        let key = SettingKey::Ui(ColorStyle::SETTING.into());
+        for style in ColorStyle::ALL {
+            assert!(portable(&key, &Value::from(style.name())));
+        }
+        assert!(portable(&key, &Value::Null));
+        assert!(!portable(&key, &Value::from("other")));
+        assert!(!portable(&key, &Value::Bool(false)));
+    }
 }

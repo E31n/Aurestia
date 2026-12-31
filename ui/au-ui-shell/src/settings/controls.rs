@@ -71,6 +71,7 @@ impl KeyControl {
                 cx,
                 move |a, b| {
                     a.values.get(&watched) != b.values.get(&watched)
+                        || (super::is_color_style(&watched) && Tokens::preferred_style(a) != Tokens::preferred_style(b))
                         || ((is_network_key(&watched)
                             || matches!(&watched, SettingKey::Ui(name) if name == SettingsSlice::DATA_SAVER))
                             && a.privacy_offline_only() != b.privacy_offline_only())
@@ -158,13 +159,18 @@ impl KeyControl {
                     subs.push(subscribe_text(cx, window, &url, key.clone()));
                     Kind::TranslateService { url }
                 }
-                SettingKey::PlaybackQualityWifi
-                | SettingKey::PlaybackQualityMetered
-                | SettingKey::DownloadsQuality
-                | SettingKey::LyricsTranslateTo
-                | SettingKey::AppLanguage => {
+                key if super::is_color_style(key)
+                    || matches!(
+                        key,
+                        SettingKey::PlaybackQualityWifi
+                            | SettingKey::PlaybackQualityMetered
+                            | SettingKey::DownloadsQuality
+                            | SettingKey::LyricsTranslateTo
+                            | SettingKey::AppLanguage
+                    ) =>
+                {
                     let chosen = initial.as_str().unwrap_or_default();
-                    let list = dropdown_state(entries(&key, chosen), chosen, window, cx);
+                    let list = dropdown_state(entries(key, chosen), chosen, window, cx);
                     let set = key.clone();
                     subs.push(on_choose(&list, cx, move |ctl: &mut Self, tag, _| {
                         ctl.dispatch_set(set.clone(), Value::from(tag.as_ref()));
@@ -466,7 +472,7 @@ impl Render for KeyControl {
             .items_center()
             .gap_2()
             .child(inner);
-        let control = if self.key == SettingKey::AppLanguage {
+        let control = if self.key == SettingKey::AppLanguage || super::is_color_style(&self.key) {
             control.w(px(super::fonts::FIELD_WIDTH)).max_w_full()
         } else {
             control
@@ -478,6 +484,12 @@ impl Render for KeyControl {
 /// Dropdown values are the same strings the settings store uses.
 fn entries(key: &SettingKey, chosen: &str) -> Vec<Entry> {
     let mut entries = match key {
+        key if super::is_color_style(key) => {
+            return super::ColorStyle::ALL
+                .into_iter()
+                .map(|style| Entry::new(style.name(), super::format::style_label(style)))
+                .collect();
+        }
         SettingKey::PlaybackQualityWifi | SettingKey::PlaybackQualityMetered | SettingKey::DownloadsQuality => {
             return [
                 Quality::Original,

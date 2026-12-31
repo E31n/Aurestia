@@ -1189,6 +1189,7 @@ fn every_setting_appears_once() {
     for name in [
         au_ui_kit::backdrop::BLUR_SETTING,
         au_ui_kit::GRADIENT_SETTING,
+        "appearance.colorStyle",
         au_ui_kit::cover::MEMORY_SETTING,
         "sidebar.details",
         SettingsSlice::PREFER_ONLINE_LYRICS,
@@ -1280,6 +1281,39 @@ fn settings_looks_right() {
             picture(window, cx, engine)
         });
     }
+}
+
+#[gpui_kit::test]
+fn appearance_edits_the_global_style_and_resets_past_legacy_preferences(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(settings(
+        &[(SettingKey::Ui("visualizer".into()), json!({"colorStyle":"vibrant"}))],
+        vec![],
+    ));
+    let cx = open(cx, engine.clone());
+    click(cx, "settings-page-appearance");
+    click(cx, "settings-search");
+    cx.simulate_input("colour style");
+    frame(cx);
+    click(cx, "choices-ui.appearance.colorStyle");
+    cx.simulate_keystrokes("down enter");
+    frame(cx);
+    let key = SettingKey::Ui("appearance.colorStyle".into());
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: key.clone(),
+            value: json!("expressive"),
+        }))
+    );
+    click(cx, "reset-ui.appearance.colorStyle");
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key,
+            value: json!("tonal"),
+        }))
+    );
 }
 
 #[gpui_kit::test]

@@ -195,7 +195,13 @@ impl Looked {
         self
     }
 
-    /// Use the visualizer page's colour mode, including for its miniature previews.
+    /// Bind the stage and its previews to one current scheme and fill preference.
+    pub fn appearance(self, cx: &App) -> Self {
+        self.album(crate::backdrop::visualizer_colors(Tokens::color_style(cx), cx))
+            .gradient(Tokens::get(cx).gradient_enabled())
+    }
+
+    /// Use the global colour mode, including for miniature previews.
     pub fn gradient(mut self, enabled: bool) -> Self {
         self.gradient = Some(enabled);
         self
@@ -263,7 +269,11 @@ fn plot(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>
             }
             let palette = colors.unwrap_or_else(|| {
                 let t = Tokens::get(cx);
-                [t.viz1, t.viz2, t.viz3]
+                if t.gradient_enabled() {
+                    [t.viz1, t.viz2, t.viz3]
+                } else {
+                    [t.viz1; 3]
+                }
             });
             let frame = if example {
                 Some(signal::example())

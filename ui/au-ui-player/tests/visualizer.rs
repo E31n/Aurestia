@@ -718,14 +718,29 @@ fn fullscreen_info_moves_to_top_left_with_scrim(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn palette_switch_keeps_style_and_background_preferences(cx: &mut TestAppContext) {
-    let (engine, view) = open_with(cx, Some("halo"), FakeEngine::new());
+fn visualizer_options_keep_legacy_colours_without_showing_global_choices(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(BTreeMap::from([(
+            SettingKey::Ui("visualizer".into()),
+            json!({"colorStyle": "expressive"}),
+        )])),
+        ..SettingsSlice::default()
+    });
+    let (engine, view) = open_with(cx, Some("halo"), engine);
     view.simulate_keystrokes("o");
     draw(view);
-    for name in ["tonal", "vibrant", "expressive", "faithful", "mono"] {
-        assert!(shown(view, name), "missing palette {name}");
+    for name in [
+        "tonal",
+        "vibrant",
+        "expressive",
+        "faithful",
+        "mono",
+        "visualizer-colours",
+    ] {
+        assert!(!shown(view, name), "global colour choice {name} belongs in Appearance");
     }
-    view.update(|window, cx| window.click("expressive", cx));
+    view.update(|window, cx| window.click("visualizer-blurred-background", cx));
     draw(view);
     let saved = engine
         .intents()
@@ -737,10 +752,10 @@ fn palette_switch_keeps_style_and_background_preferences(cx: &mut TestAppContext
             }
             _ => None,
         })
-        .expect("saved palette");
+        .expect("saved visualizer preferences");
     assert_eq!(saved["style"], "halo");
     assert_eq!(saved["colorStyle"], "expressive");
-    assert_eq!(saved["blurredBackground"], true);
+    assert_eq!(saved["blurredBackground"], false);
 }
 
 #[gpui_kit::test]

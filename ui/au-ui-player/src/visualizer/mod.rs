@@ -103,7 +103,6 @@ struct Visualizer {
     panel_fullscreen: Option<bool>,
     style: Kind,
     prefs: Prefs,
-    gradient: bool,
     details: Option<overlay::Details>,
     scene: stage::Scene,
     choosing: bool,
@@ -304,12 +303,11 @@ impl Visualizer {
             }
         });
         let settings = &ui.engine.slices().settings;
-        let gradient = prefs::gradient(&settings.borrow());
         follow_when(
             settings,
             cx,
-            |before, after| prefs::gradient(before) != prefs::gradient(after) || before.autoplay() != after.autoplay(),
-            |view: &mut Self, settings, _| view.gradient = prefs::gradient(&settings),
+            |before, after| before.autoplay() != after.autoplay(),
+            |_: &mut Self, _, _| {},
         );
         follow_when(
             &ui.engine.slices().queue,
@@ -326,7 +324,6 @@ impl Visualizer {
         let mut view = Self {
             details: overlay::Details::read(&ui),
             scene: stage::Scene::default(),
-            gradient,
             ui,
             mode,
             panel_fullscreen: None,

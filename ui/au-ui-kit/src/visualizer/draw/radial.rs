@@ -205,6 +205,10 @@ impl Plot<'_> {
         let room = (side * 0.5 - inner - 0.5).max(0.0);
         let rim = (inner * 0.035).max(1.0).min(room * 0.20);
         let mut outside = [point(px(0.0), px(0.0)); POINTS];
+        // A gradient already separates adjacent layers. Keep the pale tones of
+        // the cover visible even over a dark backdrop.
+        let single = self.colors[0] == self.colors[1] && self.colors[1] == self.colors[2];
+        let fade = if single { 0.60 } else { 0.10 };
         // Paint complete silhouettes under the album, oldest first. The edge
         // of a quieter layer may disappear behind a stronger, newer one.
         for layer in (0..HALO_LAYERS).rev() {
@@ -220,7 +224,7 @@ impl Plot<'_> {
             trace_closed(&mut shape, &outside[..count], false);
             let depth = k / HALO_LAYERS as f32;
             let ink = if layer == 0 { self.front } else { self.tint(depth) };
-            let alpha = if self.look.fade { 1.0 - 0.60 * depth } else { 1.0 };
+            let alpha = if self.look.fade { 1.0 - fade * depth } else { 1.0 };
             paint(window, shape, ink.opacity(alpha));
         }
     }

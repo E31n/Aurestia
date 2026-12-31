@@ -1,5 +1,6 @@
 //! Colours of a cover.
 
+pub mod album;
 pub mod visualizer;
 
 use std::collections::BTreeMap;

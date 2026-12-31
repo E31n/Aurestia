@@ -6,7 +6,7 @@ use au_contracts::engine::{CoverData, Query, QueryResult};
 use au_contracts::ids::CoverId;
 use au_contracts::theme::Rgba;
 use gpui_kit::{App, Global, Hsla, RenderImage, Task, Window};
-use image::RgbaImage;
+use image::{Pixel as _, RgbaImage};
 
 use super::process::{BOX_RADIUS, process_with_radius};
 use super::{ColorStyle, stage};
@@ -19,6 +19,7 @@ struct Key {
     ink_muted: Rgba,
     veil: Rgba,
     is_dark: bool,
+    monochrome: bool,
     blur: u8,
 }
 
@@ -27,7 +28,6 @@ struct Store {
     blur: Option<u8>,
     image: Option<Arc<RenderImage>>,
     detailed: Option<Arc<RenderImage>>,
-    swatches: Option<stage::Swatches>,
     for_key: Option<Key>,
     failed_play: Option<(u64, bool)>,
     blurs: u64,
@@ -58,35 +58,30 @@ pub(super) fn detailed(cx: &App) -> Option<Arc<RenderImage>> {
     cx.try_global::<Store>().and_then(|store| store.detailed.clone())
 }
 
-/// Three visualizer accents and the neutral front of Halo. All five choices
-/// are prepared from the decoded cover, never inside the audio callback.
+/// Artwork drives the spectrum, while the front rim uses the scheme's text colour.
+/// Both the stage and chooser read the same already-sampled colours.
 pub fn visualizer_colors(style: ColorStyle, cx: &App) -> [Hsla; 4] {
-    use au_theme::palette::BRAND_SEED;
-    use std::sync::LazyLock;
-    static DARK: LazyLock<stage::Swatches> = LazyLock::new(|| stage::swatches(BRAND_SEED, true));
-    static LIGHT: LazyLock<stage::Swatches> = LazyLock::new(|| stage::swatches(BRAND_SEED, false));
-    let colors = cx
-        .try_global::<Store>()
-        .and_then(|s| s.swatches.as_ref())
-        .unwrap_or_else(|| {
-            if theme::goal(cx).background.l < 0.5 {
-                &DARK
+    let tokens = theme::Tokens::get(cx);
+    let [a, b, c] = match theme::album(cx) {
+        Some(album) if style != ColorStyle::Mono => {
+            let colors = if tokens.gradient_enabled() {
+                album.gradient
             } else {
-                &LIGHT
-            }
-        });
-    let index = ColorStyle::ALL.iter().position(|&choice| choice == style).unwrap_or(0);
-    colors[index]
+                [album.single; 3]
+            };
+            colors.map(|rgb| theme::colour(rgb.into()))
+        }
+        _ => [tokens.viz1, tokens.viz2, tokens.viz3],
+    };
+    [a, b, c, tokens.ink]
 }
 
 struct Images {
     regular: RenderImage,
     detailed: Option<RenderImage>,
-    swatches: stage::Swatches,
 }
 
 fn replace(store: &mut Store, images: Images) {
-    store.swatches = Some(images.swatches);
     store.failed_play = None;
     store.blurs += 1;
     if let Some(old) = store.image.replace(Arc::new(images.regular)) {
@@ -106,9 +101,11 @@ pub fn blur_count(cx: &App) -> u64 {
 ///
 /// Useful in tests that do not go through `Query::Cover`.
 pub fn set_image(cover: CoverId, image: RgbaImage, cx: &mut App) {
-    let goal = *theme::goal(cx);
-    let key = key_of(cover, &goal, cx);
-    let images = render_pair(&image, key);
+    if let Some(album) = stage::from_cover(&image, theme::goal(cx).background.l < 0.5) {
+        theme::set_album(cover, album, cx);
+    }
+    let key = key_of(cover, theme::goal(cx), cx);
+    let images = render_pair(image, key);
     let store = cx.default_global::<Store>();
     store.for_key = Some(key);
     store._task = None;
@@ -166,7 +163,6 @@ pub fn sync(window: &mut Window, cx: &mut App) {
     store._task = None;
 
     let Some(key) = next_key else {
-        store.swatches = None;
         if let Some(old) = store.detailed.take() {
             store.retired.push(old);
         }
@@ -184,7 +180,9 @@ pub fn sync(window: &mut Window, cx: &mut App) {
         let slice = engine.slices().playback.borrow();
         (slice.play, slice.status == au_contracts::engine::PlayStatus::Playing)
     };
+    let sample = theme::album(cx).is_none();
     let task = cx.spawn(async move |cx| {
+        let mut key = key;
         let mut rendered = None;
         for attempt in 0..2 {
             if attempt == 1 {
@@ -214,15 +212,47 @@ pub fn sync(window: &mut Window, cx: &mut App) {
                 }
                 _ => None,
             };
-            if let Some(bytes) = bytes {
-                rendered = cx
-                    .background_executor()
-                    .spawn(async move { decode_and_blur(&bytes, key) })
-                    .await;
-                if rendered.is_some() {
-                    break;
-                }
+            let Some(bytes) = bytes else { continue };
+            let Some((image, album)) = cx
+                .background_executor()
+                .spawn(async move {
+                    let image = image::load_from_memory(&bytes).ok()?.into_rgba8();
+                    let album = if sample {
+                        stage::from_cover(&image, key.is_dark)
+                    } else {
+                        None
+                    };
+                    Some((image, album))
+                })
+                .await
+            else {
+                continue;
+            };
+            // Choose the final ink and veil before blurring. Updating the in-flight
+            // key here keeps a new theme from queuing a second decode of this cover.
+            if let Some(album) = album {
+                let Some(updated) = cx.update(|cx| {
+                    if cx.global::<Store>().for_key != Some(key)
+                        || theme::backdrop_cover(cx) != Some(key.cover)
+                        || (theme::goal(cx).background.l < 0.5) != key.is_dark
+                    {
+                        return None;
+                    }
+                    theme::set_album(key.cover, album, cx);
+                    let updated = key_of(key.cover, theme::goal(cx), cx);
+                    cx.global_mut::<Store>().for_key = Some(updated);
+                    Some(updated)
+                }) else {
+                    return;
+                };
+                key = updated;
             }
+            rendered = Some(
+                cx.background_executor()
+                    .spawn(async move { render_pair(image, key) })
+                    .await,
+            );
+            break;
         }
         cx.update(|cx| {
             let store = cx.default_global::<Store>();
@@ -233,7 +263,6 @@ pub fn sync(window: &mut Window, cx: &mut App) {
                 replace(store, images);
             } else {
                 store.failed_play = Some(play);
-                store.swatches = None;
                 store.retired.extend(store.image.take());
                 store.retired.extend(store.detailed.take());
             }
@@ -249,7 +278,6 @@ pub fn release(window: &mut Window, cx: &mut App) {
     let store = cx.default_global::<Store>();
     store._task = None;
     store.for_key = None;
-    store.swatches = None;
     store.failed_play = None;
     store.retired.extend(store.image.take());
     store.retired.extend(store.detailed.take());
@@ -274,6 +302,7 @@ fn key_of(cover: CoverId, tokens: &theme::Tokens, cx: &App) -> Key {
         ink_muted: hsla_to_rgba(tokens.ink_muted),
         veil: hsla_to_rgba(tokens.veil),
         is_dark: tokens.background.l < 0.5,
+        monochrome: theme::Tokens::color_style(cx) == ColorStyle::Mono,
         blur: cx
             .try_global::<Store>()
             .and_then(|store| store.blur)
@@ -287,31 +316,33 @@ fn hsla_to_rgba(colour: Hsla) -> Rgba {
     Rgba((byte(c.r) << 24) | (byte(c.g) << 16) | (byte(c.b) << 8) | byte(c.a))
 }
 
-fn decode_and_blur(bytes: &[u8], key: Key) -> Option<Images> {
-    let decoded = image::load_from_memory(bytes).ok()?;
-    Some(render_pair(&decoded.into_rgba8(), key))
-}
-
 fn radii(percent: u8) -> (usize, usize) {
     let scale = |radius| (radius * usize::from(percent) + 50usize) / 100usize;
     (scale(BOX_RADIUS), scale(6))
 }
 
-fn render_pair(image: &RgbaImage, key: Key) -> Images {
+fn render_pair(mut image: RgbaImage, key: Key) -> Images {
+    // Frosted panels use the same image as the main page. Desaturate after
+    // sampling the original cover and before clamping contrast for both.
+    if key.monochrome {
+        for pixel in image.pixels_mut() {
+            let grey = pixel.to_luma()[0];
+            pixel.0[..3].fill(grey);
+        }
+    }
     let (regular, detailed) = radii(key.blur);
     let standard = to_render_image(process_with_radius(
-        image,
+        &image,
         key.ink_muted,
         key.veil,
         key.is_dark,
         regular,
     ));
     // Keep the original image and its contrast veil when the blur slider is at zero.
-    let detail = (key.blur > 0).then(|| to_render_image(stage::album_light(image, key.is_dark, detailed.max(1))));
+    let detail = (key.blur > 0).then(|| to_render_image(stage::album_light(&image, key.is_dark, detailed.max(1))));
     Images {
         regular: standard,
         detailed: detail,
-        swatches: stage::from_cover(image, key.is_dark),
     }
 }
 

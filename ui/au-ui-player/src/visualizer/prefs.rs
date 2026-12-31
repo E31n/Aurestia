@@ -2,25 +2,14 @@
 
 use std::collections::BTreeMap;
 
-use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent, SettingsSlice};
+use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent};
 use au_contracts::widget::SpectrumLook;
+use au_ui_kit::UiCx;
 use au_ui_kit::backdrop::ColorStyle;
 use au_ui_kit::visualizer::Kind;
-use au_ui_kit::{GRADIENT_SETTING, UiCx};
 use serde::{Deserialize, Serialize};
 
 pub(super) const KEY: &str = "visualizer";
-
-pub(super) fn gradient(settings: &SettingsSlice) -> bool {
-    settings.ui::<bool>(GRADIENT_SETTING).unwrap_or(true)
-}
-
-pub(super) fn save_gradient(engine: &dyn EngineApi, enabled: bool) {
-    engine.dispatch(Intent::Settings(SettingsIntent::Set {
-        key: SettingKey::Ui(GRADIENT_SETTING.into()),
-        value: enabled.into(),
-    }));
-}
 
 pub(super) const DEFAULT_ART_GAP: u16 = 35;
 
@@ -101,7 +90,9 @@ pub(super) struct Prefs {
     pub(super) info: bool,
     pub(super) lyrics: bool,
     pub(super) blurred_background: bool,
-    pub(super) color_style: ColorStyle,
+    // Until a global style has been selected, a save must preserve this legacy value.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    color_style: Option<ColorStyle>,
     pub(super) watermark: bool,
     pub(super) keep_playback: bool,
     sensitivity: Sensitivity,
@@ -171,7 +162,7 @@ impl Default for Prefs {
             info: true,
             lyrics: true,
             blurred_background: true,
-            color_style: ColorStyle::Tonal,
+            color_style: None,
             watermark: true,
             keep_playback: false,
             sensitivity: Sensitivity::default(),
