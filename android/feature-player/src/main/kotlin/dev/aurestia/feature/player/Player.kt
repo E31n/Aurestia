@@ -65,6 +65,7 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
     var nerds by rememberSaveable { mutableStateOf(false) }
     var output by rememberSaveable { mutableStateOf(false) }
     val stage = rememberSpectrumSettings(core)
+    val stageClock = remember { SpectrumClock() }
     val c = Tokens.colors
     val active = playback.status.canPause
     val panel = layout == PlayerLayout.Lyrics || layout == PlayerLayout.Queue
@@ -77,7 +78,7 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
         val immersive = layout == PlayerLayout.Stage && !wide && !compact
         var transportVisible by rememberSaveable { mutableStateOf(false) }
         val stageColors = if (layout == PlayerLayout.Stage && track != null) {
-            StageBackdrop(core, track.cover, stage.value, Modifier.matchParentSize())
+            StageBackdrop(core, track.cover, stage.value, stageClock, Modifier.matchParentSize())
         } else null
         if (stageColors == null && track?.cover != null && android.os.Build.VERSION.SDK_INT >= 31 && !poster) {
             Cover(core, track.cover, Modifier.matchParentSize().blur(60.dp).graphicsLayer { alpha = .18f }, px = 192)
@@ -130,7 +131,7 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
                     PlayerLayout.Lyrics -> lyrics(core)
                     PlayerLayout.Queue -> QueueScreen(core)
                     PlayerLayout.Stage -> if (track != null && stageColors != null) {
-                        VisualizerStage(core, track, playback, stage, immersive, stageColors)
+                        VisualizerStage(core, track, playback, stage, immersive, stageColors, stageClock)
                     }
                     PlayerLayout.Focus -> if (track != null) {
                         Artwork(core, track, artModifier.clickable(

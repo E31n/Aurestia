@@ -23,6 +23,13 @@ import kotlin.math.roundToInt
 
 internal val haloSoftness = intArrayOf(1, 2, 2, 3, 4, 5)
 
+internal fun SpectrumColors.haloColor(layer: Int): Color {
+    if (layer == 0) return lerp(ink, viz1, .16f)
+    val t = layer.toFloat() / haloSoftness.lastIndex
+    val accent = if (t < .5f) lerp(viz1, viz2, 2 * t) else lerp(viz2, viz3, 2 * t - 1)
+    return lerp(accent, ink, .34f * (1f - t)).copy(alpha = 1f - .38f * t)
+}
+
 /** Cached for the lifetime of a drawing size, palette and set of controls. */
 internal class SpectrumPainter(
     private val settings: SpectrumSettings,
@@ -38,12 +45,7 @@ internal class SpectrumPainter(
     private val bounds = RingBounds(settings)
     private val palette = listOf(colors.viz1, colors.viz2, colors.viz3)
     private val ink = if (look.fade) Brush.horizontalGradient(palette) else SolidColor(colors.viz1)
-    private val haloColors = Array(haloSoftness.size) { layer ->
-        val t = layer.toFloat() / haloSoftness.lastIndex
-        val accent = if (t < .5f) lerp(colors.viz1, colors.viz2, 2 * t) else lerp(colors.viz2, colors.viz3, 2 * t - 1)
-        if (layer == 0) lerp(Color.White, colors.viz1, .16f)
-        else lerp(accent, Color.White, .34f * (1f - t)).copy(alpha = 1f - .38f * t)
-    }
+    private val haloColors = Array(haloSoftness.size) { colors.haloColor(it) }
     private val side = size.minDimension
     private val waveWidth = (side * .009f * thickness).coerceAtLeast(1f).coerceAtMost(side * .12f)
     private val mainStroke = Stroke(waveWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)

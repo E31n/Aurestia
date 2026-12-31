@@ -40,11 +40,13 @@ class PlayerTest {
         ui.onNodeWithText("Tonal").performClick()
         ui.onNodeWithText("Expressive").performClick()
         ui.onNodeWithContentDescription("Blurred background").performClick()
+        ui.onNodeWithContentDescription("Rotate with the music").performClick()
         val setting = (core.intents.last() as Intent.Settings).value as SettingsIntent.Set
         val saved = readSpectrum(setting.value as JsonObject)
         assertEquals(SpectrumStyle.Halo, saved.style)
         assertEquals("Expressive", saved.colorStyle.name)
         assertFalse(saved.blurredBackground)
+        assertTrue(saved.rotate)
     }
 
     private fun player(modifier: Modifier = Modifier, open: (Route) -> Unit = {}) {

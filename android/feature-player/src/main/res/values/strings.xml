@@ -105,6 +105,7 @@
     <string name="visualizer_faithful">Faithful</string>
     <string name="visualizer_mono">Mono</string>
     <string name="visualizer_blur">Blurred background</string>
+    <string name="visualizer_rotate">Rotate with the music</string>
     <string name="visualizer_burst">Burst</string>
     <string name="visualizer_wave">Wave</string>
     <string name="visualizer_strings">Strings</string>

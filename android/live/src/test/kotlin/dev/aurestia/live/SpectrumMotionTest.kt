@@ -1,11 +1,74 @@
 package dev.aurestia.live
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import dev.aurestia.bridge.SpectrumLook
+import kotlin.math.PI
 import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test
 
 class SpectrumMotionTest {
+    @Test
+    fun tempoFollowsMeanEnergyAndCapsStallsWhileRotationIsOptional() {
+        val clock = SpectrumClock()
+        clock.advance(0f, 1f)
+        assertEquals(.008f, clock.radians, .000001f)
+        clock.advance(1f, .1f)
+        assertEquals(.041f, clock.radians, .000001f)
+        val ring = SpectrumSettings(style = SpectrumStyle.Ring)
+        assertEquals(0f, clock.degrees(ring), 0f)
+        assertEquals((.041 * 180 / PI).toFloat(), clock.degrees(ring.copy(rotate = true)), .0001f)
+        assertEquals(0f, clock.degrees(SpectrumSettings(rotate = true)), 0f)
+        for (hz in listOf(30, 60, 120)) {
+            val running = SpectrumClock()
+            repeat(40 * hz) { running.advance(.5f, 1f / hz) }
+            assertEquals((40 * .205 - 2 * PI).toFloat(), running.radians, .001f)
+        }
+    }
+
+    @Test
+    fun radialStylesFallFasterWithoutChangingSteadyLevelsOrBassBandCount() {
+        val input = FloatArray(64) { if (it < 4) .6f else 0f }
+        fun after(style: SpectrumStyle, hz: Int): Float {
+            val settings = SpectrumSettings(style)
+            val frame = SpectrumFrame(64, style)
+            repeat(hz) { frame.update(input, settings, 1f / hz) }
+            assertEquals(.6f, frame.bins.first(), .0001f)
+            assertEquals(.3f, frame.bass, .0001f)
+            assertEquals(.0375f, frame.energy, .0001f)
+            val silent = FloatArray(64)
+            repeat(hz / 10) { frame.update(silent, settings, 1f / hz) }
+            return frame.bins.first()
+        }
+        val quick = after(SpectrumStyle.Ring, 60)
+        assertTrue(quick < .8f * after(SpectrumStyle.Bars, 60))
+        assertEquals(quick, after(SpectrumStyle.Halo, 120), .0001f)
+    }
+
+    @Test
+    fun peakWaitsHalfASecondThenAcceleratesAndCannotFallThroughTheLevel() {
+        val settings = SpectrumSettings(bars = 8)
+        val frame = SpectrumFrame(8)
+        fun step(level: Float, seconds: Float) = frame.update(floatArrayOf(level), settings, seconds)
+        step(.8f, .01f)
+        repeat(5) { step(.2f, .1f) }
+        assertEquals(.8f, frame.peaks.first(), .0001f)
+        step(.2f, 10f)
+        assertEquals(.8f - 3.5f * .1f * .1f / 2, frame.peaks.first(), .0001f)
+        repeat(8) { step(.2f, .1f) }
+        assertEquals(.2f, frame.peaks.first(), .0001f)
+        step(.9f, .01f)
+        assertEquals(.9f, frame.peaks.first(), .0001f)
+    }
+
+    @Test
+    fun haloFrontUsesTheForegroundToneInBothThemes() {
+        val light = SpectrumColors(Color.Blue, Color.Cyan, Color.Magenta, Color.Black)
+        assertTrue(light.haloColor(0).luminance() < .1f)
+        assertTrue(light.copy(ink = Color.White).haloColor(0).luminance() > .55f)
+    }
+
     @Test
     fun mirroredCurveKeepsItsPeaksAndJoinsAtBothPoles() {
         val levels = floatArrayOf(1f, .1f, .6f, .4f, 0f, .7f, .9f, .2f)
