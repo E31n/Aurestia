@@ -85,6 +85,7 @@ impl Bindings {
         defaults
             .iter()
             .copied()
+            .filter(|key| !self.0.values().any(|assignment| assignment.as_str() == *key))
             .chain(saved.map(String::as_str).filter(|key| !key.is_empty()))
     }
 
@@ -124,7 +125,7 @@ impl Bindings {
         };
         if matches!(
             replacement,
-            Some("alt-left" | "alt-right" | "tab" | "shift-tab" | "enter" | "escape")
+            Some("alt-left" | "alt-right" | "tab" | "shift-tab" | "enter" | "escape" | "-" | "=")
         ) {
             return Err(t!("palette.reserved"));
         }

@@ -453,12 +453,31 @@ impl Render for Shell {
         let immersive = matches!(route.kind, RouteKind::Player | RouteKind::Home);
         let frosted_frame = phone && immersive;
         let page = self.page.clone();
+        let mut root = div()
+            .relative()
+            .size_full()
+            .text_base()
+            .flex()
+            .flex_col()
+            .text_color(tokens.ink)
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|shell, _: &MouseDownEvent, _, cx| {
+                    shell.go_back(cx);
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|shell, _: &MouseDownEvent, _, cx| {
+                    shell.go_forward(cx);
+                }),
+            );
         // A fullscreen visualizer paints its own viewport. Don't also paint the
         // shelf, title bar and a second transport under its opaque backdrop.
         if route.kind == RouteKind::Visualizer && window.is_fullscreen() {
             self.player_bar = None;
             self.shelf = None;
-            return div().size_full().text_base().text_color(tokens.ink).children(page);
+            return root.children(page);
         }
         let wide = width >= 1100.0 && frame::wide(cx);
         let target: f32 = if wide { 220.0 } else { 56.0 };
@@ -489,26 +508,7 @@ impl Render for Shell {
             );
         }
 
-        let mut root = div()
-            .relative()
-            .size_full()
-            .text_base()
-            .flex()
-            .flex_col()
-            .bg(if phone { tokens.background } else { tokens.surface })
-            .text_color(tokens.ink)
-            .on_mouse_down(
-                MouseButton::Navigate(NavigationDirection::Back),
-                cx.listener(|shell, _: &MouseDownEvent, _, cx| {
-                    shell.go_back(cx);
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Navigate(NavigationDirection::Forward),
-                cx.listener(|shell, _: &MouseDownEvent, _, cx| {
-                    shell.go_forward(cx);
-                }),
-            );
+        root = root.bg(if phone { tokens.background } else { tokens.surface });
         if frosted_frame {
             root = root.child(veil());
         }

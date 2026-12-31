@@ -217,6 +217,11 @@ pub(super) fn lyric_wait(ui: &UiCx) -> Option<std::time::Duration> {
         return None;
     }
     let at = playback.position_at(ui.engine.mono_ms());
+    // Position interpolation stops at the last report until the duration is known.
+    // Follow those reports without repeatedly scheduling an unreachable boundary.
+    if playback.duration_ms == 0 {
+        return Some(std::time::Duration::from_millis(250));
+    }
     let timing = Timing::new(doc.clone(), lyrics.offset_ms);
     let cursor = timing.at(at);
     let line = cursor.line.and_then(|i| doc.lines.get(i as usize));

@@ -62,14 +62,30 @@ pub fn chord(stroke: &Keystroke, cx: &App) -> String {
     stroke.unparse(cx.platform_info().os).to_lowercase()
 }
 
+/// Explicit assignments from an older installation take precedence over
+/// shortcuts introduced by an update, including in the visualizer hints.
+pub fn effective<'a>(binding: &Binding, saved: Option<&'a serde_json::Value>) -> &'a str {
+    let Some(map) = saved.and_then(|value| value.as_object()) else {
+        return binding.keys[0];
+    };
+    if let Some(key) = map.get(binding.id).and_then(|value| value.as_str()) {
+        return key;
+    }
+    let key = binding.keys[0];
+    if map.values().any(|v| v.as_str() == Some(key)) {
+        ""
+    } else {
+        key
+    }
+}
+
 pub fn action(ui: &UiCx, stroke: &Keystroke, cx: &App) -> Option<Action> {
     let key = chord(stroke, cx);
     let settings = ui.engine.slices().settings.borrow();
     let saved = settings
         .values
         .get(&au_contracts::engine::SettingKey::Ui("shortcuts".into()));
-    BINDINGS.iter().find_map(|binding| {
-        let chosen = saved.and_then(|map| map.get(binding.id)).and_then(|v| v.as_str());
-        (chosen.unwrap_or(binding.keys[0]) == key).then_some(binding.action)
-    })
+    BINDINGS
+        .iter()
+        .find_map(|binding| (effective(binding, saved) == key).then_some(binding.action))
 }

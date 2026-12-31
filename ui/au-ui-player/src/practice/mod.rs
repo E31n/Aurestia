@@ -73,6 +73,8 @@ impl Practice {
             let keys = cx.intercept_keystrokes(move |event, window, cx| {
                 let stroke = &event.keystroke;
                 if window.window_handle() != handle
+                    || window.default_prevented()
+                    || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
                     || stroke.modifiers.modified()
                     || window.has_focused_input(cx)
                     || window.has_active_dialog(cx)

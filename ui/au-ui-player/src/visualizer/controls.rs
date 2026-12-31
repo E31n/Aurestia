@@ -25,10 +25,7 @@ impl Visualizer {
             let Some(binding) = BINDINGS.iter().find(|b| b.action == action) else {
                 return title;
             };
-            let key = saved
-                .and_then(|map| map.get(binding.id))
-                .and_then(|v| v.as_str())
-                .unwrap_or(binding.keys[0]);
+            let key = au_ui_kit::player_keys::effective(binding, saved);
             if key.is_empty() {
                 title
             } else {

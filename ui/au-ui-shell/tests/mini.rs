@@ -47,6 +47,39 @@ fn desktop_groups_existing_settings_once() {
 }
 
 #[gpui_kit::test]
+fn saved_style_is_labelled_even_without_a_floating_window(cx: &mut TestAppContext) {
+    cx.update(au_ui_kit::init);
+    let engine = FakeEngine::new();
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(SettingKey::Ui("mini.style".into()), json!("tiny"));
+    engine.set_settings(settings);
+    let route = Route {
+        kind: RouteKind::Settings,
+        id: None,
+        text: Some("desktop".into()),
+    };
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        let ui = UiCx {
+            engine,
+            nav: Nav::new(route.clone(), cx),
+        };
+        ui.share(cx);
+        let mut reg = Registry::default();
+        au_ui_shell::mini::desktop(&mut reg);
+        au_ui_shell::register(&mut reg);
+        reg.install(cx);
+        Root::new(Registry::open(route, &ui, window, cx), window, cx)
+    });
+    cx.simulate_resize(au_ui_kit::testing::DESKTOP);
+    cx.simulate_accessibility_activation();
+    cx.run_until_parked();
+    cx.update(|window, cx| window.render_frame(cx));
+    let tree = cx.update(|window, _| window.debug_a11y_tree_json()).unwrap();
+    assert!(tree.contains("Tiny, Selected"));
+    assert!(!tree.contains("Standard, Selected"));
+}
+
+#[gpui_kit::test]
 fn discord_settings_allow_opt_in_overrides_and_reset(cx: &mut TestAppContext) {
     fn draw(cx: &mut VisualTestContext) {
         cx.run_until_parked();

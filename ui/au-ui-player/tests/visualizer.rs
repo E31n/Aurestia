@@ -498,6 +498,18 @@ fn brackets_switch_styles_without_stealing_seek_arrows(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn a_preexisting_global_key_takes_priority_over_a_new_style_default(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(SettingKey::Ui("shortcuts".into()), json!({"mute": "]"}));
+    engine.set_settings(settings);
+    let (_, view) = open_with(cx, None, engine);
+    view.simulate_keystrokes("]");
+    draw(view);
+    assert!(shown(view, "visualizer.bars"));
+}
+
+#[gpui_kit::test]
 fn remapping_a_style_key_releases_its_default(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let mut settings = SettingsSlice::default();

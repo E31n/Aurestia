@@ -78,6 +78,8 @@ fn settings_filters_effective_keys_and_edits_without_losing_other_shortcuts(cx: 
     assert!(screen(cx).contains("Already used by"));
     cx.simulate_keystrokes("enter");
     assert!(screen(cx).contains("This key is used for navigation"));
+    cx.simulate_keystrokes("=");
+    assert!(screen(cx).contains("This key is used for navigation"));
     cx.simulate_keystrokes("escape");
     draw(cx);
     assert_eq!(engine.intents(), before);

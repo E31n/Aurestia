@@ -281,7 +281,12 @@ impl Visualizer {
                 let old = previous;
                 previous = next;
                 let _ = view.update_in(cx, |view, window, cx| {
-                    if clock_changed || next.status != old.status || next.track != old.track || next.play != old.play {
+                    if clock_changed
+                        || next.duration_ms != old.duration_ms
+                        || next.status != old.status
+                        || next.track != old.track
+                        || next.play != old.play
+                    {
                         view.sync_lyric_tick(window, cx);
                     }
                     let cover_moved = next.cover != old.cover;

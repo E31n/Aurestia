@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Saved shortcuts take priority over new defaults, including in visualizer hints. Practice ignores keys handled by other controls. Visualizer lyrics continue updating when a stream reports its duration late.
 - Desktop pages share a rounded frame and default to Vibrant when no colour choice is saved. Escape backs out of open panels and utility pages one layer at a time. Fullscreen visualization skips the covered desktop, and lyric updates follow the next word or line.
 - Settings → Shortcuts lets you search, assign, clear and reset keys. Left and Right seek, the bracket keys cycle visualizers, L toggles lyrics and Shift+L likes the song. Keys 1–4 switch Now Playing panels.
 - Now Playing opens the visualizer beside the controls. The playback bar opens its dedicated page. Lyrics, queue and visualizer controls stay available when switching panels.
