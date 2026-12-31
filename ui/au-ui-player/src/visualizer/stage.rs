@@ -72,7 +72,8 @@ impl Visualizer {
 
     fn painting(&self, style: Kind, motion: bool, cx: &App) -> impl IntoElement + use<> {
         let setup = self.prefs.setup(style);
-        let hole = f32::from(setup.look.hole) / 100.0;
+        let hole = f32::from(setup.look.hole.clamp(40, 160)) / 100.0;
+        let gap = setup.gap(style);
         let mut picture = div().relative().size_full().child(spectrum(
             style
                 .with(setup.look)
@@ -89,7 +90,7 @@ impl Visualizer {
                 style,
                 playback.track.as_ref().and_then(|t| t.cover),
                 hole,
-                setup.art_gap,
+                gap,
             ));
         }
         picture
@@ -354,11 +355,7 @@ impl Render for Visualizer {
 fn center_art(style: Kind, id: Option<CoverId>, hole: f32, art_gap: u16) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
-            let bass = if !Category::Visualizer.enabled(cx) {
-                0.0
-            } else {
-                au_ui_kit::visualizer::bass(cx)
-            };
+            let bass = au_ui_kit::visualizer::art_bass(window, cx);
             let bar_r = bounds.size.width.min(bounds.size.height) * style.art_radius(hole, bass);
             let snug = if style == Kind::Halo { 1.0 } else { 0.96 };
             let share = snug - 0.40 * (f32::from(art_gap.min(100)) / 100.0);

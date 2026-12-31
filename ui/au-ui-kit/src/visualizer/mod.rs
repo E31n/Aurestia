@@ -14,6 +14,15 @@ use crate::{Registry, Tokens};
 
 pub fn register(_: &mut Registry) {}
 
+/// Sample before measuring the cover. Paint will reuse the same frame.
+pub fn art_bass(window: &mut Window, cx: &mut App) -> f32 {
+    signal::current(window, cx).map_or(0.0, |f| f.art_bass)
+}
+
+pub(crate) fn turn(cx: &App) -> f32 {
+    signal::turn(cx)
+}
+
 /// The bass level (0..1) of the most recently read frame.
 pub fn bass(cx: &App) -> f32 {
     signal::bass(cx)
@@ -198,7 +207,7 @@ impl Looked {
         self
     }
 
-    fn palette(&self, colors: [Hsla; 3], rotation: f32) -> [Hsla; 3] {
+    fn palette(&self, colors: [Hsla; 3], drift: f32) -> [Hsla; 3] {
         let colors = self.album.map_or(colors, |[a, b, c, _]| [a, b, c]);
         match self.gradient {
             None => colors,
@@ -206,7 +215,7 @@ impl Looked {
             Some(true) => {
                 // The audio clock already stops on pause and with reduced motion. Shift the
                 // stops together so every preview follows the same continuous colour cycle.
-                let phase = rotation * (3.0 / std::f32::consts::TAU);
+                let phase = drift * 3.0;
                 let t = phase.fract();
                 let blend = t * t * (3.0 - 2.0 * t);
                 std::array::from_fn(|i| {

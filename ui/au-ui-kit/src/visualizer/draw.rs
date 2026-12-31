@@ -67,7 +67,7 @@ impl Style for Looked {
             } else {
                 1.0
             },
-            colors: self.palette(colors, frame.rotation),
+            colors: self.palette(colors, frame.drift),
             front: self.album.map_or_else(
                 || {
                     let mut front = colors[0];
@@ -286,7 +286,7 @@ impl Plot<'_> {
         let half = (rows - 1) / 2;
         let pitch = step.min(self.h / (2 * half + 1) as f32);
         let size = pitch * self.share(0.84);
-        let waves = self.frame.pulses();
+        let waves = &self.frame.ripples;
         let ripple = self.look.echo && waves.iter().any(|&p| p > 0.0);
         for i in 0..count {
             let x = (i as f32 + 0.5) * step;
@@ -303,7 +303,7 @@ impl Plot<'_> {
                     let dist = (x - self.w * 0.5).hypot(y - self.h * 0.5);
                     for &age in waves.iter().filter(|&&p| p > 0.0) {
                         let near = 1.0 - (dist - age * self.w * 0.62).abs() / (2.4 * pitch);
-                        wave = wave.max(near * (1.0 - age) * (1.0 - lit));
+                        wave = wave.max(near * (1.0 - age / super::signal::RIPPLE_LIFE) * (1.0 - lit));
                     }
                 }
                 let mark = self.look.tips && row < half && offset == peak;

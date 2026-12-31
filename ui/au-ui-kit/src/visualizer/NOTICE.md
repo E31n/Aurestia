@@ -8,4 +8,6 @@ under GPL-3.0-only.
 - [symphh-engine, src/visualizer.rs](https://github.com/symphh-rs/symphh-engine/blob/a54bbb09686471498ae9dc3f17c46cf7387d9b5f/src/visualizer.rs) supplies the closed curve, smoothing, history sampling and ridge shape.
 
 Aurestia adapts the geometry to its shared audio frame, theme, reduced motion
-settings and resizable player and home widgets.
+settings and resizable player and home widgets. The radial response uses the
+engine’s 66 Hz timing with normalized levels from Aurestia. Rotation, colour
+drift and the movement of the backdrop follow the energy curves in `app.rs`.

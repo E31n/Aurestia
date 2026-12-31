@@ -57,7 +57,7 @@ impl Amount {
         }
     }
 
-    fn get(self, setup: &Setup) -> f32 {
+    fn get(self, setup: &Setup, style: Kind) -> f32 {
         let look = &setup.look;
         f32::from(match self {
             Self::Bars => u16::from(setup.bars),
@@ -67,7 +67,7 @@ impl Amount {
             Self::Rounding => look.rounding,
             Self::TipSize => look.tip_size,
             Self::Hole => look.hole,
-            Self::ArtGap => setup.art_gap,
+            Self::ArtGap => setup.gap(style),
         })
     }
 
@@ -83,7 +83,7 @@ impl Amount {
             Self::Rounding => look.rounding = value,
             Self::TipSize => look.tip_size = value,
             Self::Hole => look.hole = value,
-            Self::ArtGap => setup.art_gap = value,
+            Self::ArtGap => setup.art_gap = Some(value),
         }
     }
 
@@ -109,12 +109,12 @@ pub(super) struct Options {
 }
 
 impl Options {
-    fn new(setup: &Setup, cx: &mut Context<Visualizer>) -> Self {
+    fn new(style: Kind, setup: &Setup, cx: &mut Context<Visualizer>) -> Self {
         let sliders: Vec<_> = Amount::ALL
             .into_iter()
             .map(|amount| {
                 let (low, high, _) = amount.range();
-                (amount, slider_state(low, high, amount.get(setup), cx))
+                (amount, slider_state(low, high, amount.get(setup, style), cx))
             })
             .collect();
         let changes = sliders
@@ -145,7 +145,7 @@ impl Visualizer {
         self.options = if self.options.is_some() {
             None
         } else {
-            let options = Options::new(&self.prefs.setup(self.style), cx);
+            let options = Options::new(self.style, &self.prefs.setup(self.style), cx);
             options.focus.focus(window, cx);
             Some(options)
         };
@@ -171,7 +171,7 @@ impl Visualizer {
     fn amount(&self, amount: Amount, setup: &Setup, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let state = self.options.as_ref()?.sliders.iter().find(|(of, _)| *of == amount)?;
         let state = state.1.clone();
-        let target = amount.get(setup);
+        let target = amount.get(setup, self.style);
         // Another style, or the same as in the beginning. While a finger moves it, the value is rounded.
         if (state.read(cx).value().end() - target).abs() > amount.range().2 * 0.5 {
             state.update(cx, |state, cx| state.set_value(target, window, cx));

@@ -12,6 +12,8 @@ pub(super) const BINS: usize = 128;
 const SAMPLES: usize = 4096;
 const BASS_BINS: usize = 16;
 const PULSES: usize = 3;
+pub(super) const RIPPLE_LIFE: f32 = 1.3;
+const RIPPLE_GAP: f32 = 0.26;
 // sympHH spaces the six outlines three samples apart at 60 Hz. Sample by time,
 // independent of the refresh rate, and share the trail across all canvases.
 pub(super) const HALO_LAYERS: usize = 6;
@@ -56,7 +58,9 @@ const WAVE_STOP_IN_REDUCED_TAU: f32 = 0.18;
 const WAVE_STOP_OUT_REDUCED_TAU: f32 = 0.20;
 const WAVE_STOP_MID_REDUCED_TAU: f32 = 0.22;
 const WAVE_STOP_ECHO_REDUCED_TAU: f32 = 0.24;
-const SPIN_RADIANS_PER_SECOND: f32 = 0.22;
+// The quick radial envelope in sympHH is tuned at 66 Hz. Our tap already
+// normalizes the spectrum, so only apply its time response, never a second AGC.
+const RESPONSE_HZ: f32 = 66.0;
 const BAR_V0: f32 = 0.35;
 const BAR_GRAVITY: f32 = 4.2;
 const PEAK_V0: f32 = 0.12;
@@ -75,6 +79,11 @@ pub struct DisplayFrame {
     bar_vel: [f32; BINS],
     curve_in: [f32; BINS],
     curve: [f32; BINS],
+    pub(super) radial: [f32; BINS],
+    radial_peak: [f32; BINS],
+    radial_fall: [f32; BINS],
+    pub(super) art_bass: f32,
+    pub(super) drift: f32,
     peaks: [f32; BINS],
     peak_vel: [f32; BINS],
     wave_target: [f32; BINS],
@@ -87,8 +96,10 @@ pub struct DisplayFrame {
     history: [[f32; ROWS]; COLUMNS],
     head: usize,
     history_elapsed: f32,
-    history_period: f32,
-    history_number: usize,
+    ridge_elapsed: f32,
+    ridge_number: usize,
+    ridge_period: f32,
+    ridges: [[f32; ROWS]; 38],
     halo: [[f32; BINS]; HALO_SAMPLES],
     halo_head: usize,
     halo_fraction: f32,
@@ -99,6 +110,8 @@ pub struct DisplayFrame {
     bass: f32,
     energy: f32,
     pulses: [f32; PULSES],
+    pub(super) ripples: [f32; 5],
+    bass_average: f32,
 }
 
 impl Default for DisplayFrame {
@@ -108,6 +121,11 @@ impl Default for DisplayFrame {
             bar_vel: [0.0; BINS],
             curve_in: [0.0; BINS],
             curve: [0.0; BINS],
+            radial: [0.0; BINS],
+            radial_peak: [0.0; BINS],
+            radial_fall: [0.0; BINS],
+            art_bass: 0.0,
+            drift: 0.0,
             peaks: [0.0; BINS],
             peak_vel: [0.0; BINS],
             wave_target: [0.0; BINS],
@@ -120,8 +138,10 @@ impl Default for DisplayFrame {
             history: [[0.0; ROWS]; COLUMNS],
             head: 0,
             history_elapsed: 0.0,
-            history_period: 0.05,
-            history_number: 0,
+            ridge_elapsed: 0.0,
+            ridge_number: 0,
+            ridge_period: 0.06,
+            ridges: [[0.0; ROWS]; 38],
             halo: [[0.0; BINS]; HALO_SAMPLES],
             halo_head: 0,
             halo_fraction: 0.0,
@@ -132,6 +152,8 @@ impl Default for DisplayFrame {
             bass: 0.0,
             energy: 0.0,
             pulses: [0.0; PULSES],
+            ripples: [0.0; 5],
+            bass_average: 0.0,
         }
     }
 }
@@ -141,7 +163,7 @@ impl DisplayFrame {
         &self.bars
     }
 
-    /// Time-smoothed two-pole contour envelope for flowing line, fill, ring and halo styles.
+    /// Time-smoothed two-pole contour envelope for flowing line and fill styles.
     pub fn curve(&self) -> &[f32] {
         &self.curve
     }
@@ -187,12 +209,43 @@ impl DisplayFrame {
     }
 
     pub(super) fn ridge_time(&self) -> (usize, f32) {
-        (self.history_number, self.history_elapsed / self.history_period)
+        (self.ridge_number, self.ridge_elapsed / self.ridge_period)
+    }
+
+    pub(super) fn ridge(&self, age: usize) -> &[f32] {
+        let n = self.ridges.len();
+        &self.ridges[(self.ridge_number % n + n - age) % n]
+    }
+
+    fn advance_ripples(&mut self, beat: bool, seconds: f32, reduced: bool) {
+        if reduced {
+            self.ripples.fill(0.0);
+            self.bass_average = 0.0;
+            return;
+        }
+        let dt = seconds.min(0.1);
+        for age in &mut self.ripples {
+            if *age > 0.0 {
+                *age += dt;
+                if *age >= RIPPLE_LIFE {
+                    *age = 0.0;
+                }
+            }
+        }
+        let bass = (0..6).map(|i| band(&self.bars, i, 48)).sum::<f32>() / 6.0;
+        let rested = self.ripples.iter().all(|&age| age == 0.0 || age > RIPPLE_GAP);
+        if rested
+            && (beat || bass > self.bass_average + 0.14)
+            && let Some(free) = self.ripples.iter_mut().find(|a| **a == 0.0)
+        {
+            *free = f32::EPSILON;
+        }
+        self.bass_average += (bass - self.bass_average) * (1.0 - (-3.0 * dt).exp());
     }
 
     pub(super) fn halo_layer(&self, layer: usize) -> [f32; BINS] {
         if layer == 0 {
-            return self.curve;
+            return self.radial;
         }
         let start = (self.halo_head + HALO_SAMPLES - layer * HALO_LAG) % HALO_SAMPLES;
         let a = &self.halo[start];
@@ -203,7 +256,7 @@ impl DisplayFrame {
     fn record_halo(&mut self, before: &[f32; BINS], dt: f32, reduced: bool) {
         if reduced {
             // No expanding motion or backlog to replay when motion is re-enabled.
-            self.halo.fill(self.curve);
+            self.halo.fill(self.radial);
             self.halo_fraction = 0.0;
             return;
         }
@@ -216,7 +269,7 @@ impl DisplayFrame {
             self.halo_fraction -= 1.0;
             self.halo_head = (self.halo_head + 1) % HALO_SAMPLES;
             let part = (offset / ticks).min(1.0);
-            self.halo[self.halo_head] = std::array::from_fn(|i| before[i] + (self.curve[i] - before[i]) * part);
+            self.halo[self.halo_head] = std::array::from_fn(|i| before[i] + (self.radial[i] - before[i]) * part);
             offset += 1.0;
         }
     }
@@ -234,7 +287,9 @@ impl DisplayFrame {
         reduced: bool,
     ) -> bool {
         let dt = seconds.clamp(0.0, 1.0);
-        let previous_curve = self.curve;
+        let previous_radial = self.radial;
+        let step = dt.min(0.1) * RESPONSE_HZ;
+        let carry = 0.5_f32.powf(step);
         let attack = 1.0 - (-dt / if reduced { 0.65 } else { 0.025 }).exp();
         let release = dt / if reduced { 1.0 } else { 0.46 };
         let mut moving = false;
@@ -299,6 +354,31 @@ impl DisplayFrame {
             self.curve_in[i] = curve_in.apply(self.curve_in[i], target);
             self.curve[i] = curve_out.apply(self.curve[i], self.curve_in[i]);
 
+            // Use elapsed time instead of a frame counter to give 30 Hz and
+            // 120 Hz displays the same accelerating fall after a transient.
+            if reduced || sound.is_none() {
+                self.radial_peak[i] = 0.0;
+                self.radial_fall[i] = 0.0;
+                self.radial[i] = if reduced {
+                    self.curve[i]
+                } else {
+                    curve_out.apply(self.radial[i], 0.0)
+                };
+            } else {
+                let fall = self.radial_fall[i];
+                let falling = self.radial_peak[i] * (1.0 - 4.0 * fall * fall);
+                let level = if target >= falling {
+                    self.radial_peak[i] = target;
+                    self.radial_fall[i] = 0.0;
+                    target
+                } else {
+                    self.radial_fall[i] += 0.05 * step;
+                    falling
+                };
+                self.radial[i] = level + (self.radial[i] - level) * carry;
+            }
+            moving |= self.radial[i] > REST_EPS;
+
             if reduced || *bar >= self.peaks[i] {
                 self.peaks[i] = *bar;
                 self.peak_vel[i] = 0.0;
@@ -361,12 +441,19 @@ impl DisplayFrame {
             moving |= any_echo;
         }
 
-        self.record_halo(&previous_curve, dt, reduced);
+        self.record_halo(&previous_radial, dt, reduced);
+        // First eight bands of sympHH's 48-band display.
+        self.art_bass = if reduced {
+            0.0
+        } else {
+            (0..8).map(|i| band(&self.radial, i, 48)).sum::<f32>() / 8.0
+        };
 
         // Beat envelope and expanding burst rings.
         let raw_beat = sound.map_or(0.0, |f| clamp01(f.beat));
         let beat_edge = sound.is_some() && raw_beat > self.prev_beat + 0.05;
         self.prev_beat = raw_beat;
+        self.advance_ripples(beat_edge, dt, reduced || sound.is_none());
         let beat_decay = dt / if reduced { BEAT_FALL_REDUCED } else { BEAT_FALL };
         if beat_edge {
             let cap = if reduced { 0.35 } else { 1.0 };
@@ -444,24 +531,39 @@ impl DisplayFrame {
             // The spectrogram resets its timer every column. Keep the angle
             // continuous across columns and bounded during long sessions.
             if !reduced {
-                self.rotation = (self.rotation + dt * SPIN_RADIANS_PER_SECOND) % std::f32::consts::TAU;
+                let energy = self.radial.iter().sum::<f32>() / BINS as f32;
+                let seconds = dt.min(0.1);
+                self.rotation = (self.rotation + seconds * (0.08 + 0.25 * energy)) % std::f32::consts::TAU;
+                self.drift = (self.drift + seconds * (0.06 + 0.12 * energy)) % 1.0;
             }
             self.history_elapsed += dt;
             let period = if reduced { 0.32 } else { 0.05 };
-            self.history_period = period;
+            // Ridges advance every 60 ms, independently of the 50 ms
+            // spectrogram clock and the refresh rate of the display.
+            self.ridge_period = if reduced { 0.32 } else { 0.06 };
+            self.ridge_elapsed += dt.min(0.1);
+            while self.ridge_elapsed >= self.ridge_period {
+                self.ridge_elapsed -= self.ridge_period;
+                let index = self.ridge_number % self.ridges.len();
+                for (row, level) in self.ridges[index].iter_mut().enumerate() {
+                    *level = smooth_band(&self.curve, row, ROWS);
+                }
+                self.ridge_number = self.ridge_number.wrapping_add(1);
+            }
             if self.history_elapsed >= period || self.history_gain == 0.0 {
                 self.history_elapsed %= period;
                 for (row, value) in self.history[self.head].iter_mut().enumerate() {
                     *value = band(&self.bars, row, ROWS);
                 }
                 self.head = (self.head + 1) % COLUMNS;
-                self.history_number = self.history_number.wrapping_add(1);
             }
             self.history_gain = (self.history_gain + attack).min(1.0);
         } else if self.history_gain > 0.0 {
             self.history_gain = (self.history_gain - release).max(0.0);
             if self.history_gain == 0.0 {
                 self.history.fill([0.0; ROWS]);
+                self.ridges.fill([0.0; ROWS]);
+                self.ridge_elapsed = 0.0;
                 self.halo.fill([0.0; BINS]);
                 self.halo_fraction = 0.0;
                 self.history_elapsed = 0.0;
@@ -476,23 +578,42 @@ mod halo_tests {
     use super::*;
 
     #[test]
+    fn the_stage_turns_with_energy_and_freezes_on_pause_or_reduced_motion() {
+        for level in [0.0, 0.5, 1.0] {
+            let mut frame = DisplayFrame::default();
+            let sound = Frame {
+                bars: vec![level; BINS],
+                ..Frame::default()
+            };
+            for _ in 0..120 {
+                frame.advance(Some(&sound), 1.0 / 60.0, false);
+            }
+            let angle = frame.rotation;
+            assert!((angle - 2.0 * (0.08 + 0.25 * level)).abs() < 0.01, "rotation {angle}");
+            frame.advance(None, 0.05, false);
+            frame.advance(Some(&sound), 0.05, true);
+            assert_eq!(frame.rotation, angle);
+        }
+    }
+
+    #[test]
     fn six_filled_layers_at_fifty_millisecond_intervals() {
         for hz in [30, 60, 90, 120] {
             let mut frame = DisplayFrame::default();
             for tick in 1..=hz {
-                let previous = frame.curve;
-                frame.curve.fill(tick as f32 / hz as f32);
+                let previous = frame.radial;
+                frame.radial.fill(tick as f32 / hz as f32);
                 frame.record_halo(&previous, 1.0 / hz as f32, false);
             }
             for (layer, expected) in [1.0, 0.95, 0.9, 0.85, 0.8, 0.75].into_iter().enumerate() {
                 let actual = frame.halo_layer(layer)[0];
                 assert!((actual - expected).abs() < 0.0001, "{hz} Hz, layer {layer}: {actual}");
             }
-            let before = frame.curve;
-            frame.curve.fill(0.3);
+            let before = frame.radial;
+            frame.radial.fill(0.3);
             frame.record_halo(&before, 0.025, true);
             for layer in 0..HALO_LAYERS {
-                assert_eq!(frame.halo_layer(layer), frame.curve);
+                assert_eq!(frame.halo_layer(layer), frame.radial);
             }
         }
     }
@@ -713,6 +834,10 @@ fn sleep(window: &mut Window, cx: &mut App) {
             _playback: Some(playback),
         }
     });
+}
+
+pub(super) fn turn(cx: &App) -> f32 {
+    cx.try_global::<Shared>().map_or(0.0, |s| s.display.rotation)
 }
 
 pub(super) fn bass(cx: &App) -> f32 {

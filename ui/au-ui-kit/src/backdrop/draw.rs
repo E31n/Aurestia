@@ -69,7 +69,17 @@ impl RenderOnce for Veil {
                 {
                     // The visualizer light is already shaded. Fit the entire
                     // cover to this stage, even when it is in a side panel.
-                    if let Err(error) = window.paint_image(bounds, bounds, radius, image, 0, self.monochrome) {
+                    let mut picture = bounds;
+                    if crate::motion::Category::Visualizer.enabled(cx) && crate::motion::Category::Covers.enabled(cx) {
+                        // Drift within 7% overscan, driven by the existing
+                        // visualizer clock. No separate timer or image update.
+                        let (s, c) = crate::visualizer::turn(cx).sin_cos();
+                        picture.size.width = bounds.size.width * 1.07;
+                        picture.size.height = bounds.size.height * 1.07;
+                        picture.origin.x += bounds.size.width * (0.035 * (s - 1.0));
+                        picture.origin.y += bounds.size.height * (0.035 * (c - 1.0));
+                    }
+                    if let Err(error) = window.paint_image(bounds, picture, radius, image, 0, self.monochrome) {
                         tracing::debug!(%error, "could not paint the visualizer background");
                     }
                 } else if let Some(image) = store::current(cx) {

@@ -24,12 +24,8 @@ pub(super) fn save_gradient(engine: &dyn EngineApi, enabled: bool) {
 
 pub(super) const DEFAULT_ART_GAP: u16 = 35;
 
-fn default_art_gap() -> u16 {
-    DEFAULT_ART_GAP
-}
-
-fn is_default_art_gap(gap: &u16) -> bool {
-    *gap == DEFAULT_ART_GAP
+fn default_art_gap(style: Kind) -> u16 {
+    if style == Kind::Halo { 0 } else { DEFAULT_ART_GAP }
 }
 
 fn is_false(value: &bool) -> bool {
@@ -88,8 +84,14 @@ pub(super) struct Setup {
     #[serde(default, skip_serializing_if = "is_false")]
     pub(super) rotate: bool,
     /// Gap between album art and ring/burst bars: 0 (snug) to 100 (wide).
-    #[serde(default = "default_art_gap", skip_serializing_if = "is_default_art_gap")]
-    pub(super) art_gap: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) art_gap: Option<u16>,
+}
+
+impl Setup {
+    pub(super) fn gap(&self, style: Kind) -> u16 {
+        self.art_gap.unwrap_or_else(|| default_art_gap(style)).min(100)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -111,19 +113,16 @@ pub(super) struct Prefs {
 
 impl Prefs {
     pub(super) fn setup(&self, style: Kind) -> Setup {
-        self.setups
-            .get(style.name())
-            .cloned()
-            .unwrap_or_else(|| self.usual(style))
+        self.setups.get(style.name()).cloned().unwrap_or_else(|| self.usual())
     }
 
-    fn usual(&self, style: Kind) -> Setup {
+    fn usual(&self) -> Setup {
         Setup {
             bars: self.density.bars(),
             gain: self.sensitivity.percent(),
             look: SpectrumLook::default(),
             rotate: false,
-            art_gap: if style == Kind::Halo { 0 } else { DEFAULT_ART_GAP },
+            art_gap: None,
         }
     }
 
@@ -152,7 +151,13 @@ impl Prefs {
     }
 
     fn store(&mut self, style: Kind, setup: Option<Setup>) {
-        match setup.filter(|setup| *setup != self.usual(style)) {
+        let mut setup = setup;
+        if let Some(value) = &mut setup
+            && value.gap(style) == default_art_gap(style)
+        {
+            value.art_gap = None;
+        }
+        match setup.filter(|setup| *setup != self.usual()) {
             Some(setup) => self.setups.insert(style.name().to_owned(), setup),
             None => self.setups.remove(style.name()),
         };
@@ -211,6 +216,22 @@ pub(super) fn save(engine: &dyn EngineApi, prefs: &Prefs) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_gap_fits_halo_and_explicit_gaps_survive_round_trip() {
+        let prefs: Prefs = serde_json::from_value(serde_json::json!({
+            "setups": { "halo": { "gain": 110, "bars": 48 } }
+        }))
+        .expect("Android or legacy setup");
+        assert_eq!(prefs.setup(Kind::Halo).gap(Kind::Halo), 0);
+        assert_eq!(prefs.setup(Kind::Ring).gap(Kind::Ring), 35);
+        let mut prefs = prefs;
+        let mut halo = prefs.setup(Kind::Halo);
+        halo.art_gap = Some(35);
+        prefs.set_up(Kind::Halo, Some(halo));
+        let saved = serde_json::to_value(prefs).expect("write the gap");
+        assert_eq!(saved["setups"]["halo"]["artGap"], 35);
+    }
+
     #[test]
     fn one_rotation_choice_keeps_individual_style_settings() {
         let mut prefs = Prefs::default();

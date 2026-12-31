@@ -3,7 +3,7 @@ use std::f32::consts::PI;
 
 use gpui_kit::{PathBuilder, Window};
 
-use super::super::signal::{COLUMNS, ROWS};
+use super::super::signal::ROWS;
 use super::{Plot, paint};
 
 const POINTS: usize = 121;
@@ -52,7 +52,7 @@ impl Plot<'_> {
                     *value = self.smooth_level(self.frame.curve(), i, ROWS);
                 }
             } else {
-                let column = self.frame.column(COLUMNS - age);
+                let column = self.frame.ridge(age);
                 for (value, level) in levels.iter_mut().zip(column) {
                     *value = (level * self.gain * self.frame.history_gain).min(1.0);
                 }

@@ -41,7 +41,7 @@ impl Plot<'_> {
         let widest = side * 0.27 * hole;
         let wanted = side * (0.042 + 0.19 * self.length());
         let fits = ((side * 0.498 - widest) / wanted).min(1.0);
-        (side * (0.24 + self.frame.bass() * 0.03) * hole, fits)
+        (side * super::Kind::Ring.art_radius(hole, self.frame.art_bass), fits)
     }
 
     fn rays(&self, n: usize) -> [(f32, f32); POINTS] {
@@ -73,7 +73,7 @@ impl Plot<'_> {
         let side = self.w.min(self.h);
         let n = self.count.clamp(16, BANDS).min(((side * 0.55) as usize).max(16)) & !1;
         let rays = self.rays(n);
-        let levels = self.profile(self.frame.curve(), n, 0);
+        let levels = self.profile(&self.frame.radial, n, 0);
         let (inner, _) = self.hole(side);
         let room = side * 0.5 - inner;
         let width = self.stroke((side * 0.004).clamp(1.1, 3.5)).as_f32().min(room * 0.32);
@@ -174,7 +174,7 @@ impl Plot<'_> {
         let (inner, _) = self.hole(side);
         let room = side * 0.5 - inner;
         let n = self.count.clamp(12, BANDS).min(((inner * 1.6) as usize).max(12)) & !1;
-        let levels = self.profile(self.frame.curve(), n, 0);
+        let levels = self.profile(&self.frame.radial, n, 0);
         let pitch = TAU * inner / (n * DETAIL / 2) as f32;
         let width = (pitch * self.share(0.52)).clamp(0.65, 6.0).min(room * 0.25);
         let base = inner + width * 0.5 + (side * 0.012).min(8.0);
@@ -198,7 +198,7 @@ impl Plot<'_> {
     pub(super) fn halo(&self, window: &mut Window) {
         const SOFT: [usize; HALO_LAYERS] = [1, 2, 2, 3, 4, 5];
         let side = self.w.min(self.h);
-        let inner = side * super::Kind::Halo.art_radius(f32::from(self.look.hole) / 100.0, self.frame.bass());
+        let inner = side * super::Kind::Halo.art_radius(f32::from(self.look.hole) / 100.0, self.frame.art_bass);
         let n = self.count.clamp(16, BANDS).min(((side * 0.55) as usize).max(16)) & !1;
         let count = n * DETAIL;
         let rays = self.rays(n);
