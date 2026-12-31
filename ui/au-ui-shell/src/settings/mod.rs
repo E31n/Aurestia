@@ -1,6 +1,13 @@
 //! Settings.
 
 use au_ui_kit::GRADIENT_SETTING as VISUAL_GRADIENT;
+use au_ui_kit::backdrop::ColorStyle;
+
+const COLOR_STYLE: &str = ColorStyle::SETTING;
+
+fn is_color_style(key: &SettingKey) -> bool {
+    matches!(key, SettingKey::Ui(name) if name == COLOR_STYLE)
+}
 
 pub(crate) const SIDEBAR_DETAILS: &str = "sidebar.details";
 

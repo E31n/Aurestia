@@ -136,7 +136,7 @@ fn mix(tones: (f64, f64), amount: f64) -> f64 {
     tones.0 + (tones.1 - tones.0) * amount
 }
 
-fn translucent(colour: Rgb, alpha: u8) -> Rgba {
+pub(crate) fn translucent(colour: Rgb, alpha: u8) -> Rgba {
     Rgba((colour.to_u32() << 8) | u32::from(alpha))
 }
 

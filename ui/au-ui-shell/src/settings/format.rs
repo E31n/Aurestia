@@ -4,11 +4,22 @@ use au_contracts::engine::{CloseAction, Quality, SettingKey, SettingsSlice, Shuf
 use au_contracts::home::Accent;
 use au_contracts::lyrics::LyricLayers;
 use au_contracts::theme::{Rgba, ThemeMode};
+use au_ui_kit::backdrop::ColorStyle;
 use au_ui_kit::motion::Category;
 use au_ui_kit::{strings, t};
 use gpui_kit::SharedString;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+
+pub(super) fn style_label(style: ColorStyle) -> SharedString {
+    match style {
+        ColorStyle::Tonal => t!("settings.colour-tonal"),
+        ColorStyle::Vibrant => t!("settings.colour-vibrant"),
+        ColorStyle::Expressive => t!("settings.colour-expressive"),
+        ColorStyle::Faithful => t!("settings.colour-faithful"),
+        ColorStyle::Mono => t!("settings.colour-mono"),
+    }
+}
 
 const MIB: u64 = 1 << 20;
 const GIB: u64 = 1 << 30;
@@ -29,6 +40,9 @@ pub(super) fn toggle_default(key: &SettingKey) -> Option<bool> {
 
 /// What the setting is now. A missing or invalid value reads as the default.
 pub(super) fn effective(key: &SettingKey, settings: &SettingsSlice) -> Value {
+    if super::is_color_style(key) {
+        return au_ui_kit::Tokens::preferred_style(settings).name().into();
+    }
     if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
         return au_ui_kit::backdrop::blur_percent(settings).into();
     }
@@ -53,6 +67,9 @@ pub(super) fn parse<T: DeserializeOwned>(value: &Value) -> Option<T> {
 }
 
 pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
+    if super::is_color_style(key) {
+        return au_ui_kit::Tokens::preferred_style(settings) != ColorStyle::default();
+    }
     if matches!(key, SettingKey::Ui(name) if name == au_ui_kit::backdrop::BLUR_SETTING) {
         return au_ui_kit::backdrop::blur_percent(settings) != au_ui_kit::backdrop::DEFAULT_BLUR;
     }
@@ -210,11 +227,12 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
         },
         SettingKey::PlaybackDsp => t!("settings.sound-default"),
         SettingKey::Ui(_) if Category::from_key(key).is_some() => bool_label(value.as_bool().unwrap_or(true)),
+        key if super::is_color_style(key) => style_label(parse(value).unwrap_or_default()),
         SettingKey::Ui(name) if name == super::VISUAL_GRADIENT => {
             if value.as_bool().unwrap_or(true) {
-                t!("visualizer.gradient")
+                t!("settings.colour-gradient")
             } else {
-                t!("visualizer.single-colour")
+                t!("settings.colour-single")
             }
         }
         key if toggle_default(key).is_some() => bool_label(value.as_bool().unwrap_or(false)),

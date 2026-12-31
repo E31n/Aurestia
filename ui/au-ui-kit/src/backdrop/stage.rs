@@ -1,20 +1,26 @@
 //! Album light for the visualizer. Adapted from sympHH's backdrop.rs, see NOTICE.md.
-use au_theme::palette::{Rgb, palette};
-use gpui_kit::Hsla;
+use au_theme::palette::Rgb;
+use au_theme::palette::album::Album;
 use image::{RgbaImage, imageops};
 
-use super::ColorStyle;
 use super::process::{OUT_SIDE, dither, relative_luminance};
 
-pub(super) type Swatches = [[Hsla; 4]; ColorStyle::ALL.len()];
-
-pub(super) fn swatches(seed: Rgb, dark: bool) -> Swatches {
-    ColorStyle::ALL.map(|style| style.colors(seed, dark).map(|c| crate::theme::colour(c.into())))
-}
-
-pub(super) fn from_cover(image: &RgbaImage, dark: bool) -> Swatches {
-    let seed = palette(image.as_raw(), image.width(), image.height()).seed;
-    swatches(seed, dark)
+pub(super) fn from_cover(image: &RgbaImage, dark: bool) -> Option<Album> {
+    let scale = 128. / f64::from(image.width().max(image.height()).max(1));
+    let side = |n| (f64::from(n) * scale).round().max(1.) as u32;
+    let small = imageops::resize(
+        image,
+        side(image.width()),
+        side(image.height()),
+        imageops::FilterType::Nearest,
+    );
+    Album::from_pixels(
+        small
+            .pixels()
+            .filter(|p| p[3] >= 16)
+            .map(|p| Rgb::new(p[0], p[1], p[2])),
+        dark,
+    )
 }
 
 // Give the cover's brightest colours room to glow without washing out the

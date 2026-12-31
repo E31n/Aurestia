@@ -180,7 +180,9 @@ impl Render for SettingsView {
             cx,
         );
         let changed = |row: &RowData| match &row.control {
-            RowControl::Key(key) => settings.values.contains_key(key) && is_changed(key, &settings),
+            RowControl::Key(key) => {
+                (settings.values.contains_key(key) || super::is_color_style(key)) && is_changed(key, &settings)
+            }
             RowControl::Custom(_) => row.font_key().is_some_and(|key| settings.values.contains_key(&key)),
         };
         let count = self
@@ -334,7 +336,9 @@ fn group_title(page: &PageData, row: &RowData) -> Option<&'static str> {
         RowControl::Key(LyricsLayers) => "settings.group-display",
         RowControl::Key(ThemeMode | ThemeAccent | ThemeContrast) => "settings.group-theme",
         RowControl::Key(Ui(name)) if name == au_ui_kit::backdrop::BLUR_SETTING => "settings.group-theme",
-        RowControl::Key(Ui(name)) if name == super::VISUAL_GRADIENT => "settings.group-theme",
+        RowControl::Key(Ui(name)) if name == super::VISUAL_GRADIENT || name == super::COLOR_STYLE => {
+            "settings.group-theme"
+        }
         RowControl::Key(AppLanguage) => "settings.group-interface",
         RowControl::Key(PrivacyOfflineOnly) => "settings.group-network",
         RowControl::Key(LyricsOnline | CoversOnline) => "settings.group-services",
@@ -364,6 +368,12 @@ fn row_matches(page: &PageData, row: &RowData, query: &str) -> bool {
     if let RowControl::Key(key) = &row.control {
         haystack.push(' ');
         haystack.push_str(&key.to_string().to_lowercase());
+        if super::is_color_style(key) {
+            for style in super::ColorStyle::ALL {
+                haystack.push(' ');
+                haystack.push_str(&super::format::style_label(style).to_lowercase());
+            }
+        }
     }
     query.split_whitespace().all(|word| haystack.contains(word))
 }

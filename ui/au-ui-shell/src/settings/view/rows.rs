@@ -20,7 +20,16 @@ impl SettingsView {
         icon_button(format!("reset-{key}"), IconName::UndoLeftRound, title)
             .sized(px(30.), px(16.))
             .on_click(move |_, _, _| {
-                engine.dispatch(Intent::Settings(SettingsIntent::Reset { key: key.clone() }));
+                // Removing just the new key would revive the old visualizer choice.
+                let intent = if super::super::is_color_style(&key) {
+                    SettingsIntent::Set {
+                        key: key.clone(),
+                        value: super::super::ColorStyle::default().name().into(),
+                    }
+                } else {
+                    SettingsIntent::Reset { key: key.clone() }
+                };
+                engine.dispatch(Intent::Settings(intent));
             })
     }
 

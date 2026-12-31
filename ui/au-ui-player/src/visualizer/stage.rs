@@ -75,11 +75,7 @@ impl Visualizer {
         let hole = f32::from(setup.look.hole.clamp(40, 160)) / 100.0;
         let gap = setup.gap(style);
         let mut picture = div().relative().size_full().child(spectrum(
-            style
-                .with(setup.look)
-                .album(backdrop::visualizer_colors(self.prefs.color_style, cx))
-                .gradient(self.gradient)
-                .rotate(setup.rotate && motion),
+            style.with(setup.look).appearance(cx).rotate(setup.rotate && motion),
             setup.bars,
             f32::from(setup.gain) / 100.0,
             None,
@@ -138,7 +134,7 @@ impl Render for Visualizer {
                     .child(
                         veil()
                             .detailed()
-                            .monochrome(self.prefs.color_style == ColorStyle::Mono)
+                            .monochrome(Tokens::color_style(cx) == ColorStyle::Mono)
                             .rounded(radius),
                     ),
             );

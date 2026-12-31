@@ -65,10 +65,7 @@ impl Visualizer {
         let selected = self.style == style;
         let label = t!(style_label(style));
         let setup = self.prefs.setup(style);
-        let drawing = style
-            .with(setup.look)
-            .album(au_ui_kit::backdrop::visualizer_colors(self.prefs.color_style, cx))
-            .gradient(self.gradient);
+        let drawing = style.with(setup.look).appearance(cx);
         let content = h_flex()
             .w_full()
             .gap(px(8.0))

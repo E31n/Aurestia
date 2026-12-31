@@ -38,7 +38,7 @@ pub(super) fn visualizer_colours(
     choices_control(
         format!("choices-{key}"),
         label.clone(),
-        vec![t!("visualizer.gradient"), t!("visualizer.single-colour")],
+        vec![t!("settings.colour-gradient"), t!("settings.colour-single")],
         usize::from(!gradient),
         false,
         move |index, _, _| {

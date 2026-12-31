@@ -13,6 +13,9 @@ use gpui_kit::{App, Global, Hsla, Task};
 use serde_json::json;
 
 mod accents;
+mod appearance;
+
+pub(crate) use appearance::{album, set_album};
 
 use self::accents::AccentStops;
 use crate::motion::Category;
@@ -24,7 +27,7 @@ const STEP: Duration = Duration::from_millis(16);
 /// The bundled face, also used by lyrics and skins that ask for the app's default.
 pub const FONT: &str = "Inter Variable";
 
-/// Shared by appearance settings and the visualizer colour switch.
+/// Global fill preference. Keep the original key for existing installations.
 pub const GRADIENT_SETTING: &str = "visualizer.gradient";
 
 /// What DirectWrite calls it: it takes the optical size for a part of the name.
@@ -147,6 +150,7 @@ fn ease_out_cubic(share: f32) -> f32 {
 }
 
 struct Colours {
+    appearance: appearance::Appearance,
     ui_font: String,
     shown: Tokens,
     goal: Tokens,
@@ -208,6 +212,7 @@ pub(crate) fn brand() -> ThemeTokens {
 pub(crate) fn init(cx: &mut App) {
     let shown = Tokens::from(&brand());
     cx.set_global(Colours {
+        appearance: appearance::Appearance::default(),
         ui_font: font_family().to_owned(),
         shown,
         goal: shown,
@@ -271,7 +276,16 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
         }
         set_reduce_motion_preference(ReduceMotionPreference::System, cx);
     }
-    let mut goal = Tokens::from(&*theme.tokens).lines_from(theme.contrast);
+    cx.global_mut::<Colours>().appearance.set_theme(theme);
+    apply(theme, cx);
+}
+
+fn apply(theme: &ThemeSlice, cx: &mut App) {
+    let mut goal = cx
+        .global::<Colours>()
+        .appearance
+        .tokens(theme)
+        .lines_from(theme.contrast);
     if cx.global::<Colours>().goal.stops.is_none() {
         goal.stops = None;
     }
@@ -296,6 +310,7 @@ pub fn set_theme(theme: &ThemeSlice, cx: &mut App) {
         colours.backdrop = backdrop;
         colours.blend = None;
         dress(&goal, cx);
+        cx.refresh_windows();
         return;
     }
     if same_goal {
