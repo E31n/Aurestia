@@ -50,6 +50,7 @@ pub fn cover(id: Option<CoverId>, size: Pixels) -> Cover {
     Cover {
         id,
         size,
+        sample_size: size,
         angle: 0,
         radius: None,
     }
@@ -59,11 +60,19 @@ pub fn cover(id: Option<CoverId>, size: Pixels) -> Cover {
 pub struct Cover {
     id: Option<CoverId>,
     size: Pixels,
+    sample_size: Pixels,
     angle: u16,
     radius: Option<Pixels>,
 }
 
 impl Cover {
+    /// An animated cover can cross a texture bucket on every beat. Pin the
+    /// decoded image to its resting size while layout follows the animation.
+    pub fn sample_at(mut self, size: Pixels) -> Self {
+        self.sample_size = size;
+        self
+    }
+
     /// Other corners than the size suggests. Half the size gives a disc.
     pub fn round(mut self, radius: Pixels) -> Self {
         self.radius = Some(radius.min(self.size * 0.5));
@@ -108,7 +117,7 @@ impl RenderOnce for Cover {
             return base.into_any_element();
         };
 
-        let pixel_size = target_px(self.size, window.scale_factor());
+        let pixel_size = target_px(self.sample_size, window.scale_factor());
         let key = CacheKey { id, px: pixel_size };
         if self.angle != 0 {
             let Some(image) = turn::cover(key, self.size, radius, self.angle, window, cx) else {

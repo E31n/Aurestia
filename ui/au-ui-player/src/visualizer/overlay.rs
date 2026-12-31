@@ -67,12 +67,31 @@ impl Details {
         let mut facts = nerds::Facts::of(&playback, track, playback.position_ms);
         // Buffer countdown changes continuously. Only the recording's details belong here.
         facts.buffer_ms = None;
+        let sources = ui.engine.slices().sources.borrow();
+        let server = playback
+            .version
+            .and_then(|id| track.versions.iter().find(|version| version.id == id))
+            .and_then(|version| sources.sources.iter().find(|s| s.config.id == version.source))
+            .and_then(|source| match source.config.kind {
+                au_contracts::provider::SourceKind::Subsonic => Some("Subsonic"),
+                au_contracts::provider::SourceKind::Jellyfin => Some("Jellyfin"),
+                _ => None,
+            });
+        if server.is_some() && facts.local == Some(false) {
+            facts.local = None;
+        }
         let mut quality = nerds::line(&facts);
         if playback.duration_ms > 0 {
             if !quality.is_empty() {
                 quality.push_str("   ·   ");
             }
             quality.push_str(&crate::format_time(playback.duration_ms));
+        }
+        if let Some(server) = server {
+            if !quality.is_empty() {
+                quality.push_str("   ·   ");
+            }
+            quality.push_str(server);
         }
         let mut subtitle = track
             .artists
@@ -96,7 +115,7 @@ impl Details {
         })
     }
 
-    pub fn draw(&self, tokens: &Tokens, layout: &super::layout::Layout, travel: f32) -> AnyElement {
+    pub fn draw(&self, tokens: &Tokens, layout: &super::layout::Layout, travel: f32, show_art: bool) -> AnyElement {
         let scale = layout.scale;
         let margin = px(14.0 + 20.0 * scale);
         let side = px(56.0 + 42.0 * scale);
@@ -127,7 +146,7 @@ impl Details {
                     .text_size(px(13.0 + 4.0 * scale))
                     .line_height(px(17.0 + 5.0 * scale))
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(tokens.ink.opacity(0.88))
+                    .text_color(tokens.accent)
                     .child(text!(self.subtitle.clone())),
             );
         }
@@ -140,11 +159,11 @@ impl Details {
                     .text_size(px(11.0 + 3.5 * scale))
                     .line_height(px(15.0 + 5.0 * scale))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(tokens.ink.opacity(0.82))
+                    .text_color(tokens.ink_muted)
                     .child(text!(self.quality.clone())),
             );
         }
-        let art = self.cover.map(|id| {
+        let art = self.cover.filter(|_| show_art).map(|id| {
             div()
                 .id("visualizer-album-art")
                 .test_support()
@@ -248,7 +267,7 @@ pub(super) fn lyric(
         && playback.status == au_contracts::engine::PlayStatus::Playing
         && window.is_visible()
     {
-        window.request_animation_frame();
+        au_ui_kit::motion::playback_frame(window, cx);
     }
     let rows = layout.rows;
     let reading = layout.layers.reading && metrics.has_ruby;
@@ -259,7 +278,7 @@ pub(super) fn lyric(
         reading,
         romanized: false,
         translation: false,
-        bold: false,
+        bold: true,
         italic: false,
         max_lines: Some(1),
     };

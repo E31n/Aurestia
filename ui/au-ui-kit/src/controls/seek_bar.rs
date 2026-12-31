@@ -329,11 +329,11 @@ impl Wave {
                 wave.phase = (wave.phase + dt * TAU * 0.45) % TAU;
             }
             wave.amplitude += (target - wave.amplitude).clamp(-10.0 * dt, 10.0 * dt);
-            if moving || wave.amplitude > 0.0 {
-                window.request_animation_frame();
-            }
         }
         clock.set((now, wave, moving && travel));
+        if travel && (moving || wave.amplitude > 0.0) {
+            crate::motion::playback_frame(window, cx);
+        }
         wave
     }
 }

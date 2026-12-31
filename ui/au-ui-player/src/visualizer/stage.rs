@@ -166,7 +166,7 @@ impl Render for Visualizer {
             .details
             .as_ref()
             .filter(|_| self.prefs.info)
-            .map(|details| details.draw(&tokens, &layout, song));
+            .map(|details| details.draw(&tokens, &layout, song, !self.style.around_art()));
         let previous = self
             .scene
             .style
@@ -362,7 +362,8 @@ fn center_art(style: Kind, id: Option<CoverId>, hole: f32, art_gap: u16) -> impl
             let side = bar_r * 2.0 * share;
             let center = bounds.center();
             let origin = point(center.x - side * 0.5, center.y - side * 0.5);
-            let mut art = cover(id, side).round(side * 0.5).into_any_element();
+            let sample = bounds.size.width.min(bounds.size.height) * style.art_radius(hole, 0.0) * 2.0 * share;
+            let mut art = cover(id, side).sample_at(sample).round(side * 0.5).into_any_element();
             let _ = art.prepaint_as_root(origin, size(side, side).into(), window, cx);
             art
         },

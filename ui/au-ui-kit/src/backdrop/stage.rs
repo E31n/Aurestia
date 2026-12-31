@@ -4,7 +4,11 @@ use gpui_kit::Hsla;
 use image::{RgbaImage, imageops};
 
 use super::ColorStyle;
-use super::process::{OUT_SIDE, dither, relative_luminance};
+use super::process::{dither, relative_luminance};
+
+// The input blur has only 48 samples per side. Four samples per grid
+// interval suffice for the warp; the renderer scales the finished texture.
+const OUT_SIDE: u32 = 192;
 
 pub(super) type Swatches = [[Hsla; 4]; ColorStyle::ALL.len()];
 
