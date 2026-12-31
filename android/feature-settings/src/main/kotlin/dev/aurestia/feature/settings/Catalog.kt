@@ -32,7 +32,7 @@ internal val sections = mapOf(
     Section.Appearance to listOf(
         Preference("theme.mode", R.string.pref_mode, "system"),
         Preference("theme.accent", R.string.pref_accent, "auto"),
-        Preference("ui.appearance.colorStyle", R.string.pref_color_style, "tonal"),
+        Preference("ui.appearance.colorStyle", R.string.pref_color_style, "vibrant"),
         Preference("ui.visualizer.gradient", R.string.pref_gradient, true),
         Preference("theme.contrast", R.string.pref_contrast, 0),
         Preference("theme.reduce_motion", R.string.pref_motion, null),

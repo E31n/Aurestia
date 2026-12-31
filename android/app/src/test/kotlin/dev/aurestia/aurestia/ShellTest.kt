@@ -66,11 +66,14 @@ class ShellTest {
     }
 
     @Test fun commands_require_their_specific_grant() {
+        ui.waitForIdle()
+        val startup = core.intents.toList()
+        assertEquals(listOf(Intent.Theme(ThemeIntent.SystemLooks(false))), startup)
         val command = UiRequest.Command("like-song", listOf(Permission.Do("app")))
         assertEquals(R.string.shell_command_refused, runCommand(core, command) {})
-        assertTrue(core.intents.isEmpty())
+        assertEquals(startup, core.intents)
         assertNull(runCommand(core, command.copy(grants = listOf(Permission.Do("library")))) {})
-        assertTrue(core.intents.single() is Intent.Library)
+        assertTrue(core.intents.drop(startup.size).single() is Intent.Library)
         assertEquals(R.string.shell_command_unknown, runCommand(core, UiRequest.Command("window-close", null)) {})
     }
 

@@ -1,10 +1,19 @@
 package dev.aurestia.aurestia
 
+import android.content.res.Configuration
 import android.graphics.Insets
 import android.view.WindowInsets
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import dev.aurestia.bridge.Intent
+import dev.aurestia.bridge.ThemeIntent
+import dev.aurestia.testing.FakeCore
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -13,7 +22,29 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 class TestApp : android.app.Application(), ScreenHost {
-    override val client = dev.aurestia.testing.FakeCore()
+    override val client = FakeCore()
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = TestApp::class)
+class SystemAppearanceTest {
+    @get:Rule val ui = createComposeRule()
+
+    @Test fun system_changes_are_reported_even_with_an_explicit_theme() {
+        val core = FakeCore()
+        val night = mutableStateOf(false)
+        ui.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply {
+                uiMode = if (night.value) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            }
+            CompositionLocalProvider(LocalConfiguration provides configuration) { SystemAppearance(core) }
+        }
+        ui.runOnIdle { night.value = true }
+        ui.runOnIdle { night.value = false }
+        ui.runOnIdle {
+            assertEquals(listOf(false, true, false).map { Intent.Theme(ThemeIntent.SystemLooks(it)) }, core.intents)
+        }
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -33,6 +64,8 @@ class StartScreenTest {
     @Config(qualifiers = "w800dp-h360dp-land-night")
     fun startScreenSurvivesDarkLandscape() {
         assertLobbyOptionsInsideScreen()
+        val core = (composeRule.activity.application as TestApp).client
+        assertEquals(Intent.Theme(ThemeIntent.SystemLooks(true)), core.intents.single())
     }
 
     @Test

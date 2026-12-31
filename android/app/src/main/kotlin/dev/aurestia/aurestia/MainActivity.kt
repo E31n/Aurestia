@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -21,7 +22,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import dev.aurestia.bridge.CoreClient
+import dev.aurestia.bridge.Intent as CoreIntent
 import dev.aurestia.bridge.RouteKind
+import dev.aurestia.bridge.ThemeIntent
 import dev.aurestia.design.*
 import dev.aurestia.feature.connect.registerConnect
 import dev.aurestia.feature.discover.registerDiscover
@@ -76,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 }
                 return@setContent
             }
+            SystemAppearance(core)
             val theme by core.theme.collectAsStateWithLifecycle()
             val registry = remember { screens() }
             val settings by core.settings.collectAsStateWithLifecycle()
@@ -111,6 +115,15 @@ class MainActivity : ComponentActivity() {
     internal fun incoming(intent: Intent): Uri? = intent.data?.takeIf {
         intent.action == Intent.ACTION_VIEW && (it.scheme == "aurestia" ||
             (it.scheme == "content" && intent.type?.startsWith("audio/") == true))
+    }
+}
+
+@Composable
+internal fun SystemAppearance(core: CoreClient) {
+    // Keep the device value current even while an explicit theme wins in the engine.
+    val systemDark = isSystemInDarkTheme()
+    LaunchedEffect(core, systemDark) {
+        core.dispatch(CoreIntent.Theme(ThemeIntent.SystemLooks(systemDark)))
     }
 }
 

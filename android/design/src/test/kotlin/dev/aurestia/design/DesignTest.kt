@@ -5,14 +5,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import dev.aurestia.bridge.SettingKey
 import dev.aurestia.bridge.ThemeMode
 import dev.aurestia.testing.FakeCore
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +35,7 @@ class DesignTest {
 
     @Test fun every_token_is_mapped() {
         val tokens = core.theme.value.tokens
-        val palette = Palette(tokens)
+        val palette = Palette(tokens, MusicColorStyle.Tonal)
         val fields = tokens.javaClass.declaredFields.filter { it.type == String::class.java }
         assertEquals(30, fields.size)
         for (field in fields) {
@@ -39,6 +44,48 @@ class DesignTest {
             assertEquals(field.name, rgba(field.get(tokens) as String).value.toLong(), other.getLong(palette))
         }
         assertEquals(Color(0x80112233), rgba("#11223380"))
+    }
+
+    @Test fun system_motion_tracks_disabled_animations_only_without_an_override() {
+        val settings = core.settings.value
+        fun withMotion(value: JsonPrimitive) = settings.copy(values = mapOf(SettingKey.ThemeReduceMotion to value))
+        assertTrue(settings.reduceMotion(0f))
+        assertFalse(settings.reduceMotion(.5f))
+        assertTrue(withMotion(JsonNull).reduceMotion(0f))
+        assertFalse(withMotion(JsonNull).reduceMotion(1f))
+        assertFalse(withMotion(JsonPrimitive(false)).reduceMotion(0f))
+        assertTrue(withMotion(JsonPrimitive(true)).reduceMotion(1f))
+    }
+
+    @Test fun vibrant_is_the_default_but_saved_styles_take_priority() {
+        val settings = core.settings.value
+        assertEquals(MusicColorStyle.Vibrant, settings.musicColorStyle())
+        assertEquals(MusicColorStyle.Vibrant, Palette(core.theme.value.tokens).style)
+        val legacy = SettingKey.Ui("visualizer") to buildJsonObject { put("colorStyle", JsonPrimitive("tonal")) }
+        val saved = SettingKey.Ui("appearance.colorStyle") to JsonPrimitive("mono")
+        assertEquals(MusicColorStyle.Tonal, settings.copy(values = mapOf(legacy)).musicColorStyle())
+        assertEquals(MusicColorStyle.Mono, settings.copy(values = mapOf(legacy, saved)).musicColorStyle())
+    }
+
+    @Test fun bright_accents_remain_readable_on_light_surfaces() {
+        fun contrast(a: Color, b: Color): Float {
+            val x = a.luminance()
+            val y = b.luminance()
+            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+        }
+        for (seed in listOf("#FFFF00", "#00FF00", "#00FFFF")) {
+            val tokens = core.theme.value.tokens.copy(
+                background = "#F1F3F6", surface = "#FFFFFF", surfaceRaised = "#E5E7EA",
+                accent = seed, focus = seed, viz1 = seed, viz2 = seed, viz3 = seed,
+            )
+            for (style in MusicColorStyle.entries) {
+                val palette = Palette(tokens, style)
+                for (color in listOf(palette.accent, palette.focus, palette.viz1, palette.viz2, palette.viz3)) {
+                    assertTrue("$style $seed", contrast(color, palette.surfaceRaised) >= 4.5f)
+                }
+                assertTrue("$style $seed", contrast(palette.accentInk, palette.accent) >= 4.5f)
+            }
+        }
     }
 
     @Test @GraphicsMode(GraphicsMode.Mode.NATIVE)

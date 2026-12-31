@@ -4,12 +4,14 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.aurestia.bridge.SettingKey
 import dev.aurestia.bridge.ThemeSlice
 import dev.aurestia.bridge.SettingsSlice
 import androidx.compose.ui.graphics.lerp
@@ -17,6 +19,8 @@ import dev.aurestia.bridge.ThemeTokens
 import kotlin.math.sqrt
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.ExperimentalTextApi
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 // Wire colours put alpha last. Android's packed representation puts it first.
 internal fun rgba(value: String): Color {
@@ -26,7 +30,7 @@ internal fun rgba(value: String): Color {
 }
 
 @Immutable
-class Palette(t: ThemeTokens, val style: MusicColorStyle = MusicColorStyle.Tonal, val gradients: Boolean = true) {
+class Palette(t: ThemeTokens, val style: MusicColorStyle = MusicColorStyle.Vibrant, val gradients: Boolean = true) {
     val background = rgba(t.background)
     val surface = rgba(t.surface)
     val surfaceRaised = rgba(t.surfaceRaised)
@@ -37,23 +41,26 @@ class Palette(t: ThemeTokens, val style: MusicColorStyle = MusicColorStyle.Tonal
     val ink = rgba(t.ink)
     val inkMuted = rgba(t.inkMuted)
     val inkSubtle = rgba(t.inkSubtle)
+    private val dark = background.luminance() < .45f
+    private val weakest = minOf(background.luminance(), surface.luminance(), surfaceRaised.luminance())
+    private fun accentColor(value: String) = if (dark) rgba(value) else rgba(value).readableOnLight(weakest)
     private val colors = if (style == MusicColorStyle.Tonal) null else
-        musicColors(rgba(t.accent), style, background.luminance() < .45f)
-    val accent = colors?.viz1 ?: rgba(t.accent)
-    val accentInk = if (colors == null) rgba(t.accentInk) else
-        if (accent.luminance() > .18f) Color.Black else Color.White
+        musicColors(rgba(t.accent), style, dark, weakest)
+    val accent = colors?.viz1 ?: accentColor(t.accent)
+    val accentInk = if (colors == null && accent == rgba(t.accent)) rgba(t.accentInk) else
+        if (accent.luminance() > .179f) Color.Black else Color.White
     val accentSoft = if (colors == null) rgba(t.accentSoft) else accent.copy(alpha = .16f)
     val accentSoftInk = if (colors == null) rgba(t.accentSoftInk) else lerp(ink, accent, .22f)
     val positive = rgba(t.positive)
     val warning = rgba(t.warning)
     val danger = rgba(t.danger)
-    val focus = colors?.viz1 ?: rgba(t.focus)
+    val focus = colors?.viz1 ?: accentColor(t.focus)
     val selection = if (colors == null) rgba(t.selection) else accent.copy(alpha = rgba(t.selection).alpha)
     val lyricActive = rgba(t.lyricActive)
     val lyricIdle = rgba(t.lyricIdle)
-    val viz1 = colors?.viz1 ?: rgba(t.viz1)
-    val viz2 = if (gradients) colors?.viz2 ?: rgba(t.viz2) else viz1
-    val viz3 = if (gradients) colors?.viz3 ?: rgba(t.viz3) else viz1
+    val viz1 = colors?.viz1 ?: accentColor(t.viz1)
+    val viz2 = if (gradients) colors?.viz2 ?: accentColor(t.viz2) else viz1
+    val viz3 = if (gradients) colors?.viz3 ?: accentColor(t.viz3) else viz1
     val veil = rgba(t.veil)
     val sheet = rgba(t.sheet)
     val sheetStrong = rgba(t.sheetStrong)
@@ -111,9 +118,15 @@ private val text = Typography(
     labelMedium = type(13, FontWeight.Medium), labelSmall = type(12, FontWeight.Medium),
 )
 
+internal fun SettingsSlice.reduceMotion(animationScale: Float): Boolean =
+    (values[SettingKey.ThemeReduceMotion] as? JsonPrimitive)?.booleanOrNull ?: (animationScale <= 0f)
+
 @Composable
 fun AurestiaTheme(theme: ThemeSlice, settings: SettingsSlice? = null, content: @Composable () -> Unit) {
-    val style = settings?.musicColorStyle() ?: MusicColorStyle.Tonal
+    val style = settings?.musicColorStyle() ?: MusicColorStyle.Vibrant
+    // Compose observes Android's animator duration scale for the lifetime of this window.
+    val durationScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    val reduced = settings?.reduceMotion(durationScale?.scaleFactor ?: 1f) ?: theme.reduceMotion
     val gradients = settings?.useGradients() ?: true
     val c = remember(theme.tokens, style, gradients) { Palette(theme.tokens, style, gradients) }
     val scheme = remember(c) {
@@ -130,7 +143,7 @@ fun AurestiaTheme(theme: ThemeSlice, settings: SettingsSlice? = null, content: @
             scrim = c.scrim, error = c.danger, inverseSurface = c.ink, inverseOnSurface = c.background,
         )
     }
-    CompositionLocalProvider(LocalPalette provides c, LocalReduced provides theme.reduceMotion, LocalContentColor provides c.ink) {
+    CompositionLocalProvider(LocalPalette provides c, LocalReduced provides reduced, LocalContentColor provides c.ink) {
         MaterialTheme(
             colorScheme = scheme, typography = text,
             shapes = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp)),
