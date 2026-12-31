@@ -26,6 +26,12 @@ pub(super) fn view(ui: UiCx, cx: &mut App) -> AnyView {
             |_: &mut Launch, _, _| {},
         );
         cx.observe_global::<Floating>(|_, cx| cx.notify()).detach();
+        follow_when(
+            &ui.engine.slices().settings,
+            cx,
+            |a, b| a.ui::<String>(Style::KEY) != b.ui::<String>(Style::KEY),
+            |_: &mut Launch, _, _| {},
+        );
         Launch(ui)
     })
     .into()
@@ -40,6 +46,7 @@ impl Render for Launch {
         let art = song.track.as_ref().and_then(|track| track.cover);
         let playing = matches!(song.status, PlayStatus::Playing | PlayStatus::Buffering);
         let current = cx.try_global::<Floating>().map(|popup| popup.style);
+        let preferred = current.unwrap_or_else(|| Style::preferred(&self.0));
         let width = f32::from(window.viewport_size().width);
         let stacked = width < 680.;
         let horizontal = stacked && width >= 420.;
@@ -59,13 +66,19 @@ impl Render for Launch {
             (Style::Artwork, "mini-artwork", t!("mini.artwork")),
         ] {
             let active = current == Some(style);
+            let selected = preferred == style;
+            let state = if active {
+                t!("mini.open-now")
+            } else {
+                t!("mini.next-open")
+            };
             let size = dimensions(style);
             let dimensions = format!("{:.0} × {:.0}", f32::from(size.width), f32::from(size.height));
             let ink = if active { tokens.accent_soft_ink } else { tokens.ink };
-            let indicator = if active {
+            let indicator = if selected {
                 Icon::new(IconName::CheckCircle)
                     .with_size(px(19.))
-                    .text_color(ink)
+                    .text_color(if active { ink } else { tokens.accent })
                     .into_any_element()
             } else {
                 div()
@@ -101,7 +114,11 @@ impl Render for Launch {
                             div()
                                 .text_size(px(12.))
                                 .text_color(if active { ink.opacity(0.86) } else { tokens.ink_muted })
-                                .child(text!(dimensions)),
+                                .child(text!(if selected {
+                                    format!("{dimensions} · {state}")
+                                } else {
+                                    dimensions
+                                })),
                         ),
                 )
                 .child(
@@ -145,15 +162,19 @@ impl Render for Launch {
             let ui = self.0.clone();
             let control = Button::new(id)
                 .custom(variant)
-                .selected(active)
+                .selected(selected)
                 .toggled(active)
-                .accessibility_label(label)
+                .accessibility_label(if selected {
+                    format!("{label}, {state}").into()
+                } else {
+                    label
+                })
                 .w_full()
                 .h(px(if horizontal { 104. } else { 184. }))
                 .p(px(9.))
                 .rounded(px(14.))
                 .border_1()
-                .border_color(if active { tokens.accent } else { tokens.border })
+                .border_color(if selected { tokens.accent } else { tokens.border })
                 .bg(if active { tokens.accent_soft_fill() } else { base.into() })
                 .child(body)
                 .on_click(move |_, _, cx| toggle(&ui, style, cx));

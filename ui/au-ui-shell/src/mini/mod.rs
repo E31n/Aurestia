@@ -25,6 +25,32 @@ enum Style {
 }
 
 impl Style {
+    const KEY: &'static str = "mini.style";
+
+    fn preferred(ui: &UiCx) -> Self {
+        match ui.engine.slices().settings.borrow().ui::<String>(Self::KEY).as_deref() {
+            Some("tiny") => Self::Tiny,
+            Some("artwork") => Self::Artwork,
+            _ => Self::Standard,
+        }
+    }
+
+    fn remember(self, ui: &UiCx) {
+        use au_contracts::engine::{Intent, SettingKey, SettingsIntent};
+        if self == Self::preferred(ui) {
+            return;
+        }
+        let name = match self {
+            Self::Standard => "standard",
+            Self::Tiny => "tiny",
+            Self::Artwork => "artwork",
+        };
+        ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+            key: SettingKey::Ui(Self::KEY.into()),
+            value: name.into(),
+        }));
+    }
+
     fn bar(tiny: bool) -> Self {
         if tiny { Self::Tiny } else { Self::Standard }
     }
@@ -48,7 +74,12 @@ pub fn register(reg: &mut Registry) {
         section: "player",
         keys: &[],
         widgets: None,
-        run: |ui, cx| toggle(ui, Style::Standard, cx),
+        run: |ui, cx| {
+            let style = cx
+                .try_global::<Floating>()
+                .map_or_else(|| Style::preferred(ui), |popup| popup.style);
+            toggle(ui, style, cx);
+        },
     });
     reg.command(Command {
         id: "mini-artwork",
@@ -85,6 +116,7 @@ fn toggle(ui: &UiCx, style: Style, cx: &mut App) {
         }
     }
     let ui = ui.clone();
+    let preference = ui.clone();
     let closed = cx.on_window_closed(|cx, id| {
         // A delayed close event for a replaced widget must not clear the new choice.
         if cx
@@ -117,7 +149,10 @@ fn toggle(ui: &UiCx, style: Style, cx: &mut App) {
     cx.spawn(async move |cx| {
         let result = opening.await;
         cx.update(|cx| match result {
-            Ok((handle, _)) => cx.global_mut::<Floating>().handle = Some(handle),
+            Ok((handle, _)) => {
+                cx.global_mut::<Floating>().handle = Some(handle);
+                style.remember(&preference);
+            }
             Err(_) => {
                 cx.remove_global::<Floating>();
                 tracing::warn!("cannot open the mini player");

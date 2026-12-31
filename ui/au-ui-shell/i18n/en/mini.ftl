@@ -1,7 +1,9 @@
 desktop = Desktop
 open = Open Aurestia
 title = Mini player
-help = Choose a style to keep the player above other windows. Drag the cover or song to move it. Select the active style again to close it.
+help = Choose a style to open it above other windows. Click it again to close it. The player bar remembers your choice.
+open-now = Open
+next-open = Selected
 standard = Standard
 tiny = Tiny
 artwork = Artwork
