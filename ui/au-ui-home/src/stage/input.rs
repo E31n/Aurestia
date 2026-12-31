@@ -50,7 +50,7 @@ pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscript
             || window.default_prevented()
             || window.has_active_dialog(cx)
             || window.has_active_sheet(cx)
-            || au_ui_kit::player_keys::in_popup(event, cx)
+            || au_ui_kit::player_keys::in_popup(event)
         {
             return;
         }

@@ -4,12 +4,13 @@ use crate::UiCx;
 use gpui_kit::{App, Keystroke, KeystrokeEvent};
 
 /// Popovers retained by another window or a cached page don't own this event.
-pub fn in_popup(event: &KeystrokeEvent, cx: &App) -> bool {
-    event.context_stack.iter().any(|context| {
-        context.contains("PopupMenu")
-            || context.contains("PopoverContent")
-            || (context.contains("Select") && gpui_kit::base::GlobalState::is_in_deferred_context(cx))
-    })
+pub fn in_popup(event: &KeystrokeEvent) -> bool {
+    // The closed Select trigger keeps keyboard focus. Opening it moves focus
+    // to its List, where movement and selection belong to the popup.
+    event
+        .context_stack
+        .iter()
+        .any(|context| context.contains("PopupMenu") || context.contains("PopoverContent") || context.contains("List"))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

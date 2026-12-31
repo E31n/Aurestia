@@ -160,7 +160,7 @@ impl Visualizer {
                 return;
             }
             if window.default_prevented()
-                || au_ui_kit::player_keys::in_popup(event, cx)
+                || au_ui_kit::player_keys::in_popup(event)
                 || window.has_focused_input(cx)
                 || window.has_active_dialog(cx)
                 || window.has_active_sheet(cx)

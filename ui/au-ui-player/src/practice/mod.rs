@@ -74,7 +74,7 @@ impl Practice {
                 let stroke = &event.keystroke;
                 if window.window_handle() != handle
                     || window.default_prevented()
-                    || au_ui_kit::player_keys::in_popup(event, cx)
+                    || au_ui_kit::player_keys::in_popup(event)
                     || stroke.modifiers.modified()
                     || window.has_focused_input(cx)
                     || window.has_active_dialog(cx)

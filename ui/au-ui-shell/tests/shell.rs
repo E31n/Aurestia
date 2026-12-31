@@ -725,6 +725,31 @@ fn escape_unwinds_utility_pages_and_stops_at_a_library_tab(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn escape_leaves_a_closed_select_even_with_a_popover_in_another_window(cx: &mut TestAppContext) {
+    struct ClosedSelect(gpui_kit::FocusHandle);
+    impl Render for ClosedSelect {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use gpui_kit::InteractiveElement as _;
+            div().key_context("Select").track_focus(&self.0).size_full()
+        }
+    }
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    reg.view(RouteKind::Settings, |_, _, window, cx| {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        cx.new(|_| ClosedSelect(focus)).into()
+    });
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    go(&session, cx, RouteKind::Settings);
+    let _other_window = cx.update(|_, cx| gpui_kit::base::GlobalState::register_deferred_popover(cx));
+    assert!(cx.update(|window, _| window.context_stack().iter().any(|c| c.contains("Select"))));
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Tracks));
+}
+
+#[gpui_kit::test]
 fn back_and_forward(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);

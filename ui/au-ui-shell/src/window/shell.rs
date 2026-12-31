@@ -234,7 +234,7 @@ impl Shell {
                 || window.default_prevented()
                 || window.has_active_dialog(cx)
                 || window.has_active_sheet(cx)
-                || au_ui_kit::player_keys::in_popup(event, cx)
+                || au_ui_kit::player_keys::in_popup(event)
             {
                 return;
             }
@@ -259,7 +259,7 @@ impl Shell {
             if window.window_handle() != handle
                 || window.has_active_dialog(cx)
                 || window.has_active_sheet(cx)
-                || au_ui_kit::player_keys::in_popup(event, cx)
+                || au_ui_kit::player_keys::in_popup(event)
                 || window.default_prevented()
                 || (event.keystroke.key == "escape" && !event.keystroke.modifiers.modified())
             {
