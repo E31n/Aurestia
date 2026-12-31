@@ -5,6 +5,7 @@ import android.content.Intent as ServiceIntent
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -84,6 +85,8 @@ class ExoAudioBackend(
     private var sameAlbum = false
     private var loop: Span? = null
     private var output: String? = null
+    private var preferred: AudioDeviceInfo? = null
+    private var routes = emptyList<AudioDeviceInfo>()
     private var events: (AudioEvent) -> Unit = {}
     private val sounds = mutableSetOf<ExoPlayer>()
     private val layers = mutableMapOf<String, ExoPlayer>()
@@ -158,6 +161,7 @@ class ExoAudioBackend(
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady) routes = mediaRoutes()
             val current = deck ?: return
             waiting(current)
             if (!playWhenReady) {
@@ -402,32 +406,65 @@ class ExoAudioBackend(
 
     private fun outputsNow() = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
     private fun key(info: AudioDeviceInfo) = "${info.type}-${info.productName}"
-    override fun outputs() = outputsNow().map { device ->
+    // On older releases Media3's noisy broadcast is the signal for system-routed playback.
+    private fun mediaRoutes(): List<AudioDeviceInfo> {
+        if (Build.VERSION.SDK_INT < 33) return emptyList()
+        return try {
+            manager.getAudioDevicesForAttributes(attributes.platformAudioAttributes)
+        } catch (_: RuntimeException) {
+            emptyList()
+        }
+    }
+
+    override fun outputs() = outputs(mediaRoutes())
+    private fun outputs(defaults: List<AudioDeviceInfo>) = outputsNow().map { device ->
         val kind = when (device.type) {
-            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> OutputKind.Speakers
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET -> OutputKind.Bluetooth
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE -> OutputKind.Speakers
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_BLE_BROADCAST, AudioDeviceInfo.TYPE_HEARING_AID -> OutputKind.Bluetooth
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> OutputKind.Headphones
             AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> OutputKind.Usb
             AudioDeviceInfo.TYPE_HDMI -> OutputKind.Hdmi
             else -> OutputKind.Unknown
         }
-        OutputDevice(key(device), device.productName.toString(), kind, false, device.sampleRates.firstOrNull())
+        OutputDevice(key(device), device.productName.toString(), kind, defaults.any { it.samePort(device) },
+            device.sampleRates?.firstOrNull())
     }.distinctBy { it.key }
+
+    private fun AudioDeviceInfo.samePort(other: AudioDeviceInfo) = id == other.id && type == other.type
+
     override fun setOutput(device: String?) = post {
         output = device
-        player.setPreferredAudioDevice(outputsNow().find { key(it) == device })
+        refreshRoute()
     }
+
+    private fun refreshRoute() {
+        routes = mediaRoutes()
+        val target = output?.let { selected -> outputsNow().find { key(it) == selected } }
+        if (target != preferred) {
+            preferred = target
+            player.setPreferredAudioDevice(target)
+        }
+    }
+
     private val devices = object : android.media.AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-            events(AudioEvent.OutputsChanged(outputs()))
+            refreshRoute()
+            events(AudioEvent.OutputsChanged(outputs(routes)))
         }
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
-            val lost = output
-            if (lost != null && removedDevices.any { key(it) == lost }) {
-                player.pause()
-                events(AudioEvent.OutputLost(lost))
+            // Look at the previous route. Android may already report the speaker by now.
+            val lost = removedDevices.firstOrNull { removed ->
+                preferred?.samePort(removed) ?: routes.any { it.samePort(removed) }
             }
-            events(AudioEvent.OutputsChanged(outputs()))
+            // Media3 may already have paused on ACTION_AUDIO_BECOMING_NOISY.
+            if (lost != null && player.playWhenReady) {
+                player.pause()
+                events(AudioEvent.OutputLost(key(lost)))
+            }
+            refreshRoute()
+            events(AudioEvent.OutputsChanged(outputs(routes)))
         }
     }
 

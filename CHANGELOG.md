@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Android refreshes the playhead after resuming and pauses if the active Bluetooth route disappears. Reconnecting the headset keeps playback paused.
 - Keyboard navigation stays inside Lobby carousels and the editor, library rows and Visualiser controls. Closing Visualiser options returns focus, and remapped search shortcuts select the existing query.
 - Desktop menus use opaque themed surfaces with a readable keyboard highlight. A compact dropdown now opens with its current option in view even on a short window.
 - Library benchmarks check scrolling order, page latency and search on 50,000 generated songs. A Windows sampler records player CPU, memory and GPU use for comparisons.

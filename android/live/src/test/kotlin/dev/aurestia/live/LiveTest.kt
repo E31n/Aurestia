@@ -114,6 +114,41 @@ class LiveTest {
         }
     }
 
+    @Test fun playhead_resyncs_after_resume_without_a_new_playback_snapshot() {
+        val core = FakeCore()
+        val playing = core.playback.value.copy(status = PlayStatus.Playing, atMonoMs = 0, positionMs = 2000)
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        lateinit var position: androidx.compose.runtime.State<Int>
+        ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        ui.mainClock.autoAdvance = false
+        try {
+            ui.setContent {
+                CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                    position = rememberPlayhead(core, playing)
+                }
+            }
+            ui.mainClock.advanceTimeBy(96)
+            assertTrue(position.value > 2000)
+            ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.STARTED }
+            ui.mainClock.advanceTimeBy(64)
+            val stopped = position.value
+            ui.mainClock.advanceTimeBy(96)
+            assertEquals(stopped, position.value)
+            ui.runOnUiThread {
+                core.now = 30_000
+                owner.lifecycle.currentState = Lifecycle.State.RESUMED
+            }
+            ui.mainClock.advanceTimeBy(96)
+            assertTrue(position.value in 32_000..32_100)
+            assertTrue(core.intents.isEmpty())
+        } finally {
+            ui.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.DESTROYED }
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
     @Test fun spectrum_reads_each_frame_only_while_playing_and_resumed() {
         val core = FakeCore()
         val clock = SpectrumClock()

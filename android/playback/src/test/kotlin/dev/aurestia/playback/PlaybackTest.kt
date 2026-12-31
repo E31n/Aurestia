@@ -1,6 +1,7 @@
 package dev.aurestia.playback
 
 import android.content.Intent as Broadcast
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Looper
 import androidx.media3.common.Player
@@ -9,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.google.common.collect.ImmutableList
 import dev.aurestia.bridge.*
 import dev.aurestia.testing.FakeCore
 import java.nio.ByteBuffer
@@ -21,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -95,6 +98,40 @@ class PlaybackTest {
             ), core.intents)
         } finally {
             controls.release()
+        }
+    }
+
+    @Test fun losing_the_system_bluetooth_route_pauses_once_and_reconnect_stays_paused() {
+        val app = RuntimeEnvironment.getApplication()
+        val main = shadowOf(Looper.getMainLooper())
+        val manager = shadowOf(app.getSystemService(AudioManager::class.java)!!)
+        val headset = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP).build()
+        val hdmi = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_HDMI).build()
+        val backend = ExoAudioBackend(app, startSession = {})
+        val events = mutableListOf<AudioEvent>()
+        try {
+            val attributes = backend.player.audioAttributes.platformAudioAttributes
+            manager.setAudioDevicesForAttributes(attributes, ImmutableList.of(headset))
+            manager.setOutputDevices(listOf(hdmi, headset))
+            backend.start { events += it }
+            main.idle()
+            val route = backend.outputs().single { it.isDefault }
+            assertEquals(OutputKind.Bluetooth, route.kind)
+            backend.player.play()
+            manager.removeOutputDevice(hdmi, true)
+            main.idle()
+            assertTrue(backend.player.playWhenReady)
+            manager.setAudioDevicesForAttributes(attributes, ImmutableList.of())
+            manager.removeOutputDevice(headset, true)
+            main.idle()
+            assertFalse(backend.player.playWhenReady)
+            manager.addOutputDevice(headset, true)
+            main.idle()
+            assertFalse(backend.player.playWhenReady)
+            assertEquals(listOf(AudioEvent.OutputLost(route.key)), events.filterIsInstance<AudioEvent.OutputLost>())
+        } finally {
+            backend.close()
+            main.idle()
         }
     }
 

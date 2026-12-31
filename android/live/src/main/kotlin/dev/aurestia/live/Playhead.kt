@@ -1,6 +1,9 @@
 package dev.aurestia.live
 
 import androidx.compose.runtime.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import dev.aurestia.bridge.*
 
 // Read the monotonic clock once per published slice and advance locally with the display clock.
@@ -8,10 +11,12 @@ import dev.aurestia.bridge.*
 fun rememberPlayhead(core: CoreClient, playback: PlaybackSlice, head: Playhead? = null, chosen: Int = 0): State<Int> {
     val latest by rememberUpdatedState(playback)
     val now = remember(core) { mutableLongStateOf(core.monoMs()) }
-    LaunchedEffect(core, playback.status, playback.atMonoMs) {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    // Display frames can stop for minutes while the service and core clock keep running.
+    LaunchedEffect(core, playback.status, playback.atMonoMs, lifecycle) {
         val start = core.monoMs()
         now.longValue = start
-        if (playback.status == PlayStatus.Playing) {
+        if (playback.status == PlayStatus.Playing && lifecycle == Lifecycle.State.RESUMED) {
             val frame = withFrameNanos { it }
             while (true) withFrameNanos { now.longValue = start + (it - frame) / 1_000_000 }
         }
