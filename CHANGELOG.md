@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Lobby widgets share a 30 Hz playback clock. Elapsed time and line lyrics wake at display changes, ornaments rest on pause, and mixer controls skip unrelated position updates.
 - Android dropdowns highlight the selected option and support keyboard navigation. Escape returns focus to the mini player, and keyboard controls can seek and reorder queue entries.
 - Android refreshes the playhead after resuming and pauses if the active Bluetooth route disappears. Reconnecting the headset keeps playback paused.
 - Keyboard navigation stays inside Lobby carousels and the editor, library rows and Visualiser controls. Closing Visualiser options returns focus, and remapped search shortcuts select the existing query.

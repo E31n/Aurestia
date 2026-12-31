@@ -10,13 +10,14 @@ use gpui_kit::{AnyElement, App, Bounds, ContentMask, Hsla, IntoElement as _, Pix
 
 pub use self::signal::DisplayFrame;
 pub use self::wave::steady_wave;
+use crate::motion::{playback_frame, spectrum_frame, widget_frame};
 use crate::{Registry, Tokens};
 
 pub fn register(_: &mut Registry) {}
 
 /// Sample before measuring the cover. Paint will reuse the same frame.
 pub fn art_bass(window: &mut Window, cx: &mut App) -> f32 {
-    signal::current(window, cx, false).map_or(0.0, |f| f.art_bass)
+    signal::current(window, cx, playback_frame).map_or(0.0, |f| f.art_bass)
 }
 
 pub(crate) fn turn(cx: &App) -> f32 {
@@ -249,7 +250,12 @@ pub trait Style: 'static {
 /// Fill the parent. Pass the skin's three colours, or None to follow the current album palette.
 /// The host shares its UiCx once, as for covers and the backdrop.
 pub fn spectrum(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>) -> AnyElement {
-    plot(style, bars, sensitivity, colors, false, false)
+    plot(style, bars, sensitivity, colors, false, playback_frame)
+}
+
+/// Lobby tiles share their wake-up with progress bars and live lyrics.
+pub fn widget_spectrum(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>) -> AnyElement {
+    plot(style, bars, sensitivity, colors, false, widget_frame)
 }
 
 /// Give fast-changing traces their own display cadence, leaving small widgets,
@@ -259,12 +265,19 @@ pub fn stage_spectrum(style: Looked, bars: u8, sensitivity: f32, colors: Option<
         style.kind,
         Kind::Bars | Kind::Mirror | Kind::Line | Kind::Fill | Kind::Wave
     );
-    plot(style, bars, sensitivity, colors, false, fast)
+    plot(
+        style,
+        bars,
+        sensitivity,
+        colors,
+        false,
+        if fast { spectrum_frame } else { playback_frame },
+    )
 }
 
 /// Only the chooser uses a static example when no sound is playing. The stage always shows the tap.
 pub fn preview(style: Looked, sensitivity: f32, playing: bool) -> AnyElement {
-    plot(style, 12, sensitivity, None, !playing, false)
+    plot(style, 12, sensitivity, None, !playing, playback_frame)
 }
 
 fn plot(
@@ -273,7 +286,7 @@ fn plot(
     sensitivity: f32,
     colors: Option<[Hsla; 3]>,
     example: bool,
-    fast: bool,
+    schedule: fn(&Window, &mut App),
 ) -> AnyElement {
     canvas(
         |_, _, _| (),
@@ -295,7 +308,7 @@ fn plot(
             let frame = if example {
                 Some(signal::example())
             } else {
-                signal::current(window, cx, fast)
+                signal::current(window, cx, schedule)
             };
             if let Some(frame) = frame {
                 window.with_content_mask(Some(ContentMask { bounds }), |window| {

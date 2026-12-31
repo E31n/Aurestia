@@ -9,7 +9,7 @@ use au_contracts::home::{Corner, Edge, FontRef};
 use au_contracts::theme::Rgba;
 use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
 use au_ui_kit::drawing::drawing;
-use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
+use au_ui_kit::visualizer::{DisplayFrame, Style, widget_spectrum};
 use au_ui_kit::{Tokens, colour, font_family, packed_picture};
 use gpui_kit::{
     App, Bounds, BoxShadow, Div, Global, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, Styled as _,
@@ -239,7 +239,7 @@ pub(crate) fn bar(skin: &ResolvedSkin, look: &DrawnTile, unit: f32, tempo: crate
     let ink = colour(look.accent);
     let mut line = div().absolute().bg(ink);
     if tempo.playing && tempo.pulse > 0. {
-        line = line.child(spectrum(Pulse, 1, tempo.pulse, Some([ink; 3])));
+        line = line.child(widget_spectrum(Pulse, 1, tempo.pulse, Some([ink; 3])));
     }
     Some(match skin.bar.edge {
         Edge::Top => line.left(over).right(over).top_0().h(thickness),

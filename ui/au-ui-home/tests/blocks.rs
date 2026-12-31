@@ -283,16 +283,46 @@ fn live_values_move_between_frames(cx: &mut TestAppContext) {
             "kind":"bar","value":{"kind":"live","value":"progress"},"color":"accent","track":"border"
         })),
     );
-    for (i, expected) in values.into_iter().enumerate() {
-        engine.set_mono_ms(10 + i as u64 * 16);
-        paint(view);
+    // Advancing the executor clock also drives the initial theme transition.
+    // Finish it first so we only count rebuilds caused by the playback clock.
+    view.update(|_, cx| au_ui_kit::set_theme_paused(true, cx));
+    paint(view);
+    let builds = view.read(|cx| preview.read(cx).tree.builds());
+    let sample = |view: &mut VisualTestContext| {
         view.update(|_, cx| {
             let tree = &preview.read(cx).tree;
-            assert_eq!(tree.builds(), 1);
+            assert_eq!(tree.builds(), builds);
             let hit = tree.at(point(px(50.), px(80.))).expect("progress");
-            assert_eq!(hit.live, Some((Live::Progress, expected)));
-        });
+            hit.live
+        })
+    };
+    // A monitor refresh before the shared timer fires must not rebuild a
+    // cached bar. Its next paint uses playback time, not a fixed increment.
+    engine.set_mono_ms(26);
+    view.executor().advance_clock(Duration::from_millis(16));
+    paint(view);
+    assert_eq!(sample(view), Some((Live::Progress, values[0])));
+    let mut previous = 16;
+    for i in 1..=30 {
+        view.run_until_parked();
+        let elapsed = i * 1000 / 30;
+        engine.set_mono_ms(10 + elapsed);
+        view.executor().advance_clock(Duration::from_millis(elapsed - previous));
+        paint(view);
+        assert_eq!(
+            sample(view),
+            Some((Live::Progress, blocks::live_number(Live::Progress, &play, 10 + elapsed)))
+        );
+        previous = elapsed;
     }
+    engine.set_playback(PlaybackSlice {
+        position_ms: 7500,
+        at_mono_ms: 1010,
+        seek_sequence: 1,
+        ..play.clone()
+    });
+    paint(view);
+    assert_eq!(sample(view), Some((Live::Progress, 0.75)));
     let paused = PlaybackSlice {
         status: PlayStatus::Paused,
         ..play

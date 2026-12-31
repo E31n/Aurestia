@@ -3,8 +3,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use au_contracts::engine::{PlayStatus, PlaybackSlice};
+use au_contracts::lyrics::SyncLevel;
 use au_contracts::widget::{Block, Live, NumberValue, TextValue};
-use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
+use au_lyrics::timing::Timing;
+use au_ui_kit::visualizer::{DisplayFrame, Style, widget_spectrum};
 use gpui_kit::{AnyElement, Bounds, Context, Hsla, Pixels, Window};
 
 use super::render::Part;
@@ -43,6 +45,31 @@ pub(super) fn progress(play: &PlaybackSlice, position: u32) -> f32 {
 /// The song was chosen and there is no sound of it yet.
 fn waiting(play: &PlaybackSlice) -> bool {
     matches!(play.status, PlayStatus::Loading | PlayStatus::Buffering)
+}
+
+/// Text displays whole seconds. Wake on the first millisecond that can
+/// change a digit, accounting for the opposite rounding of time remaining.
+fn next_second(live: Live, play: &PlaybackSlice, position: u32) -> Option<u64> {
+    if play.status != PlayStatus::Playing || position >= play.duration_ms {
+        return None;
+    }
+    let delta = match live {
+        Live::Position => 1000 - position % 1000,
+        Live::Left => (play.duration_ms - position) % 1000 + 1,
+        _ => return None,
+    };
+    Some(wall_delay(play, position, delta))
+}
+
+fn wall_delay(play: &PlaybackSlice, position: u32, mut delta: u32) -> u64 {
+    if let Some(span) = play.loop_range
+        && span.start_ms < span.end_ms
+        && span.end_ms <= play.duration_ms
+        && position < span.end_ms
+    {
+        delta = delta.min(span.end_ms - position);
+    }
+    (f64::from(delta) / f64::from(play.dsp.speed.max(0.01))).ceil() as u64
 }
 
 /// A gauge that fills and empties, for as long as nobody knows how long it takes.
@@ -95,7 +122,7 @@ impl Style for Meter {
 
 impl Part {
     pub fn meter(&self) -> AnyElement {
-        spectrum(
+        widget_spectrum(
             Meter {
                 level: self.level.clone(),
                 beat: self.beat.clone(),
@@ -144,25 +171,94 @@ impl Part {
             return false;
         }
         let play = self.ui.engine.slices().playback.borrow().clone();
+        let now = self.ui.engine.mono_ms();
+        let position = play.position_at(now);
+        let mut moving = self.data.style.animate && play.status == PlayStatus::Playing;
         let delay_ms = match live {
-            Some(Live::Clock) => Some(60_000 - (self.number(Live::Clock) as u64 % 60) * 1000),
-            Some(Live::Sleep) if play.sleep.and_then(|s| s.ends_at_mono_ms).is_some() => Some(1000),
+            Some(Live::Clock) => {
+                let time = jiff::ZonedDateTime::now();
+                Some(60_000 - time.second() as u64 * 1000 - time.millisecond() as u64)
+            }
+            Some(Live::Sleep) => play
+                .sleep
+                .and_then(|s| s.ends_at_mono_ms)
+                .map(|end| end.saturating_sub(now))
+                .filter(|left| *left >= 1000)
+                .map(|left| left % 1000 + 1),
+            Some(value @ (Live::Position | Live::Left)) if matches!(block, Block::Text { .. }) => {
+                moving = false;
+                next_second(value, &play, position)
+            }
+            None if matches!(block, Block::Lyric { .. }) => {
+                let lyrics = self.ui.engine.slices().lyrics.borrow();
+                let doc = lyrics
+                    .doc
+                    .as_ref()
+                    .filter(|_| lyrics.track == play.track.as_ref().map(|t| t.id));
+                match doc.map(|doc| (doc, doc.sync)) {
+                    Some((_, SyncLevel::Word)) => None,
+                    Some((doc, SyncLevel::Line)) if moving => {
+                        moving = false;
+                        Timing::new(doc.clone(), lyrics.offset_ms)
+                            .next_change(position)
+                            .map(|next| wall_delay(&play, position, next - position))
+                    }
+                    _ => {
+                        moving = false;
+                        None
+                    }
+                }
+            }
             _ => None,
         };
         if let Some(delay) = delay_ms {
-            if self.tick.is_none() {
-                self.tick = Some(cx.spawn(async move |part, cx| {
-                    cx.background_executor().timer(Duration::from_millis(delay)).await;
-                    let _ = part.update(cx, |part, cx| {
-                        part.tick = None;
-                        cx.notify();
-                    });
-                }));
+            let due = now.saturating_add(delay);
+            if self.tick.as_ref().is_none_or(|(old, _)| old.abs_diff(due) > 2) {
+                self.tick = Some((
+                    due,
+                    cx.spawn(async move |part, cx| {
+                        cx.background_executor().timer(Duration::from_millis(delay)).await;
+                        let _ = part.update(cx, |part, cx| {
+                            part.tick = None;
+                            cx.notify();
+                        });
+                    }),
+                ));
             }
         } else {
             self.tick = None;
         }
-        let moving = play.status == PlayStatus::Playing || (live == Some(Live::Progress) && waiting(&play));
-        moving && self.data.style.animate && matches!(live, None | Some(Live::Position | Live::Left | Live::Progress))
+        if live == Some(Live::Progress) && waiting(&play) {
+            return self.data.style.animate;
+        }
+        moving && matches!(live, None | Some(Live::Position | Live::Left | Live::Progress))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use au_contracts::audio::Span;
+
+    #[test]
+    fn text_timer_respects_countdown_speed_pause_and_loop_wrap() {
+        let mut play = PlaybackSlice {
+            status: PlayStatus::Playing,
+            duration_ms: 10_000,
+            ..Default::default()
+        };
+        assert_eq!(next_second(Live::Position, &play, 1200), Some(800));
+        assert_eq!(next_second(Live::Left, &play, 1200), Some(801));
+        assert_eq!(next_second(Live::Left, &play, 2000), Some(1));
+        play.dsp.speed = 2.;
+        assert_eq!(next_second(Live::Position, &play, 1200), Some(400));
+        play.loop_range = Some(Span {
+            start_ms: 500,
+            end_ms: 1500,
+        });
+        assert_eq!(next_second(Live::Position, &play, 1200), Some(150));
+        assert_eq!(next_second(Live::Position, &play, 10_000), None);
+        play.status = PlayStatus::Paused;
+        assert_eq!(next_second(Live::Left, &play, 1200), None);
     }
 }

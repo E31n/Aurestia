@@ -5,12 +5,12 @@ use au_contracts::home::ArtState;
 use au_contracts::widget::{Bind, Block, Enter, Live, Node};
 use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Preset, spring};
-use au_ui_kit::{UiCx, follow, t};
+use au_ui_kit::{UiCx, follow, follow_when, t};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{
-    AccessibleAction, AnyElement, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement as _, Pixels, Render, Role, Size, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Task, Window, canvas, div, radians, relative,
+    AccessibleAction, AnyElement, App, Bounds, Context, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement as _, Pixels, Render, Role, Size, StatefulInteractiveElement as _,
+    Styled as _, Subscription, Task, Window, canvas, div, radians, relative,
 };
 
 use super::bindings::Slider;
@@ -40,7 +40,7 @@ pub(super) struct Part {
     pub room: Rc<Cell<Size<Pixels>>>,
     pub level: Rc<Cell<f32>>,
     pub beat: Rc<Cell<f32>>,
-    pub tick: Option<Task<()>>,
+    pub tick: Option<(u64, Task<()>)>,
     lift: Option<Lift>,
 }
 
@@ -94,12 +94,23 @@ impl Part {
                 follow(&slices.lyrics, cx, |_, _, _| {});
                 follow(&slices.playback, cx, |_, _, _| {});
             }
-            Block::Toggle { .. } | Block::Slider { .. } => follow(&slices.playback, cx, |_, _, _| {}),
-            _ if matches!(
-                live::source(block),
-                Some(Live::Progress | Live::Volume | Live::Left | Live::Sleep | Live::Position)
-            ) =>
-            {
+            Block::Slider { of: Bind::Position, .. } => follow(&slices.playback, cx, |_, _, _| {}),
+            Block::Toggle { of, .. } | Block::Slider { of, .. } => {
+                let binding = of.clone();
+                follow_when(
+                    &slices.playback,
+                    cx,
+                    move |a, b| super::bindings::changed(&binding, a, b),
+                    |_, _, _| {},
+                );
+            }
+            _ if live::source(block) == Some(Live::Volume) => {
+                follow_when(&slices.playback, cx, |a, b| a.dsp.volume != b.dsp.volume, |_, _, _| {});
+            }
+            _ if live::source(block) == Some(Live::Sleep) => {
+                follow_when(&slices.playback, cx, |a, b| a.sleep != b.sleep, |_, _, _| {});
+            }
+            _ if matches!(live::source(block), Some(Live::Progress | Live::Left | Live::Position)) => {
                 follow(&slices.playback, cx, |_, _, _| {});
             }
             _ => {}
@@ -226,7 +237,7 @@ impl Render for Part {
         let bounds = data.bounds.clone();
         let measure = matches!(block, Block::Text { .. } | Block::Emblem { .. }).then(|| self.room.clone());
         let inset = style.px(2. * c.pad);
-        let record = move |area: Bounds<Pixels>, window: &mut Window| {
+        let record = move |area: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
             if let Some(room) = &measure {
                 let inner = gpui_kit::size(area.size.width - inset, area.size.height - inset);
                 if inner.width > gpui_kit::px(0.) && inner.height > gpui_kit::px(0.) && room.replace(inner) != inner {
@@ -235,8 +246,8 @@ impl Render for Part {
             }
             let visible = area.intersect(&window.content_mask().bounds);
             bounds.set(visible);
-            if moving && !visible.is_empty() {
-                window.request_animation_frame();
+            if moving && !visible.intersect(&window.visual_viewport_bounds()).is_empty() {
+                au_ui_kit::motion::widget_frame(window, cx);
             }
         };
         let mut body = div()
@@ -324,9 +335,7 @@ impl Render for Part {
         if c.lift <= 0. {
             self.lift = None;
             if c.dx == 0. && c.dy == 0. && !settle {
-                let marker = canvas(move |area, window, _| record(area, window), |_, (), _, _| {})
-                    .absolute()
-                    .inset_0();
+                let marker = canvas(record, |_, (), _, _| {}).absolute().inset_0();
                 return body.child(marker).child(content).into_any_element();
             }
         }
@@ -335,9 +344,9 @@ impl Render for Part {
         let mut slot = div()
             .relative()
             .size_full()
-            .on_children_prepainted(move |children, window, _| {
+            .on_children_prepainted(move |children, window, cx| {
                 if let Some(&area) = children.last() {
-                    record(area, window);
+                    record(area, window, cx);
                 }
             });
         let dx = style.offset(if style.look.mirror { -c.dx } else { c.dx });

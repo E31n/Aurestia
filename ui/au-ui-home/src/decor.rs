@@ -9,7 +9,7 @@ use au_contracts::home::{Layer, LayerMotion, PinX, PinY};
 use au_theme::skin::{DrawnLayer, DrawnOrnament};
 use au_ui_kit::colour;
 use au_ui_kit::drawing::{Drawing, drawing, extent};
-use au_ui_kit::visualizer::{DisplayFrame, Style, spectrum};
+use au_ui_kit::visualizer::{DisplayFrame, Style, widget_spectrum};
 use gpui_kit::{
     App, Bounds, Div, Easing, Hsla, ParentElement as _, Pixels, Rgba, Styled as _, TimedTransformation, Transformation,
     Window, div, point, px, radians, size, svg,
@@ -29,7 +29,9 @@ impl Tempo {
     pub fn new(visible: bool, reduced: bool, playing: bool, idle: f32, bpm: f32) -> Self {
         let active = visible && !reduced;
         let rate = if bpm > 0. && bpm.is_finite() { bpm } else { 120. };
-        let fps = (active && idle > 0.).then_some(if playing { 60 } else { 30 });
+        // The period below still follows BPM. Match the cadence of the
+        // background effects instead of presenting the whole window at 60 Hz.
+        let fps = (active && idle > 0.).then_some(30);
         Self {
             fps,
             seconds: 60. / rate / idle.max(0.01),
@@ -308,7 +310,7 @@ fn leaning(
         };
         base = base.child(if kick && tempo.playing && tempo.pulse > 0. {
             let by = first.layer.by;
-            slot.child(spectrum(Kick { drawing, by }, 1, tempo.pulse, Some([accent; 3])))
+            slot.child(widget_spectrum(Kick { drawing, by }, 1, tempo.pulse, Some([accent; 3])))
         } else {
             slot.child(drawing.element())
         });

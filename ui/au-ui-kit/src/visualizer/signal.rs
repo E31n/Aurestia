@@ -911,7 +911,11 @@ pub(super) fn example() -> &'static DisplayFrame {
     &EXAMPLE
 }
 
-pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App, fast: bool) -> Option<&'a DisplayFrame> {
+pub(super) fn current<'a>(
+    window: &mut Window,
+    cx: &'a mut App,
+    schedule: fn(&Window, &mut App),
+) -> Option<&'a DisplayFrame> {
     if !window.is_visible() {
         sleep(window, cx);
         return None;
@@ -933,11 +937,7 @@ pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App, fast: bool) -> O
         });
     }
     if cx.global::<Shared>().animate {
-        if fast {
-            crate::motion::spectrum_frame(window, cx);
-        } else {
-            crate::motion::playback_frame(window, cx);
-        }
+        schedule(window, cx);
     } else {
         sleep(window, cx);
     }

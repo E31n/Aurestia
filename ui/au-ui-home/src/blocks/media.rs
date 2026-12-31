@@ -1,7 +1,7 @@
 use au_contracts::home::{ArtState, Fit};
 use au_contracts::widget::SpectrumLook;
 use au_ui_kit::cover::turned_picture;
-use au_ui_kit::visualizer::{DisplayFrame, Kind, Style as _, spectrum};
+use au_ui_kit::visualizer::{DisplayFrame, Kind, Style as _, widget_spectrum};
 use au_ui_kit::{IconName, colour, picture};
 use gpui_kit::component::{Icon, Sizable as _, Size};
 use gpui_kit::{
@@ -68,7 +68,7 @@ pub(super) fn visualizer(style: &str, look: SpectrumLook, bars: u8, ink: Hsla, s
     let kind = Kind::named(style).unwrap_or_default().with(look);
     let palette = [ink, skin.tokens.viz2, skin.tokens.viz3];
     if skin.animate {
-        spectrum(kind, bars, 1., Some(palette))
+        widget_spectrum(kind, bars, 1., Some(palette))
     } else {
         canvas(
             |_, _, _| (),

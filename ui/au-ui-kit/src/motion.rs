@@ -20,6 +20,61 @@ struct Pending {
 struct PlaybackFrames(Vec<(AnyWindowHandle, Weak<Pending>)>);
 impl Global for PlaybackFrames {}
 
+type WidgetViews = RefCell<Vec<EntityId>>;
+
+#[derive(Default)]
+struct WidgetFrames(Vec<(AnyWindowHandle, Weak<WidgetViews>)>);
+impl Global for WidgetFrames {}
+
+/// Timed scene transforms are paced by GPUI only when there are no pending
+/// next-frame callbacks. Sleep between widget samples so the ornaments don't
+/// cause a presentation at the monitor's refresh rate while we wait.
+pub fn widget_frame(window: &Window, cx: &mut App) {
+    if !window.is_visible() {
+        return;
+    }
+    let handle = window.window_handle();
+    let id = window.current_view();
+    let frames = &mut cx.default_global::<WidgetFrames>().0;
+    frames.retain(|(_, weak)| weak.strong_count() != 0);
+    if let Some(pending) = frames
+        .iter()
+        .find(|(key, _)| *key == handle)
+        .and_then(|(_, weak)| weak.upgrade())
+    {
+        let mut views = pending.borrow_mut();
+        if !views.contains(&id) {
+            views.push(id);
+        }
+        return;
+    }
+    let pending = Rc::new(RefCell::new(vec![id]));
+    frames.push((handle, Rc::downgrade(&pending)));
+    let fps = if Category::Visualizer.enabled(cx) { 30 } else { 15 };
+    let now = crate::UiCx::shared(cx).map_or(0, |ui| ui.engine.mono_ms());
+    // Leave a few milliseconds for the platform to request a paint. A paint
+    // already inside that lead time belongs to the next slot.
+    let delay = frame_deadline(now + 3, fps).saturating_sub(now + 3);
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_millis(delay)).await;
+        // A window update may paint synchronously. Expire the weak entry
+        // before notifying views so that paint can arm the following tick.
+        let Some(views) = Rc::into_inner(pending) else { return };
+        let _ = handle.update(cx, |_, window, cx| {
+            if window.is_visible() {
+                for view in views.into_inner() {
+                    cx.notify(view);
+                }
+            }
+        });
+    })
+    .detach();
+}
+
+fn frame_deadline(now: u64, fps: u64) -> u64 {
+    ((now + 3) * fps / 1000 + 1) * 1000 / fps
+}
+
 /// Continuous playback decoration shares one clock per window. A display
 /// callback can run without dirtying a view: skip the draw and presentation
 /// between ticks. Input, layout and finite transitions still draw immediately.
@@ -41,7 +96,7 @@ fn schedule_frame(window: &Window, cx: &mut App, target: u64) {
     };
     let now = ui.engine.mono_ms();
     let fps = if Category::Visualizer.enabled(cx) { target } else { 15 };
-    let due = ((now + 3) * fps / 1000 + 1) * 1000 / fps;
+    let due = frame_deadline(now, fps);
     let handle = window.window_handle();
     let id = window.current_view();
     let frames = &mut cx.default_global::<PlaybackFrames>().0;

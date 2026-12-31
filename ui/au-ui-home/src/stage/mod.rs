@@ -294,7 +294,8 @@ impl Stage {
         let playing = status == PlayStatus::Playing;
         let motion = &home.doc.motion;
         let reduced = theme.reduce_motion || cx.reduce_motion();
-        let mut tempo = Tempo::new(visible, reduced, playing, motion.idle, bpm.unwrap_or(120.));
+        let animate = visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle);
+        let mut tempo = Tempo::new(animate, reduced, playing, motion.idle, bpm.unwrap_or(120.));
         tempo.pulse = motion.beat * skin.motion.beat;
         let layout = if area.kind == LayoutKind::Portrait {
             &home.doc.layouts.portrait
@@ -361,7 +362,7 @@ impl Stage {
                 tempo,
                 editing: self.editor.loose,
                 moves: visible && !reduced,
-                animate: visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle),
+                animate,
             };
             if let Some(body) = self.tiles.get(&placed.id) {
                 body.update(cx, |body, cx| body.configure(spec, cx));

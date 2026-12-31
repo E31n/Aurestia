@@ -146,6 +146,25 @@ pub(super) fn rate(engine: &dyn EngineApi, widget: &str, track: Option<TrackId>,
     }));
 }
 
+/// Playback position updates shouldn't redraw unrelated mixer controls.
+pub(super) fn changed(of: &Bind, a: &PlaybackSlice, b: &PlaybackSlice) -> bool {
+    match of {
+        Bind::Liked => a.track.as_ref().map(|t| t.state.liked) != b.track.as_ref().map(|t| t.state.liked),
+        Bind::Muted => (a.dsp.muted || a.dsp.volume <= 0.) != (b.dsp.muted || b.dsp.volume <= 0.),
+        Bind::Eq => a.dsp.eq.is_some() != b.dsp.eq.is_some(),
+        Bind::Ambient { sound } => {
+            let level = |p: &PlaybackSlice| {
+                p.ambient
+                    .iter()
+                    .find(|layer| &layer.sound == sound)
+                    .map(|layer| layer.volume)
+            };
+            level(a) != level(b)
+        }
+        _ => value(of, a, a.position_ms) != value(of, b, b.position_ms),
+    }
+}
+
 /// All slider states are normalised. This keeps keyboard steps proportional when duration changes.
 fn value(of: &Bind, p: &PlaybackSlice, position: u32) -> f32 {
     match of {
@@ -163,8 +182,16 @@ fn value(of: &Bind, p: &PlaybackSlice, position: u32) -> f32 {
 pub(super) struct Slider {
     state: Entity<SliderState>,
     head: Playhead,
+    last_play: Option<(u64, u64, u32)>,
     dragging: bool,
     _events: Subscription,
+}
+
+// SliderState::set_value invalidates the slider, even when called from
+// inside its own paint. Don't queue another draw for an imperceptible step.
+fn position_step(old: f32, target: f32, width: f32, duration_ms: u32) -> bool {
+    let delta = target - old;
+    delta <= 0. || target >= 1. || delta * width >= 0.5 || delta * duration_ms as f32 >= 100.
 }
 
 impl Part {
@@ -225,13 +252,23 @@ impl Part {
             Slider {
                 state,
                 head: Playhead::default(),
+                last_play: None,
                 dragging: false,
                 _events: events,
             }
         });
         let now = slider_state.head.at(&play, engine.mono_ms());
         let target = value(of, &play, now);
-        if !slider_state.dragging && (slider_state.state.read(cx).value().end() - target).abs() > f32::EPSILON {
+        let old = slider_state.state.read(cx).value().end();
+        let update = if *of == Bind::Position && play.status == au_contracts::engine::PlayStatus::Playing {
+            let key = (play.play, play.seek_sequence, play.duration_ms);
+            let width = f32::from(self.data.bounds.get().size.width) * window.scale_factor();
+            slider_state.last_play.replace(key) != Some(key) || position_step(old, target, width, play.duration_ms)
+        } else {
+            slider_state.last_play = None;
+            true
+        };
+        if update && !slider_state.dragging && (old - target).abs() > f32::EPSILON {
             slider_state
                 .state
                 .update(cx, |state, cx| state.set_value(target, window, cx));
@@ -258,4 +295,13 @@ impl Part {
             .px_2()
             .child(slider(&slider_state.state, label).ink(ink).disabled(!allowed))
     }
+}
+
+#[test]
+fn automatic_progress_skips_tiny_steps_but_keeps_endpoints_and_wraps() {
+    assert!(!position_step(0.2, 0.2001, 600., 90_000));
+    assert!(position_step(0.2, 0.201, 600., 90_000));
+    assert!(position_step(0.2, 0.2002, 600., 600_000));
+    assert!(position_step(0.9999, 1., 600., 90_000));
+    assert!(position_step(0.201, 0.2, 120., 90_000));
 }
