@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.lifecycle.Lifecycle
@@ -17,16 +18,28 @@ import dev.aurestia.design.Tokens
 import kotlin.math.*
 
 enum class SpectrumStyle(val circular: Boolean = false) { Bars, Ring(true), Wave, Halo(true) }
+enum class SpectrumColorStyle { Tonal, Vibrant, Expressive, Faithful, Mono }
+
+data class SpectrumColors(val viz1: Color, val viz2: Color, val viz3: Color, val ink: Color)
 
 data class SpectrumSettings(
     val style: SpectrumStyle = SpectrumStyle.Bars,
     val bars: Int = 64,
     val sensitivity: Float = 1f,
     val look: SpectrumLook = SpectrumLook(),
+    val colorStyle: SpectrumColorStyle = SpectrumColorStyle.Tonal,
+    val blurredBackground: Boolean = true,
 )
 
 /** Shared by the spectrum and the circular cover so resizing the hole keeps both aligned. */
-fun SpectrumSettings.ringDiameterFraction() = .96f * (.52f * look.hole / 100).coerceIn(.12f, .85f)
+fun SpectrumSettings.ringDiameterFraction(): Float {
+    val diameter = if (style == SpectrumStyle.Halo) .58f else .96f * .52f
+    // Leave room for the pulse while keeping the whole 100–160% slider range useful.
+    if (style == SpectrumStyle.Halo && look.hole > 100) {
+        return diameter + (.816f - diameter) * (look.hole.coerceAtMost(160) - 100) / 60
+    }
+    return (diameter * look.hole / 100).coerceIn(.1152f, .816f)
+}
 
 /** Display-thread access to the shared tap. Bins are borrowed until the next frame. */
 fun interface SpectrumSource {
@@ -98,10 +111,12 @@ fun Spectrum(
     settings: SpectrumSettings,
     modifier: Modifier = Modifier,
     samples: SpectrumSource? = LocalSpectrum.current,
+    palette: SpectrumColors? = null,
     cover: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val reduced = Tokens.reduceMotion
-    val colors = Tokens.colors
+    val theme = Tokens.colors
+    val colors = palette ?: remember(theme) { SpectrumColors(theme.viz1, theme.viz2, theme.viz3, theme.ink) }
     val count = settings.bars.coerceIn(8, 192)
     val frame = remember(count, settings.style, playing, reduced, samples) {
         mutableStateOf(SpectrumFrame(count, settings.style), neverEqualPolicy())

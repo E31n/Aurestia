@@ -52,6 +52,11 @@ internal class RingBounds(private val settings: SpectrumSettings) {
 
     fun update(bass: Float) {
         inner = settings.ringDiameterFraction() * settings.coverScale(bass) / 2
+        if (settings.style == SpectrumStyle.Halo) {
+            base = inner * 1.035f
+            outer = .49f
+            return
+        }
         val room = .49f - inner
         stroke = min(.009f * settings.look.thickness.coerceIn(10, 200) / 100, room * .3f)
         tip = if (settings.look.tips) min(room * .33f, stroke * .45f * settings.look.tipSize.coerceIn(50, 400) / 100) else 0f

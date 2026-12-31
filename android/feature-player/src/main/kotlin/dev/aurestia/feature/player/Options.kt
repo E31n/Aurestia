@@ -31,28 +31,64 @@ internal val SpectrumStyle.label: Int
         SpectrumStyle.Halo -> R.string.visualizer_halo
     }
 
+private val SpectrumColorStyle.label: Int
+    get() = when (this) {
+        SpectrumColorStyle.Tonal -> R.string.visualizer_tonal
+        SpectrumColorStyle.Vibrant -> R.string.visualizer_vibrant
+        SpectrumColorStyle.Expressive -> R.string.visualizer_expressive
+        SpectrumColorStyle.Faithful -> R.string.visualizer_faithful
+        SpectrumColorStyle.Mono -> R.string.visualizer_mono
+    }
+
 internal fun readSpectrum(value: JsonObject?, requested: SpectrumStyle? = null): SpectrumSettings {
-    val style = requested ?: SpectrumStyle.entries.firstOrNull {
+    val active = SpectrumStyle.entries.firstOrNull {
         it.name.equals((value?.get("style") as? JsonPrimitive)?.content, true)
     } ?: SpectrumStyle.Ring
+    val style = requested ?: active
     val setup = (value?.get("setups") as? JsonObject)?.get(style.name.lowercase()) as? JsonObject
     val look = setup?.get("look")?.let { runCatching { lookJson.decodeFromJsonElement<SpectrumLook>(it) }.getOrNull() }
-    return SpectrumSettings(style, (setup?.get("bars") as? JsonPrimitive)?.intOrNull ?: 64,
-        ((setup?.get("gain") as? JsonPrimitive)?.intOrNull ?: 100) / 100f, look ?: SpectrumLook())
+    fun color(source: JsonObject?) = SpectrumColorStyle.entries.firstOrNull {
+        it.name.equals((source?.get("colorStyle") as? JsonPrimitive)?.content, true)
+    }
+    // The active selection follows desktop, while switching back restores each Android setup.
+    val selected = if (style == active) color(value) ?: color(setup) else color(setup) ?: color(value)
+    return SpectrumSettings(
+        style, (setup?.get("bars") as? JsonPrimitive)?.intOrNull ?: 64,
+        ((setup?.get("gain") as? JsonPrimitive)?.intOrNull ?: 100) / 100f, look ?: SpectrumLook(),
+        selected ?: SpectrumColorStyle.Tonal,
+        (value?.get("blurredBackground") as? JsonPrimitive)?.booleanOrNull ?: true,
+    )
 }
 
-internal fun saveSpectrum(prefs: JsonObject, next: SpectrumSettings): JsonObject {
-    val name = next.style.name.lowercase()
-    val setups = (prefs["setups"] as? JsonObject).orEmpty()
-    val old = (setups[name] as? JsonObject).orEmpty()
+private fun saveSetup(previous: JsonElement?, next: SpectrumSettings): JsonObject {
+    val old = (previous as? JsonObject).orEmpty()
     val look = (old["look"] as? JsonObject).orEmpty() + lookJson.encodeToJsonElement(next.look).jsonObject
-    val values = buildJsonObject {
+    return buildJsonObject {
         for ((key, value) in old) put(key, value)
         put("bars", next.bars)
         put("gain", (next.sensitivity * 100).roundToInt())
         put("look", JsonObject(look))
+        put("colorStyle", next.colorStyle.name.lowercase())
     }
-    return JsonObject(prefs + mapOf("style" to JsonPrimitive(name), "setups" to JsonObject(setups + (name to values))))
+}
+
+internal fun saveSpectrum(prefs: JsonObject, next: SpectrumSettings): JsonObject {
+    val name = next.style.name.lowercase()
+    val setups = (prefs["setups"] as? JsonObject).orEmpty().toMutableMap()
+    val active = (prefs["style"] as? JsonPrimitive)?.content?.lowercase()
+    if ("colorStyle" in prefs && active != null && active != name && SpectrumStyle.entries.any { it.name.lowercase() == active }) {
+        val existing = setups[active] as? JsonObject
+        val current = readSpectrum(prefs)
+        setups[active] = if (existing == null) saveSetup(null, current)
+            else JsonObject(existing + ("colorStyle" to JsonPrimitive(current.colorStyle.name.lowercase())))
+    }
+    setups[name] = saveSetup(setups[name], next)
+    return JsonObject(prefs + mapOf(
+        "style" to JsonPrimitive(name),
+        "setups" to JsonObject(setups),
+        "colorStyle" to JsonPrimitive(next.colorStyle.name.lowercase()),
+        "blurredBackground" to JsonPrimitive(next.blurredBackground),
+    ))
 }
 
 @Composable
@@ -148,21 +184,31 @@ internal fun StageOptions(core: CoreClient, state: MutableState<SpectrumSettings
     Segmented(SpectrumStyle.entries.map { stringResource(it.label) }, s.style.ordinal) {
         update(readSpectrum(prefs, SpectrumStyle.entries[it]))
     }
+    Choice(R.string.visualizer_color_style, SpectrumColorStyle.entries.map { stringResource(it.label) }, s.colorStyle.ordinal) {
+        update(s.copy(colorStyle = SpectrumColorStyle.entries[it]))
+    }
+    Toggle(R.string.visualizer_blur, s.blurredBackground) { update(s.copy(blurredBackground = it)) }
     if (s.style != SpectrumStyle.Wave) Amount(R.string.visualizer_bars_count, s.bars, 8, 128, 1) { update(s.copy(bars = it)) }
     Amount(R.string.visualizer_sensitivity, (s.sensitivity * 100).roundToInt(), 30, 250) { update(s.copy(sensitivity = it / 100f)) }
-    Amount(R.string.visualizer_thickness, look.thickness, 10, 200) { change(look.copy(thickness = it)) }
+    if (s.style != SpectrumStyle.Halo) {
+        Amount(R.string.visualizer_thickness, look.thickness, 10, 200) { change(look.copy(thickness = it)) }
+    }
     Amount(R.string.visualizer_length, look.length, 20, 150) { change(look.copy(length = it)) }
     if (s.style.circular) Amount(R.string.visualizer_hole, look.hole, 40, 160) { change(look.copy(hole = it)) }
     if (s.style == SpectrumStyle.Bars) {
         Amount(R.string.visualizer_rounding, look.rounding, 0, 100) { change(look.copy(rounding = it)) }
         Toggle(R.string.visualizer_centred, look.centred) { change(look.copy(centred = it)) }
         Toggle(R.string.visualizer_segments, look.segments) { change(look.copy(segments = it)) }
-    } else Toggle(R.string.visualizer_echo, look.echo) { change(look.copy(echo = it)) }
-    if (s.style != SpectrumStyle.Wave) {
+    } else if (s.style != SpectrumStyle.Halo) {
+        Toggle(R.string.visualizer_echo, look.echo) { change(look.copy(echo = it)) }
+    }
+    if (s.style == SpectrumStyle.Bars || s.style == SpectrumStyle.Ring) {
         Toggle(R.string.visualizer_fade, look.fade) { change(look.copy(fade = it)) }
         Toggle(R.string.visualizer_tips, look.tips) { change(look.copy(tips = it)) }
         if (look.tips) Amount(R.string.visualizer_tip_size, look.tipSize, 50, 400, 10) { change(look.copy(tipSize = it)) }
     }
     Toggle(R.string.visualizer_flip, look.flip) { change(look.copy(flip = it)) }
-    TextButton({ update(SpectrumSettings(style = s.style, bars = 64)) }) { Text(stringResource(R.string.visualizer_reset)) }
+    TextButton({ update(SpectrumSettings(style = s.style, blurredBackground = s.blurredBackground)) }) {
+        Text(stringResource(R.string.visualizer_reset))
+    }
 }

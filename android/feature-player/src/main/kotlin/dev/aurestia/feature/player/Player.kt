@@ -76,7 +76,10 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
         val compact = maxHeight < 640.dp
         val immersive = layout == PlayerLayout.Stage && !wide && !compact
         var transportVisible by rememberSaveable { mutableStateOf(false) }
-        if (track?.cover != null && android.os.Build.VERSION.SDK_INT >= 31 && !poster) {
+        val stageColors = if (layout == PlayerLayout.Stage && track != null) {
+            StageBackdrop(core, track.cover, stage.value, Modifier.matchParentSize())
+        } else null
+        if (stageColors == null && track?.cover != null && android.os.Build.VERSION.SDK_INT >= 31 && !poster) {
             Cover(core, track.cover, Modifier.matchParentSize().blur(60.dp).graphicsLayer { alpha = .18f }, px = 192)
         }
         if (poster && track != null) {
@@ -126,7 +129,9 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
                 when (layout) {
                     PlayerLayout.Lyrics -> lyrics(core)
                     PlayerLayout.Queue -> QueueScreen(core)
-                    PlayerLayout.Stage -> if (track != null) VisualizerStage(core, track, playback, stage, immersive)
+                    PlayerLayout.Stage -> if (track != null && stageColors != null) {
+                        VisualizerStage(core, track, playback, stage, immersive, stageColors)
+                    }
                     PlayerLayout.Focus -> if (track != null) {
                         Artwork(core, track, artModifier.clickable(
                             onClickLabel = stringResource(R.string.player_visualizer),

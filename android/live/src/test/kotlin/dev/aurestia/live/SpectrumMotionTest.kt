@@ -34,6 +34,7 @@ class SpectrumMotionTest {
                 trail.advance(input, 1f / hz)
             }
             input[0] = 0f
+            assertEquals(6, haloSoftness.size)
             for (layer in 1..5) {
                 assertEquals(1f - .05f * layer, trail.behind(layer)[0], .0001f)
             }
@@ -47,6 +48,10 @@ class SpectrumMotionTest {
                 val settings = SpectrumSettings(style, look = SpectrumLook(hole = hole, thickness = 200, tipSize = 400))
                 val bounds = RingBounds(settings)
                 bounds.update(1f)
+                if (style == SpectrumStyle.Halo) {
+                    assertEquals(0f, bounds.stroke, 0f)
+                    assertEquals(0f, bounds.tip, 0f)
+                }
                 assertTrue(bounds.inner > settings.ringDiameterFraction() / 2)
                 assertTrue(bounds.base - bounds.stroke / 2 >= bounds.inner)
                 assertTrue(bounds.outer > bounds.base)

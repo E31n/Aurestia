@@ -1,12 +1,35 @@
 package dev.aurestia.feature.player
 
 import dev.aurestia.live.SpectrumStyle
+import dev.aurestia.live.SpectrumColorStyle
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SpectrumSettingsTest {
+    @Test
+    fun legacyDefaultsAndSharedColorPreferencesSurviveSwitchingStyles() {
+        val legacy = readSpectrum(null)
+        assertEquals(SpectrumColorStyle.Tonal, legacy.colorStyle)
+        assertEquals(true, legacy.blurredBackground)
+        val prefs = Json.parseToJsonElement(
+            """{"style":"ring","colorStyle":"vibrant","blurredBackground":false,"extra":"keep"}""",
+        ).jsonObject
+        val ring = readSpectrum(prefs)
+        assertEquals(SpectrumColorStyle.Vibrant, ring.colorStyle)
+        assertEquals(false, ring.blurredBackground)
+        for (color in SpectrumColorStyle.entries) {
+            val halo = ring.copy(style = SpectrumStyle.Halo, colorStyle = color)
+            val saved = saveSpectrum(prefs, halo)
+            assertEquals(halo, readSpectrum(saved))
+            assertEquals("\"keep\"", saved["extra"].toString())
+            assertEquals("\"${color.name.lowercase()}\"", saved["colorStyle"].toString())
+            assertEquals("false", saved["blurredBackground"].toString())
+            assertEquals(ring, readSpectrum(saved, SpectrumStyle.Ring))
+        }
+    }
+
     @Test
     fun selectingHaloPreservesOtherSetupsAndUnknownKeys() {
         val existing = Json.parseToJsonElement(

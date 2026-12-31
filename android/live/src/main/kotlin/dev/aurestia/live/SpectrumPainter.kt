@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
@@ -15,18 +16,17 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
-import dev.aurestia.design.Palette
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-private val softness = intArrayOf(1, 2, 2, 3, 4, 5)
+internal val haloSoftness = intArrayOf(1, 2, 2, 3, 4, 5)
 
 /** Cached for the lifetime of a drawing size, palette and set of controls. */
 internal class SpectrumPainter(
     private val settings: SpectrumSettings,
-    private val colors: Palette,
+    private val colors: SpectrumColors,
     count: Int,
     size: Size,
 ) {
@@ -38,14 +38,11 @@ internal class SpectrumPainter(
     private val bounds = RingBounds(settings)
     private val palette = listOf(colors.viz1, colors.viz2, colors.viz3)
     private val ink = if (look.fade) Brush.horizontalGradient(palette) else SolidColor(colors.viz1)
-    private val haloColors = Array(softness.size) { layer ->
-        val t = layer.toFloat() / softness.lastIndex
-        when {
-            layer == 0 -> colors.ink
-            !look.fade -> colors.viz1.copy(alpha = 1f - .6f * t)
-            t < .5f -> lerp(colors.viz1, colors.viz2, 2 * t)
-            else -> lerp(colors.viz2, colors.viz3, 2 * t - 1)
-        }
+    private val haloColors = Array(haloSoftness.size) { layer ->
+        val t = layer.toFloat() / haloSoftness.lastIndex
+        val accent = if (t < .5f) lerp(colors.viz1, colors.viz2, 2 * t) else lerp(colors.viz2, colors.viz3, 2 * t - 1)
+        if (layer == 0) lerp(Color.White, colors.viz1, .16f)
+        else lerp(accent, Color.White, .34f * (1f - t)).copy(alpha = 1f - .38f * t)
     }
     private val side = size.minDimension
     private val waveWidth = (side * .009f * thickness).coerceAtLeast(1f).coerceAtMost(side * .12f)
@@ -76,35 +73,32 @@ internal class SpectrumPainter(
         val stroke = bounds.stroke * side
         val base = bounds.base * side
         val reach = bounds.outer * side - base
-        val hole = Rect(center, bounds.inner * side)
         val trail = frame.trail
         if (trail != null) {
-            for (layer in (if (look.echo) softness.lastIndex else 0) downTo 0) {
-                curve.trace(if (layer == 0) frame.bins else trail.behind(layer), softness[layer])
+            for (layer in haloSoftness.lastIndex downTo 0) {
+                curve.trace(if (layer == 0) frame.bins else trail.behind(layer), haloSoftness[layer])
                 for (i in curve.radius.indices) {
                     val level = (curve.radius[i] * gain).coerceIn(0f, 1f)
                     val rise = .035f * layer + (.62f + .075f * layer) * level.pow(1.1f)
                     curve.radius[i] = base + reach * min(1f, rise)
                 }
                 outline(curve)
-                if (layer == 0) drawPath(path, haloColors[layer], style = Stroke(stroke, join = StrokeJoin.Round))
-                path.addOval(hole)
                 drawPath(path, haloColors[layer])
             }
-        } else {
-            curve.trace(frame.bins, softness = 0)
-            for (i in curve.radius.indices) {
-                curve.radius[i] = base + reach * (curve.radius[i] * gain).coerceIn(0f, 1f).pow(.7f)
-            }
+            return
+        }
+        curve.trace(frame.bins, softness = 0)
+        for (i in curve.radius.indices) {
+            curve.radius[i] = base + reach * (curve.radius[i] * gain).coerceIn(0f, 1f).pow(.7f)
+        }
+        outline(curve)
+        drawPath(path, ink, style = Stroke(stroke, join = StrokeJoin.Round))
+        path.addOval(Rect(center, bounds.inner * side))
+        drawPath(path, ink, alpha = .16f)
+        if (look.echo) {
+            for (i in curve.radius.indices) curve.radius[i] = base + (curve.radius[i] - base) * .55f
             outline(curve)
-            drawPath(path, ink, style = Stroke(stroke, join = StrokeJoin.Round))
-            path.addOval(hole)
-            drawPath(path, ink, alpha = .16f)
-            if (look.echo) {
-                for (i in curve.radius.indices) curve.radius[i] = base + (curve.radius[i] - base) * .55f
-                outline(curve)
-                drawPath(path, ink, alpha = .45f, style = Stroke(stroke * .67f, join = StrokeJoin.Round))
-            }
+            drawPath(path, ink, alpha = .45f, style = Stroke(stroke * .67f, join = StrokeJoin.Round))
         }
         if (look.tips) {
             val tip = bounds.tip * side
