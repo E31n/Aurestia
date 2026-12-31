@@ -115,7 +115,7 @@ class PlayerTest {
         ui.onNodeWithText("Verse").assertIsDisplayed()
         ui.onNodeWithContentDescription("Player").performClick()
         ui.onNodeWithText("Player").assertIsSelected()
-        ui.onNodeWithContentDescription("Visualizer").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Visualiser").assertIsDisplayed()
         ui.onNodeWithContentDescription("Queue").assertIsDisplayed()
     }
 

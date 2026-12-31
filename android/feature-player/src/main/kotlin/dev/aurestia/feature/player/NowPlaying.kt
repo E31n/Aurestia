@@ -124,7 +124,7 @@ private enum class PlayerTab(val layout: PlayerLayout, val icon: String, val lab
     Player(PlayerLayout.Focus, "vinyl", R.string.player_tab),
     Lyrics(PlayerLayout.Lyrics, "microphone-2", R.string.now_playing_lyrics),
     Queue(PlayerLayout.Queue, "playlist", R.string.queue_title),
-    Visualizer(PlayerLayout.Stage, "soundwave", R.string.player_visualizer),
+    Visualizer(PlayerLayout.Stage, "soundwave", R.string.now_playing_open_visualiser),
 }
 
 @Composable

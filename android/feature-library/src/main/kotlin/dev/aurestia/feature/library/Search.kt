@@ -175,7 +175,7 @@ internal fun Search(model: LibraryModel, initial: String, back: () -> Unit) {
                             item { NoResults { edit("") } }
                         }
                         if (hits.tracks.isNotEmpty()) item {
-                            Section(stringResource(R.string.lib_tracks)) {
+                            Section(stringResource(R.string.lib_songs)) {
                                 if (!all && hits.tracks.size > 3) ViewAll { all = true }
                             }
                         }

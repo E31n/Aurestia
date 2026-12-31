@@ -28,7 +28,7 @@ import kotlin.math.abs
 
 enum class PlayerLayout(val label: Int) {
     Focus(R.string.player_focus), Lyrics(R.string.now_playing_lyrics), Queue(R.string.queue_title),
-    Stage(R.string.player_stage), Poster(R.string.player_poster)
+    Stage(R.string.now_playing_open_visualiser), Poster(R.string.player_poster)
 }
 
 fun registerPlayer(registry: ScreenRegistry, lyrics: @Composable (CoreClient) -> Unit) {
@@ -135,7 +135,7 @@ fun PlayerScreen(core: CoreClient, initial: RouteKind, onClose: () -> Unit, onLi
                     }
                     PlayerLayout.Focus -> if (track != null) {
                         Artwork(core, track, artModifier.clickable(
-                            onClickLabel = stringResource(R.string.player_visualizer),
+                            onClickLabel = stringResource(R.string.now_playing_open_visualiser),
                         ) { choose(PlayerLayout.Stage) })
                     }
                     PlayerLayout.Poster -> if (track != null) Artwork(core, track, artModifier, poster = true)

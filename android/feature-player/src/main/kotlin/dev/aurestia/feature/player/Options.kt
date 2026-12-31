@@ -203,7 +203,7 @@ internal fun StageOptions(core: CoreClient, state: MutableState<SpectrumSettings
         core.dispatch(Intent.Settings(SettingsIntent.Set(visualizerKey, prefs)))
     }
     fun change(next: SpectrumLook) = update(s.copy(look = next))
-    Text(stringResource(R.string.player_stage), style = Tokens.type.titleLarge)
+    Text(stringResource(R.string.now_playing_open_visualiser), style = Tokens.type.titleLarge)
     Segmented(SpectrumStyle.entries.map { stringResource(it.label) }, s.style.ordinal) {
         update(readSpectrum(prefs, SpectrumStyle.entries[it]))
     }

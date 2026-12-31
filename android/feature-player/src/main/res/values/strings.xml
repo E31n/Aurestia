@@ -143,7 +143,6 @@
     <string name="queue_drag">Move song</string>
     <string name="player_title">Now playing</string>
     <string name="player_tab">Player</string>
-    <string name="player_visualizer">Visualizer</string>
     <string name="player_stage_controls">Show playback controls</string>
     <string name="player_loop">A–B</string>
     <string name="player_end_loop">End A–B loop</string>
@@ -161,7 +160,6 @@
     <string name="player_default">This device</string>
     <string name="player_focus">Focus</string>
     <string name="player_poster">Poster</string>
-    <string name="player_stage">Stage</string>
     <string name="player_layout">Layout</string>
     <string name="player_options">Options</string>
     <string name="player_speed_value">%1$s×</string>

@@ -150,7 +150,7 @@ internal fun LibraryHeader(
             AppIcon("menu-dots", stringResource(R.string.lib_browse), tint = Tokens.colors.inkMuted)
         }
     }
-    LibrarySegments(listOf(stringResource(R.string.lib_tracks), stringResource(R.string.lib_albums),
+    LibrarySegments(listOf(stringResource(R.string.lib_songs), stringResource(R.string.lib_albums),
         stringResource(R.string.lib_artists)), kinds.indexOf(kind)) { model.go(kinds[it]) }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         TextButton({ model.go(RouteKind.Playlists) }, Modifier.heightIn(min = 48.dp)) {

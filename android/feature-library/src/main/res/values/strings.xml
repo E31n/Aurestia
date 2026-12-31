@@ -115,7 +115,6 @@
     <string name="lib_playlist">Playlist</string>
     <string name="lib_my_playlists">My playlists</string>
     <string name="lib_updated">Recently updated</string>
-    <string name="lib_tracks">Tracks</string>
     <string name="lib_manage">Manage</string>
     <string name="lib_finish">Done</string>
     <string name="lib_progress">In progress</string>

@@ -42,6 +42,7 @@ class LibraryTest {
 
     @Test fun library() {
         show(RouteKind.Tracks.route(text = "library"))
+        ui.onNodeWithText("Songs").assertIsDisplayed()
         tap("Albums")
         assertEquals(RouteKind.Albums.route(), visits.single())
     }
