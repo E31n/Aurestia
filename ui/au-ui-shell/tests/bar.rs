@@ -371,6 +371,37 @@ fn the_sleep_menu_says_what_is_left(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn sleep_timer_shows_time_left(cx: &mut TestAppContext) {
+    let mut play = paused_slice();
+    let mut track = test_track();
+    track.trim.end_ms = Some(182_000);
+    play.track = Some(track);
+    play.dsp.speed = 2.0;
+    play.sleep = Some(SleepState {
+        mode: SleepMode::EndOfTrack,
+        ends_at_mono_ms: None,
+    });
+    let (session, cx) = open(cx, |engine| {
+        engine.set_playback(play.clone());
+        engine.set_settings(settings_with_bar(json!({ "buttons": ["sleep"] })));
+    });
+    let at = center_of(cx, "shell-sleep-slot");
+    cx.simulate_click(at, Modifiers::default());
+    frame(cx);
+    session.engine.set_mono_ms(10_000);
+    assert!(tree_nodes(cx).iter().any(|node| node["aria"]["label"] == "1:00 left"));
+
+    play.status = PlayStatus::Playing;
+    play.at_mono_ms = 10_000;
+    session.engine.set_playback(play);
+    session.engine.set_mono_ms(11_000);
+    assert!(tree_nodes(cx).iter().any(|node| node["aria"]["label"] == "0:59 left"));
+    session.engine.set_mono_ms(12_000);
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    assert!(tree_nodes(cx).iter().any(|node| node["aria"]["label"] == "0:58 left"));
+}
+
+#[gpui_kit::test]
 fn loading_shows_no_full_line(cx: &mut TestAppContext) {
     let mut track = test_track();
     track.duration_ms = 0;

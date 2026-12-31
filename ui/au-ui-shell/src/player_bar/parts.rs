@@ -36,7 +36,10 @@ pub(super) fn tabular() -> FontFeatures {
 }
 
 pub(crate) fn format_time(ms: u32) -> String {
-    let total = u64::from(ms) / 1000;
+    format_seconds(u64::from(ms) / 1000)
+}
+
+pub(super) fn format_seconds(total: u64) -> String {
     let hours = total / 3600;
     let minutes = (total % 3600) / 60;
     let seconds = total % 60;
@@ -809,25 +812,26 @@ pub(super) fn sleep_button(view: &BarView<'_>) -> AnyElement {
             })
             .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, window, _| {
                 let menu = popup_menu(menu, window);
-                populate_sleep_menu(menu, mode, &engine, &nav_ui)
+                populate_sleep_menu(menu, &engine, &nav_ui)
             }),
     )
 }
 
 fn populate_sleep_menu(
     menu: PopupMenu,
-    current: SleepMode,
     engine: &Arc<dyn au_contracts::engine::EngineApi>,
     nav_ui: &au_ui_kit::Nav,
 ) -> PopupMenu {
     let off_engine = engine.clone();
     let mut menu = menu.check_side(Side::Left);
-    // The menu is made when it opens, so the time is right.
-    let ends = engine.slices().playback.borrow().sleep.and_then(|s| s.ends_at_mono_ms);
-    if let Some(left) = ends.and_then(|at| at.checked_sub(engine.mono_ms())) {
-        // Not a heading: those are never read out.
-        let left = t!("bar.sleep-left", minutes = left.div_ceil(60_000).max(1));
-        menu = menu.item(menu_choice(left).disabled(true));
+    let current = engine
+        .slices()
+        .playback
+        .borrow()
+        .sleep
+        .map_or(SleepMode::Off, |s| s.mode);
+    if current != SleepMode::Off {
+        menu = menu.item(super::sleep::countdown(engine.clone()));
     }
     menu = menu.item(
         menu_choice(t!("bar.sleep-off"))
@@ -885,7 +889,6 @@ pub(super) struct MenuSnapshot {
     pub(super) layout: BarLayout,
     pub(super) overflow: Vec<BarButton>,
     pub(super) speed: f32,
-    pub(super) sleep: SleepMode,
     pub(super) muted: bool,
     shuffle: ShuffleMode,
     repeat: RepeatMode,
@@ -903,7 +906,6 @@ impl MenuSnapshot {
             shuffle: view.shuffle,
             repeat: view.repeat,
             liked: view.slice.track.as_ref().map(|track| track.state.liked),
-            sleep: view.slice.sleep.map(|state| state.mode).unwrap_or(SleepMode::Off),
             muted: view.slice.dsp.muted || view.slice.dsp.volume <= 0.0,
         }
     }
@@ -1061,7 +1063,6 @@ fn add_overflow_item(
             )
         }
         BarButton::Sleep => {
-            let sleep = snapshot.sleep;
             let engine = snapshot.ui.engine.clone();
             let nav_ui = snapshot.ui.nav.clone();
             menu.submenu_with_icon(
@@ -1069,7 +1070,7 @@ fn add_overflow_item(
                 t!("bar.sleep"),
                 window,
                 cx,
-                move |sub, window, _| populate_sleep_menu(popup_menu(sub, window), sleep, &engine, &nav_ui),
+                move |sub, window, _| populate_sleep_menu(popup_menu(sub, window), &engine, &nav_ui),
             )
         }
         BarButton::Mini => {

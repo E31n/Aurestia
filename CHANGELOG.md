@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- The sleep menu updates its countdown while open and accounts for playback speed when timing the end of a song or queue. It flags unknown durations instead of guessing.
 - Restoring preferences now keeps the active output’s playback quality and updates the saved Wi-Fi and metered defaults independently.
 - The trim editor offers a two-second preview at each marker. Previews wait for seeking to finish and stay inside the currently playable audio.
 - Android reads the same visualizer defaults as desktop. Audio Info leaves the output rate unknown when Android reports only a list of supported rates.

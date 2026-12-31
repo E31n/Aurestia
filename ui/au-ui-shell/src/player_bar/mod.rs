@@ -4,6 +4,7 @@ mod commands;
 mod layout;
 mod parts;
 mod render;
+mod sleep;
 mod state;
 
 pub(crate) use self::parts::format_time;
