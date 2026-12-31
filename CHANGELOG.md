@@ -26,6 +26,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Integrated the earlier Lobby design, local Spine support, playback fixes, visualizer and Audio Info work with the current player. The compact format popover, current presets and per-device controls remain in place.
 - Aligned the stacked Favourites and Bookmarks shortcuts with their neighbours in Snowline, Signal, Velvet, Night Watch, Harvest and Shelf. Custom lobby layouts keep their saved positions.
 
 - Bass notes occupy fewer adjacent visualizer bands on desktop and Android. The desktop analyzer uses one high-resolution transform and lets the display handle decay, so Ring and Halo recede between hits.
