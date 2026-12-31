@@ -97,6 +97,7 @@
     <string name="visualizer_bars">Bars</string>
     <string name="visualizer_mirror">Mirror</string>
     <string name="visualizer_ring">Ring</string>
+    <string name="visualizer_halo">Halo</string>
     <string name="visualizer_burst">Burst</string>
     <string name="visualizer_wave">Wave</string>
     <string name="visualizer_strings">Strings</string>

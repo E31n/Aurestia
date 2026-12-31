@@ -13,18 +13,46 @@ import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.live.*
+import kotlin.math.roundToInt
 import kotlinx.serialization.json.*
 
 private val visualizerKey = SettingKey.Ui("visualizer")
+// Other platforms can retain their own look fields when a phone edits the shared setup.
+private val lookJson = Json(contractJson) {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
 
-private fun readSpectrum(value: JsonObject?, requested: SpectrumStyle? = null): SpectrumSettings {
+internal val SpectrumStyle.label: Int
+    get() = when (this) {
+        SpectrumStyle.Bars -> R.string.visualizer_bars
+        SpectrumStyle.Ring -> R.string.visualizer_ring
+        SpectrumStyle.Wave -> R.string.visualizer_wave
+        SpectrumStyle.Halo -> R.string.visualizer_halo
+    }
+
+internal fun readSpectrum(value: JsonObject?, requested: SpectrumStyle? = null): SpectrumSettings {
     val style = requested ?: SpectrumStyle.entries.firstOrNull {
         it.name.equals((value?.get("style") as? JsonPrimitive)?.content, true)
     } ?: SpectrumStyle.Ring
     val setup = (value?.get("setups") as? JsonObject)?.get(style.name.lowercase()) as? JsonObject
-    val look = setup?.get("look")?.let { runCatching { contractJson.decodeFromJsonElement<SpectrumLook>(it) }.getOrNull() }
+    val look = setup?.get("look")?.let { runCatching { lookJson.decodeFromJsonElement<SpectrumLook>(it) }.getOrNull() }
     return SpectrumSettings(style, (setup?.get("bars") as? JsonPrimitive)?.intOrNull ?: 64,
         ((setup?.get("gain") as? JsonPrimitive)?.intOrNull ?: 100) / 100f, look ?: SpectrumLook())
+}
+
+internal fun saveSpectrum(prefs: JsonObject, next: SpectrumSettings): JsonObject {
+    val name = next.style.name.lowercase()
+    val setups = (prefs["setups"] as? JsonObject).orEmpty()
+    val old = (setups[name] as? JsonObject).orEmpty()
+    val look = (old["look"] as? JsonObject).orEmpty() + lookJson.encodeToJsonElement(next.look).jsonObject
+    val values = buildJsonObject {
+        for ((key, value) in old) put(key, value)
+        put("bars", next.bars)
+        put("gain", (next.sensitivity * 100).roundToInt())
+        put("look", JsonObject(look))
+    }
+    return JsonObject(prefs + mapOf("style" to JsonPrimitive(name), "setups" to JsonObject(setups + (name to values))))
 }
 
 @Composable
@@ -112,25 +140,19 @@ internal fun StageOptions(core: CoreClient, state: MutableState<SpectrumSettings
     var prefs by remember { mutableStateOf(core.settings.value.values[visualizerKey] as? JsonObject ?: JsonObject(emptyMap())) }
     fun update(next: SpectrumSettings) {
         state.value = next
-        val name = next.style.name.lowercase()
-        val setups = (prefs["setups"] as? JsonObject).orEmpty()
-        val values = buildJsonObject {
-            put("bars", next.bars)
-            put("gain", (next.sensitivity * 100).toInt())
-            put("look", contractJson.encodeToJsonElement(next.look))
-        }
-        prefs = JsonObject(prefs + mapOf("style" to JsonPrimitive(name), "setups" to JsonObject(setups + (name to values))))
+        prefs = saveSpectrum(prefs, next)
         core.dispatch(Intent.Settings(SettingsIntent.Set(visualizerKey, prefs)))
     }
     fun change(next: SpectrumLook) = update(s.copy(look = next))
     Text(stringResource(R.string.player_stage), style = Tokens.type.titleLarge)
-    Segmented(listOf(stringResource(R.string.visualizer_bars), stringResource(R.string.visualizer_ring),
-        stringResource(R.string.visualizer_wave)), s.style.ordinal) { update(readSpectrum(prefs, SpectrumStyle.entries[it])) }
+    Segmented(SpectrumStyle.entries.map { stringResource(it.label) }, s.style.ordinal) {
+        update(readSpectrum(prefs, SpectrumStyle.entries[it]))
+    }
     if (s.style != SpectrumStyle.Wave) Amount(R.string.visualizer_bars_count, s.bars, 8, 128, 1) { update(s.copy(bars = it)) }
-    Amount(R.string.visualizer_sensitivity, (s.sensitivity * 100).toInt(), 30, 250) { update(s.copy(sensitivity = it / 100f)) }
+    Amount(R.string.visualizer_sensitivity, (s.sensitivity * 100).roundToInt(), 30, 250) { update(s.copy(sensitivity = it / 100f)) }
     Amount(R.string.visualizer_thickness, look.thickness, 10, 200) { change(look.copy(thickness = it)) }
     Amount(R.string.visualizer_length, look.length, 20, 150) { change(look.copy(length = it)) }
-    if (s.style == SpectrumStyle.Ring) Amount(R.string.visualizer_hole, look.hole, 40, 160) { change(look.copy(hole = it)) }
+    if (s.style.circular) Amount(R.string.visualizer_hole, look.hole, 40, 160) { change(look.copy(hole = it)) }
     if (s.style == SpectrumStyle.Bars) {
         Amount(R.string.visualizer_rounding, look.rounding, 0, 100) { change(look.copy(rounding = it)) }
         Toggle(R.string.visualizer_centred, look.centred) { change(look.copy(centred = it)) }

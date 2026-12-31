@@ -1,5 +1,6 @@
 package dev.aurestia.feature.player
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
@@ -10,7 +11,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import dev.aurestia.bridge.*
 import dev.aurestia.design.AurestiaTheme
 import dev.aurestia.design.route
+import dev.aurestia.live.SpectrumStyle
 import dev.aurestia.testing.FakeCore
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -23,6 +26,18 @@ import org.robolectric.annotation.Config
 class PlayerTest {
     @get:Rule val ui = createComposeRule()
     private val core = FakeCore()
+
+    @Test fun halo_is_selectable_and_saved() {
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                Column { StageOptions(core, rememberSpectrumSettings(core)) }
+            }
+        }
+        ui.onNodeWithText("Halo").performClick().assertIsSelected()
+        val setting = (core.intents.last() as Intent.Settings).value as SettingsIntent.Set
+        assertEquals(SpectrumStyle.Halo, readSpectrum(setting.value as JsonObject).style)
+    }
+
     private fun player(modifier: Modifier = Modifier, open: (Route) -> Unit = {}) {
         ui.setContent {
             AurestiaTheme(core.theme.value) {

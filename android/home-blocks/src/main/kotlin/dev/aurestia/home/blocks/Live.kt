@@ -190,14 +190,17 @@ internal fun TileContext.Chart(block: Block.Chart, modifier: Modifier) {
     }
 }
 
+internal fun spectrumStyle(name: String) = when (name.lowercase()) {
+    "ring", "burst" -> SpectrumStyle.Ring
+    "halo" -> SpectrumStyle.Halo
+    "wave", "strings" -> SpectrumStyle.Wave
+    else -> SpectrumStyle.Bars
+}
+
 @Composable
 internal fun TileContext.Visualizer(block: Block.Spectrum, modifier: Modifier) {
     val playback by core.playback.collectAsState()
-    val style = when (block.style) {
-        "ring", "burst" -> SpectrumStyle.Ring
-        "wave", "strings" -> SpectrumStyle.Wave
-        else -> SpectrumStyle.Bars
-    }
+    val style = spectrumStyle(block.style)
     Spectrum(motion && playback.status == PlayStatus.Playing,
         SpectrumSettings(style, block.bars.coerceIn(8, 192), look = block.look), modifier.fillMaxSize())
 }
