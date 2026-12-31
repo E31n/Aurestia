@@ -68,6 +68,19 @@ class LyricsTest {
         assertEquals(core.playback.value.play, seek.play)
     }
 
+    @Test fun accessibility_scroll_pauses_following_without_seeking() {
+        show()
+        ui.onNodeWithText("Back to now").assertDoesNotExist()
+        ui.onNode(hasScrollToIndexAction()).performScrollToIndex(36)
+        ui.onNodeWithText("Back to now").assertIsDisplayed()
+        ui.runOnIdle { core.playback.value = core.playback.value.copy(positionMs = 44000) }
+        ui.onNodeWithText("Verse 36").assertIsDisplayed()
+        ui.onNodeWithText("Back to now").performClick()
+        ui.onNodeWithText("Verse 22").assertIsDisplayed()
+        ui.onNodeWithText("Back to now").assertDoesNotExist()
+        assertFalse(core.intents.any { it is Intent.Playback && it.value is PlaybackIntent.SeekTo })
+    }
+
     @Test fun manual_search_can_choose_a_result_when_no_lyrics_were_selected() {
         show()
         ui.runOnIdle {

@@ -20,7 +20,7 @@ use au_lyrics::timing::Timing;
 use au_ui_kit::motion::{Preset, spring};
 use au_ui_kit::{Playhead, Registry, UiCx, follow};
 use gpui_kit::{
-    App, AppContext as _, Context, ElementId, Entity, ScrollHandle, Subscription, Task, WeakEntity, Window,
+    App, AppContext as _, Context, ElementId, Entity, FocusHandle, ScrollHandle, Subscription, Task, WeakEntity, Window,
 };
 
 use crate::practice::Practice;
@@ -38,6 +38,9 @@ pub struct LyricsView {
     pub(super) ui: UiCx,
     pub(super) weak: WeakEntity<Self>,
     pub(super) scroll: ScrollHandle,
+    scroll_focus: FocusHandle,
+    line_focus: Vec<FocusHandle>,
+    _leave_lines: Subscription,
     pub(super) playhead: Playhead,
     pub(super) timing: Option<Timing>,
     doc_ptr: Option<Arc<LyricsDoc>>,
@@ -75,6 +78,14 @@ impl LyricsView {
         cx.new(|cx| {
             let weak = cx.weak_entity();
             let scroll = ui.nav.keep("lyrics-scroll", cx);
+            let scroll_focus = cx.focus_handle();
+            let leave_lines = cx.on_focus_out(&scroll_focus, window, |view: &mut Self, _, _, cx| {
+                // Keyboard reading stays paused until focus leaves the lyrics.
+                if !view.following && view.pause_timer.is_none() {
+                    view.on_manual_scroll(cx);
+                }
+                cx.notify();
+            });
             let timing = initial_lyrics
                 .doc
                 .as_ref()
@@ -93,6 +104,9 @@ impl LyricsView {
                 ui,
                 weak,
                 scroll,
+                scroll_focus,
+                line_focus: Vec::new(),
+                _leave_lines: leave_lines,
                 playhead: Playhead::default(),
                 timing,
                 doc_ptr: initial_lyrics.doc.clone(),
@@ -243,12 +257,29 @@ impl LyricsView {
         self.scheduled_for = None;
         self._tick = None;
         if version_changed {
+            self.line_focus.clear();
             self.following = true;
             self.pause_timer = None;
             self.last_active = None;
             self.resume_from_y = None;
             self.needs_snap = true;
         }
+    }
+
+    fn reveal_line(&self, index: usize) {
+        // Item zero is the top spacer. Leave room for the floating Back to now button.
+        let Some(row) = self.scroll.bounds_for_item(index + 1) else {
+            self.scroll.scroll_to_item(index + 1);
+            return;
+        };
+        let bounds = self.scroll.bounds();
+        let offset = self.scroll.offset().y;
+        let bottom = bounds.bottom() - gpui_kit::px(64.0);
+        let target = (bottom - row.bottom()).min(offset).max(bounds.top() - row.top());
+        page::set_scroll_offset(
+            self,
+            f32::from(target).clamp(-f32::from(self.scroll.max_offset().y), 0.0),
+        );
     }
 
     pub(super) fn sync_scroll(

@@ -43,11 +43,11 @@ internal fun GalleryLine(line: LyricLine, active: Boolean, layers: LyricLayers, 
         }
         if (layers.romanized) line.romanized?.let {
             Text(it, style = style.applyTo(type.bodySmall.copy(fontWeight = weight, textAlign = textAlign)),
-                color = if (active) colors.accent else colors.inkMuted)
+                color = if (active) colors.lyricActive else colors.inkMuted)
         }
         if (layers.translation) line.translation?.let {
             Text(it, style = style.applyTo(type.bodyMedium.copy(fontWeight = weight, textAlign = textAlign)),
-                color = if (active && !centered) colors.accent else if (active) colors.ink else colors.lyricIdle)
+                color = if (active && !centered) colors.lyricActive else if (active) colors.ink else colors.lyricIdle)
         }
     }
 }

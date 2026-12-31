@@ -34,9 +34,7 @@ impl AvailableLayers {
 
 /// Strength tier for inactive lines.
 ///
-/// GPUI's runtime `Window` cannot blur live text or rasterize arbitrary text nodes into CPU
-/// bitmaps, so the view renders these tiers through calibrated distance opacity fading while
-/// keeping this classification explicit (and always `None` when reduced motion is enabled).
+/// Distance classification only. The lyrics view keeps text sharp at every distance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlurTier {
     None,
@@ -56,31 +54,25 @@ pub fn blur_tier(distance: i64, synced: bool, reduce_motion: bool) -> BlurTier {
     }
 }
 
-/// Opacity for a lyric line based on its distance from the active line.
-///
-/// Unsynced documents stay fully readable without dimming.
-pub fn line_opacity(distance: i64, synced: bool, has_active: bool) -> f32 {
-    if !synced {
-        return 1.0;
-    }
-    if !has_active {
-        return 0.9;
-    }
-    match distance.unsigned_abs() {
-        0 => 1.0,
-        1 => 0.95,
-        2 => 0.8,
-        3 => 0.65,
-        _ => 0.5,
-    }
+/// The theme already adjusts idle and annotation colours for contrast. Fading the
+/// row again would also dim small readings and translations in high contrast.
+pub fn line_opacity(_distance: i64, _synced: bool, _has_active: bool) -> f32 {
+    1.0
 }
 
-/// Subtle extra dimming for background vocals so they sit quietly behind the lead line.
-pub fn voice_opacity(base: f32, voice: Voice) -> f32 {
-    match voice {
-        Voice::Background => (base * 0.85).clamp(0.4, 1.0),
-        _ => base,
-    }
+/// Move the reading position independently of playback.
+pub(super) fn browse_line(key: &str, current: usize, count: usize, page: usize) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    let target = match key {
+        "up" => current.saturating_sub(1),
+        "down" => current.saturating_add(1),
+        "pageup" => current.saturating_sub(page.max(1)),
+        "pagedown" => current.saturating_add(page.max(1)),
+        "home" => 0,
+        "end" => last,
+        _ => return None,
+    };
+    Some(target.min(last))
 }
 
 /// Base and active line font sizes for the available width and placement.
@@ -236,4 +228,33 @@ pub fn frame_wait_ms(
     }
     let delta = next_change?;
     Some(((f64::from(delta).max(1.0)) / speed).ceil().max(1.0) as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn upcoming_lyrics_keep_the_theme_contrast() {
+        for distance in [0, 1, 2, 10] {
+            assert_eq!(line_opacity(distance, true, true), 1.0);
+        }
+        assert_eq!(line_opacity(0, true, false), 1.0);
+    }
+
+    #[test]
+    fn browsing_stays_in_the_document_and_leaves_activation_to_the_row() {
+        for row in 3..13 {
+            assert_eq!(browse_line("down", row, 15, 4), Some(row + 1));
+        }
+        let row = 13;
+        assert_eq!(browse_line("pagedown", row, 15, 4), Some(14));
+        assert_eq!(browse_line("pageup", row, 15, 4), Some(9));
+        assert_eq!(browse_line("up", 0, 15, 4), Some(0));
+        assert_eq!(browse_line("end", row, 15, 4), Some(14));
+        assert_eq!(browse_line("home", row, 15, 4), Some(0));
+        assert_eq!(browse_line("enter", row, 15, 4), None);
+        assert_eq!(browse_line("space", row, 15, 4), None);
+        assert_eq!(browse_line("down", 0, 0, 0), None);
+    }
 }

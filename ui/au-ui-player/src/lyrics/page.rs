@@ -21,7 +21,7 @@ use gpui_kit::{
 use super::LyricsView;
 use super::dialogs;
 use super::menu;
-use super::metrics::{self, BlurTier, blur_tier, frame_wait_ms, horizontal_pad, line_opacity, voice_opacity};
+use super::metrics::{self, browse_line, frame_wait_ms, horizontal_pad, line_opacity};
 use super::typography::Typography;
 
 pub(super) fn layout_width(scroll: &ScrollHandle, window: &Window) -> f32 {
@@ -567,11 +567,28 @@ impl LyricsView {
 
         self.sync_scroll(active_index, synced, reduce_motion, window, cx);
 
+        // Keep the actual row focused so assistive technology gets its label.
+        // Only one row participates in Tab traversal, even for unsynced text.
+        self.line_focus.resize_with(doc.lines.len(), || cx.focus_handle());
+        let visible = self.scroll.top_item().saturating_sub(1).min(doc.lines.len() - 1);
+        let entry = self
+            .line_focus
+            .iter()
+            .position(|focus| focus.is_focused(window))
+            .or(active_index.filter(|_| self.following))
+            .unwrap_or(visible);
+        for (index, focus) in self.line_focus.iter_mut().enumerate() {
+            if focus.tab_stop != (index == entry) {
+                *focus = focus.clone().tab_stop(index == entry);
+            }
+        }
+
         let weak_scroll = self.weak.clone();
-        let weak_keys = self.weak.clone();
         let mut scroller = div()
             .id("lyrics-scroll")
             .test_support()
+            .key_context("Lyrics")
+            .track_focus(&self.scroll_focus)
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
@@ -582,14 +599,25 @@ impl LyricsView {
             .on_scroll(move |_event: &ScrollEvent, _window, cx| {
                 let _ = weak_scroll.update(cx, |view, cx| view.on_manual_scroll(cx));
             })
-            .on_key_down(move |event: &KeyDownEvent, _window, cx| {
-                if matches!(
-                    event.keystroke.key.as_str(),
-                    "up" | "down" | "pageup" | "pagedown" | "home" | "end"
-                ) {
-                    let _ = weak_keys.update(cx, |view, cx| view.on_manual_scroll(cx));
+            .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
+                if event.keystroke.modifiers.modified() {
+                    return;
                 }
-            });
+                let Some(current) = view.line_focus.iter().position(|focus| focus.is_focused(window)) else {
+                    return;
+                };
+                let page = view.scroll.bottom_item().saturating_sub(view.scroll.top_item());
+                if let Some(next) = browse_line(&event.keystroke.key, current, view.line_focus.len(), page) {
+                    view.following = false;
+                    view.pause_timer = None;
+                    view.resume_from_y = None;
+                    view.line_focus[next].focus(window, cx);
+                    view.reveal_line(next);
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    cx.notify();
+                }
+            }));
 
         // Direct children match indices in `ScrollHandle::bounds_for_item`:
         // 0 = top spacer, 1..=lines.len() = lyric lines, after = credits & bottom spacer.
@@ -614,7 +642,6 @@ impl LyricsView {
                 layout_width,
                 standalone,
                 style,
-                reduce_motion,
                 tokens,
             );
             scroller = scroller.child(element);
@@ -727,15 +754,8 @@ impl LyricsView {
         layout_width: f32,
         standalone: bool,
         style: Typography,
-        reduce_motion: bool,
         tokens: &Tokens,
     ) -> AnyElement {
-        let base_opacity = line_opacity(distance, synced, has_active);
-        let opacity = voice_opacity(base_opacity, line.voice);
-        let _blur = blur_tier(distance, synced, reduce_motion);
-        // Ensure fade-only fallback never loses blur classification check in debug assertions.
-        debug_assert!(!reduce_motion || _blur == BlurTier::None);
-
         let (original, annotations) = style.resolve(layout_width, standalone, is_active, line.voice);
         let line_cursor = if is_active { cursor } else { Cursor::default() };
         let look = SungLook {
@@ -754,9 +774,12 @@ impl LyricsView {
             max_lines: None,
         };
 
+        let focus_border = tokens.focus;
         let mut row = div()
             .id(ElementId::from(("lyrics-line", index)))
             .test_support()
+            .track_focus(&self.line_focus[index])
+            .focus_visible(move |style| style.border_color(focus_border))
             .w_full()
             .min_w_0()
             .px(px(12.0))
@@ -764,7 +787,7 @@ impl LyricsView {
             .rounded(px(12.0))
             .flex()
             .flex_col()
-            .opacity(opacity)
+            .opacity(line_opacity(distance, synced, has_active))
             .border_1()
             .border_color(tokens.focus.opacity(0.0));
 
@@ -791,26 +814,30 @@ impl LyricsView {
             let weak_click = self.weak.clone();
             let weak_key = self.weak.clone();
             let hover_bg = tokens.hover;
-            let focus_border = tokens.focus;
             row = row
-                .tab_stop(true)
                 .role(Role::Button)
                 .aria_label(line.text.clone())
                 .cursor_pointer()
-                .hover(move |style| style.bg(hover_bg).opacity(1.0_f32.min(opacity + 0.25)))
+                .hover(move |style| style.bg(hover_bg))
                 .active({
                     let press = tokens.press;
-                    move |style| style.bg(press).opacity(1.0)
+                    move |style| style.bg(press)
                 })
-                .focus_visible(move |style| style.border_color(focus_border).opacity(1.0))
                 .on_click(move |event, _, cx| {
                     let extend = event.modifiers().shift;
                     let _ = weak_click.update(cx, |view, cx| view.press_line(index, start_ms, extend, cx));
                 })
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                        let extend = event.keystroke.modifiers.shift;
-                        let _ = weak_key.update(cx, |view, cx| view.press_line(index, start_ms, extend, cx));
+                    let modifiers = event.keystroke.modifiers;
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space" | " ")
+                        && !modifiers.control
+                        && !modifiers.platform
+                        && !modifiers.alt
+                    {
+                        if !event.is_held {
+                            let _ =
+                                weak_key.update(cx, |view, cx| view.press_line(index, start_ms, modifiers.shift, cx));
+                        }
                         window.prevent_default();
                         cx.stop_propagation();
                     }

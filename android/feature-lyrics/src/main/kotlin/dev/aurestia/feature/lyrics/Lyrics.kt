@@ -1,14 +1,10 @@
 package dev.aurestia.feature.lyrics
 
-import android.content.Context
-import android.os.Build
-import android.os.PowerManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,9 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -31,6 +24,7 @@ import dev.aurestia.bridge.*
 import dev.aurestia.design.*
 import dev.aurestia.live.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
@@ -141,8 +135,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         EmptyState(stringResource(title),
             message = if (online) "" else stringResource(R.string.lyrics_search_disabled),
             modifier = modifier.verticalScroll(rememberScrollState())) {
-            PracticeButton { practice = true }
-            if (online) TextButton({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
+            if (online) Button({ search = true }) { Text(stringResource(R.string.lyrics_search)) }
             TextButton({ pasting = true }) { Text(stringResource(R.string.lyrics_paste)) }
             if (doc != null && requested) {
                 TextButton({ requested = false }) { Text(stringResource(R.string.lyrics_keep)) }
@@ -151,6 +144,7 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.lyrics_refetch))
                 }
             }
+            PracticeButton { practice = true }
         }
         return
     }
@@ -169,17 +163,25 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         derivedStateOf { doc.lineAt(clock.value + slice.offsetMs) }
     }
     val reduced = Tokens.reduceMotion
-    val power = LocalContext.current.getSystemService(Context.POWER_SERVICE) as PowerManager
-    val blur = Build.VERSION.SDK_INT >= 31 && !reduced && !power.isPowerSaveMode
     val list = rememberLazyListState()
     var manual by remember(doc) { mutableStateOf(false) }
-    val dragging by list.interactionSource.collectIsDraggedAsState()
-    val scrolling = list.isScrollInProgress
-    LaunchedEffect(dragging, scrolling, manual) {
-        if (dragging) manual = true
-        else if (manual && !scrolling) {
-            delay(4000)
-            manual = false
+    val synced = doc.sync != SyncLevel.None
+    // Accessibility actions can jump directly to a row without a drag or a frame in motion.
+    // Ignore our own animation and its settled position, including instant reduced-motion jumps.
+    var followed by remember(doc) { mutableStateOf<Pair<Int, Int>?>(list.position()) }
+    LaunchedEffect(doc, list) {
+        if (!synced) return@LaunchedEffect
+        snapshotFlow {
+            if (followed == null) null else list.position() to list.isScrollInProgress
+        }.collectLatest { change ->
+            if (change == null) return@collectLatest
+            val (position, scrolling) = change
+            if (!manual && !scrolling && position == followed) return@collectLatest
+            manual = true
+            if (!scrolling) {
+                delay(4000)
+                manual = false
+            }
         }
     }
     Column(modifier.fillMaxSize()) {
@@ -194,29 +196,28 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
                 style = { editingStyle = true }, paste = { pasting = true }, search = { search = true })
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            LaunchedEffect(active, manual, doc, maxHeight, style) {
-                if (active >= 0 && !manual) {
-                    if (reduced || !list.layoutInfo.visibleItemsInfo.any { it.index == active }) list.scrollToItem(active)
-                    else list.animateScrollToItem(active)
+            LaunchedEffect(active, manual, doc, maxHeight, style, reduced) {
+                if (synced && active >= 0 && !manual) {
+                    followed = null
+                    try {
+                        if (reduced || list.layoutInfo.visibleItemsInfo.none { it.index == active }) list.scrollToItem(active)
+                        else list.animateScrollToItem(active)
+                    } finally {
+                        followed = list.position()
+                    }
                 }
             }
-            val synced = doc.sync != SyncLevel.None
             LazyColumn(Modifier.fillMaxSize(), state = list,
                 contentPadding = PaddingValues(start = 22.dp, end = 22.dp,
                     top = if (synced) maxHeight * .38f else 12.dp, bottom = if (synced) maxHeight * .62f else 12.dp)) {
                 itemsIndexed(doc.lines) { index, line ->
                     val bright = active == index || !synced
-                    val distant = active >= 0 && kotlin.math.abs(index - active) > 1
-                    val fade = when {
-                        bright || manual -> Modifier
-                        distant && blur -> Modifier.blur(.45.dp).graphicsLayer { alpha = .62f }
-                        else -> Modifier.graphicsLayer { alpha = if (distant) .62f else .88f }
-                    }
+                    // Preserve theme contrast for the whole row, including ruby and supporting text.
                     GalleryLine(line, bright, slice.layers, { clock.value + slice.offsetMs }, style,
                         Modifier.clickable(enabled = synced, role = Role.Button) {
                             manual = false
                             core.seek(playback, line.startMs - slice.offsetMs)
-                        }.heightIn(min = 48.dp).padding(vertical = if (style.roomy) 20.dp else 11.dp).then(fade))
+                        }.heightIn(min = 48.dp).padding(vertical = if (style.roomy) 20.dp else 11.dp))
                 }
             }
             if (manual && synced) {
@@ -227,6 +228,8 @@ fun LyricsScreen(core: CoreClient, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private fun LazyListState.position() = firstVisibleItemIndex to firstVisibleItemScrollOffset
 
 @Composable
 private fun PracticeButton(open: () -> Unit) {
