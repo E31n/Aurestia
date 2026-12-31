@@ -217,7 +217,9 @@ pub fn blurred_scene(layers: &Frost, radius: Pixels) -> Option<AnyElement> {
                     tracing::debug!("could not draw a frosted scene");
                 }
                 for shade in shades {
-                    window.paint_quad(fill(bounds, shade).corner_radii(radius));
+                    if shade.a > 0. {
+                        window.paint_quad(fill(bounds, shade).corner_radii(radius));
+                    }
                 }
             },
         )
@@ -390,11 +392,10 @@ pub fn layer(
     // Resolve the rig first. Its permanent replacement needs neither the
     // portrait nor the idle masks. A failed pack falls back in this same pass.
     let replaced = state.living.muse.replaces_portrait();
-    let source = doc
-        .hero
-        .as_ref()
-        .filter(|_| !replaced)
-        .and_then(|h| Request::new(&h.art, &home.hero, ui, Some((h.flip, h.idle)), 0., window));
+    let source = doc.hero.as_ref().filter(|_| !replaced).and_then(|h| {
+        let height = area.character.unwrap_or(area.bounds).size.height;
+        Request::new(&h.art, &home.hero, ui, Some((h, height)), 0., window)
+    });
     state.muse.update(source, visible && !replaced, window, cx);
     if hero_frame.is_none()
         && let Some(bounds) = &mut area.character
@@ -437,7 +438,8 @@ pub fn layer(
         state.sky.photo.as_ref().and_then(|p| p.frost.clone())
     };
     let tokens = Tokens::get(cx);
-    let mut background = div().absolute().inset_0().overflow_hidden().bg(tokens.background);
+    // The stage already paints the base colour behind this entire layer.
+    let mut background = div().absolute().inset_0().overflow_hidden();
     let full = state.sky.photo.as_ref().is_some_and(|p| p.opaque) && scene.fit == au_contracts::home::Fit::Cover;
     if sky_frame.is_some() || !full || state.sky.changing() {
         let mut sky = area.bounds;

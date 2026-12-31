@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- The Lobby now sizes portraits to their on-screen height and reuses decoded frames for blur, reducing texture memory and temporary image copies.
 - Lobby widgets share a 30 Hz playback clock. Elapsed time and line lyrics wake at display changes, ornaments rest on pause, and mixer controls skip unrelated position updates.
 - Android dropdowns highlight the selected option and support keyboard navigation. Escape returns focus to the mini player, and keyboard controls can seek and reorder queue entries.
 - Android refreshes the playhead after resuming and pauses if the active Bluetooth route disappears. Reconnecting the headset keeps playback paused.

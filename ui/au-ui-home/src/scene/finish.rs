@@ -79,7 +79,7 @@ impl Finish {
                             imageops::flip_horizontal_in_place(&mut pixels);
                         }
                         if blur > 0. {
-                            pixels = blurred(&pixels, blur.min(64.), limit);
+                            pixels = blurred(pixels, blur.min(64.), limit);
                         }
                         Some(Arc::new(RenderImage::new([Frame::new(pixels)])))
                     })
