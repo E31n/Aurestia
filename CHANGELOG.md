@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Android switches announce their labels and state together. Song menus remain visible beside durations, Library links directly to playlists and liked songs, and playback controls distinguish Like and Repeat states.
 - Android follows the system theme and reduced-motion setting when requested. New palettes default to Vibrant, and bright accents stay legible on light surfaces.
 - Cache limits and per-device sound settings now wait for saved preferences to load. Switching or forgetting an output no longer races with other quality changes.
 - Discord Rich Presence uses the original public Monster Siren artwork even after a failed album search. It refreshes when a track gains artwork and keeps pending lookups through unrelated settings changes.

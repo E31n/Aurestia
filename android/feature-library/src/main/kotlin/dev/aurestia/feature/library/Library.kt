@@ -152,6 +152,18 @@ internal fun LibraryHeader(
     }
     LibrarySegments(listOf(stringResource(R.string.lib_tracks), stringResource(R.string.lib_albums),
         stringResource(R.string.lib_artists)), kinds.indexOf(kind)) { model.go(kinds[it]) }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        TextButton({ model.go(RouteKind.Playlists) }, Modifier.heightIn(min = 48.dp)) {
+            AppIcon("playlist", modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.lib_playlists))
+        }
+        TextButton({ model.go(RouteKind.Playlist) }, Modifier.heightIn(min = 48.dp)) {
+            AppIcon("heart", modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.lib_liked))
+        }
+    }
     if (browse) ModalBottomSheet(onDismissRequest = { browse = false }) {
         val links = LibraryModel(model.core) { route ->
             browse = false
@@ -168,8 +180,6 @@ private fun LibraryLinks(model: LibraryModel) {
     LazyColumn {
         item {
             Link(stringResource(R.string.lib_search), "search") { model.go(RouteKind.Search) }
-            Link(stringResource(R.string.lib_playlists), "playlist") { model.go(RouteKind.Playlists) }
-            Link(stringResource(R.string.lib_liked), "heart") { model.go(RouteKind.Playlist) }
             Link(stringResource(R.string.lib_folders), "folder") { model.go(RouteKind.Folders) }
             Link(stringResource(R.string.lib_downloads), "cloud-download", downloads.items.size.toString()) {
                 model.go(RouteKind.Downloads)

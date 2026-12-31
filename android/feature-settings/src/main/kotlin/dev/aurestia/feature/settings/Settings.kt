@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -15,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
@@ -124,11 +122,10 @@ private fun SettingsDetail(core: CoreClient, page: Section, open: (Route) -> Uni
                     Action(R.string.pref_links) { open(RouteKind.Sources.route()) }
                 }
                 items(sources.sources.filter { it.config.kind != SourceKind.Local }) { source ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(source.config.name, Modifier.weight(1f))
-                        Switch(source.config.enabled, { on ->
-                            core.dispatch(Intent.Source(SourceIntent.SetEnabled(source.config.id, on)))
-                        })
+                    SwitchRow(source.config.enabled, { on ->
+                        core.dispatch(Intent.Source(SourceIntent.SetEnabled(source.config.id, on)))
+                    }) {
+                        Text(source.config.name)
                     }
                 }
                 items(widgets.installed) { widget ->
@@ -285,21 +282,16 @@ private fun UpdateAccess(core: CoreClient, saved: Boolean) {
 @Composable
 private fun PluginControls(core: CoreClient, plugin: PluginStatus) {
     fun send(change: PluginChange) = core.dispatch(Intent.Source(SourceIntent.Plugin(change)))
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp)
-        .toggleable(plugin.on, role = Role.Switch) { send(PluginChange.Toggle(plugin.id, it)) },
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(plugin.name, style = Tokens.type.titleMedium)
-            val state = when (plugin.state) {
-                PluginState.Off -> R.string.plugin_disabled
-                PluginState.Starting -> R.string.plugin_starting
-                PluginState.Running -> R.string.plugin_running
-                is PluginState.Failed -> R.string.plugin_failed
-            }
-            Text(listOf(plugin.version, stringResource(state)).filter(String::isNotBlank).joinToString(" · "),
-                color = Tokens.colors.inkMuted)
+    SwitchRow(plugin.on, { send(PluginChange.Toggle(plugin.id, it)) }) {
+        Text(plugin.name, style = Tokens.type.titleMedium)
+        val state = when (plugin.state) {
+            PluginState.Off -> R.string.plugin_disabled
+            PluginState.Starting -> R.string.plugin_starting
+            PluginState.Running -> R.string.plugin_running
+            is PluginState.Failed -> R.string.plugin_failed
         }
-        Switch(plugin.on, null)
+        Text(listOf(plugin.version, stringResource(state)).filter(String::isNotBlank).joinToString(" · "),
+            color = Tokens.colors.inkMuted)
     }
     if (plugin.description.isNotBlank()) Text(plugin.description, color = Tokens.colors.inkMuted)
     plugin.reaches?.takeIf { it.isNotEmpty() }?.let {
@@ -324,9 +316,11 @@ private fun PluginControls(core: CoreClient, plugin: PluginStatus) {
     }
     for (option in plugin.options) key(option.key) {
         fun save(input: String?) = send(PluginChange.Set(plugin.id, option.key, input?.let { Secret(it) }))
-        Text(option.label, style = Tokens.type.titleSmall)
+        if (option.kind != PluginOptionKind.Switch) Text(option.label, style = Tokens.type.titleSmall)
         when (val type = option.kind) {
-            PluginOptionKind.Switch -> Switch(option.value.toBoolean(), { save(it.toString()) })
+            PluginOptionKind.Switch -> SwitchRow(option.value.toBoolean(), { save(it.toString()) }) {
+                Text(option.label, style = Tokens.type.titleSmall)
+            }
             is PluginOptionKind.Choice -> Dropdown(type.options, type.options.indexOf(option.value)) { save(type.options[it]) }
             else -> {
                 var draft by remember(option.value) { mutableStateOf(option.value) }

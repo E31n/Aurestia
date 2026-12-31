@@ -56,8 +56,8 @@ class SettingsTest {
     @Test fun appearance_controls_the_whole_player_palette() {
         show(RouteKind.Settings.route())
         ui.onNodeWithText("Appearance").performScrollTo().performClick()
-        ui.onNodeWithText("Use gradients").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithText("Tonal").performScrollTo().performClick()
+        ui.onNode(hasText("Use gradients") and isToggleable()).performScrollTo().assertIsOn()
+        ui.onNodeWithText("Vibrant").performScrollTo().performClick()
         tap("Expressive")
         val saved = (core.intents.last() as Intent.Settings).value as SettingsIntent.Set
         assertEquals(SettingKey.Ui("appearance.colorStyle"), saved.key)
@@ -71,6 +71,19 @@ class SettingsTest {
         assertEquals(palette.viz1, palette.viz3)
         assertNotEquals(Palette(core.theme.value.tokens).accent, palette.accent)
     }
+
+    private fun checkSourceSwitch(route: Route) {
+        val config = server(SourceKind.Subsonic, "Tunes", "music" + ".invalid", "listener", null)!!.copy(id = 44)
+        core.sources.value = SourcesSlice(listOf(SourceStatus(config, SourceState.Idle, 0, null, 1)), emptyList(), null)
+        show(route)
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(config.name))
+        ui.onNode(hasText(config.name) and isToggleable()).assertIsOn().performClick()
+        assertEquals(Intent.Source(SourceIntent.SetEnabled(config.id, false)), core.intents.single())
+    }
+
+    @Test fun privacy_labels_the_source_switch() = checkSourceSwitch(RouteKind.Settings.route(text = "Privacy"))
+
+    @Test fun sources_labels_the_source_switch() = checkSourceSwitch(RouteKind.Sources.route())
 
     @Test fun restore_search_leads_to_both_storage_actions() {
         show(RouteKind.Settings.route())

@@ -153,9 +153,8 @@ private fun SourceRow(core: CoreClient, status: SourceStatus, edit: () -> Unit) 
     var remove by remember { mutableStateOf(false) }
     fun send(intent: SourceIntent) = core.dispatch(Intent.Source(intent))
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(config.name, Modifier.weight(1f), style = Tokens.type.titleMedium)
-            Switch(config.enabled, { send(SourceIntent.SetEnabled(id, it)) })
+        SwitchRow(config.enabled, { send(SourceIntent.SetEnabled(id, it)) }) {
+            Text(config.name, style = Tokens.type.titleMedium)
         }
         val note = if (!config.enabled) stringResource(R.string.pref_disabled) else when (state) {
             is SourceState.Syncing -> stringResource(R.string.pref_sync, state.done)

@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -195,6 +196,8 @@ internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selectio
         val current by remember(playback, track.id) { derivedStateOf { playback.value.track?.id == track.id } }
         val colors = Tokens.colors
         val artists = track.artists.joinToString { it.name }
+        val duration = if (track.durationMs > 0) trackTime(track.durationMs) else null
+        val stackTime = LocalDensity.current.fontScale > 1.3f
         Row(gesture.graphicsLayer { translationX = offset }.fillMaxWidth().padding(horizontal = 10.dp, vertical = 1.dp)
             .clip(Tokens.shapes.medium)
             .background(when {
@@ -218,8 +221,10 @@ internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selectio
                     color = if (current) colors.accent else colors.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(artists.ifBlank { stringResource(dev.aurestia.design.R.string.kit_unknown_artist) },
                     style = Tokens.type.bodySmall, color = colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (duration != null && stackTime) Text(duration, style = Tokens.type.labelMedium, color = colors.inkMuted)
             }
             if (current && !numbered) PlayingMark()
+            if (duration != null && !stackTime) Text(duration, style = Tokens.type.labelMedium, color = colors.inkMuted)
             if (selected) AppIcon("check-circle", tint = Tokens.colors.accent)
             else if (selection.empty) {
                 extra()
@@ -232,7 +237,7 @@ internal fun SongRow(model: LibraryModel, track: Track, swipes: Swipes, selectio
                     stringResource(R.string.lib_add_playlist) to { add(single) },
                     stringResource(R.string.lib_download) to { model.download(single) },
                     stringResource(R.string.lib_versions) to { model.go(RouteKind.Tracks, track.id, "versions") },
-                ), track.durationMs)
+                ))
             }
         }
     }
@@ -244,17 +249,13 @@ private fun PlayingMark() {
 }
 
 @Composable
-internal fun SongActions(title: String, artists: String, actions: List<Pair<String, () -> Unit>>, durationMs: Int = 0) {
+internal fun SongActions(title: String, artists: String, actions: List<Pair<String, () -> Unit>>) {
     var expanded by remember { mutableStateOf(false) }
     val description = if (artists.isBlank()) stringResource(R.string.lib_more, title)
         else stringResource(R.string.lib_more_by_artist, title, artists)
     Box {
-        IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp).semantics {
-            contentDescription = description
-        }) {
-            if (durationMs > 0) Text(trackTime(durationMs), style = Tokens.type.labelMedium, color = Tokens.colors.inkMuted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            else AppIcon("menu-dots", tint = Tokens.colors.inkMuted)
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp)) {
+            AppIcon("menu-dots", description, tint = Tokens.colors.inkMuted)
         }
         TrackMenu(expanded, { expanded = false }, actions)
     }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,6 +27,19 @@ import org.robolectric.annotation.Config
 class PlayerTest {
     @get:Rule val ui = createComposeRule()
     private val core = FakeCore()
+
+    @Test fun repeat_announces_each_mode_and_cycles_back_to_off() {
+        ui.setContent { AurestiaTheme(core.theme.value) { Transport(core, playing = false) } }
+        val repeat = ui.onNodeWithContentDescription("Repeat")
+        fun advance(state: String, next: RepeatMode) {
+            repeat.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, state)).performClick()
+            assertEquals(Intent.Queue(QueueIntent.SetRepeat(next)), core.intents.last())
+            ui.runOnIdle { core.queue.value = core.queue.value.copy(repeat = next) }
+        }
+        advance("Off", RepeatMode.All)
+        advance("All tracks", RepeatMode.One)
+        advance("One track", RepeatMode.Off)
+    }
 
     @Test fun halo_is_selectable_and_saved() {
         ui.setContent {

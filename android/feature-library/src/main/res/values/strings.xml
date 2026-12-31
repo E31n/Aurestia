@@ -113,7 +113,6 @@
     <string name="lib_like_artist">Like all tracks by %1$s?</string>
     <string name="lib_like_tracks">Like all tracks</string>
     <string name="lib_playlist">Playlist</string>
-    <string name="lib_favorites">Favorites</string>
     <string name="lib_my_playlists">My playlists</string>
     <string name="lib_updated">Recently updated</string>
     <string name="lib_tracks">Tracks</string>

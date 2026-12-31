@@ -7,7 +7,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.aurestia.bridge.*
@@ -21,8 +24,9 @@ fun LikeButton(core: CoreClient, track: Track) {
     IconToggleButton(track.state.liked, { on ->
         core.dispatch(Intent.Library(LibraryIntent.SetLiked(PlayTarget.Tracks(listOf(track.id)), on)))
     }) {
-        AppIcon("heart", stringResource(R.string.now_playing_like),
-            tint = if (track.state.liked) Tokens.colors.accent else Tokens.colors.inkMuted)
+        val label = stringResource(R.string.now_playing_like)
+        if (track.state.liked) AppIcon("heart", label, tint = Tokens.colors.accent)
+        else Icon(painterResource(R.drawable.player_heart_outline), label, tint = Tokens.colors.inkMuted)
     }
 }
 
@@ -42,6 +46,11 @@ fun Transport(core: CoreClient, playing: Boolean, modifier: Modifier = Modifier,
     val queue by core.queue.collectAsStateWithLifecycle()
     val active = queue.shuffle != ShuffleMode.Off
     val repeat = queue.repeat
+    val repeatState = stringResource(when (repeat) {
+        RepeatMode.Off -> R.string.now_playing_repeat_off
+        RepeatMode.All -> R.string.now_playing_repeat_all
+        RepeatMode.One -> R.string.now_playing_repeat_one
+    })
     val skip = if (player) Modifier.size(52.dp).background(Tokens.colors.surfaceRaised, CircleShape) else Modifier
     val glyph = Modifier.size(if (player) 25.dp else 34.dp)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -55,10 +64,13 @@ fun Transport(core: CoreClient, playing: Boolean, modifier: Modifier = Modifier,
         IconButton({ core.control(PlaybackIntent.Next) }, skip) {
             AppIcon("skip-next", stringResource(R.string.now_playing_next), glyph)
         }
-        IconToggleButton(repeat != RepeatMode.Off, {
+        IconButton({
             val modes = RepeatMode.entries
             core.dispatch(Intent.Queue(QueueIntent.SetRepeat(modes[(repeat.ordinal + 1) % modes.size])))
-        }) { AppIcon(if (repeat == RepeatMode.One) "repeat-one" else "repeat", stringResource(R.string.now_playing_repeat)) }
+        }, Modifier.semantics { stateDescription = repeatState }) {
+            AppIcon(if (repeat == RepeatMode.One) "repeat-one" else "repeat", stringResource(R.string.now_playing_repeat),
+                tint = if (repeat == RepeatMode.Off) LocalContentColor.current else Tokens.colors.accent)
+        }
     }
 }
 

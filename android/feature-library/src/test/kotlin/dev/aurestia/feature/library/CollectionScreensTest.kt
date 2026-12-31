@@ -64,9 +64,9 @@ class CollectionScreensTest {
         assertEquals(preferred, merged.displayVersion(null))
     }
 
-    @Test fun favorites_opens_the_liked_tracks_route() {
+    @Test fun playlists_links_to_liked_songs() {
         show(RouteKind.Playlists.route())
-        ui.onNodeWithText("Favorites").performClick()
+        ui.onNodeWithText("Liked songs").performClick()
         ui.waitForIdle()
         assertEquals(RouteKind.Playlist.route(), visits.single())
     }

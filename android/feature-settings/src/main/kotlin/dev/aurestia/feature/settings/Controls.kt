@@ -2,11 +2,13 @@ package dev.aurestia.feature.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.*
@@ -88,6 +90,18 @@ private fun choices(key: String): Map<JsonElement, String> {
 }
 
 @Composable
+internal fun SwitchRow(checked: Boolean, change: (Boolean) -> Unit, label: @Composable ColumnScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = change),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), content = label)
+        Switch(checked, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun ValueEditor(row: Preference, value: JsonElement, change: (JsonElement) -> Unit) {
     val options = choices(row.key)
     val initial = json(row.default)
@@ -98,15 +112,19 @@ private fun ValueEditor(row: Preference, value: JsonElement, change: (JsonElemen
         else -> options[initial] ?: (initial as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
             ?: stringResource(R.string.pref_blank)
     }
+    val caption: @Composable ColumnScope.() -> Unit = {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.pref_default, default), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (row.default is Boolean) {
+        val checked = (value as? JsonPrimitive)?.booleanOrNull ?: row.default
+        SwitchRow(checked, { change(json(it)) }, caption)
+        return
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.pref_default, default), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (initial is JsonPrimitive && initial.booleanOrNull != null) {
-            Switch((value as? JsonPrimitive)?.booleanOrNull ?: (row.default == true), { change(json(it)) })
-        } else if (options.isNotEmpty()) {
+        Column(Modifier.weight(1f), content = caption)
+        if (options.isNotEmpty()) {
             Box(Modifier.widthIn(max = 164.dp)) {
                 Choice(options[value] ?: (value as? JsonPrimitive)?.content.orEmpty(), options.values.toList()) {
                     change(options.keys.elementAt(it))

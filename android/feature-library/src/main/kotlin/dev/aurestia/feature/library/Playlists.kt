@@ -58,7 +58,7 @@ internal fun Playlists(model: LibraryModel, back: () -> Unit) {
                 Batch(page.map { covers[it.id]?.cover() }, ordered.size)
             }
             LazyColumn(state = state) {
-                item { Favorites(model) }
+                item { LikedSongs(model) }
                 item {
                     Section(stringResource(R.string.lib_my_playlists)) {
                         Dropdown(options.map { stringResource(it) }, sort, Modifier.widthIn(max = 170.dp)) { sort = it }
@@ -96,7 +96,7 @@ internal fun Playlists(model: LibraryModel, back: () -> Unit) {
 }
 
 @Composable
-private fun Favorites(model: LibraryModel) {
+private fun LikedSongs(model: LibraryModel) {
     val library by model.core.library.collectAsState()
     val count by produceState<Int?>(null, library.revision) {
         value = attempt { model.batch(PlayTarget.Liked, 0, 1).total }.getOrNull()
@@ -111,7 +111,7 @@ private fun Favorites(model: LibraryModel) {
             AppIcon("heart", tint = colors.accentInk)
         }
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.lib_favorites), style = Tokens.type.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.lib_liked), style = Tokens.type.titleMedium, fontWeight = FontWeight.SemiBold)
             count?.let { Text(trackCount(it), style = Tokens.type.bodySmall, color = colors.inkMuted) }
         }
         AppIcon("alt-arrow-right", modifier = Modifier.size(18.dp), tint = colors.inkMuted)

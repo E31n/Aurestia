@@ -46,6 +46,13 @@ class LibraryTest {
         assertEquals(RouteKind.Albums.route(), visits.single())
     }
 
+    @Test fun library_links_directly_to_playlists_and_liked_songs() {
+        show(RouteKind.Tracks.route(text = "library"))
+        tap("Playlists")
+        tap("Liked songs")
+        assertEquals(listOf(RouteKind.Playlists.route(), RouteKind.Playlist.route()), visits)
+    }
+
     @Test fun songs() {
         show(RouteKind.Tracks.route())
         tap(song.title)
@@ -60,6 +67,18 @@ class LibraryTest {
             .performTouchInput { click() }
         tap("Play next")
         assertEquals(Intent.Queue(QueueIntent.PlayNext(track.target())), core.intents.single())
+    }
+
+    @Test
+    @Config(fontScale = 2f, qualifiers = "w360dp-h800dp")
+    fun large_text_keeps_the_duration_outside_the_song_menu_button() {
+        show(RouteKind.Tracks.route())
+        val time = ui.onNodeWithText("3:20", useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val more = ui.onNodeWithContentDescription("More actions for ${song.title} by ${song.artists.first().name}")
+        assertTrue(time.right <= more.assertTouchWidthIsEqualTo(48.dp).getUnclippedBoundsInRoot().left)
+        more.performClick()
+        ui.onNodeWithText("Play next").assertIsDisplayed()
+        ui.onNodeWithText("Download").assertIsDisplayed()
     }
 
     @Test fun albums() {

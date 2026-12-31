@@ -60,6 +60,9 @@
     <string name="now_playing_pause">Pause</string>
     <string name="now_playing_next">Next song</string>
     <string name="now_playing_repeat">Repeat</string>
+    <string name="now_playing_repeat_off">Off</string>
+    <string name="now_playing_repeat_all">All tracks</string>
+    <string name="now_playing_repeat_one">One track</string>
     <string name="now_playing_volume">Volume</string>
     <string name="now_playing_mute">Mute</string>
     <string name="now_playing_lyrics">Lyrics</string>
