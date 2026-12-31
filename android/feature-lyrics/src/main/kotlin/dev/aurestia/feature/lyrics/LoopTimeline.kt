@@ -70,6 +70,7 @@ internal fun LoopTimeline(core: CoreClient, player: PlaybackSlice, clock: State<
     val seek by rememberUpdatedState<(Int) -> Unit> { ms -> core.seek(player, ms) }
     Column {
         Canvas(Modifier.fillMaxWidth().height(66.dp).onSizeChanged { width = it.width }
+            .seekKeys(duration, { clock.value }, seek)
             .pointerInput(duration) {
                 detectTapGestures { seek((it.x / size.width * duration).roundToInt()) }
             }.semantics {

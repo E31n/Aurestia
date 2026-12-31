@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -136,6 +137,18 @@ private fun QueueRow(core: CoreClient, id: Long, item: QueueItem, playing: Boole
                     if (kotlin.math.abs(dx) >= size.width * .32f) remove()
                     dx = 0f
                 }) { change, amount -> change.consume(); dx += amount }
+            }.focusOutline().onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || event.isAltPressed || event.isMetaPressed ||
+                    event.isShiftPressed) return@onKeyEvent false
+                when {
+                    event.isCtrlPressed && event.key == Key.DirectionUp -> move(index - 1)
+                    event.isCtrlPressed && event.key == Key.DirectionDown -> move(index + 1)
+                    !event.isCtrlPressed && event.key == Key.Delete -> {
+                        if (event.nativeKeyEvent.repeatCount == 0) remove()
+                    }
+                    else -> return@onKeyEvent false
+                }
+                true
             }.clickable(role = Role.Button) { send(QueueIntent.JumpTo(id, item.ordinal)) }
             .semantics {
                 selected = playing

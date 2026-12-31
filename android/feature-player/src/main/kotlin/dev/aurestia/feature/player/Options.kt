@@ -166,7 +166,8 @@ internal fun PlayerOptions(core: CoreClient, playback: PlaybackSlice, layout: Pl
 
 @Composable
 private fun Choice(label: Int, items: List<String>, selected: Int, action: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(label), Modifier.weight(1f))
         Dropdown(items, selected.coerceAtLeast(0), Modifier.weight(1.6f, fill = false), action)
     }

@@ -58,7 +58,7 @@ private fun Discover(core: CoreClient, route: Route, open: (Route) -> Unit, back
             var expanded by remember { mutableStateOf(false) }
             Box {
                 IconButton({ expanded = true }) { AppIcon("menu-dots", stringResource(R.string.disc_more)) }
-                DropdownMenu(expanded, { expanded = false }) {
+                AppMenu(expanded, { expanded = false }) {
                     for ((kind, label) in tabs) if (kind != route.kind) {
                         DropdownMenuItem({ Text(stringResource(label)) }, {
                             expanded = false

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -14,6 +15,7 @@ import dev.aurestia.design.AurestiaTheme
 import dev.aurestia.design.route
 import dev.aurestia.live.SpectrumStyle
 import dev.aurestia.testing.FakeCore
+import dev.aurestia.testing.enterKeyboardMode
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.*
 import org.junit.Rule
@@ -152,6 +154,25 @@ class PlayerTest {
         assertEquals(Intent.Queue(QueueIntent.Move(1, 1, null)), core.intents.last())
         ui.onNodeWithText(core.tracks[2].title).performTouchInput { swipeLeft() }
         assertEquals(Intent.Queue(QueueIntent.Remove(1, listOf(2))), core.intents.last())
+    }
+
+    @Test fun queue_keyboard_actions_are_scoped_to_the_focused_song() {
+        lateinit var root: android.view.View
+        ui.setContent {
+            root = androidx.compose.ui.platform.LocalView.current
+            AurestiaTheme(core.theme.value) { QueueScreen(core) }
+        }
+        ui.runOnIdle { root.enterKeyboardMode() }
+        ui.onNodeWithText(core.tracks[1].title).requestFocus().assertIsFocused().performKeyInput {
+            withKeyDown(Key.CtrlLeft) { pressKey(Key.DirectionUp) }
+            withKeyDown(Key.CtrlLeft) { pressKey(Key.DirectionDown) }
+            pressKey(Key.Delete)
+        }
+        assertEquals(listOf(
+            Intent.Queue(QueueIntent.Move(1, 1, 0)),
+            Intent.Queue(QueueIntent.Move(1, 1, null)),
+            Intent.Queue(QueueIntent.Remove(1, listOf(1))),
+        ), core.intents.filterIsInstance<Intent.Queue>())
     }
 
     @Test fun queue_switcher() {

@@ -260,7 +260,7 @@ private fun TimingMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier)
     }
     Box(modifier) {
         TextButton({ open = true }) { Text(stringResource(R.string.lyrics_offset_section)) }
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             Column(Modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.lyrics_offset_current, stringResource(R.string.lyrics_offset_ms, offset)))
                 Row {
@@ -319,7 +319,7 @@ private fun LayerMenu(core: CoreClient, slice: LyricsSlice, modifier: Modifier, 
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton({ open = true }) { AppIcon("tuning-3", stringResource(R.string.lyrics_menu)) }
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             DropdownMenuItem(text = {
                 Text(stringResource(if (online) R.string.lyrics_search else R.string.lyrics_search_disabled))
             }, enabled = online, onClick = {

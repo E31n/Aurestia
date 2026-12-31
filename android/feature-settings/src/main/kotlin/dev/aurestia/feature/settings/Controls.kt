@@ -23,7 +23,7 @@ internal fun Action(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
 @Composable
 internal fun Choice(selected: String, options: List<String>, choose: (Int) -> Unit) {
     val index = options.indexOf(selected)
-    if (index >= 0) Dropdown(options, index, onSelect = choose)
+    if (index >= 0 || selected.isBlank()) Dropdown(options, index, onSelect = choose)
     else Dropdown(listOf(selected) + options, 0) { if (it > 0) choose(it - 1) }
 }
 
@@ -92,7 +92,8 @@ private fun choices(key: String): Map<JsonElement, String> {
 @Composable
 internal fun SwitchRow(checked: Boolean, change: (Boolean) -> Unit, label: @Composable ColumnScope.() -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = change),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).focusOutline()
+            .toggleable(checked, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -122,10 +123,11 @@ private fun ValueEditor(row: Preference, value: JsonElement, change: (JsonElemen
         SwitchRow(checked, { change(json(it)) }, caption)
         return
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), content = caption)
         if (options.isNotEmpty()) {
-            Box(Modifier.widthIn(max = 164.dp)) {
+            Box(Modifier.weight(1f, fill = false).widthIn(max = 164.dp)) {
                 Choice(options[value] ?: (value as? JsonPrimitive)?.content.orEmpty(), options.values.toList()) {
                     change(options.keys.elementAt(it))
                 }

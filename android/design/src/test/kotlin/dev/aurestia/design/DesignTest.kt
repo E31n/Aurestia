@@ -1,12 +1,16 @@
 package dev.aurestia.design
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.input.key.Key
+import dev.aurestia.testing.enterKeyboardMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
@@ -121,6 +125,59 @@ class DesignTest {
         ui.onNodeWithContentDescription("Back").assertHasClickAction().assertTouchWidthIsEqualTo(48.dp)
         ui.onNodeWithText("Folk").assertHeightIsAtLeast(48.dp)
         ui.onNodeWithText(core.tracks.first().title).assertHasClickAction().assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test fun dropdown_opens_at_selection_and_accepts_keyboard_navigation() {
+        var selected by mutableIntStateOf(1)
+        lateinit var root: android.view.View
+        ui.setContent {
+            root = androidx.compose.ui.platform.LocalView.current
+            AurestiaTheme(core.theme.value) {
+                Dropdown(listOf("Title", "Artist", "Album"), selected) { selected = it }
+            }
+        }
+        ui.runOnIdle { root.enterKeyboardMode() }
+        ui.onNodeWithText("Artist").assertHeightIsAtLeast(48.dp).requestFocus().assertIsFocused().performKeyInput {
+            pressKey(Key.Enter)
+        }
+        ui.onNode(hasText("Artist") and isSelected()).assertIsFocused().performKeyInput {
+            pressKey(Key.DirectionDown)
+        }
+        ui.onNodeWithText("Album").assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        ui.runOnIdle { assertEquals(2, selected) }
+        ui.onNodeWithText("Album").assertIsFocused()
+    }
+
+    @Test @Config(fontScale = 1.8f, qualifiers = "w320dp-h580dp")
+    fun unavailable_selection_has_a_label_and_keeps_long_options_reachable() {
+        val longName = "Recently added favourites from the library"
+        var selected by mutableIntStateOf(-1)
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    Dropdown(listOf(longName), selected, Modifier.widthIn(max = 160.dp)) { selected = it }
+                }
+            }
+        }
+        ui.onNodeWithText("Choose…").assertIsDisplayed().performClick()
+        ui.onNodeWithText(longName).assertIsDisplayed().performClick()
+        ui.onNodeWithText(longName).assertIsDisplayed()
+        ui.runOnIdle { assertEquals(0, selected) }
+    }
+
+    @Test fun keyboard_seeking_respects_fine_steps_and_track_bounds() {
+        val positions = mutableListOf<Int>()
+        ui.setContent {
+            AurestiaTheme(core.theme.value) { Seekbar(2000, 6000) { positions += it } }
+        }
+        ui.onNodeWithContentDescription("Seek").requestFocus().performKeyInput {
+            pressKey(Key.DirectionLeft)
+            withKeyDown(Key.ShiftLeft) { pressKey(Key.DirectionRight) }
+            pressKey(Key.DirectionRight)
+            pressKey(Key.MoveHome)
+            pressKey(Key.MoveEnd)
+        }
+        assertEquals(listOf(0, 3000, 6000, 0, 6000), positions)
     }
 
     @Test fun field_pairs_text_and_caret_with_their_container() {

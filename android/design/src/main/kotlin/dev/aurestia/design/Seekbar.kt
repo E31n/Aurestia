@@ -21,6 +21,23 @@ import androidx.compose.ui.unit.dp
 internal fun seekDelta(delta: Float, width: Int, fine: Boolean) = delta / width.coerceAtLeast(1) / if (fine) 8f else 1f
 
 @Composable
+fun Modifier.seekKeys(durationMs: Int, position: () -> Int, seek: (Int) -> Unit): Modifier =
+    focusOutline().onKeyEvent { event ->
+        if (durationMs <= 0 || event.type != KeyEventType.KeyDown || event.isAltPressed ||
+            event.isCtrlPressed || event.isMetaPressed) return@onKeyEvent false
+        val step = if (event.isShiftPressed) 1000L else 5000L
+        val target = when (event.key) {
+            Key.DirectionLeft -> position() - step
+            Key.DirectionRight -> position() + step
+            Key.MoveHome -> 0L
+            Key.MoveEnd -> durationMs.toLong()
+            else -> return@onKeyEvent false
+        }
+        seek(target.coerceIn(0L, durationMs.toLong()).toInt())
+        true
+    }.focusable(enabled = durationMs > 0)
+
+@Composable
 fun trackTime(ms: Int) = stringResource(R.string.design_time, ms / 60000, ms / 1000 % 60)
 
 @Composable
@@ -37,14 +54,9 @@ fun Seekbar(positionMs: Int, durationMs: Int, modifier: Modifier = Modifier, wav
         Canvas(Modifier.fillMaxWidth().height(48.dp).semantics {
             contentDescription = label
             progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
-            setProgress { seek((it.coerceIn(0f, 1f) * durationMs).toInt()); true }
-        }.onKeyEvent {
-            val sign = when (it.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
-            if (sign != 0 && it.type == KeyEventType.KeyDown) {
-                seek((positionMs + sign * 5000).coerceIn(0, durationMs))
-                true
-            } else false
-        }.focusable().pointerInput(durationMs) {
+            if (durationMs > 0) setProgress { seek((it.coerceIn(0f, 1f) * durationMs).toInt()); true }
+            else disabled()
+        }.seekKeys(durationMs, { positionMs }, seek).pointerInput(durationMs) {
             if (durationMs <= 0) return@pointerInput
             val threshold = 48.dp.toPx()
             awaitEachGesture {

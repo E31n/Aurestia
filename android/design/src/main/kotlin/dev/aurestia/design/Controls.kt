@@ -10,13 +10,28 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+
+@Composable
+fun Modifier.focusOutline(): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val outline = if (focused) Modifier.border(2.dp, Tokens.colors.focus, Tokens.shapes.small) else Modifier
+    return onFocusChanged { focused = it.isFocused }.then(outline)
+}
 
 @Composable
 fun PageHeader(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
@@ -52,7 +67,8 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
     Row(modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         options.forEachIndexed { i, label ->
             val active = i == selected
-            Box(Modifier.heightIn(min = 48.dp).selectable(active, role = Role.Tab) { onSelect(i) },
+            Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).focusOutline()
+                .selectable(active, role = Role.Tab) { onSelect(i) },
                 contentAlignment = Alignment.Center) {
                 val bg = if (active) Modifier.background(Tokens.colors.accentSoft, Tokens.shapes.small) else Modifier
                 Text(label, bg.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -63,19 +79,48 @@ fun Segmented(options: List<String>, selected: Int, modifier: Modifier = Modifie
 }
 
 @Composable
+fun AppMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    DropdownMenu(expanded, onDismiss, offset = DpOffset(0.dp, 4.dp), shape = Tokens.shapes.medium,
+        containerColor = Tokens.colors.surfaceRaised, tonalElevation = 0.dp,
+        border = BorderStroke(1.dp, Tokens.colors.border), content = content)
+}
+
+@Composable
 fun Dropdown(options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(options.isEmpty()) { mutableStateOf(false) }
+    val current = options.getOrNull(selected)?.takeIf { it.isNotBlank() }
+    val firstFocus = remember { FocusRequester() }
+    // A popup has its own Android window and may still be in touch mode
+    // when the trigger received a keyboard action.
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     // A bound of its own: in a row that scrolls sideways the label would otherwise get no room at all.
     Box(modifier.widthIn(max = 280.dp)) {
-        TextButton({ expanded = true }, enabled = options.isNotEmpty()) {
-            Text(options.getOrNull(selected).orEmpty(), Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            AppIcon("alt-arrow-down")
+        TextButton({ expanded = true }, enabled = options.isNotEmpty(),
+            modifier = Modifier.heightIn(min = 48.dp).focusOutline().onPreviewKeyEvent {
+                if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown && it.isAltPressed && options.isNotEmpty()) {
+                    expanded = true
+                    true
+                } else false
+            }) {
+            Text(current ?: stringResource(R.string.design_choose), Modifier.weight(1f, fill = false),
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(6.dp))
+            AppIcon("alt-arrow-down", modifier = Modifier.size(18.dp))
         }
-        DropdownMenu(expanded, { expanded = false }) {
+        AppMenu(expanded, { expanded = false }) {
+            val focusIndex = selected.takeIf { it in options.indices } ?: 0
             options.forEachIndexed { i, label ->
                 val active = i == selected
-                DropdownMenuItem(text = { Text(label) }, onClick = { expanded = false; onSelect(i) },
-                    modifier = Modifier.semantics { this.selected = active })
+                DropdownMenuItem(text = { Text(label, modifier = Modifier.padding(vertical = 6.dp)) },
+                    onClick = { expanded = false; onSelect(i) },
+                    trailingIcon = { if (active) AppIcon("check", tint = Tokens.colors.accent) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .then(if (i == focusIndex) Modifier.focusRequester(firstFocus) else Modifier)
+                        .then(if (keyboard) Modifier.focusProperties { canFocus = true } else Modifier)
+                        .focusOutline().semantics { this.selected = active })
+            }
+            if (expanded && keyboard && options.isNotEmpty()) {
+                LaunchedEffect(focusIndex) { firstFocus.requestFocus() }
             }
         }
     }

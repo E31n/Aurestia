@@ -1,6 +1,7 @@
 package dev.aurestia.aurestia
 
 import androidx.activity.BackEventCompat
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -25,12 +26,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -158,6 +165,11 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
     LaunchedEffect(incoming) { incoming?.let { open(it); consumed() } }
     Requests(core, messages, ::open)
     val home = tab == Tab.Lobby && history.isEmpty()
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val inputMode = LocalInputModeManager.current
+    val backgroundFocus = remember { FocusRequester() }
+    val playerFocus = remember { FocusRequester() }
+    var restoreBackground by remember { mutableStateOf(false) }
     val track = playback.track
     val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
     val typing = WindowInsets.isImeVisible
@@ -169,7 +181,16 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
     val moving = shown > 0f && shown < 1f
     val shared = moving && mini && largeRect.width > 0 && miniRect.width > 0 && initial == RouteKind.Player
     // Consume the IME before measuring the dock or any page with its own imePadding.
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.background).imePadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.background).imePadding().onKeyEvent { event ->
+        // Let fields and menus handle their keys first. Respect nested back handlers such as selection.
+        if (dispatcher == null || (!expanded && home) || event.key != Key.Escape ||
+            event.isAltPressed || event.isCtrlPressed || event.isMetaPressed || event.isShiftPressed) {
+            false
+        } else {
+            if (event.type == KeyEventType.KeyUp) dispatcher.onBackPressed()
+            true
+        }
+    }) {
         val height = constraints.maxHeight.toFloat().coerceAtLeast(1f)
         val wide = maxWidth >= 840.dp
         val dockDp = if (typing) 0.dp else with(density) { dockHeight.toDp() }
@@ -181,7 +202,16 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
             expanded = settlePlayer(drag ?: shown, velocity / density.density)
             drag = null
         })
-        FrostedSurface(theme.backdrop != null) { source, sheet ->
+        LaunchedEffect(expanded) {
+            if (expanded) {
+                restoreBackground = backgroundFocus.saveFocusedChild()
+                if (restoreBackground || inputMode.inputMode == InputMode.Keyboard) playerFocus.requestFocus()
+            } else if (restoreBackground) {
+                backgroundFocus.restoreFocusedChild()
+                restoreBackground = false
+            }
+        }
+        ShellBackground(backgroundFocus, expanded, theme.backdrop != null) { source, sheet ->
             Box(Modifier.fillMaxSize().then(source)) {
                 if (theme.backdrop != null && android.os.Build.VERSION.SDK_INT >= 31) {
                     Cover(core, theme.backdrop, Modifier.fillMaxSize().blur(36.dp), px = 192)
@@ -214,7 +244,7 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
                 if (mini && track != null) MiniPlayer(core, playback, track,
                     Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                         .clip(RoundedCornerShape(19.dp)).background(c.surfaceRaised)
-                        .testTag("mini-player").then(slide)
+                        .testTag("mini-player").then(slide).focusOutline()
                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.shell_page_player)) {
                             initial = RouteKind.Player
                             expanded = true
@@ -228,7 +258,9 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
         }
         if (shown > 0f || expanded || drag != null) {
             var playerLayer by remember { mutableStateOf<LayoutCoordinates?>(null) }
-            Box(Modifier.fillMaxSize().graphicsLayer {
+            Box(Modifier.fillMaxSize().focusRequester(playerFocus).focusProperties {
+                onEnter = { if (!expanded) cancelFocusChange() }
+            }.focusGroup().graphicsLayer {
                 translationY = (1f - shown) * height
             }.onPlaced { playerLayer = it }.background(c.background)
                 .then(slide).windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -266,6 +298,19 @@ fun AppScaffold(core: CoreClient, registry: ScreenRegistry, incoming: Route? = n
 }
 
 @Composable
+private fun ShellBackground(
+    focus: FocusRequester, expanded: Boolean, frosted: Boolean,
+    content: @Composable BoxScope.(Modifier, Modifier) -> Unit,
+) {
+    // Clearing semantics alone doesn't stop Tab or D-pad navigation behind the player.
+    Box(Modifier.fillMaxSize().focusRequester(focus).focusProperties {
+        onEnter = { if (expanded) cancelFocusChange() }
+    }.focusGroup()) {
+        FrostedSurface(frosted) { source, sheet -> content(source, sheet) }
+    }
+}
+
+@Composable
 private fun BottomTabs(current: Tab, select: (Tab) -> Unit) {
     val c = Tokens.colors
     Row(Modifier.fillMaxWidth().selectableGroup()) {
@@ -273,7 +318,7 @@ private fun BottomTabs(current: Tab, select: (Tab) -> Unit) {
             val selected = item == current
             Column(
                 Modifier.weight(1f).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    .selectable(selected, role = Role.Tab) { select(item) }
+                    .focusOutline().selectable(selected, role = Role.Tab) { select(item) }
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),

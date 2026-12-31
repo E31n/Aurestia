@@ -81,7 +81,7 @@ internal fun Lobby(core: CoreClient, open: (Route) -> Unit) {
                 IconButton({ options = true }) {
                     AppIcon("widget-5", stringResource(R.string.lobby_options))
                 }
-                DropdownMenu(options, { options = false }) {
+                AppMenu(options, { options = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.shell_page_recent)) },
                         leadingIcon = { AppIcon("history") }, onClick = {
                             options = false

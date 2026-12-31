@@ -37,6 +37,7 @@
     <string name="kit_menu_loading">Loading…</string>
     <string name="kit_menu_no_playlists">No playlists yet</string>
     <string name="design_back">Back</string>
+    <string name="design_choose">Choose…</string>
     <string name="design_seek">Seek</string>
     <string name="design_fine">Fine seeking</string>
     <string name="design_time">%1$d:%2$02d</string>

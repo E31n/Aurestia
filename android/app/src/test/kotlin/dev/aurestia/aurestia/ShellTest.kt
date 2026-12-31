@@ -1,6 +1,7 @@
 package dev.aurestia.aurestia
 
 import android.net.Uri
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import dev.aurestia.bridge.*
 import dev.aurestia.design.route
+import dev.aurestia.testing.enterKeyboardMode
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +42,15 @@ class ShellTest {
         ui.onNodeWithTag("mini-player").assertIsDisplayed().assertTextContains(core.tracks.first().title)
             .assertHasClickAction().performClick()
         ui.onNodeWithContentDescription("Minimise player").assertIsDisplayed()
+    }
+
+    @Test fun keyboard_player_returns_focus_to_the_mini_player_on_escape() {
+        ui.runOnIdle { ui.activity.window.decorView.enterKeyboardMode() }
+        ui.onNodeWithTag("mini-player").requestFocus().assertIsFocused().performKeyInput { pressKey(Key.Enter) }
+        ui.onNodeWithContentDescription("Minimise player").assertIsFocused().performKeyInput {
+            pressKey(Key.Escape)
+        }
+        ui.onNodeWithTag("mini-player").assertIsFocused()
     }
 
     @Test fun registry_and_fallback() {

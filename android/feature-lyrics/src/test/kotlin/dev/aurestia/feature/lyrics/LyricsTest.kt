@@ -1,6 +1,7 @@
 package dev.aurestia.feature.lyrics
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -43,6 +44,16 @@ class LyricsTest {
         assertEquals(Span(0, 2000), marks.markAt(2000, 10000, false))
         assertEquals(Span(9999, 10000), marks.markAt(10000, 10000, true))
         assertEquals(Span(0, 1), marks.markAt(0, 10000, false))
+    }
+
+    @Test fun practice_waveform_seeks_with_the_keyboard() {
+        show()
+        ui.onNodeWithText("Practice").performClick()
+        ui.onNodeWithContentDescription("Playback position").requestFocus().performKeyInput {
+            pressKey(Key.DirectionLeft)
+        }
+        val seek = (core.intents.last() as Intent.Playback).value as PlaybackIntent.SeekTo
+        assertEquals(37000, seek.ms)
     }
 
     @Test fun practice_uses_the_playhead_and_preserves_the_range_when_saving() {

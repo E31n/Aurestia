@@ -59,7 +59,7 @@ fun Cover(core: CoreClient, cover: CoverId?, modifier: Modifier = Modifier, desc
 @Composable
 fun CoverCard(core: CoreClient, cover: CoverId?, title: String, subtitle: String, modifier: Modifier = Modifier,
               onClick: () -> Unit) {
-    Column(modifier.clip(Tokens.shapes.medium).clickable(role = Role.Button, onClick = onClick)) {
+    Column(modifier.clip(Tokens.shapes.medium).focusOutline().clickable(role = Role.Button, onClick = onClick)) {
         Cover(core, cover, Modifier.fillMaxWidth().clip(Tokens.shapes.medium), px = 512)
         Spacer(Modifier.height(8.dp))
         Text(title, style = Tokens.type.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -79,7 +79,7 @@ fun TrackRow(core: CoreClient, track: Track, onClick: () -> Unit, modifier: Modi
     val active = selected
     Row(modifier.fillMaxWidth().heightIn(min = trackRowHeight())
         .then(if (selected) Modifier.background(Tokens.colors.selection) else Modifier)
-        .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+        .focusOutline().combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
         .semantics { this.selected = active }.padding(start = 20.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Cover(core, track.cover, Modifier.size(48.dp))
@@ -125,7 +125,7 @@ fun TrackList(core: CoreClient, count: Int, load: suspend (offset: Int, limit: I
 
 @Composable
 fun TrackMenu(expanded: Boolean, onDismiss: () -> Unit, actions: List<Pair<String, () -> Unit>>) {
-    DropdownMenu(expanded, onDismiss) {
+    AppMenu(expanded, onDismiss) {
         actions.forEach { (label, run) ->
             DropdownMenuItem(text = { Text(label) }, onClick = { onDismiss(); run() })
         }
