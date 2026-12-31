@@ -1453,13 +1453,17 @@ fn one_search_box_for_the_search_page(cx: &mut TestAppContext) {
     frame(cx);
     assert!(there(cx, "own-field"));
 
-    // Other pages have the search that opens the palette.
+    // Other pages open library search in that same spot.
     cx.simulate_resize(DESKTOP);
     cx.update(|_, cx| session.ui.nav.go(route(RouteKind::Albums), cx));
     frame(cx);
     let name: gpui_kit::SharedString = t!("shell.search-bar");
     let tree = cx.update(|window, _| window.debug_a11y_tree_json()).unwrap_or_default();
     assert!(there(cx, "shell-search") && (tree.is_empty() || tree.contains(name.as_ref())));
+    let place = cx.update(|window, _| window.find("shell-search").bounds().center());
+    cx.simulate_click(place, Modifiers::none());
+    frame(cx);
+    assert_eq!(cx.update(|_, cx| session.ui.nav.current(cx).kind), RouteKind::Search);
 }
 
 #[gpui_kit::test]

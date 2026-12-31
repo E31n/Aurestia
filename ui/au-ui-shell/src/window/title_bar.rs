@@ -21,9 +21,9 @@ use gpui_kit::{StatefulInteractiveElement as _, WindowControlArea, white};
 
 use super::frame;
 use super::shell::Shell;
-use crate::keymap::{Bindings, PALETTE};
+use crate::keymap::Bindings;
+use crate::nav;
 use crate::settings::updates;
-use crate::{nav, palette};
 
 const HEIGHT: f32 = 48.0;
 
@@ -171,7 +171,7 @@ pub(super) fn draw(
     bar.child(strip).test_support().into_any_element()
 }
 
-/// The field of the search page, in the place and size of the search that opens the palette.
+/// The search page offers its input in the same slot as the search button.
 fn page_search(input: &Entity<InputState>, label: SharedString, tokens: &Tokens) -> Field {
     let glass = Icon::new(IconName::Search)
         .with_size(px(14.0))
@@ -185,9 +185,9 @@ fn page_search(input: &Entity<InputState>, label: SharedString, tokens: &Tokens)
         .text_size(type_size(13.0))
 }
 
-/// Opens the palette, which finds songs, pages and commands.
+/// The title bar and the search shortcut both open library search.
 fn search_bar(shell: &Shell, frosted_frame: bool, tokens: &Tokens, cx: &mut Context<Shell>) -> Button {
-    let keys = SharedString::from(Bindings::load(&shell.ui).label(PALETTE, Registry::get(cx)));
+    let keys = SharedString::from(Bindings::load(&shell.ui).label("search", Registry::get(cx)));
     let label = t!("shell.search-bar");
     let content = div()
         .flex()
@@ -221,8 +221,8 @@ fn search_bar(shell: &Shell, frosted_frame: bool, tokens: &Tokens, cx: &mut Cont
         .border_1()
         .border_color(edge)
         .bg(ground)
-        .on_click(cx.listener(|shell, _: &ClickEvent, window, cx| {
-            palette::open(&shell.ui, shell.recent.clone(), false, window, cx);
+        .on_click(cx.listener(|shell, _: &ClickEvent, _, cx| {
+            shell.ui.nav.go(nav::route(RouteKind::Search), cx);
         }))
 }
 

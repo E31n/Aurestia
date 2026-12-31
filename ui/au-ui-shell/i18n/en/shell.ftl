@@ -35,7 +35,7 @@ page-connect = Connect
 
 back = Back
 forward = Forward
-search-bar = Search or jump to…
+search-bar = Search music…
 window-minimise = Minimise
 window-maximise = Maximise
 window-restore = Restore

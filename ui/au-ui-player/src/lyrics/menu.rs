@@ -2,9 +2,11 @@
 
 use au_contracts::engine::LyricsIntent;
 use au_contracts::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, SyncLevel};
+use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
     DropdownMenu as _, IconSized as _, PopupMenu, icon_button, menu_choice, menu_item, popup_menu,
 };
+use au_ui_kit::sung_line::JapaneseDictionaryPrompt;
 use au_ui_kit::{IconName, Tokens, strings, t};
 
 use gpui_kit::{AnyElement, IntoElement, Styled as _, WeakEntity, px};
@@ -59,7 +61,40 @@ pub(super) fn menu_button(weak: WeakEntity<LyricsView>, tokens: &Tokens) -> AnyE
                     });
                 }));
             }
-            build_menu(menu, weak.clone(), slice.doc.as_deref(), &slice.choices, slice.layers)
+            let missing = view.read(cx).missing_japanese;
+            let dictionary = cx.try_global::<JapaneseDictionaryPrompt>();
+            let needs_dictionary = missing && dictionary.is_some_and(|prompt| (prompt.0)(cx).is_some());
+            if needs_dictionary {
+                let nav = view.read(cx).ui.nav.clone();
+                menu = menu.item(
+                    menu_choice(t!("lyrics.romanization-dictionary")).on_click(move |_, _, cx| {
+                        nav.go(
+                            Route {
+                                kind: RouteKind::Settings,
+                                id: None,
+                                text: Some("settings.dictionary-label".to_owned()),
+                            },
+                            cx,
+                        );
+                    }),
+                );
+            } else if missing
+                && dictionary.is_none()
+                && !slice
+                    .doc
+                    .as_deref()
+                    .is_some_and(|doc| AvailableLayers::of(doc).romanized)
+            {
+                menu = menu.item(menu_choice(t!("lyrics.romanization-unavailable")).disabled(true));
+            }
+            build_menu(
+                menu,
+                weak.clone(),
+                slice.doc.as_deref(),
+                &slice.choices,
+                slice.layers,
+                missing,
+            )
         })
         .into_any_element()
 }
@@ -70,11 +105,12 @@ fn build_menu(
     doc: Option<&LyricsDoc>,
     choices: &[LyricsChoice],
     layers: LyricLayers,
+    missing_japanese: bool,
 ) -> PopupMenu {
     // Keep checkmarks in the leading gutter, away from the scroll thumb.
 
     let available = doc.map(AvailableLayers::of).unwrap_or_default();
-    // Romanization is a persistent preference even when this song has no reading yet.
+    // The preference can be on even if this song has no usable reading.
     #[derive(Clone, Copy)]
     enum Layer {
         Reading,
@@ -90,8 +126,8 @@ fn build_menu(
         ),
         (
             t!("lyrics.layer-romanized"),
-            true,
-            layers.romanized,
+            !missing_japanese || available.romanized,
+            layers.romanized && available.romanized,
             Layer::Romanization,
         ),
         (

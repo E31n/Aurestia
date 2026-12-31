@@ -123,7 +123,7 @@ lyrics-translate-always-help = Show a translation for every song, not only when 
 lyrics-translate-to-label = Translate into
 lyrics-translate-to-help = The language you want to read lyrics in.
 lyrics-layers-label = Lyrics layers
-lyrics-layers-help = Show readings, romanisation and translation under the original lines.
+lyrics-layers-help = Show these layers when available. Japanese kanji need an active dictionary for generated readings and romanization.
 
 appearance-home-label = Home screen
 appearance-home-help = Choose a lobby or edit your lobbies.

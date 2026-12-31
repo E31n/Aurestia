@@ -757,6 +757,13 @@ fn dictionary_prompt_tracks_the_layer_and_replacement_document(cx: &mut TestAppC
     engine.set_lyrics(slice.clone());
     frame(view);
     assert!(present(view, "dictionary-prompt"));
+    view.update(|window, cx| window.click("lyrics-menu", cx));
+    frame(view);
+    let nodes = tree_nodes(view);
+    assert!(has_menu_item(&nodes, "Romanization · Choose Japanese dictionary…"));
+    assert!(!has_menu_item(&nodes, "Romanization"));
+    view.simulate_keystrokes("escape");
+    frame(view);
     let mut annotated = raw.clone();
     annotated.lines[0].romanized = Some("ki no eki".into());
     slice.doc = Some(Arc::new(annotated));
