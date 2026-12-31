@@ -19,6 +19,10 @@ pub(super) struct Picker {
 }
 
 impl Picker {
+    pub(super) fn matches(&self, config: &SourceConfig) -> bool {
+        &self.config == config
+    }
+
     pub(super) fn source(&self) -> SourceId {
         self.config.id
     }
@@ -145,7 +149,7 @@ impl SourcesView {
             .text_size(px(12.0))
             .text_color(tokens.ink_muted)
             .child(text!(label));
-        let Some(picker) = self.libraries.as_ref().filter(|picker| &picker.config == config) else {
+        let Some(picker) = self.libraries.as_ref().filter(|picker| picker.matches(config)) else {
             let config = config.clone();
             return panel
                 .child(

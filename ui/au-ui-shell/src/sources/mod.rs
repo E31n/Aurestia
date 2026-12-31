@@ -11,7 +11,7 @@ pub use self::form::web_local_notice;
 pub(crate) use self::form::{FormEvent, SourceForm};
 
 pub fn register(reg: &mut Registry) {
-    reg.view(RouteKind::Sources, |_route, ui, _window, cx| {
-        view::SourcesView::new(ui, cx).into()
+    reg.view(RouteKind::Sources, |_route, ui, window, cx| {
+        view::SourcesView::new(ui, window, cx).into()
     });
 }

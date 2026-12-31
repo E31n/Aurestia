@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Sources groups local folders and servers in one list with status, track counts and expandable library controls. Escape returns from each step of setup.
 - Click the format text beneath the artist to open a compact Audio information popover above it. Details shows the output device, negotiated format and processing chain. The player keeps its layout and seek style, and the popover scrolls inside the window.
 - Windows Setup now ships as a per-user MSI with a Start menu shortcut. The WinGet manifests use its version-specific product code and checksum. The portable player and relay remain separate ZIPs.
 - AUR and WinGet have separate workflows for published stable releases and manual runs. Each verifies the selected release and prepares a preview until its own publishing credentials are configured.

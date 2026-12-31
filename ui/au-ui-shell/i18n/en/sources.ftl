@@ -2,7 +2,7 @@
 # Note: `insecure` is defined in crates/au-engine/src/handlers/sources/notices.en.ftl.
 
 page-title = Sources
-page-subtitle = Folders on this computer, music servers, and plugins.
+page-subtitle = { $local } local · { $remote } remote
 settings-label = Music sources
 settings-help = Add, edit, scan, or remove folders, Navidrome / Subsonic servers, Jellyfin servers, and plugins.
 
@@ -18,20 +18,20 @@ libraries-reset = Use all libraries
 libraries-hint = Choose at least one library. Selecting all includes future libraries.
 libraries-stale = A saved library is unavailable. Choose again or use all libraries.
 add-source-title = Add a source
-choose-kind-help = Choose where your music lives.
+choose-kind-help = Where is your music?
 
 kind-local = Folder on this computer
 kind-local-short = Local folder
-kind-local-help = Scan audio files stored in folders on this device.
+kind-local-help = Scan one or more music folders.
 kind-subsonic = Navidrome / Subsonic
-kind-subsonic-help = Connect to Navidrome, Subsonic, Gonic, or any OpenSubsonic server.
+kind-subsonic-help = Also supports Gonic and OpenSubsonic.
 kind-jellyfin = Jellyfin
-kind-jellyfin-help = Connect to a Jellyfin music library.
+kind-jellyfin-help = Choose music libraries on your server.
 kind-plugin = Plugin address
-kind-plugin-help = Connect to an external HTTP plugin.
+kind-plugin-help = Enter the URL of an HTTP plugin.
 
 empty-title = No music sources yet
-empty-help = Add a folder on this computer, a Navidrome / Subsonic server, Jellyfin, or a plugin to start listening.
+empty-help = Add a folder, connect a music server, or enter a plugin address.
 
 track-count = { $count ->
     [one] 1 song

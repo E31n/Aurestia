@@ -16,9 +16,9 @@ use gpui_kit::PathPromptOptions;
 use gpui_kit::component::Icon;
 use gpui_kit::component::input::{InputContentType, InputEvent, InputState};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, EventEmitter, FontWeight, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, Styled as _, Subscription, Task, Window, div,
-    px, text,
+    AnyElement, App, AppContext as _, ClickEvent, Context, Entity, EventEmitter, Focusable as _, FontWeight,
+    InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _, Subscription, Task,
+    Window, div, px, text,
 };
 
 #[cfg(not(target_family = "wasm"))]
@@ -435,7 +435,17 @@ impl SourceForm {
         }
     }
 
-    fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn focus_first_field(&self, window: &mut Window, cx: &mut App) {
+        if self.kind != SourceKind::Local || !self.web_local {
+            self.address
+                .as_ref()
+                .unwrap_or(&self.name)
+                .focus_handle(cx)
+                .focus(window, cx);
+        }
+    }
+
+    pub(super) fn cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.probe_gen += 1;
         self.probe_task = None;
         self.submitting = false;
@@ -1029,12 +1039,6 @@ impl Render for SourceForm {
             .bg(tokens.surface)
             .border_1()
             .border_color(tokens.border)
-            .on_key_down(cx.listener(|form, event: &KeyDownEvent, window, cx| {
-                if event.keystroke.key == "escape" && form.show_cancel {
-                    form.cancel(window, cx);
-                    cx.stop_propagation();
-                }
-            }))
             .child(
                 div()
                     .flex()
