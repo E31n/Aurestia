@@ -77,7 +77,11 @@ impl Details {
                 au_contracts::provider::SourceKind::Jellyfin => Some("Jellyfin"),
                 _ => None,
             });
-        if server.is_some() && facts.local == Some(false) {
+        // Data Saver may substitute a different provider while leaving the
+        // library version intact. In that case only the generic source is known.
+        let server =
+            server.filter(|_| !ui.engine.slices().settings.borrow().data_saver() && facts.local == Some(false));
+        if server.is_some() {
             facts.local = None;
         }
         let mut quality = nerds::line(&facts);

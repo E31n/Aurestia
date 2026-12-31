@@ -14,7 +14,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 - Bass notes occupy fewer adjacent visualizer bands on desktop and Android. The desktop analyzer uses one high-resolution transform and lets the display handle decay, so Ring and Halo recede between hits.
 - Continuous desktop playback animations share a 30 Hz redraw schedule. Pulsing artwork keeps a stable texture size, and circular visualizers omit the duplicate corner cover.
-- The desktop search box opens music search and shows its configured shortcut (Ctrl+F by default). Ctrl+K still opens the command palette. Lyrics points to the Japanese dictionary when romanization cannot be shown.
+- The desktop search box opens music search and shows its configured shortcut (Ctrl+F by default). Ctrl+K still opens the command palette. Lyrics points to Japanese dictionary setup when needed and disables unavailable layers without changing your preferences.
+- The visualizer leaves out server attribution when Data Saver may have substituted a different stream.
 - Android puts colour style and gradient choices in Settings → Appearance. The app uses those choices for accents and visualizers, and reads the previous player palette until you choose another.
 - Packaged licence notices now include Android module credits, including the sympHH visualizer adaptations.
 - On desktop, Settings > Appearance now applies Tonal, Vibrant, Expressive, Faithful or Mono across the app. The visualizer and previews share the global gradient choice and keep pale covers pale. Existing visualizer colour preferences carry over.

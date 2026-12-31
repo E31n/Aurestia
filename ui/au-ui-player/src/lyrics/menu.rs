@@ -140,6 +140,10 @@ fn build_menu(
         if !visible {
             continue;
         }
+        if matches!(field, Layer::Romanization) && !available.romanized {
+            menu = menu.item(menu_choice(label).disabled(true));
+            continue;
+        }
         let weak_toggle = weak.clone();
         menu = menu.item(menu_choice(label).checked(checked).on_click(move |_, _, cx| {
             let _ = weak_toggle.update(cx, |view, cx| {

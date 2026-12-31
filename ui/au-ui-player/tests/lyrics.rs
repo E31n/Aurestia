@@ -843,7 +843,7 @@ fn layers_can_be_switched(cx: &mut TestAppContext) {
         })
     );
 
-    // The preference remains reachable on songs without a romanized line.
+    // An unavailable layer is visible but cannot toggle the global preference.
     engine.set_lyrics(LyricsSlice {
         track: Some(TRACK_ID),
         state: LyricsState::Ready,
