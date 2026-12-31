@@ -13,9 +13,10 @@ use std::rc::Rc;
 
 use gpui_kit::component::input::SelectAll;
 use gpui_kit::component::table::{DataTable, TableDelegate as _, TableEvent, TableState};
-use gpui_kit::component::{SelectionChange, Sizable};
+use gpui_kit::component::{SelectionChange, Sizable, v_flex};
 use gpui_kit::{
-    App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window, canvas, div, px,
+    AnyElement, App, ElementId, InteractiveElement, IntoElement, ParentElement, RenderOnce, Styled, Window, canvas,
+    div, px,
 };
 
 use self::columns::ColumnLayout;
@@ -35,6 +36,8 @@ pub use self::source::{PageSource, PlaylistSource, TrackSource};
 
 pub fn register(_: &mut Registry) {}
 
+type ListHeader = Box<dyn FnOnce(Option<AnyElement>) -> AnyElement>;
+
 /// A virtual list of songs. Create it while drawing a screen; its state belongs to the list.
 #[derive(IntoElement)]
 pub struct TrackList {
@@ -47,6 +50,7 @@ pub struct TrackList {
     hidden: Vec<Column>,
     compact: bool,
     checkboxes: bool,
+    header: Option<ListHeader>,
 }
 
 impl TrackList {
@@ -61,6 +65,7 @@ impl TrackList {
             hidden: Vec::new(),
             compact: false,
             checkboxes: false,
+            header: None,
         }
     }
 
@@ -73,6 +78,13 @@ impl TrackList {
     /// A fixed leading selection column, independent of the saved metadata columns.
     pub fn selection_column(mut self) -> Self {
         self.checkboxes = true;
+        self
+    }
+
+    /// Place the page controls in a fixed header instead of the default footer.
+    /// The header receives no controls when the results fit on a single page.
+    pub fn with_header(mut self, header: impl FnOnce(Option<AnyElement>) -> AnyElement + 'static) -> Self {
+        self.header = Some(Box::new(header));
         self
     }
 
@@ -237,6 +249,17 @@ impl RenderOnce for TrackList {
                     .h(px(1.))
                     .bg(tokens.background),
             );
-        pagination.wrap(body, &state, TrackDelegate::change_page)
+        if let Some(header) = self.header {
+            let controls = pagination
+                .inline_controls(&state, TrackDelegate::change_page)
+                .map(|row| row.max_w_full().into_any_element());
+            v_flex()
+                .size_full()
+                .child(header(controls))
+                .child(body.flex_1().min_h_0())
+                .into_any_element()
+        } else {
+            pagination.wrap(body, &state, TrackDelegate::change_page)
+        }
     }
 }

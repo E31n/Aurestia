@@ -366,6 +366,70 @@ fn double_click_plays_from_here(cx: &mut TestAppContext) {
     assert_eq!(saved["sort"]["descending"].as_bool(), Some(true));
 }
 
+fn open_paged_songs(cx: &mut TestAppContext) -> &mut VisualTestContext {
+    let engine = FakeEngine::new();
+    engine.set_library(LibrarySlice {
+        tracks: 1001,
+        ..LibrarySlice::default()
+    });
+    for offset in [0, 1000] {
+        answer_tracks_page(&engine, offset, 1001, |index| format!("Track {index}"));
+    }
+    let (_, cx) = open(cx, engine, at(RouteKind::Tracks, None));
+    frame(cx);
+    cx
+}
+
+#[gpui_kit::test]
+fn songs_pagination_follows_the_filter_and_changes_pages(cx: &mut TestAppContext) {
+    let cx = open_paged_songs(cx);
+    let shown = tree_nodes(cx);
+    assert!(contains_text(&shown, &t!("kit.songs", count = 1001)));
+    assert!(contains_text(&shown, &t!("kit.page-position", current = 1, count = 2)));
+    assert!(named(&shown, "Button", &t!("kit.page-next")));
+    cx.update(|window, cx| {
+        let filter = window.find("tracks-filter").bounds();
+        let first = window.find("pagination-first").bounds();
+        let last = window.find("pagination-last").bounds();
+        assert!(filter.right() <= first.left() && first.left() - filter.right() <= px(16.));
+        assert_eq!(filter.center().y, first.center().y);
+        assert_eq!(first.center().y, last.center().y);
+        assert!(last.bottom() <= window.find(("track-row", 0usize)).bounds().top());
+        window.click("pagination-next", cx);
+    });
+    frame(cx);
+    frame(cx);
+    assert!(row_label(cx, 1000).is_some_and(|label| label.contains("Track 1000")));
+    assert!(contains_text(
+        &tree_nodes(cx),
+        &t!("kit.page-position", current = 2, count = 2)
+    ));
+    cx.update(|window, cx| window.click("pagination-previous", cx));
+    frame(cx);
+    frame(cx);
+    assert!(row_label(cx, 0).is_some());
+}
+
+#[gpui_kit::test]
+fn narrow_songs_wrap_pagination_above_the_table(cx: &mut TestAppContext) {
+    let cx = open_paged_songs(cx);
+    cx.simulate_resize(Size {
+        width: px(320.),
+        height: px(640.),
+    });
+    frame(cx);
+    frame(cx);
+    cx.update(|window, _| {
+        let filter = window.find("tracks-filter").bounds();
+        let first = window.find("pagination-first").bounds();
+        let last = window.find("pagination-last").bounds();
+        assert!(filter.bottom() <= first.top());
+        assert_eq!(first.center().y, last.center().y);
+        assert!(first.left() >= px(0.) && last.right() <= window.viewport_size().width);
+        assert!(last.bottom() <= window.find(("track-row", 0usize)).bounds().top());
+    });
+}
+
 #[gpui_kit::test]
 fn narrow_songs_keep_the_title_when_desktop_sorts_by_artist(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
@@ -392,6 +456,10 @@ fn narrow_songs_keep_the_title_when_desktop_sorts_by_artist(cx: &mut TestAppCont
     frame(cx);
     frame(cx);
     assert!(row_label(cx, 0).is_some_and(|label| label.contains("Alpha")));
+    cx.update(|window, _| {
+        assert!(window.try_find("tracks-filter").is_some());
+        assert!(window.try_find("pagination-next").is_none());
+    });
 }
 
 /// Whoever has arranged the columns finds them the same under every filter.
@@ -800,6 +868,19 @@ fn sample_songs() -> Vec<Track> {
             song
         })
         .collect()
+}
+
+#[test]
+fn paged_songs_header() {
+    shot("library/paged-songs", DESKTOP, ThemeMode::Dark, |window, cx| {
+        let engine = FakeEngine::new();
+        engine.set_library(LibrarySlice {
+            tracks: 1001,
+            ..Default::default()
+        });
+        answer_tracks_page(&engine, 0, 1001, |index| format!("Track {index}"));
+        screenshot(window, cx, engine, at(RouteKind::Tracks, None))
+    });
 }
 
 #[test]

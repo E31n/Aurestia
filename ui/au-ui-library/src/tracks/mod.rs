@@ -8,6 +8,7 @@ use au_contracts::engine::TrackFilter;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::track_list::{Column, TrackList, TrackSource};
 use au_ui_kit::{Registry, Tokens, UiCx, follow, t};
+use gpui_kit::component::h_flex;
 use gpui_kit::{
     AnyView, App, AppContext as _, Context, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, text,
 };
@@ -65,49 +66,45 @@ impl Render for TracksView {
         let count = self.ui.engine.slices().library.borrow().tracks;
         let empty = ui::library_is_empty(&self.ui);
         let arriving = !empty && ui::library_is_arriving(&self.ui);
-        let mut page = crate::page::page(window, &tokens);
-        let tools = (!empty && !arriving).then(|| {
-            filter::tracks_filter_button(&self.ui, &self.filter, cx.entity().downgrade(), cx).into_any_element()
-        });
+        let page = crate::page::page(window, &tokens);
         let subtitle = if self.filter == TrackFilter::All || empty || arriving {
             t!("kit.songs", count = count)
         } else {
             SharedString::default()
         };
-        page = page.child(crate::page::header(
-            t!("library.songs-title"),
-            text!(subtitle),
-            tools,
-            &tokens,
-        ));
-        if empty {
-            page = page.child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(ui::empty_library_state(&self.ui)),
-            );
-        } else if arriving {
-            page = page.child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .w_full()
-                    .child(ui::arriving_library_state(&self.ui, cx)),
-            );
-        } else {
-            let list = song_list(
-                &self.ui,
-                filter::source_name(&self.filter),
-                self.filter.clone(),
-                "tracks",
-                crate::page::narrow(window),
-            )
-            .selection_column()
-            .hidden_by_default([Column::Rating, Column::Plays, Column::Added]);
-            page = page.child(div().flex_1().min_h_0().w_full().child(list));
+        let header = move |tools| crate::page::header(t!("library.songs-title"), text!(subtitle), tools, &tokens);
+        if empty || arriving {
+            let state = if empty {
+                ui::empty_library_state(&self.ui).into_any_element()
+            } else {
+                ui::arriving_library_state(&self.ui, cx).into_any_element()
+            };
+            return page
+                .child(header(None))
+                .child(div().flex_1().min_h_0().w_full().child(state));
         }
-        page
+
+        let filter =
+            filter::tracks_filter_button(&self.ui, &self.filter, cx.entity().downgrade(), cx).into_any_element();
+        let list = song_list(
+            &self.ui,
+            filter::source_name(&self.filter),
+            self.filter.clone(),
+            "tracks",
+            crate::page::narrow(window),
+        )
+        .selection_column()
+        .hidden_by_default([Column::Rating, Column::Plays, Column::Added])
+        .with_header(move |controls| {
+            let tools = h_flex()
+                .max_w_full()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .child(filter)
+                .children(controls);
+            header(Some(tools.into_any_element())).mb_4().into_any_element()
+        });
+        page.child(list)
     }
 }

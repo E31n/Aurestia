@@ -2,7 +2,7 @@
 use std::ops::Range;
 
 use gpui_kit::component::{h_flex, v_flex};
-use gpui_kit::{AnyElement, Context, Entity, IntoElement, ParentElement, Styled, div, px};
+use gpui_kit::{AnyElement, Context, Div, Entity, IntoElement, ParentElement, Styled, div, px, text};
 
 use crate::controls::{Disableable, IconName, icon_button};
 use crate::t;
@@ -55,12 +55,22 @@ impl Pagination {
         view: &Entity<V>,
         change: fn(&mut V, usize, &mut Context<V>),
     ) -> Option<AnyElement> {
+        self.inline_controls(view, change)
+            .map(|row| row.w_full().justify_center().py(px(4.)).into_any_element())
+    }
+
+    pub(crate) fn inline_controls<V: 'static>(
+        self,
+        view: &Entity<V>,
+        change: fn(&mut V, usize, &mut Context<V>),
+    ) -> Option<Div> {
         let count = self.total.div_ceil(ENTRIES);
         if count <= 1 {
             return None;
         }
         let current = self.index;
         let last = count - 1;
+        let position = t!("kit.page-position", current = current + 1, count = count);
         let button = |id: &'static str, icon, label: gpui_kit::SharedString, destination| {
             let view = view.downgrade();
             icon_button(id, icon, label)
@@ -72,10 +82,7 @@ impl Pagination {
         Some(
             h_flex()
                 .flex_shrink_0()
-                .w_full()
-                .justify_center()
                 .items_center()
-                .py(px(4.))
                 .gap_1()
                 .child(button(
                     "pagination-first",
@@ -89,19 +96,14 @@ impl Pagination {
                     t!("kit.page-previous"),
                     current.saturating_sub(1),
                 ))
-                .child(div().min_w_0().truncate().text_size(px(13.)).child(t!(
-                    "kit.page-position",
-                    current = current + 1,
-                    count = count
-                )))
+                .child(div().min_w_0().truncate().text_size(px(13.)).child(text!(position)))
                 .child(button(
                     "pagination-next",
                     IconName::AltArrowRight,
                     t!("kit.page-next"),
                     (current + 1).min(last),
                 ))
-                .child(button("pagination-last", IconName::SkipNext, t!("kit.page-last"), last))
-                .into_any_element(),
+                .child(button("pagination-last", IconName::SkipNext, t!("kit.page-last"), last)),
         )
     }
 }
