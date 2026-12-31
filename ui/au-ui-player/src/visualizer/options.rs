@@ -322,7 +322,7 @@ impl Visualizer {
                 .w_full()
                 .min_h_0()
                 .p(px(16.0))
-                .bg(tokens.sheet_strong)
+                .bg(tokens.surface_raised)
                 .border_1()
                 .border_color(tokens.sheet_edge)
                 .rounded(px(20.0))

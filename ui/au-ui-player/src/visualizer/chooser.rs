@@ -170,7 +170,7 @@ impl Visualizer {
                 .min_h_0()
                 .p(px(12.0))
                 .rounded(px(20.0))
-                .bg(tokens.sheet_strong)
+                .bg(tokens.surface_raised)
                 .border_1()
                 .border_color(tokens.sheet_edge)
                 .shadow(pill_shadow(tokens))

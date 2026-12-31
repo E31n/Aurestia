@@ -46,7 +46,7 @@ pub struct LyricsView {
     offset_ms: i32,
     drift_percent: i32,
     timing_key: Option<String>,
-    tuning: bool,
+    tuning: Option<tuning::Tuning>,
     pending_timing: Option<(i32, i32)>,
     timing_timeout: Option<Task<()>>,
     pub(super) following: bool,
@@ -101,7 +101,7 @@ impl LyricsView {
                 offset_ms: initial_lyrics.offset_ms,
                 drift_percent: initial_lyrics.drift_percent,
                 timing_key: initial_lyrics.timing_key.clone(),
-                tuning: false,
+                tuning: None,
                 pending_timing: None,
                 timing_timeout: None,
                 following: true,
@@ -213,8 +213,13 @@ impl LyricsView {
             self.pending_timing = None;
             self.timing_timeout = None;
         }
-        if version_changed {
-            self.tuning = false;
+        if version_changed
+            || slice
+                .doc
+                .as_ref()
+                .is_none_or(|doc| doc.sync == au_contracts::lyrics::SyncLevel::None)
+        {
+            self.tuning = None;
         }
         if !version_changed
             && !doc_changed

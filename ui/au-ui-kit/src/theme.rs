@@ -396,7 +396,7 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             "accent.foreground": hex(tokens.ink),
             "muted.background": hex(tokens.surface),
             "muted.foreground": hex(tokens.ink_muted),
-            "popover.background": hex(mix(tokens.overlay, tokens.surface_raised, 0.25)),
+            "popover.background": hex(tokens.surface_raised),
             "popover.foreground": hex(tokens.ink),
             "overlay": hex(tokens.scrim),
             "danger.background": hex(tokens.danger),

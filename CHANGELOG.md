@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Lyrics timing opens below its toolbar button with delay and speed sliders, fine adjustments and a reset for the current lyrics. Menus without blur use an opaque surface.
 - Sources groups local folders and servers in one list with status, track counts and expandable library controls. Escape returns from each step of setup.
 - Click the format text beneath the artist to open a compact Audio information popover above it. Details shows the output device, negotiated format and processing chain. The player keeps its layout and seek style, and the popover scrolls inside the window.
 - Windows Setup now ships as a per-user MSI with a Start menu shortcut. The WinGet manifests use its version-specific product code and checksum. The portable player and relay remain separate ZIPs.

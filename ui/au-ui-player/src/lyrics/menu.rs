@@ -197,12 +197,9 @@ fn build_menu(
         let toggle = weak.clone();
         menu = menu.item(menu_item(
             t!("lyrics.offset-adjust"),
-            IconName::ClockCircle,
+            IconName::Tuning2,
             move |_, cx| {
-                let _ = toggle.update(cx, |view, cx| {
-                    view.tuning = true;
-                    cx.notify();
-                });
+                let _ = toggle.update(cx, |view, cx| view.set_tuning(true, cx));
             },
         ));
         menu = menu.separator();

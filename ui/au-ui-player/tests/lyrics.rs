@@ -32,8 +32,8 @@ use au_ui_player::lyrics::metrics::{
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AnyView, App, Bounds, ElementId, Pixels, ScrollDelta, ScrollEvent, Size, TestAppContext, VisualTestContext, Window,
-    point, px,
+    AnyView, App, Bounds, ElementId, Modifiers, MouseButton, Pixels, ScrollDelta, ScrollEvent, Size, TestAppContext,
+    VisualTestContext, Window, point, px,
 };
 use serde_json::Value;
 
@@ -1337,8 +1337,7 @@ fn pictures_of_lyrics() {
     );
 }
 
-#[gpui_kit::test]
-fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
+fn open_timing(cx: &mut TestAppContext) -> (Arc<FakeEngine>, &mut VisualTestContext) {
     let engine = FakeEngine::new();
     engine.set_playback(playback(PlayStatus::Paused, 1500));
     engine.set_lyrics(LyricsSlice {
@@ -1352,15 +1351,22 @@ fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
     let (_, view) = open(cx, engine.clone(), true);
     view.update(|window, cx| window.click("lyrics-timing", cx));
     frame(view);
+    (engine, view)
+}
+
+#[gpui_kit::test]
+fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
+    let (engine, view) = open_timing(cx);
+    // The engine uses positive offsets for earlier lyrics, the opposite of a delay.
     for (id, offset_ms, drift_percent) in [
-        ("lyrics-step-1000", 1000, 0),
-        ("lyrics-step-100", 1100, 0),
-        ("lyrics-step--100", 1000, 0),
-        ("lyrics-speed-faster", 1000, 1),
-        ("lyrics-speed-faster", 1000, 2),
-        ("lyrics-speed-slower", 1000, 1),
-        ("lyrics-step--1000", 0, 1),
-        ("lyrics-step--1000", -1000, 1),
+        ("lyrics-step--500", 500, 0),
+        ("lyrics-step--100", 600, 0),
+        ("lyrics-step-100", 500, 0),
+        ("lyrics-speed-faster", 500, 1),
+        ("lyrics-speed-faster", 500, 2),
+        ("lyrics-speed-slower", 500, 1),
+        ("lyrics-step-500", 0, 1),
+        ("lyrics-step-500", -500, 1),
         ("lyrics-timing-reset", 0, 0),
     ] {
         view.update(|w, cx| w.click(id, cx));
@@ -1374,7 +1380,7 @@ fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
                 drift_percent,
             }))
         );
-        if drift_percent == 1 && offset_ms == 1000 {
+        if drift_percent == 1 && offset_ms == 500 {
             let mut doc = invented_word_doc();
             au_lyrics::timing::retime(Arc::make_mut(&mut doc), &invented_word_doc(), drift_percent);
             engine.set_lyrics(LyricsSlice {
@@ -1388,12 +1394,99 @@ fn timing_is_adjustable_without_reopening_the_menu(cx: &mut TestAppContext) {
             });
             frame(view);
         }
-        assert!(present(view, "lyrics-step-1000"));
+        assert!(present(view, "lyrics-timing-panel"));
     }
     engine.set_lyrics(LyricsSlice::default());
     frame(view);
-    assert!(!present(view, "lyrics-step-1000"));
+    assert!(!present(view, "lyrics-timing-panel"));
     assert!(!present(view, "lyrics-timing"));
+}
+
+#[gpui_kit::test]
+fn timing_sliders_save_on_release_and_preserve_the_other_value(cx: &mut TestAppContext) {
+    let (engine, view) = open_timing(cx);
+    let delay = bounds_of(view, "lyrics-delay-slider");
+    let at = point(delay.right() - px(5.), delay.center().y);
+    view.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    assert!(engine.intents().is_empty());
+    view.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+    frame(view);
+    let speed = bounds_of(view, "lyrics-speed-slider");
+    view.simulate_click(point(speed.left() + px(5.), speed.center().y), Modifiers::none());
+    frame(view);
+    assert_eq!(engine.intents().len(), 2);
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Lyrics(LyricsIntent::SetTiming {
+            track: TRACK_ID,
+            key: "version".into(),
+            offset_ms: -5000,
+            drift_percent: -50,
+        }))
+    );
+}
+
+#[gpui_kit::test]
+fn timing_floats_below_the_trigger_and_dismisses_without_reflow(cx: &mut TestAppContext) {
+    let (_, view) = open_timing(cx);
+    let scroll = bounds_of(view, "lyrics-scroll");
+    let panel = bounds_of(view, "lyrics-timing-panel");
+    let trigger = bounds_of(view, "lyrics-timing");
+    assert!(panel.top() >= trigger.bottom());
+    assert!(
+        (panel.right() - trigger.right()).abs() < px(2.),
+        "panel {panel:?} trigger {trigger:?} column {scroll:?}"
+    );
+    for action in ["lyrics-timing-done", "lyrics-timing-close", "escape", "outside"] {
+        match action {
+            "escape" => view.simulate_keystrokes("escape"),
+            "outside" => view.simulate_click(point(px(4.), px(4.)), Modifiers::none()),
+            id => view.update(|window, cx| window.click(id, cx)),
+        }
+        frame(view);
+        assert!(!present(view, "lyrics-timing-panel"), "{action}");
+        assert_eq!(bounds_of(view, "lyrics-scroll"), scroll);
+        view.update(|window, cx| window.click("lyrics-timing", cx));
+        frame(view);
+        assert!(present(view, "lyrics-timing-panel"));
+    }
+}
+
+#[gpui_kit::test]
+fn timing_from_more_fits_a_narrow_window(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(playback(PlayStatus::Paused, 1500));
+    engine.set_lyrics(LyricsSlice {
+        track: Some(TRACK_ID),
+        state: LyricsState::Ready,
+        doc: Some(invented_japanese_doc()),
+        timing_key: Some("version".into()),
+        ..Default::default()
+    });
+    let (_, view) = open(cx, engine, true);
+    view.simulate_resize(gpui_kit::size(px(280.), px(540.)));
+    frame(view);
+    view.update(|window, cx| window.click("lyrics-menu", cx));
+    frame(view);
+    // Three layer choices, Text style, then Adjust timing.
+    view.simulate_keystrokes("down down down down down enter");
+    frame(view);
+    let panel = bounds_of(view, "lyrics-timing-panel");
+    assert!(panel.left() >= px(0.) && panel.right() <= px(280.));
+    assert!(panel.top() >= px(0.) && panel.bottom() <= px(540.));
+    for id in [
+        "lyrics-step--500",
+        "lyrics-step-500",
+        "lyrics-speed-faster",
+        "lyrics-timing-done",
+    ] {
+        let button = bounds_of(view, id);
+        assert!(button.left() >= panel.left() && button.right() <= panel.right(), "{id}");
+    }
+    view.simulate_keystrokes("escape");
+    frame(view);
+    assert!(!present(view, "lyrics-timing-panel"));
 }
 
 #[gpui_kit::test]
