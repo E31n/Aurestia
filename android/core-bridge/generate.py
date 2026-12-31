@@ -96,7 +96,8 @@ def fields(raw, shadow, owner):
         typ = kotlin(t, shadow)
         ident = f"`{key}`" if key in ("in", "is", "object", "when", "as", "val", "fun", "class", "for") else key
         fallback = {"Action.args": "JsonObject(emptyMap())", "Action.grants": "null",
-                    "PlaybackSlice.downloadPercent": "null", "Spectrum.look": "SpectrumLook()"}.get(f"{owner}.{key}")
+                    "PlaybackSlice.downloadPercent": "null", "PlaybackSlice.loadedTrim": "null",
+                    "Spectrum.look": "SpectrumLook()"}.get(f"{owner}.{key}")
         if expr:
             fallback = default(expr)
         if value := always.get(f"{owner}.{key}"):
@@ -111,8 +112,8 @@ def record(name, body, shadow=(), parent="", nested=False):
         return f"data object {name}{base}"
     props = list(fields(body, shadow, name))
     if name == "PlaybackSlice":
-        # Keep the optional progress hint last for existing positional callers.
-        props.sort(key=lambda p: p[0] == "downloadPercent")
+        # Append optional hints in the order they were introduced for positional callers.
+        props.sort(key=lambda p: {"downloadPercent": 1, "loadedTrim": 2}.get(p[0], 0))
     if name in ("Point", "Rect", "Size"):
         props = [(n, t, " = 0f") for n, t, _ in props]
     params = ""

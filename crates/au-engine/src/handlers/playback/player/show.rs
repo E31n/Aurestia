@@ -86,6 +86,9 @@ impl Player {
         slice.status = status;
         slice.play = self.last_play;
         slice.track = play.and_then(|play| self.songs.get(play.track)).cloned();
+        slice.loaded_trim = load
+            .map(|load| load.found.track.trim)
+            .filter(|cut| slice.track.as_ref().is_some_and(|track| track.trim != *cut));
         if let Some(track) = &mut slice.track
             && duration > 0
         {

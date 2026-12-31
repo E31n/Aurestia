@@ -409,6 +409,30 @@ fn extending_the_cut_does_not_preview_the_old_markers(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn reopening_after_save_respects_the_cut_until_the_decoder_reloads(cx: &mut TestAppContext) {
+    let cut = Trim {
+        start_ms: 15_000,
+        end_ms: Some(90_000),
+    };
+    let (engine, _, view) = open(cx, playback(cut));
+    edit(view);
+    click(view, "trim-whole");
+    click(view, "trim-save");
+    assert_eq!(engine.intents(), [saved(Trim::default())]);
+    let mut refreshed = playback(Trim::default());
+    refreshed.loaded_trim = Some(cut);
+    engine.set_playback(refreshed);
+    frame(view);
+    edit(view);
+    for id in ["trim-listen-start", "trim-listen-end"] {
+        let center = bounds_of(view, id).center();
+        view.simulate_click(center, Modifiers::none());
+        frame(view);
+    }
+    assert_eq!(engine.intents(), [saved(Trim::default())]);
+}
+
+#[gpui_kit::test]
 fn compact_trim_keeps_each_preview_with_its_marker(cx: &mut TestAppContext) {
     let (_, _, view) = open(cx, playback(Trim::default()));
     edit(view);

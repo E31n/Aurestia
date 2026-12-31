@@ -13,7 +13,7 @@ use crate::home::{Accent, ArtState, HomeDoc, PackReview, PresetSummary, Skin};
 use crate::ids::{CoverId, EqProfileId, QueueId, TrackId, UnixMs, VersionId};
 use crate::json::Problem;
 use crate::lyrics::{LyricLayers, LyricsChoice, LyricsDoc, LyricsState};
-use crate::model::{AudioFormat, Track};
+use crate::model::{AudioFormat, Track, Trim};
 use crate::platform::{Battery, Network, Private};
 use crate::provider::{Capabilities, SourceConfig};
 use crate::theme::{ThemeMode, ThemeTokens};
@@ -47,6 +47,9 @@ pub struct PlaybackSlice {
     pub stop_after_current: bool,
     pub transcoded: bool,
     pub error: Option<CoreError>,
+    /// Cut still enforced by the decoder if the saved markers changed after loading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loaded_trim: Option<Trim>,
 }
 
 impl PlaybackSlice {

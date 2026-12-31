@@ -163,7 +163,7 @@ impl NowPlaying {
                 edit.set(which, ms);
             }
             Action::Listen(which) => {
-                if let Some((ms, stop_ms)) = edit.listen_range(which, track.trim) {
+                if let Some((ms, stop_ms)) = edit.listen_range(which, slice.loaded_trim.unwrap_or(track.trim)) {
                     let play = slice.play;
                     let sequence = self.ui.engine.next_seek_sequence();
                     edit.preview = Some(Preview {
@@ -337,7 +337,9 @@ impl Page<'_> {
                     t!("now_playing.trim-listen-end"),
                 ),
             };
-            let available = edit.listen_range(which, self.track.trim).is_some();
+            let available = edit
+                .listen_range(which, self.slice.loaded_trim.unwrap_or(self.track.trim))
+                .is_some();
             let hint = if available {
                 hint
             } else {

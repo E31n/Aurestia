@@ -1891,6 +1891,7 @@ data class PlaybackSlice(
     val transcoded: Boolean,
     val error: CoreError?,
     val downloadPercent: Int? = null,
+    val loadedTrim: Trim? = null,
 )
 
 @Serializable

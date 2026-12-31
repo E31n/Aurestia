@@ -76,7 +76,7 @@ types! {
 }
 
 /// Types that never leave their side, and `Secret`, which has a test of its own.
-const AT_HOME: &[&str] = &["Slices", "TaskHandle", "Secret"];
+const AT_HOME: &[&str] = &["Slices", "TaskHandle", "Secret", "OutputStreamInfo"];
 
 #[test]
 fn missing_custom_wire_forms_are_rejected() {

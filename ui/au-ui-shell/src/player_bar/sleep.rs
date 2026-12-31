@@ -109,9 +109,9 @@ fn remaining(play: &PlaybackSlice, queue: &QueueSlice, now: u64) -> Option<(u64,
                 return None;
             }
             let end = play
-                .track
-                .as_ref()
-                .and_then(|t| t.trim.end_ms)
+                .loaded_trim
+                .or_else(|| play.track.as_ref().map(|track| track.trim))
+                .and_then(|cut| cut.end_ms)
                 .unwrap_or(play.duration_ms);
             let current = end.min(play.duration_ms).saturating_sub(play.position_at(now));
             let mut media = u64::from(current);

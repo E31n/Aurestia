@@ -50,6 +50,7 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
+- Reopening the trim editor now checks the decoder’s active cut even after you save different markers. Sleep timers also follow the loaded end until the song reloads.
 - Updated the Linux D-Bus dependencies to patched versions of zbus and zvariant.
 - Release checks recognize the approved stable-release hooks for AUR and WinGet while continuing to reject automatic builds and other publication triggers.
 - Sleep countdowns use the full queue beyond the 50-song preview, respect known trims and show an unknown duration when an upcoming length is missing.
