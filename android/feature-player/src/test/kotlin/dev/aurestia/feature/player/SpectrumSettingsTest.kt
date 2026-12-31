@@ -60,9 +60,9 @@ class SpectrumSettingsTest {
         for (color in SpectrumColorStyle.entries) {
             val halo = ring.copy(style = SpectrumStyle.Halo, colorStyle = color)
             val saved = saveSpectrum(prefs, halo)
-            assertEquals(halo, readSpectrum(saved))
+            assertEquals(halo.copy(colorStyle = SpectrumColorStyle.Vibrant), readSpectrum(saved))
             assertEquals("\"keep\"", saved["extra"].toString())
-            assertEquals("\"${color.name.lowercase()}\"", saved["colorStyle"].toString())
+            assertEquals("\"vibrant\"", saved["colorStyle"].toString())
             assertEquals("false", saved["blurredBackground"].toString())
             assertEquals(ring, readSpectrum(saved, SpectrumStyle.Ring))
         }

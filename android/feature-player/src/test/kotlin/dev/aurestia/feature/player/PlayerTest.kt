@@ -37,14 +37,14 @@ class PlayerTest {
         for (unused in listOf("Tips", "Thickness", "Second layer", "Fade the colour")) {
             ui.onNodeWithText(unused).assertDoesNotExist()
         }
-        ui.onNodeWithText("Tonal").performClick()
-        ui.onNodeWithText("Expressive").performClick()
+        ui.onNodeWithText("Colour style").assertDoesNotExist()
+        ui.onNodeWithText("Tonal").assertDoesNotExist()
         ui.onNodeWithContentDescription("Blurred background").performClick()
         ui.onNodeWithContentDescription("Rotate with the music").performClick()
         val setting = (core.intents.last() as Intent.Settings).value as SettingsIntent.Set
         val saved = readSpectrum(setting.value as JsonObject)
         assertEquals(SpectrumStyle.Halo, saved.style)
-        assertEquals("Expressive", saved.colorStyle.name)
+        assertFalse((setting.value as JsonObject).containsKey("colorStyle"))
         assertFalse(saved.blurredBackground)
         assertTrue(saved.rotate)
     }

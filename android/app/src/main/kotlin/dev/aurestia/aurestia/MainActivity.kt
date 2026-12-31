@@ -78,7 +78,8 @@ class MainActivity : ComponentActivity() {
             }
             val theme by core.theme.collectAsStateWithLifecycle()
             val registry = remember { screens() }
-            AurestiaTheme(theme) {
+            val settings by core.settings.collectAsStateWithLifecycle()
+            AurestiaTheme(theme, settings) {
                 val light = Tokens.colors.background.luminance() > .45f
                 val view = LocalView.current
                 SideEffect {

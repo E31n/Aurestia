@@ -98,12 +98,6 @@
     <string name="visualizer_mirror">Mirror</string>
     <string name="visualizer_ring">Ring</string>
     <string name="visualizer_halo">Halo</string>
-    <string name="visualizer_color_style">Colour style</string>
-    <string name="visualizer_tonal">Tonal</string>
-    <string name="visualizer_vibrant">Vibrant</string>
-    <string name="visualizer_expressive">Expressive</string>
-    <string name="visualizer_faithful">Faithful</string>
-    <string name="visualizer_mono">Mono</string>
     <string name="visualizer_blur">Blurred background</string>
     <string name="visualizer_rotate">Rotate with the music</string>
     <string name="visualizer_burst">Burst</string>

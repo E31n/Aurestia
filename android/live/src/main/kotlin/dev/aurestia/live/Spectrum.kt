@@ -7,7 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.lifecycle.Lifecycle
@@ -17,9 +16,8 @@ import dev.aurestia.bridge.SpectrumLook
 import dev.aurestia.design.Tokens
 
 enum class SpectrumStyle(val circular: Boolean = false) { Bars, Ring(true), Wave, Halo(true) }
-enum class SpectrumColorStyle { Tonal, Vibrant, Expressive, Faithful, Mono }
-
-data class SpectrumColors(val viz1: Color, val viz2: Color, val viz3: Color, val ink: Color)
+typealias SpectrumColorStyle = dev.aurestia.design.MusicColorStyle
+typealias SpectrumColors = dev.aurestia.design.MusicColors
 
 data class SpectrumSettings(
     val style: SpectrumStyle = SpectrumStyle.Bars,
@@ -85,7 +83,8 @@ fun Spectrum(
 ) {
     val reduced = Tokens.reduceMotion
     val theme = Tokens.colors
-    val colors = palette ?: remember(theme) { SpectrumColors(theme.viz1, theme.viz2, theme.viz3, theme.ink) }
+    val source = palette ?: remember(theme) { SpectrumColors(theme.viz1, theme.viz2, theme.viz3, theme.ink) }
+    val colors = if (theme.gradients) source else source.copy(viz2 = source.viz1, viz3 = source.viz1)
     val count = settings.bars.coerceIn(8, 192)
     val motion = clock ?: if (settings.style.circular && settings.rotate) remember { SpectrumClock() } else null
     val frame = remember(count, settings.style, playing, reduced, samples) {

@@ -61,6 +61,13 @@ private fun choices(key: String): Map<JsonElement, String> {
             options[json("dark")] = stringResource(R.string.pref_dark)
             options[json("amoled")] = stringResource(R.string.pref_amoled)
         }
+        "ui.appearance.colorStyle" -> {
+            options[json("tonal")] = stringResource(R.string.pref_tonal)
+            options[json("vibrant")] = stringResource(R.string.pref_vibrant)
+            options[json("expressive")] = stringResource(R.string.pref_expressive)
+            options[json("faithful")] = stringResource(R.string.pref_faithful)
+            options[json("mono")] = stringResource(R.string.pref_mono)
+        }
         "theme.accent" -> {
             options[json("auto")] = stringResource(R.string.pref_auto)
             options[json("neutral")] = stringResource(R.string.pref_neutral)
@@ -146,7 +153,11 @@ internal fun PreferenceRow(row: Preference, settings: SettingsSlice, core: CoreC
             if (libre) InputSetting(stringResource(R.string.pref_edit_service), url) { address ->
                 change(buildJsonObject { put("kind", "libreTranslate"); put("url", address) })
             }
-        } else ValueEditor(row, saved ?: json(row.default), change)
+        } else {
+            val legacy = if (row.key == "ui.appearance.colorStyle")
+                (settings.values[SettingKey.Ui("visualizer")] as? JsonObject)?.get("colorStyle") else null
+            ValueEditor(row, saved ?: legacy ?: json(row.default), change)
+        }
         row.help?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (saved != null) Action(R.string.pref_reset) { core.dispatch(Intent.Settings(SettingsIntent.Reset(key))) }

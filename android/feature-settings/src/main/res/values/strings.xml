@@ -1,4 +1,11 @@
 <resources>
+    <string name="pref_color_style">Colour style</string>
+    <string name="pref_gradient">Use gradients</string>
+    <string name="pref_tonal">Tonal</string>
+    <string name="pref_vibrant">Vibrant</string>
+    <string name="pref_expressive">Expressive</string>
+    <string name="pref_faithful">Faithful</string>
+    <string name="pref_mono">Mono</string>
     <string name="pref_server_status">Share playback status with music servers</string>
     <string name="pref_server_status_help">Send the current song, position and pauses to its server. Completed plays are reported separately.</string>
     <string name="pref_settings">Settings</string>

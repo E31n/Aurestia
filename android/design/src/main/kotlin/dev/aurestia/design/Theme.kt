@@ -11,6 +11,8 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.aurestia.bridge.ThemeSlice
+import dev.aurestia.bridge.SettingsSlice
+import androidx.compose.ui.graphics.lerp
 import dev.aurestia.bridge.ThemeTokens
 import kotlin.math.sqrt
 import androidx.compose.ui.text.font.FontVariation
@@ -24,7 +26,7 @@ internal fun rgba(value: String): Color {
 }
 
 @Immutable
-class Palette(t: ThemeTokens) {
+class Palette(t: ThemeTokens, val style: MusicColorStyle = MusicColorStyle.Tonal, val gradients: Boolean = true) {
     val background = rgba(t.background)
     val surface = rgba(t.surface)
     val surfaceRaised = rgba(t.surfaceRaised)
@@ -35,20 +37,23 @@ class Palette(t: ThemeTokens) {
     val ink = rgba(t.ink)
     val inkMuted = rgba(t.inkMuted)
     val inkSubtle = rgba(t.inkSubtle)
-    val accent = rgba(t.accent)
-    val accentInk = rgba(t.accentInk)
-    val accentSoft = rgba(t.accentSoft)
-    val accentSoftInk = rgba(t.accentSoftInk)
+    private val colors = if (style == MusicColorStyle.Tonal) null else
+        musicColors(rgba(t.accent), style, background.luminance() < .45f)
+    val accent = colors?.viz1 ?: rgba(t.accent)
+    val accentInk = if (colors == null) rgba(t.accentInk) else
+        if (accent.luminance() > .18f) Color.Black else Color.White
+    val accentSoft = if (colors == null) rgba(t.accentSoft) else accent.copy(alpha = .16f)
+    val accentSoftInk = if (colors == null) rgba(t.accentSoftInk) else lerp(ink, accent, .22f)
     val positive = rgba(t.positive)
     val warning = rgba(t.warning)
     val danger = rgba(t.danger)
-    val focus = rgba(t.focus)
-    val selection = rgba(t.selection)
+    val focus = colors?.viz1 ?: rgba(t.focus)
+    val selection = if (colors == null) rgba(t.selection) else accent.copy(alpha = rgba(t.selection).alpha)
     val lyricActive = rgba(t.lyricActive)
     val lyricIdle = rgba(t.lyricIdle)
-    val viz1 = rgba(t.viz1)
-    val viz2 = rgba(t.viz2)
-    val viz3 = rgba(t.viz3)
+    val viz1 = colors?.viz1 ?: rgba(t.viz1)
+    val viz2 = if (gradients) colors?.viz2 ?: rgba(t.viz2) else viz1
+    val viz3 = if (gradients) colors?.viz3 ?: rgba(t.viz3) else viz1
     val veil = rgba(t.veil)
     val sheet = rgba(t.sheet)
     val sheetStrong = rgba(t.sheetStrong)
@@ -107,8 +112,10 @@ private val text = Typography(
 )
 
 @Composable
-fun AurestiaTheme(theme: ThemeSlice, content: @Composable () -> Unit) {
-    val c = remember(theme.tokens) { Palette(theme.tokens) }
+fun AurestiaTheme(theme: ThemeSlice, settings: SettingsSlice? = null, content: @Composable () -> Unit) {
+    val style = settings?.musicColorStyle() ?: MusicColorStyle.Tonal
+    val gradients = settings?.useGradients() ?: true
+    val c = remember(theme.tokens, style, gradients) { Palette(theme.tokens, style, gradients) }
     val scheme = remember(c) {
         val base = if (c.background.luminance() < .45f) darkColorScheme() else lightColorScheme()
         base.copy(

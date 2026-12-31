@@ -53,6 +53,25 @@ class SettingsTest {
         ui.onNodeWithText("Swipe right to queue").assertIsDisplayed()
     }
 
+    @Test fun appearance_controls_the_whole_player_palette() {
+        show(RouteKind.Settings.route())
+        ui.onNodeWithText("Appearance").performScrollTo().performClick()
+        ui.onNodeWithText("Use gradients").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Tonal").performScrollTo().performClick()
+        tap("Expressive")
+        val saved = (core.intents.last() as Intent.Settings).value as SettingsIntent.Set
+        assertEquals(SettingKey.Ui("appearance.colorStyle"), saved.key)
+        assertEquals("\"expressive\"", saved.value.toString())
+        val prefs = core.settings.value.copy(values = mapOf(
+            saved.key to saved.value,
+            SettingKey.Ui("visualizer.gradient") to Json.parseToJsonElement("false"),
+        ))
+        assertEquals(MusicColorStyle.Expressive, prefs.musicColorStyle())
+        val palette = Palette(core.theme.value.tokens, prefs.musicColorStyle(), prefs.useGradients())
+        assertEquals(palette.viz1, palette.viz3)
+        assertNotEquals(Palette(core.theme.value.tokens).accent, palette.accent)
+    }
+
     @Test fun restore_search_leads_to_both_storage_actions() {
         show(RouteKind.Settings.route())
         val input = ui.onNode(hasSetTextAction())

@@ -104,7 +104,7 @@ internal fun StageBackdrop(
 ): SpectrumColors = key(core, cover) {
     val theme = Tokens.colors
     val dark = theme.background.luminance() < .4f
-    val style = settings.colorStyle
+    val style = theme.style
     val model = rememberCoverModel(core, cover, 192)
     val sample by produceState<CoverSample?>(null, model) {
         value = if (model == null) null else try {
@@ -116,8 +116,9 @@ internal fun StageBackdrop(
         }
     }
     val colors = remember(sample, style, dark, theme) {
-        val fallback = if (sample != null && style == SpectrumColorStyle.Faithful) Color.Gray else theme.viz1
-        stageColors(sample?.seed ?: fallback, style, dark)
+        val seed = sample?.seed
+        if (seed == null) SpectrumColors(theme.viz1, theme.viz2, theme.viz3, theme.ink)
+        else stageColors(seed, style, dark)
     }
     Box(modifier.background(theme.background))
     if (settings.blurredBackground) {

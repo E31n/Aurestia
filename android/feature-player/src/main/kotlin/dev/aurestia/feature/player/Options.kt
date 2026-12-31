@@ -31,15 +31,6 @@ internal val SpectrumStyle.label: Int
         SpectrumStyle.Halo -> R.string.visualizer_halo
     }
 
-private val SpectrumColorStyle.label: Int
-    get() = when (this) {
-        SpectrumColorStyle.Tonal -> R.string.visualizer_tonal
-        SpectrumColorStyle.Vibrant -> R.string.visualizer_vibrant
-        SpectrumColorStyle.Expressive -> R.string.visualizer_expressive
-        SpectrumColorStyle.Faithful -> R.string.visualizer_faithful
-        SpectrumColorStyle.Mono -> R.string.visualizer_mono
-    }
-
 private val rotatingStyles = listOf("ring", "spokes", "halo")
 
 private fun JsonObject.rotates() = (get("rotate") as? JsonPrimitive)?.booleanOrNull == true
@@ -73,11 +64,10 @@ internal fun readSpectrum(value: JsonObject?, requested: SpectrumStyle? = null):
     val style = requested ?: active
     val setup = (value?.get("setups") as? JsonObject)?.get(style.name.lowercase()) as? JsonObject
     val look = setup?.get("look")?.let { runCatching { lookJson.decodeFromJsonElement<SpectrumLook>(it) }.getOrNull() }
-    fun color(source: JsonObject?) = SpectrumColorStyle.entries.firstOrNull {
-        it.name.equals((source?.get("colorStyle") as? JsonPrimitive)?.content, true)
+    // Migrate older visualizer choices when no app-wide preference is set.
+    val selected = SpectrumColorStyle.entries.firstOrNull {
+        it.name.equals((value?.get("colorStyle") as? JsonPrimitive)?.content, true)
     }
-    // The active selection follows desktop, while switching back restores each Android setup.
-    val selected = if (style == active) color(value) ?: color(setup) else color(setup) ?: color(value)
     return SpectrumSettings(
         style, (setup?.get("bars") as? JsonPrimitive)?.intOrNull ?: value.defaultBars(),
         ((setup?.get("gain") as? JsonPrimitive)?.intOrNull ?: value.defaultGain()) / 100f, look ?: SpectrumLook(),
@@ -95,7 +85,6 @@ private fun saveSetup(previous: JsonElement?, next: SpectrumSettings): JsonObjec
         put("bars", next.bars)
         put("gain", (next.sensitivity * 100).roundToInt())
         put("look", JsonObject(look))
-        put("colorStyle", next.colorStyle.name.lowercase())
         if (next.style.circular) put("rotate", next.rotate)
     }
 }
@@ -103,13 +92,6 @@ private fun saveSetup(previous: JsonElement?, next: SpectrumSettings): JsonObjec
 internal fun saveSpectrum(prefs: JsonObject, next: SpectrumSettings): JsonObject {
     val name = next.style.name.lowercase()
     val setups = (prefs["setups"] as? JsonObject).orEmpty().toMutableMap()
-    val active = (prefs["style"] as? JsonPrimitive)?.content?.lowercase()
-    if ("colorStyle" in prefs && active != null && active != name && SpectrumStyle.entries.any { it.name.lowercase() == active }) {
-        val existing = setups[active] as? JsonObject
-        val current = readSpectrum(prefs)
-        setups[active] = if (existing == null) saveSetup(null, current)
-            else JsonObject(existing + ("colorStyle" to JsonPrimitive(current.colorStyle.name.lowercase())))
-    }
     setups[name] = saveSetup(setups[name], next)
     val previousRotation = prefs.rotation()
     val rotate = if (next.style.circular) next.rotate else previousRotation
@@ -128,7 +110,6 @@ internal fun saveSpectrum(prefs: JsonObject, next: SpectrumSettings): JsonObject
     return JsonObject(prefs + mapOf(
         "style" to JsonPrimitive(name),
         "setups" to JsonObject(setups),
-        "colorStyle" to JsonPrimitive(next.colorStyle.name.lowercase()),
         "blurredBackground" to JsonPrimitive(next.blurredBackground),
     ))
 }
@@ -225,9 +206,6 @@ internal fun StageOptions(core: CoreClient, state: MutableState<SpectrumSettings
     Text(stringResource(R.string.player_stage), style = Tokens.type.titleLarge)
     Segmented(SpectrumStyle.entries.map { stringResource(it.label) }, s.style.ordinal) {
         update(readSpectrum(prefs, SpectrumStyle.entries[it]))
-    }
-    Choice(R.string.visualizer_color_style, SpectrumColorStyle.entries.map { stringResource(it.label) }, s.colorStyle.ordinal) {
-        update(s.copy(colorStyle = SpectrumColorStyle.entries[it]))
     }
     Toggle(R.string.visualizer_blur, s.blurredBackground) { update(s.copy(blurredBackground = it)) }
     if (s.style.circular) Toggle(R.string.visualizer_rotate, s.rotate) { update(s.copy(rotate = it)) }
