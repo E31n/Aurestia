@@ -311,6 +311,68 @@ fn portable_preferences_round_trip_without_credentials_or_duplicate_sources() {
 }
 
 #[test]
+fn one_odd_source_does_not_stop_the_preferences_backup() {
+    use au_contracts::engine::SettingsIntent;
+
+    let original = App::new();
+    let odd = [
+        SourceConfig {
+            username: Some("first".into()),
+            ..config("Road\ntrip")
+        },
+        SourceConfig {
+            username: Some("second".into()),
+            ..config("  ")
+        },
+        SourceConfig {
+            username: Some("third".into()),
+            ..config(&"é".repeat(600))
+        },
+        // It names no folder, so there is nothing to bring back.
+        SourceConfig {
+            kind: SourceKind::Local,
+            base_url: None,
+            username: None,
+            options: json!({"roots": []}),
+            ..config("Damaged")
+        },
+    ];
+    for source in odd {
+        original
+            .rt
+            .block_on(SourceRepo::new(original.db.clone()).add(source, 0))
+            .unwrap();
+    }
+    let QueryResult::PreferencesBackup(data) = original
+        .rt
+        .block_on(original.engine.query(Query::ExportPreferences))
+        .unwrap()
+    else {
+        panic!("expected backup")
+    };
+    let warning = original.rt.block_on(original.engine.next_notice());
+    assert_eq!(warning.level, NoticeLevel::Warning);
+    assert_eq!(warning.key, "sources.preferences-incomplete");
+    let app = App::new();
+    let QueryResult::RestorePreview(plan) = app
+        .rt
+        .block_on(app.engine.query(Query::PreviewRestore { data: data.clone() }))
+        .unwrap()
+    else {
+        panic!("expected review")
+    };
+    let mut names = plan.sources;
+    names.sort();
+    assert_eq!(names, ["Music".to_owned(), "Road trip".to_owned(), "é".repeat(512)]);
+    app.engine
+        .dispatch(Intent::Settings(SettingsIntent::RestorePreferences { data }));
+    app.rt.run_until_idle();
+    let sources = app.engine.slices().sources.borrow();
+    assert_eq!(sources.sources.len(), 3);
+    assert!(sources.sources.iter().all(|source| !source.config.enabled));
+}
+
+#[test]
 fn malformed_restore_never_applies_part_of_the_file() {
     use au_contracts::engine::SettingsIntent;
     let app = App::new();

@@ -11,6 +11,10 @@ use serde_json::Value;
 use crate::handlers::library;
 use crate::spine::{EngineCx, unfilled};
 
+/// Held from the store to the slice, so that the values read at startup cannot replace a newer choice there.
+#[derive(Default)]
+pub(crate) struct Writes(pub(crate) tokio::sync::Mutex<()>);
+
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     if cx.db().is_err() {
         return None;
@@ -19,6 +23,8 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     let own = cx.clone();
     Some(cx.spawn(async move {
         if let Ok(db) = own.db() {
+            let writes = own.state::<Writes>();
+            let _writing = writes.0.lock().await;
             match SettingsRepo::new(db.clone()).all().await {
                 Ok(values) => own.slices.settings.update(|settings| {
                     settings.values = Arc::new(values);
@@ -49,8 +55,11 @@ pub(crate) async fn handle(cx: &EngineCx, intent: SettingsIntent) -> Result<(), 
 
 async fn set(cx: &EngineCx, key: SettingKey, value: Value) -> Result<(), CoreError> {
     let repo = SettingsRepo::new(cx.db()?.clone());
-    repo.set(key.clone(), value).await?;
-    let stored = repo.get(key.clone()).await?;
+    let writes = cx.state::<Writes>();
+    let writing = writes.0.lock().await;
+    repo.set(key.clone(), value.clone()).await?;
+    // It is saved. If it cannot be read back, the app must still act on it now.
+    let stored = repo.get(key.clone()).await.unwrap_or(value);
     let shows_other_songs = key == SettingKey::LibraryKeepWhenOff;
     cx.slices.settings.update(|settings| {
         let mut values = (*settings.values).clone();
@@ -62,6 +71,7 @@ async fn set(cx: &EngineCx, key: SettingKey, value: Value) -> Result<(), CoreErr
             net.set_offline_only(settings.privacy_offline_only());
         }
     });
+    drop(writing);
     if shows_other_songs {
         library::shown_again(cx).await;
     }

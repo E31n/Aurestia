@@ -16,10 +16,13 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::{Inbox, Message, config};
+use crate::handlers::settings::Writes;
 use crate::spine::{EngineCx, notice, unfilled};
 
 const LIMIT: usize = 2 * 1024 * 1024;
 const FORMAT: &str = "aurestia.preferences";
+/// In bytes.
+const LONGEST_NAME: usize = 1024;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,7 +34,7 @@ pub(super) struct Preferences {
 }
 
 // Intentionally no source ID, enabled bit, sync cursor or authentication material.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Source {
     name: String,
@@ -110,32 +113,44 @@ fn portable(key: &SettingKey, value: &Value) -> bool {
     }
 }
 
+/// Adding a source does not check its name, but an import does. Without this, one odd name stops the whole export.
+fn portable_name(name: &str) -> String {
+    let clean = name.replace(char::is_control, " ");
+    let trimmed = clean.trim();
+    if trimmed.is_empty() {
+        return "Music".into();
+    }
+    trimmed[..trimmed.floor_char_boundary(LONGEST_NAME)]
+        .trim_end()
+        .to_owned()
+}
+
 impl Source {
-    fn from_stored(mut cfg: SourceConfig) -> Option<Self> {
+    fn from_stored(mut cfg: SourceConfig) -> Result<Option<Self>, CoreError> {
         // Local document grants, opened files and managed plugin endpoints belong to one installation.
         if cfg.options["opened"] == true
             || cfg.options.get("plugin").is_some()
             || (cfg.kind == SourceKind::Local && cfg!(any(target_os = "android", target_family = "wasm")))
         {
-            return None;
+            return Ok(None);
         }
         if let Some(fields) = cfg.options.as_object_mut() {
             fields.remove("certificateSha256");
             fields.remove("userId");
             fields.remove("opened");
         }
-        config::clean(&mut cfg).ok()?;
+        config::clean(&mut cfg)?;
         if cfg.kind == SourceKind::Local {
             cfg.username = None;
         }
-        Some(Self {
-            name: cfg.name,
+        Ok(Some(Self {
+            name: portable_name(&cfg.name),
             kind: cfg.kind,
             priority: cfg.priority,
             base_url: cfg.base_url,
             username: cfg.username,
             options: cfg.options,
-        })
+        }))
     }
 
     fn into_config(self) -> Result<SourceConfig, CoreError> {
@@ -150,7 +165,7 @@ impl Source {
             enabled: false,
         };
         if cfg.name.trim().is_empty()
-            || cfg.name.len() > 1024
+            || cfg.name.len() > LONGEST_NAME
             || cfg.name.chars().any(char::is_control)
             || ["certificateSha256", "userId", "plugin", "opened"]
                 .iter()
@@ -188,12 +203,16 @@ async fn export(cx: &EngineCx) -> Result<QueryResult, CoreError> {
         .into_iter()
         .filter(|(key, value)| portable(key, value))
         .collect();
-    let sources = SourceRepo::new(db.clone())
-        .list()
-        .await?
-        .into_iter()
-        .filter_map(|row| Source::from_stored(row.config))
-        .collect();
+    // A file we write must always be readable by this version. One damaged source must not cost all the others.
+    let mut sources = Vec::new();
+    let mut damaged = 0;
+    for row in SourceRepo::new(db.clone()).list().await? {
+        match Source::from_stored(row.config) {
+            Ok(None) => continue,
+            Ok(Some(source)) if source.clone().into_config().is_ok() => sources.push(source),
+            _ => damaged += 1,
+        }
+    }
     let backup = Preferences {
         format: FORMAT.into(),
         version: 1,
@@ -201,10 +220,10 @@ async fn export(cx: &EngineCx) -> Result<QueryResult, CoreError> {
         sources,
     };
     let data = serde_json::to_string_pretty(&backup).map_err(|_| invalid())?;
-    // A file we write must always be readable by this version.
-    let verified = validate(&data)?;
-    for source in verified.sources {
-        source.into_config()?;
+    validate(&data)?;
+    if damaged > 0 {
+        tracing::warn!(count = damaged, "invalid sources omitted from preferences backup");
+        cx.notice(notice(NoticeLevel::Warning, "sources.preferences-incomplete"));
     }
     Ok(QueryResult::PreferencesBackup(Private::new(data)))
 }
@@ -346,13 +365,16 @@ pub(super) async fn apply(cx: &EngineCx, plan: Preferences) -> Result<(), CoreEr
             loop {
                 last = last.checked_add(1).ok_or_else(invalid)?;
                 let id = SourceId(last);
-                if secrets.get(&config::key(id)).await?.is_none() {
+                let occupied = secrets.get(&config::key(id)).await.map_err(config::safe)?;
+                if occupied.is_none() {
                     cfg.id = id;
                     break;
                 }
             }
         }
     }
+    let writes = cx.state::<Writes>();
+    let writing = writes.0.lock().await;
     let inserted = repo
         .restore_preferences(&plan.settings, sources, cx.rt.unix_ms())
         .await?;
@@ -360,6 +382,7 @@ pub(super) async fn apply(cx: &EngineCx, plan: Preferences) -> Result<(), CoreEr
     cx.slices
         .settings
         .update(|current| Arc::make_mut(&mut current.values).extend(plan.settings));
+    drop(writing);
     if !inserted.is_empty() {
         cx.slices.sources.update(|current| {
             current.sources.extend(inserted.into_iter().map(|config| SourceStatus {
