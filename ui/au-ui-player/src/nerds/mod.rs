@@ -8,7 +8,7 @@ use au_ui_kit::t;
 
 mod info;
 mod signal;
-pub(crate) use info::{StudioControls, strip};
+pub(crate) use info::{InfoControls, audio_info};
 
 pub fn register(_: &mut Registry) {}
 

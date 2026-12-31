@@ -1,4 +1,4 @@
-//! Audio information unfolds around the actual Now Playing seek bar.
+//! Window-bounded output information for the Now Playing format badge.
 use super::{
     rate,
     signal::{Signal, Stage, gain_db},
@@ -13,20 +13,19 @@ use gpui_kit::{
     StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, div, px, text,
 };
 
-pub(crate) struct StudioControls {
+pub(crate) struct InfoControls {
     pub close: AnyElement,
     pub expanded: bool,
     pub switch: AnyElement,
-    pub seek: AnyElement,
 }
 
-pub(crate) fn strip(
+pub(crate) fn audio_info(
     ui: &UiCx,
     slice: &PlaybackSlice,
     track: &Track,
     tokens: &Tokens,
     (width, height): (f32, f32),
-    controls: StudioControls,
+    controls: InfoControls,
 ) -> AnyElement {
     let signal = Signal::read(ui, slice, track);
     let headline = match (signal.source_rate, signal.device_rate) {
@@ -39,54 +38,49 @@ pub(crate) fn strip(
             format!("{start} → {}", rate(to))
         }
         (Some(hz), _) | (None, Some(hz)) => rate(hz),
-        _ => t!("audio_info.studio").to_string(),
+        _ => t!("audio_info.unknown").to_string(),
     };
 
     let host = signal.stages.last().map(|s| s.value.clone()).unwrap_or_default();
     let endpoint = slice.output.as_ref().map(|out| out.name.trim()).unwrap_or_default();
-    let destination = if host.is_empty() {
-        endpoint.to_string()
-    } else if endpoint.is_empty() || endpoint == host.as_ref() || width < 400. {
-        host.to_string()
-    } else {
-        format!("{host} · {endpoint}")
-    };
-    let mut heading = h_flex()
-        .w_full()
-        .min_w_0()
-        .gap(px(8.))
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .text_size(px(if width < 380. { 15. } else { 18. }))
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(text!(id = "studio-rate", headline)),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(tokens.accent)
-                .text_size(px(12.))
-                .child(text!(id = "studio-host", destination)),
-        );
-    heading = heading.child(controls.switch).child(controls.close);
-    let mut strip = v_flex()
+
+    // GPUI's popover snaps to an 8 px window margin. Bound the content too,
+    // since positioning alone cannot fit a surface larger than the viewport.
+    let w = (width - 24.).clamp(1., 348.);
+    let h = (height * 0.5 - 48.).clamp(1., 326.);
+    let mut panel = v_flex()
         .id("audio-inspector")
         .test_support()
-        .w_full()
-        .min_w_0()
-        .flex_shrink_0()
-        .gap(px(4.))
+        .w(px(w))
+        .max_h(px(h))
+        .min_h_0()
+        .overflow_hidden()
         .font_features(tabular())
-        .text_size(px(14.))
-        .line_height(px(20.))
-        .child(heading)
-        .child(controls.seek);
-    let rule = tokens.ink.opacity(0.14);
-    if controls.expanded {
+        .text_size(px(13.))
+        .line_height(px(18.))
+        .text_color(tokens.ink)
+        .child(
+            h_flex()
+                .w_full()
+                .gap(px(4.))
+                .pl(px(14.))
+                .pr(px(8.))
+                .py(px(7.))
+                .flex_shrink_0()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(15.))
+                        .child(text!(t!("now_playing.audio-info"))),
+                )
+                .child(controls.switch)
+                .child(controls.close),
+        );
+    let rule = tokens.ink.opacity(0.12);
+    let body = if controls.expanded {
         let mut body = v_flex()
             .id("audio-info-path")
             .test_support()
@@ -130,19 +124,8 @@ pub(crate) fn strip(
                     ),
             );
         }
-        let available = (height - 320.).clamp(80., 260.);
-        strip = strip.child(
-            div()
-                .id("audio-info-scroll")
-                .test_support()
-                .w_full()
-                .min_w_0()
-                .h(px(available.min(height * 0.34)))
-                .border_y_1()
-                .border_color(rule)
-                .overflow_y_scroll()
-                .child(body),
-        );
+
+        body
     } else {
         let mut metrics = Vec::new();
         if let Some(source) = signal.stages.first() {
@@ -159,57 +142,87 @@ pub(crate) fn strip(
         if let Some(ms) = signal.block_ms {
             metrics.push((
                 t!("audio_info.callback"),
-                t!("audio_info.studio-block", ms = format!("{ms:.1}")),
+                t!("audio_info.block-ms", ms = format!("{ms:.1}")),
             ));
         }
 
         if let Some(gain) = signal.gain {
             metrics.push((t!("audio_info.replaygain"), gain_db(gain)));
         }
-        if (signal.cast || !signal.metered) && width < 400. && !endpoint.is_empty() && endpoint != host.as_ref() {
-            metrics.push((t!("audio_info.output"), endpoint.to_owned().into()));
-        }
-        let cols = if width < 398. && metrics.len() > 2 {
-            2
-        } else {
-            metrics.len().max(1)
-        };
-        let mut summary = v_flex()
-            .w_full()
-            .gap(px(6.))
-            .py(px(if height < 480. { 4. } else { 10. }))
-            .border_y_1()
-            .border_color(rule);
-        for (i, chunk) in metrics.chunks(cols).enumerate() {
-            let mut row = div().flex().w_full().gap(px(8.));
-            for (j, (label, value)) in chunk.iter().enumerate() {
-                row = row.child(
-                    v_flex()
-                        .id(("studio-stat", i * cols + j))
-                        .flex_1()
+
+        let mut body = v_flex().w_full().min_w_0().gap(px(6.)).py(px(12.)).child(
+            h_flex()
+                .w_full()
+                .gap(px(8.))
+                .justify_between()
+                .child(
+                    div()
                         .min_w_0()
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(px(12.))
-                                .line_height(px(16.))
-                                .text_color(tokens.ink_muted)
-                                .child(text!(id = "label", label.clone())),
-                        )
-                        .child(
-                            div()
-                                .truncate()
-                                .text_size(px(if width < 440. { 14. } else { 16. }))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(text!(id = "value", value.clone())),
-                        ),
-                );
-            }
-            summary = summary.child(row);
+                        .truncate()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(18.))
+                        .line_height(px(24.))
+                        .child(text!(id = "audio-rate", headline)),
+                )
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_color(tokens.accent)
+                        .child(text!(id = "audio-host", host.clone())),
+                ),
+        );
+        if !endpoint.is_empty() && endpoint != host.as_ref() {
+            body = body.child(
+                div()
+                    .w_full()
+                    .text_color(tokens.ink_muted)
+                    .child(text!(id = "audio-device", endpoint.to_owned())),
+            );
         }
-        strip = strip.child(summary);
-    }
-    strip.into_any_element()
+        let mut rows = v_flex()
+            .w_full()
+            .gap(px(5.))
+            .mt(px(4.))
+            .pt(px(10.))
+            .border_t_1()
+            .border_color(rule);
+        for (i, (label, value)) in metrics.into_iter().enumerate() {
+            rows = rows.child(
+                pair()
+                    .child(
+                        div()
+                            .text_color(tokens.ink_muted)
+                            .child(text!(id = ("metric", i), label)),
+                    )
+                    .child(
+                        div()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(text!(id = ("reading", i), value)),
+                    ),
+            );
+        }
+        body.child(rows).id("audio-overview").test_support()
+    };
+    panel = panel.child(
+        div()
+            .id(if controls.expanded {
+                "audio-info-scroll"
+            } else {
+                "audio-summary-scroll"
+            })
+            .test_support()
+            .w_full()
+            .min_w_0()
+            .min_h_0()
+            .max_h(px((h - 42.).max(1.)))
+            .px(px(14.))
+            .border_t_1()
+            .border_color(rule)
+            .overflow_y_scroll()
+            .child(body),
+    );
+    panel.into_any_element()
 }
 
 fn section(stage: Stage, i: usize, tokens: &Tokens) -> impl gpui_kit::IntoElement + use<> {

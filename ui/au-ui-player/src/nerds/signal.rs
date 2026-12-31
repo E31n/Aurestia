@@ -42,7 +42,6 @@ pub(super) struct Signal {
     pub device_rate: Option<u32>,
     pub block_ms: Option<f64>,
     pub gain: Option<f32>,
-    pub cast: bool,
 }
 
 impl Signal {
@@ -84,7 +83,6 @@ impl Signal {
                 .as_ref()
                 .filter(|s| s.sample_rate_hz > 0 && s.callback_frames > 0)
                 .map(|s| s.callback_frames as f64 * 1000. / f64::from(s.sample_rate_hz)),
-            cast,
         };
         if !cast {
             // The source is converted to the renderer's clock before the stereo DSP chain.

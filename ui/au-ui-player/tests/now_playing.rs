@@ -1148,7 +1148,7 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
         "now-playing-volume",
         "now-playing-lyrics-toggle",
     ] {
-        assert!(present(view, id), "missing {id} in the inline player");
+        assert!(present(view, id), "missing {id} while the popover is open");
     }
     view.update(|window, cx| window.click("audio-info-toggle", cx));
     let live = tree_nodes(view);
@@ -1218,13 +1218,39 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
             "{id} is outside the compact player: {bounds:?}"
         );
     }
+    let play = bounds_of(view, "now-playing-play-slot");
+    assert!(panel.bottom() < play.top());
     let path = bounds_of(view, "audio-info-path");
     assert!(path.left() >= px(0.) && path.right() <= px(360.));
     assert!(path.size.height > px(400.), "the panel must let its body scroll");
     view.simulate_keystrokes("escape");
     frame(view);
     assert!(!present(view, "audio-inspector"));
+    assert_eq!(bounds_of(view, "now-playing-play-slot"), play);
+    view.update(|window, cx| window.click("now-playing-audio-info", cx));
+    assert!(present(view, "audio-inspector"));
+    view.update(|window, cx| window.click("audio-info-close", cx));
+    assert!(!present(view, "audio-inspector"));
     assert!(!view.update(|window, cx| window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn format_popover_preserves_layout_and_closes_on_outside_click(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    let requests = waveform_requests(&engine).len();
+    let ids = ["now-playing-cover", "now-playing-track", "now-playing-play-slot"];
+    let before = ids.map(|id| bounds_of(view, id));
+    view.update(|window, cx| window.click("now-playing-audio-info", cx));
+    frame(view);
+    assert!(present(view, "audio-inspector"));
+    assert_eq!(before, ids.map(|id| bounds_of(view, id)));
+    assert_eq!(requests, waveform_requests(&engine).len());
+    view.update(|window, cx| window.click("now-playing-lyrics-toggle", cx));
+    frame(view);
+    assert!(!present(view, "audio-inspector"));
 }
 
 #[gpui_kit::test]

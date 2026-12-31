@@ -67,9 +67,7 @@ impl Page<'_> {
         if artist {
             meta = meta.child(self.artists());
         }
-        if !self.audio_open {
-            meta = meta.child(self.format_button());
-        }
+        meta = meta.child(self.format_button());
         if loading {
             meta = meta.child(self.loading_line());
         }
@@ -80,7 +78,6 @@ impl Page<'_> {
             .items_start()
             .justify_between()
             .gap(px(16.0))
-            .children(self.inset_cover.then(|| self.cover_element(52.)))
             .child(meta)
             .child(like)
             .into_any_element()
@@ -205,15 +202,16 @@ impl Page<'_> {
             .font_features(tabular())
             .child(text!(value.clone()));
         let player = self.weak.clone();
-        Button::new("now-playing-audio-info")
-            .ghost()
-            .small()
+        let badge = Button::new("now-playing-audio-info")
+            .text()
             .max_w_full()
-            .h(px(30.0))
-            .px(px(10.0))
-            .rounded(px(999.0))
-            .bg(self.tokens.pressable(0.08))
-            .text_color(self.tokens.ink_muted)
+            .h(px(24.0))
+            .px(px(0.0))
+            .text_color(if self.audio_open {
+                self.tokens.accent
+            } else {
+                self.tokens.ink_muted
+            })
             .accessibility_label(label)
             .tooltip(value)
             .child(if advanced {
@@ -221,11 +219,65 @@ impl Page<'_> {
             } else {
                 caption.into_any_element()
             })
-            .child(Icon::new(IconName::InfoCircle).with_size(px(15.0)))
-            .on_click(move |_, _, cx| {
-                let _ = player.update(cx, |view, cx| view.toggle_audio(cx));
+            .child(Icon::new(IconName::InfoCircle).with_size(px(14.0)));
+        let mut popover = gpui_kit::component::popover::Popover::new("format-popover")
+            .anchor(gpui_kit::Anchor::BottomLeft)
+            .offset(px(7.))
+            .trigger(badge)
+            .open(self.audio_open)
+            .on_open_change(move |open, _, cx| {
+                let _ = player.update(cx, |view, cx| {
+                    if view.audio_open != *open {
+                        view.toggle_audio(cx);
+                    }
+                });
             })
-            .into_any_element()
+            .p(px(0.))
+            .rounded(px(14.));
+        if self.audio_open {
+            let weak = self.weak.clone();
+            let close = icon_button("audio-info-close", IconName::Close, t!("now_playing.close-panel"))
+                .sized(px(28.), px(15.))
+                .rounded_full()
+                .text_color(self.tokens.ink_muted)
+                .on_click(move |_, _, cx| {
+                    let _ = weak.update(cx, |view, cx| {
+                        if view.audio_open {
+                            view.toggle_audio(cx)
+                        }
+                    });
+                });
+            let player = self.weak.clone();
+            let label = if self.audio_details {
+                t!("audio_info.overview")
+            } else {
+                t!("audio_info.details")
+            };
+            let switch = Button::new("audio-info-toggle")
+                .label(label)
+                .text()
+                .small()
+                .text_color(self.tokens.accent)
+                .on_click(move |_, _, cx| {
+                    let _ = player.update(cx, |view, cx| {
+                        view.audio_details = !view.audio_details;
+                        cx.notify();
+                    });
+                });
+            popover = popover.child(nerds::audio_info(
+                &self.ui,
+                self.slice,
+                self.track,
+                &self.tokens,
+                (self.width, self.height),
+                nerds::InfoControls {
+                    close: close.into_any_element(),
+                    switch: switch.into_any_element(),
+                    expanded: self.audio_details,
+                },
+            ));
+        }
+        popover.into_any_element()
     }
 
     fn loading_line(&self) -> AnyElement {
@@ -311,11 +363,7 @@ impl Page<'_> {
                 .bg(self.tokens.ink_subtle.opacity(0.35))
                 .into_any_element()
         } else {
-            let look = match if self.audio_open {
-                SeekStyle::Waveform
-            } else {
-                self.config.seek_look
-            } {
+            let look = match self.config.seek_look {
                 SeekStyle::Waveform => self.waveform.clone().map_or(SeekLook::Line, SeekLook::Waveform),
                 SeekStyle::Wave => SeekLook::Wave,
                 SeekStyle::Line => SeekLook::Line,

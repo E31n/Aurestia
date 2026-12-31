@@ -1,8 +1,7 @@
 # Stages in the order audio passes through the local player.
-studio = Audio information
 details = Details
 overview = Overview
-studio-block = { $ms } ms
+block-ms = { $ms } ms
 
 decoder = Decoder
 source = Source

@@ -43,7 +43,6 @@ pub(super) struct Page<'a> {
     pub(super) split: bool,
     pub(super) audio_open: bool,
     pub(super) audio_details: bool,
-    pub(super) inset_cover: bool,
     panel_left: f32,
     pub(super) slide: f32,
     pub(super) alpha: f32,
@@ -86,8 +85,7 @@ impl Render for NowPlaying {
         if !stage {
             self.audio_open = false;
         }
-        let show_seek =
-            stage && (self.audio_open || self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
+        let show_seek = stage && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
         let show_quality = stage && self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds);
         let seekable = show_seek && slice.duration_ms > 0 && slice.status != PlayStatus::Loading;
         self.cancel_stale_drag(&slice, seekable, cx);
@@ -100,7 +98,7 @@ impl Render for NowPlaying {
         let track_id = slice.track.as_ref().map(|track| track.id).filter(|_| seekable);
         self.sync_bookmarks(track_id, cx);
         self.sync_waveform(
-            (seekable && (self.audio_open || self.config.seek_look == SeekStyle::Waveform)).then_some(&slice),
+            (seekable && self.config.seek_look == SeekStyle::Waveform).then_some(&slice),
             cx,
         );
         let Some(track) = slice.track.as_ref() else {
@@ -112,9 +110,7 @@ impl Render for NowPlaying {
         let title_size = title_px(split, phone, width);
         let controls_w = controls_width_px(split, phone, width);
         // Reserve room for the Like button and its gap next to the title.
-        let inset_cover =
-            self.audio_open && (phone || split) && height < 630. && !self.config.hidden.contains(&Hidden::Cover);
-        let title_available = (controls_w - if inset_cover { 122. } else { 54. }).max(80.0);
+        let title_available = (controls_w - 54.0).max(80.0);
         let title_width = if self.config.hidden.contains(&Hidden::Title) || (phone && split) {
             0.0
         } else {
@@ -159,7 +155,6 @@ impl Render for NowPlaying {
             split,
             audio_open: self.audio_open,
             audio_details: self.audio_details,
-            inset_cover,
             panel_left,
             slide,
             alpha: 1.0 - 0.55 * slide * slide,
@@ -253,16 +248,7 @@ impl Page<'_> {
         cover_px(self.split, self.config.cover_small, self.phone, self.width, self.height)
     }
 
-    // Reserve room for transport and the footer even when the signal path is expanded.
-    fn stage_cover_size(&self) -> f32 {
-        if self.audio_open && (self.split || self.phone) {
-            self.cover_size().min((self.height - 495.).max(96.))
-        } else {
-            self.cover_size()
-        }
-    }
-
-    pub(super) fn cover_element(&self, size: f32) -> AnyElement {
+    fn cover_element(&self, size: f32) -> AnyElement {
         div()
             .id("now-playing-cover")
             .test_support()
@@ -281,57 +267,9 @@ impl Page<'_> {
             .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(if self.audio_open {
-                if self.height < 480. { 5. } else { 10. }
-            } else {
-                gap
-            }))
+            .gap(px(gap))
             .child(self.header_row());
-        if self.audio_open {
-            let weak = self.weak.clone();
-            let close = icon_button("audio-info-close", IconName::Close, t!("now_playing.close-panel"))
-                .sized(px(34.), px(17.))
-                .rounded_full()
-                .text_color(self.tokens.ink_muted)
-                .on_click(move |_, _, cx| {
-                    let _ = weak.update(cx, |view, cx| view.toggle_audio(cx));
-                });
-            let player = self.weak.clone();
-            let label = if self.audio_details {
-                t!("audio_info.overview")
-            } else {
-                t!("audio_info.details")
-            };
-            let switch = button("audio-info-toggle", label)
-                .ghost()
-                .small()
-                .rounded(px(16.))
-                .text_color(self.tokens.accent)
-                .bg(self.tokens.accent.opacity(0.10))
-                .on_click(move |_, _, cx| {
-                    let _ = player.update(cx, |view, cx| {
-                        view.audio_details = !view.audio_details;
-                        cx.notify();
-                    });
-                });
-            let mut available = self.height - if self.split { 32. } else { 0. };
-            if (self.phone || self.split) && self.shows(Hidden::Cover) && !self.inset_cover {
-                available -= self.stage_cover_size() + 20.;
-            }
-            column = column.child(crate::nerds::strip(
-                &self.ui,
-                self.slice,
-                self.track,
-                &self.tokens,
-                (controls_width_px(self.split, self.phone, self.width), available),
-                crate::nerds::StudioControls {
-                    close: close.into_any_element(),
-                    expanded: self.audio_details,
-                    switch: switch.into_any_element(),
-                    seek: self.seek_block(),
-                },
-            ));
-        } else if self.slice.download_percent.is_some() || self.trimming.is_some() || self.shows(Hidden::Seek) {
+        if self.slice.download_percent.is_some() || self.trimming.is_some() || self.shows(Hidden::Seek) {
             column = column.child(self.seek_block());
         }
         if self.shows(Hidden::Transport) {
@@ -343,6 +281,7 @@ impl Page<'_> {
 
     fn stage(&self) -> AnyElement {
         let stacked = self.split || self.phone;
+        let short = stacked && self.height < 470.;
         let controls = controls_width_px(self.split, self.phone, self.width);
         let mut stage = div()
             .id("now-playing-stage")
@@ -361,14 +300,18 @@ impl Page<'_> {
             .flex()
             .items_center()
             .justify_center()
-            .py(px(12.0));
+            .py(px(if short { 4. } else { 12. }));
         content = if stacked {
-            content.flex_col().gap(px(20.0))
+            content.flex_col().gap(px(if short { 8. } else { 20. }))
         } else {
             content.gap(px(stage_gap(self.width))).px(px(stage_pad(self.width)))
         };
-        if self.shows(Hidden::Cover) && !self.inset_cover {
-            content = content.child(self.cover_element(self.stage_cover_size()));
+        if self.shows(Hidden::Cover) {
+            content = content.child(self.cover_element(if short {
+                self.cover_size().min(72.)
+            } else {
+                self.cover_size()
+            }));
         }
         stage
             .child(
@@ -377,7 +320,13 @@ impl Page<'_> {
                         .w(px(controls))
                         .min_w_0()
                         .flex_shrink_0()
-                        .child(self.controls_column(if stacked { 12.0 } else { 16.0 })),
+                        .child(self.controls_column(if short {
+                            6.
+                        } else if stacked {
+                            12.0
+                        } else {
+                            16.0
+                        })),
                 ),
             )
             .into_any_element()
