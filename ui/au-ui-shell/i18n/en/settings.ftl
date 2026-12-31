@@ -278,9 +278,14 @@ privacy-widget-help-one = Sends requests to { $host }.
 privacy-widget-help-many = Sends requests to { $hosts }.
 
 shortcuts-row-label = Keyboard shortcuts
-shortcuts-row-help = Commands and the keys that run them.
-shortcuts-empty = No commands yet.
+shortcuts-row-help = Select a key to change it. A new shortcut replaces all keys for that command.
+shortcuts-empty = No matching shortcuts
 shortcuts-none = No keys
+shortcuts-filter = Find a command or key
+shortcuts-palette = Open shortcut palette
+shortcuts-record = Press a shortcut · Backspace to clear · Delete to reset · Esc to cancel
+shortcuts-saving = Saving shortcut for { $name }…
+shortcuts-updated = Shortcut updated for { $name }
 
 about-version-label = Version
 about-creator = Created by

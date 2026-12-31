@@ -27,7 +27,6 @@ use self::prefs::Prefs;
 
 const IDLE: Duration = Duration::from_secs(2);
 const FADE: Duration = Duration::from_millis(320);
-const LYRIC_TICK: Duration = Duration::from_millis(80);
 const HIDE_POINTER: &str = "visualizer-hide-pointer";
 
 pub fn register(reg: &mut Registry) {
@@ -143,7 +142,6 @@ impl Visualizer {
     fn handles_key(&self, key: &str, window: &Window) -> bool {
         self.mode == Mode::Standalone
             || self.fullscreen(window)
-            || key == "f"
             || (key == "escape" && (self.choosing || self.options.is_some()))
     }
 
@@ -161,7 +159,8 @@ impl Visualizer {
                 cx.stop_propagation();
                 return;
             }
-            if key.modifiers.modified()
+            if window.default_prevented()
+                || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
                 || window.has_focused_input(cx)
                 || window.has_active_dialog(cx)
                 || window.has_active_sheet(cx)
@@ -169,7 +168,24 @@ impl Visualizer {
                 return;
             }
             let handled = weak.update(cx, |view, cx| {
-                if !view.on_current_route(cx) || !view.handles_key(&key.key, window) {
+                use au_ui_kit::player_keys::{self, Action};
+                if !view.on_current_route(cx) {
+                    return false;
+                }
+                let action = player_keys::action(&view.ui, key, cx);
+                if !view.handles_key(&key.key, window)
+                    && !matches!(
+                        action,
+                        Some(
+                            Action::Fullscreen
+                                | Action::NextStyle
+                                | Action::PreviousStyle
+                                | Action::ChooseStyle
+                                | Action::Options
+                                | Action::Information
+                        )
+                    )
+                {
                     return false;
                 }
                 // There the arrows move a slider.
@@ -178,30 +194,32 @@ impl Visualizer {
                     .as_ref()
                     .is_some_and(|options| options.focus.contains_focused(window, cx));
                 match key.key.as_str() {
-                    "escape" if view.choosing => view.toggle_chooser(window, cx),
-                    "s" => view.toggle_chooser(window, cx),
-                    "escape" if view.options.is_some() => view.toggle_options(window, cx),
-                    "o" => view.toggle_options(window, cx),
-                    "f" => view.toggle(window, cx),
+                    "escape" if !key.modifiers.modified() => {
+                        if view.choosing {
+                            view.toggle_chooser(window, cx);
+                        } else if view.options.is_some() {
+                            view.toggle_options(window, cx);
+                        } else if view.fullscreen(window) {
+                            view.toggle(window, cx);
+                        } else {
+                            return false;
+                        }
+                    }
                     "tab" => {
                         view.reveal(window, cx);
                         return false;
                     }
-                    "left" | "right"
-                        if view
-                            .seek
-                            .as_ref()
-                            .is_some_and(|seek| seek.focus.contains_focused(window, cx)) =>
-                    {
-                        return false;
-                    }
-                    _ if inside => return false,
-                    "left" => view.step(false, window, cx),
-                    "right" => view.step(true, window, cx),
-                    "i" => view.toggle_info(window, cx),
-                    "l" => view.toggle_lyrics(window, cx),
-                    "escape" if view.fullscreen(window) => view.toggle(window, cx),
-                    _ => return false,
+                    _ => match action {
+                        Some(Action::ChooseStyle) => view.toggle_chooser(window, cx),
+                        Some(Action::Options) => view.toggle_options(window, cx),
+                        Some(Action::Fullscreen) => view.toggle(window, cx),
+                        _ if inside => return false,
+                        Some(Action::PreviousStyle) => view.step(false, window, cx),
+                        Some(Action::NextStyle) => view.step(true, window, cx),
+                        Some(Action::Information) => view.toggle_info(window, cx),
+                        Some(Action::ToggleLyrics) => view.toggle_lyrics(window, cx),
+                        _ => return false,
+                    },
                 }
                 true
             });
@@ -252,14 +270,18 @@ impl Visualizer {
                     .is_some_and(|(a, b)| a.title != b.title || a.artists != b.artists || a.album != b.album);
                 let position_changed =
                     current.position_ms != snapshot.position_ms || current.seek_sequence != snapshot.seek_sequence;
-                if next == previous && !tags_changed && !position_changed {
+                let clock_changed = current.seek_sequence != snapshot.seek_sequence
+                    || current.dsp.speed != snapshot.dsp.speed
+                    || current.loop_range != snapshot.loop_range
+                    || current.position_ms.abs_diff(snapshot.position_at(current.at_mono_ms)) > 100;
+                if next == previous && !tags_changed && !position_changed && !clock_changed {
                     continue;
                 }
                 snapshot = current;
                 let old = previous;
                 previous = next;
                 let _ = view.update_in(cx, |view, window, cx| {
-                    if next.status != old.status || next.track != old.track {
+                    if clock_changed || next.status != old.status || next.track != old.track || next.play != old.play {
                         view.sync_lyric_tick(window, cx);
                     }
                     let cover_moved = next.cover != old.cover;
@@ -277,8 +299,8 @@ impl Visualizer {
                     if next.track != old.track {
                         view.scene.song.advance();
                     }
-                    let lyrics_moved =
-                        view.prefs.lyrics && (next.still_position != old.still_position || next.track != old.track);
+                    let lyrics_moved = view.prefs.lyrics
+                        && (clock_changed || next.still_position != old.still_position || next.track != old.track);
                     let transport_moved = view.fullscreen(window)
                         && (!view.hidden || view.prefs.keep_playback)
                         && (position_changed || next.play != old.play);
@@ -353,33 +375,21 @@ impl Visualizer {
     }
 
     fn sync_lyric_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let playing = self.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
-        let active = self.prefs.lyrics && window.is_visible() && playing && overlay::has_synced_lyrics(&self.ui);
-        if !active {
-            self.lyric_tick = None;
+        self.lyric_tick = None;
+        if !self.prefs.lyrics || !window.is_visible() {
             return;
         }
-        if self.lyric_tick.is_some() {
+        let Some(wait) = overlay::lyric_wait(&self.ui) else {
             return;
-        }
+        };
         self.lyric_tick = Some(cx.spawn_in(window, async move |view, cx| {
-            loop {
-                cx.background_executor().timer(LYRIC_TICK).await;
-                let keep = view.update_in(cx, |view, window, cx| {
-                    let playing = view.ui.engine.slices().playback.borrow().status == PlayStatus::Playing;
-                    let on =
-                        view.prefs.lyrics && window.is_visible() && playing && overlay::has_synced_lyrics(&view.ui);
-                    if !on || !view.on_current_route(cx) {
-                        view.lyric_tick = None;
-                        return false;
-                    }
+            cx.background_executor().timer(wait).await;
+            let _ = view.update_in(cx, |view, window, cx| {
+                if view.on_current_route(cx) && window.is_visible() {
                     cx.notify();
-                    true
-                });
-                if !matches!(keep, Ok(true)) {
-                    break;
+                    view.sync_lyric_tick(window, cx);
                 }
-            }
+            });
         }));
     }
 

@@ -37,14 +37,15 @@ pub(crate) fn shortcuts(reg: &Registry) -> impl Iterator<Item = Shortcut> {
         title: command.title,
         defaults: command.keys,
     }))
+    .chain(au_ui_kit::player_keys::BINDINGS.iter().map(|binding| Shortcut {
+        id: binding.id,
+        title: binding.title,
+        defaults: binding.keys,
+    }))
 }
 
 pub(super) fn chord(stroke: &Keystroke, cx: &App) -> String {
-    let mut stroke = stroke.clone();
-    if stroke.key == " " || stroke.key_char.as_deref() == Some(" ") {
-        stroke.key = "space".into();
-    }
-    stroke.unparse(cx.platform_info().os).to_lowercase()
+    au_ui_kit::player_keys::chord(stroke, cx)
 }
 
 fn display(key: &str) -> String {
@@ -69,6 +70,7 @@ fn capitalize(part: &str) -> String {
     }
 }
 
+#[derive(PartialEq, Eq)]
 pub(crate) struct Bindings(BTreeMap<String, String>);
 
 impl Bindings {
@@ -89,8 +91,12 @@ impl Bindings {
     pub fn label(&self, id: &str, reg: &Registry) -> String {
         shortcuts(reg)
             .find(|entry| entry.id == id)
-            .map(|entry| self.keys(entry).map(display).collect::<Vec<_>>().join(", "))
+            .map(|entry| self.labels(entry).collect::<Vec<_>>().join(", "))
             .unwrap_or_default()
+    }
+
+    pub fn labels(&self, entry: Shortcut) -> impl Iterator<Item = String> {
+        self.keys(entry).map(display)
     }
 
     pub fn changed(&self, id: &str) -> bool {
@@ -98,35 +104,46 @@ impl Bindings {
     }
 
     pub fn edit(&mut self, id: &str, stroke: Option<&Keystroke>, ui: &UiCx, cx: &App) -> Result<(), SharedString> {
+        let key = stroke.map(|stroke| chord(stroke, cx));
+        let replacement = match key.as_deref() {
+            Some("backspace") => Some(""),
+            Some("delete") | None => None,
+            key => key,
+        };
+        self.replace(id, replacement, ui, cx)
+    }
+
+    pub fn clear(&mut self, id: &str, ui: &UiCx, cx: &App) -> Result<(), SharedString> {
+        self.replace(id, Some(""), ui, cx)
+    }
+
+    fn replace(&mut self, id: &str, replacement: Option<&str>, ui: &UiCx, cx: &App) -> Result<(), SharedString> {
         let reg = Registry::get(cx);
         let Some(entry) = shortcuts(reg).find(|entry| entry.id == id) else {
             return Err(t!("palette.unavailable"));
         };
-        let key = stroke.map(|stroke| chord(stroke, cx));
-        let reset = key.is_none() || key.as_deref() == Some("delete");
-        let replacement = key.as_deref().filter(|key| *key != "backspace");
         if matches!(
             replacement,
-            Some("alt-left" | "alt-right" | "tab" | "shift-tab" | "enter")
+            Some("alt-left" | "alt-right" | "tab" | "shift-tab" | "enter" | "escape")
         ) {
             return Err(t!("palette.reserved"));
         }
         for other in shortcuts(reg).filter(|other| other.id != id) {
             let taken = |key: &str| self.keys(other).any(|bound| bound == key);
-            let conflict = if reset {
-                entry.defaults.iter().any(|key| taken(key))
-            } else {
-                replacement.is_some_and(taken)
+            let conflict = match replacement {
+                None => entry.defaults.iter().any(|key| taken(key)),
+                Some("") => false,
+                Some(key) => taken(key),
             };
             if conflict {
                 return Err(t!("palette.conflict", command = t!(other.title).to_string()));
             }
         }
         let mut changes = self.0.clone();
-        if reset {
-            changes.remove(id);
+        if let Some(key) = replacement {
+            changes.insert(id.to_owned(), key.to_owned());
         } else {
-            changes.insert(id.to_owned(), replacement.unwrap_or_default().to_owned());
+            changes.remove(id);
         }
         let key = SettingKey::Ui("shortcuts".into());
         let intent = if changes.is_empty() {

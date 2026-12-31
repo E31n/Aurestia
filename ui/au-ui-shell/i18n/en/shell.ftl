@@ -79,3 +79,17 @@ browse-title = Open this address?
 browse-help = The link comes from outside Aurestia. Continue only if you trust where it goes.
 browse-open = Open
 browse-cancel = Cancel
+
+keys-main = Now Playing · Close side panel
+keys-lyrics = Now Playing · Show lyrics
+keys-queue = Now Playing · Show queue
+keys-visualizer = Now Playing · Show visualizer
+keys-toggle-lyrics = Player and visualizer · Toggle lyrics
+keys-toggle-queue = Now Playing · Toggle queue
+keys-bookmark = Now Playing · Add bookmark
+keys-previous-style = Visualizer · Previous style
+keys-next-style = Visualizer · Next style
+keys-choose-style = Visualizer · Choose style
+keys-options = Visualizer · Options
+keys-fullscreen = Visualizer · Toggle fullscreen
+keys-information = Visualizer · Song information

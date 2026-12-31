@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Settings → Shortcuts lets you search, assign, clear and reset keys. Left and Right seek, the bracket keys cycle visualizers, L toggles lyrics and Shift+L likes the song. Keys 1–4 switch Now Playing panels.
 - Now Playing opens the visualizer beside the controls. The playback bar opens its dedicated page. Lyrics, queue and visualizer controls stay available when switching panels.
 - The mini player remembers the last style you opened. Desktop settings distinguishes the selected style from an open window.
 - Lyrics timing opens below its toolbar button with delay and speed sliders, fine adjustments and a reset for the current lyrics. Menus without blur use an opaque surface.

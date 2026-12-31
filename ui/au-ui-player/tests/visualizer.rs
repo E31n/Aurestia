@@ -478,16 +478,18 @@ fn fullscreen_hides_pointer_and_controls_with_windowed_watermark_disabled(cx: &m
 }
 
 #[gpui_kit::test]
-fn style_switch_with_arrows(cx: &mut TestAppContext) {
+fn brackets_switch_styles_without_stealing_seek_arrows(cx: &mut TestAppContext) {
     let view = open(cx);
     assert!(shown(view, "visualizer.bars"));
     for (key, id) in [
-        ("right", "visualizer.mirror"),
-        ("right", "visualizer.ring"),
-        ("left", "visualizer.mirror"),
-        ("left", "visualizer.bars"),
-        ("left", "visualizer.text-wave"),
         ("right", "visualizer.bars"),
+        ("left", "visualizer.bars"),
+        ("]", "visualizer.mirror"),
+        ("]", "visualizer.ring"),
+        ("[", "visualizer.mirror"),
+        ("[", "visualizer.bars"),
+        ("[", "visualizer.text-wave"),
+        ("]", "visualizer.bars"),
     ] {
         view.simulate_keystrokes(key);
         draw(view);
@@ -496,12 +498,34 @@ fn style_switch_with_arrows(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn remapping_a_style_key_releases_its_default(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(
+        SettingKey::Ui("shortcuts".into()),
+        json!({
+            "player.next-style": "ctrl-8", "player.previous-style":""
+        }),
+    );
+    engine.set_settings(settings);
+    let (_, view) = open_with(cx, None, engine);
+    for key in ["]", "[", "left", "right"] {
+        view.simulate_keystrokes(key);
+        draw(view);
+        assert!(shown(view, "visualizer.bars"));
+    }
+    view.simulate_keystrokes("ctrl-8");
+    draw(view);
+    assert!(shown(view, "visualizer.mirror"));
+}
+
+#[gpui_kit::test]
 fn remembers_style_and_switches_and_route_wins(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     let (engine, view) = open_with(cx, None, engine);
     assert!(engine.intents().is_empty(), "opening must not write settings");
 
-    view.simulate_keystrokes("right");
+    view.simulate_keystrokes("]");
     draw(view);
     view.simulate_keystrokes("i");
     draw(view);
@@ -579,7 +603,7 @@ fn a_style_is_set_up_in_the_panel(cx: &mut TestAppContext) {
     view.simulate_keystrokes("escape");
     draw(view);
     assert!(!shown(view, "visualizer-options-panel"));
-    view.simulate_keystrokes("right");
+    view.simulate_keystrokes("]");
     draw(view);
     assert!(shown(view, "visualizer.mirror"));
 }

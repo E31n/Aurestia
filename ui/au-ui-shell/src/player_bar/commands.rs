@@ -10,7 +10,7 @@ pub fn register(reg: &mut Registry) {
         id: "like-song",
         title: "shell.like-song",
         section: "player",
-        keys: &["l"],
+        keys: &["shift-l"],
         widgets: Some("library"),
         run: |ui: &UiCx, _: &mut App| {
             let change = {

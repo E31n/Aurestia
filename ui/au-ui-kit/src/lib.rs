@@ -19,6 +19,7 @@ mod nav;
 pub mod optional;
 pub mod pagination;
 mod picture;
+pub mod player_keys;
 mod playhead;
 pub mod playlist;
 mod registry;

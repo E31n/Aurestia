@@ -126,6 +126,7 @@ pub(crate) fn handle(
     match id {
         Some(PALETTE) => palette::open(ui, recent.clone(), false, window, cx),
         Some(HELP) => palette::open(ui, recent.clone(), true, window, cx),
+        Some(id) if au_ui_kit::player_keys::BINDINGS.iter().any(|binding| binding.id == id) => return false,
         Some(id) => return Registry::run(id, None, ui, cx).is_ok(),
         // A shell embedded with only a page registry still has its original transport key.
         None if key == "space" && !registry.commands().iter().any(|command| command.id == "play-pause") => {

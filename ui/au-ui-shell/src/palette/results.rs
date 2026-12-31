@@ -223,7 +223,12 @@ impl Catalog {
     pub fn new(ui: &UiCx, help: bool, cx: &App) -> Self {
         let reg = Registry::get(cx);
         let commands = keymap::shortcuts(reg)
-            .filter(|entry| help || entry.id != keymap::PALETTE)
+            .filter(|entry| {
+                help || (entry.id != keymap::PALETTE
+                    && !au_ui_kit::player_keys::BINDINGS
+                        .iter()
+                        .any(|binding| binding.id == entry.id))
+            })
             .map(|entry| Item {
                 title: t!(entry.title),
                 action: Action::Command(entry.id),

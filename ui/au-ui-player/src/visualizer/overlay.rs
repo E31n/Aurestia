@@ -202,18 +202,38 @@ impl Details {
     }
 }
 
-/// True when the current track has synced lyrics loaded.
-pub(super) fn has_synced_lyrics(ui: &UiCx) -> bool {
+/// The renderer already drives word progress while a word is being sung.
+/// A one-shot timer only needs to bridge quiet periods and mark boundaries.
+pub(super) fn lyric_wait(ui: &UiCx) -> Option<std::time::Duration> {
     let slices = ui.engine.slices();
-    let lyrics = slices.lyrics.borrow();
-    let Some(doc) = &lyrics.doc else {
-        return false;
-    };
-    if doc.sync == SyncLevel::None || doc.lines.is_empty() {
-        return false;
-    }
     let playback = slices.playback.borrow();
-    lyrics.track == playback.track.as_ref().map(|t| t.id)
+    let speed = f64::from(playback.dsp.speed);
+    if playback.status != au_contracts::engine::PlayStatus::Playing || !speed.is_finite() || speed <= 0. {
+        return None;
+    }
+    let lyrics = slices.lyrics.borrow();
+    let doc = lyrics.doc.as_ref()?;
+    if doc.sync == SyncLevel::None || lyrics.track != Some(playback.track.as_ref()?.id) {
+        return None;
+    }
+    let at = playback.position_at(ui.engine.mono_ms());
+    let timing = Timing::new(doc.clone(), lyrics.offset_ms);
+    let cursor = timing.at(at);
+    let line = cursor.line.and_then(|i| doc.lines.get(i as usize));
+    let word = cursor.word.and_then(|i| line?.words.get(i as usize));
+    let end = |ms: u32| ms.saturating_add_signed(lyrics.offset_ms.saturating_neg());
+    let boundary = [
+        timing.next_change(at),
+        line.map(|line| end(line.end_ms)),
+        word.map(|word| end(word.end_ms)),
+        playback.loop_range.as_ref().map(|span| span.end_ms),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|&ms| ms > at && ms <= playback.duration_ms)
+    .min()?;
+    let wait_ms = (f64::from(boundary - at) / speed).ceil().max(1.);
+    Some(std::time::Duration::from_millis(wait_ms as u64))
 }
 
 #[derive(Default)]
@@ -277,8 +297,8 @@ pub(super) fn lyric(
     let rows = layout.rows;
     let reading = layout.layers.reading && metrics.has_ruby;
     let look = SungLook {
-        size: px(rows.main_font(reading)),
-        active: tokens.lyric_active,
+        size: px(rows.main_font(layout.layers.reading)),
+        active: tokens.ink,
         idle: tokens.lyric_idle,
         reading,
         romanized: false,
@@ -307,7 +327,7 @@ pub(super) fn lyric(
             .h(px(rows.secondary))
             .line_height(px(rows.secondary))
             .text_size(px(rows.secondary_font))
-            .text_color(tokens.lyric_idle)
+            .text_color(tokens.ink_muted)
             .truncate()
             .child(text!(label))
     };

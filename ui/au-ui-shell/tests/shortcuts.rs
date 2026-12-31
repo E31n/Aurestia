@@ -28,6 +28,91 @@ fn click(cx: &mut VisualTestContext, id: &'static str) {
     draw(cx);
 }
 
+fn screen(cx: &mut VisualTestContext) -> String {
+    draw(cx);
+    cx.update(|window, _| window.debug_a11y_tree_json()).unwrap()
+}
+
+#[gpui_kit::test]
+fn settings_filters_effective_keys_and_edits_without_losing_other_shortcuts(cx: &mut TestAppContext) {
+    cx.update(au_ui_kit::init);
+    let engine = FakeEngine::new();
+    let key = SettingKey::Ui("shortcuts".into());
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(key.clone(), json!({"mute":"ctrl-9"}));
+    engine.set_settings(settings.clone());
+    let route = Route {
+        kind: RouteKind::Settings,
+        id: None,
+        text: Some("shortcuts".into()),
+    };
+    let ui = cx.update(|cx| UiCx {
+        engine: engine.clone(),
+        nav: Nav::new(route.clone(), cx),
+    });
+    let (_, cx) = cx.add_window_view(move |window, cx| {
+        ui.share(cx);
+        let mut registry = Registry::default();
+        au_ui_shell::register(&mut registry);
+        registry.install(cx);
+        Root::new(Registry::open(route, &ui, window, cx), window, cx)
+    });
+    cx.simulate_resize(au_ui_kit::testing::DESKTOP);
+    cx.simulate_accessibility_activation();
+    draw(cx);
+    click(cx, "shortcut-filter");
+    cx.simulate_input("CTRL+9");
+    let filtered = screen(cx);
+    assert!(filtered.contains("Mute or unmute") && filtered.contains("Ctrl+9"));
+    assert!(!filtered.contains("Ctrl+K"));
+    cx.simulate_input("xyz");
+    assert!(screen(cx).contains("No matching shortcuts"));
+    click(cx, "shortcut-filter-clear");
+    click(cx, "shortcut-filter");
+    cx.simulate_input("command palette");
+    assert!(screen(cx).contains("Ctrl+K"));
+
+    let before = engine.intents();
+    click(cx, "shortcut-edit-shell.palette");
+    cx.simulate_keystrokes("ctrl-9");
+    assert!(screen(cx).contains("Already used by"));
+    cx.simulate_keystrokes("enter");
+    assert!(screen(cx).contains("This key is used for navigation"));
+    cx.simulate_keystrokes("escape");
+    draw(cx);
+    assert_eq!(engine.intents(), before);
+
+    click(cx, "shortcut-edit-shell.palette");
+    cx.simulate_keystrokes("ctrl-j");
+    for (action, value, label) in [
+        (None, json!({"mute":"ctrl-9", "shell.palette":"ctrl-j"}), "Ctrl+J"),
+        (
+            Some("shortcut-clear-shell.palette"),
+            json!({"mute":"ctrl-9", "shell.palette":""}),
+            "No keys",
+        ),
+        (Some("shortcut-reset-shell.palette"), json!({"mute":"ctrl-9"}), "Ctrl+K"),
+    ] {
+        if let Some(action) = action {
+            click(cx, action);
+        }
+        assert!(screen(cx).contains("Saving shortcut"));
+        assert_eq!(
+            engine.intents().last(),
+            Some(&Intent::Settings(SettingsIntent::Set {
+                key: key.clone(),
+                value: value.clone(),
+            }))
+        );
+        Arc::make_mut(&mut settings.values).insert(key.clone(), value);
+        engine.set_settings(settings.clone());
+        let updated = screen(cx);
+        assert!(updated.contains("Shortcut updated") && updated.contains(label));
+    }
+    click(cx, "settings-edit-shortcuts");
+    assert!(screen(cx).contains("Select a command to change its shortcut"));
+}
+
 #[gpui_kit::test]
 fn global_shortcuts_edit_clear_and_reset_without_overwriting_other_actions(cx: &mut TestAppContext) {
     cx.update(au_ui_kit::init);

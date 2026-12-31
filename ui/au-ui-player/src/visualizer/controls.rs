@@ -16,30 +16,39 @@ impl Visualizer {
     pub(super) fn controls(&self, full: bool, compact: bool, height: f32, cx: &Context<Self>) -> AnyElement {
         let tokens = Tokens::get(cx);
         let label = style_label(self.style);
-        // In the side panel, Now Playing keeps its own shortcuts (especially L for lyrics).
-        let [choose_label, previous, next, info, lyrics, options] = if self.mode == Mode::Embedded && !full {
-            [
-                t!("visualizer.panel-choose"),
-                t!("visualizer.panel-previous"),
-                t!("visualizer.panel-next"),
-                t!("visualizer.panel-info"),
-                t!("visualizer.panel-lyrics"),
-                t!("visualizer.panel-options"),
-            ]
+        use au_ui_kit::player_keys::{Action, BINDINGS};
+        let settings = self.ui.engine.slices().settings.borrow();
+        let saved = settings
+            .values
+            .get(&au_contracts::engine::SettingKey::Ui("shortcuts".into()));
+        let hint = |action: Action, title: gpui_kit::SharedString| {
+            let Some(binding) = BINDINGS.iter().find(|b| b.action == action) else {
+                return title;
+            };
+            let key = saved
+                .and_then(|map| map.get(binding.id))
+                .and_then(|v| v.as_str())
+                .unwrap_or(binding.keys[0]);
+            if key.is_empty() {
+                title
+            } else {
+                format!("{title} ({})", key.replace('-', "+").to_uppercase()).into()
+            }
+        };
+        let choose_label = hint(Action::ChooseStyle, t!("visualizer.panel-choose"));
+        let previous = hint(Action::PreviousStyle, t!("visualizer.panel-previous"));
+        let next = hint(Action::NextStyle, t!("visualizer.panel-next"));
+        let info = hint(Action::Information, t!("visualizer.panel-info"));
+        let options = hint(Action::Options, t!("visualizer.panel-options"));
+        let lyrics = if self.mode == Mode::Embedded && !full {
+            t!("visualizer.panel-lyrics")
         } else {
-            [
-                t!("visualizer.choose"),
-                t!("visualizer.previous"),
-                t!("visualizer.next"),
-                t!("visualizer.info"),
-                t!("visualizer.lyrics"),
-                t!("visualizer.options"),
-            ]
+            hint(Action::ToggleLyrics, t!("visualizer.panel-lyrics"))
         };
         let (icon, action) = if full {
             (IconName::QuitFullScreen, t!("visualizer.leave"))
         } else {
-            (IconName::FullScreen, t!("visualizer.enter"))
+            (IconName::FullScreen, hint(Action::Fullscreen, t!("visualizer.enter")))
         };
         let previous = icon_button("visualizer-previous", IconName::AltArrowLeft, previous)
             .sized(px(36.0), px(18.0))

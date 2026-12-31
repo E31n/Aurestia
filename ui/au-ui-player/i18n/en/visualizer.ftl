@@ -12,7 +12,6 @@ ridges = Ridges
 matrix = Dots
 led = LED
 ascii-line = ASCII line
-choose = Choose a style (S)
 styles = Styles
 artwork = Around the artwork
 meters = Spectrum
@@ -24,14 +23,9 @@ line = Line
 fill = Fill
 text-wave = Text wave
 
-previous = Previous style (Left arrow)
-next = Next style (Right arrow)
-enter = Fullscreen (F)
+enter = Fullscreen
 leave = Leave fullscreen (Esc)
 
-info = Song info (I)
-lyrics = Lyrics (L)
-options = Options (O)
 panel-choose = Choose a style
 panel-previous = Previous style
 panel-next = Next style

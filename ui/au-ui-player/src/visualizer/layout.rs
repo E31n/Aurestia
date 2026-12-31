@@ -42,11 +42,24 @@ impl Layout {
         let tools_bottom = margin + if full && !beside { spacing } else { 0.0 };
         let controls = tools_bottom + spacing;
         let top = if prefs.info { 88.0 + 48.0 * scale } else { 16.0 };
-        let lyric_size = 18.0 + 12.0 * scale;
+        let lyric_size = 18.0 + 16.0 * scale;
         // Keep the normal drawing baseline. Only the enabled layers reserve
         // space, even before a lyric document arrives or during an interlude.
         let available = (height - top - controls - 36.).max(0.);
-        let metrics = |size| au_ui_kit::sung_line::LayerMetrics::new(size, layers.romanized, layers.translation);
+        // Reserve the ruby band independently. Never shrink the primary line
+        // down to the size of its romanization to make room for readings.
+        let metrics = |size: f32| {
+            let main = size * if layers.reading { 2.10 } else { 1.35 };
+            let secondary = size * 0.71;
+            let gap = 4.;
+            au_ui_kit::sung_line::LayerMetrics {
+                main,
+                secondary,
+                gap,
+                secondary_font: size * 0.52,
+                height: main + f32::from(u8::from(layers.romanized) + u8::from(layers.translation)) * (secondary + gap),
+            }
+        };
         let mut rows = metrics(lyric_size);
         if rows.height + 12. > available {
             let gaps = rows.gap * f32::from(u8::from(layers.romanized) + u8::from(layers.translation));
