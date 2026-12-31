@@ -66,9 +66,8 @@ impl Profiles {
             return;
         }
         if book.output.as_ref() != output {
-            if book.output.is_some() {
-                book.read_quality();
-            }
+            // A setting may have changed while the first device and EQ rows loaded.
+            book.read_quality();
             book.output = output.cloned();
             // The first device has nothing to be different from, so only later ones are asked about.
             let others = !book.offered.is_empty() || !book.sound.devices.is_empty();
@@ -195,7 +194,6 @@ impl Book {
     }
 
     pub fn remember(&mut self, device: String, slices: &Publishers) {
-        self.read_quality();
         let play = slices.playback.get();
         let target = play.outputs.iter().find(|d| d.key == device);
         let local = !device.starts_with("cast:") && !target.is_some_and(cast);
@@ -245,16 +243,6 @@ impl Book {
         let settings = slices.settings.get();
         let next = limits(&settings);
         if next == self.shown {
-            return;
-        }
-        // Settings can finish its initial load after the player has opened.
-        if next == self.quality
-            && self.current().is_some()
-            && ((next[0] != self.shown[0] && next[1] != self.shown[1])
-                || !settings.values.contains_key(&SettingKey::PlaybackQualityWifi)
-                || !settings.values.contains_key(&SettingKey::PlaybackQualityMetered))
-        {
-            self.show_quality();
             return;
         }
         let slot = usize::from(next[0] == self.shown[0]);

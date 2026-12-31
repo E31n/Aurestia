@@ -1,5 +1,8 @@
 //! Settings.
 
+#[cfg(test)]
+mod ordering;
+
 use std::sync::Arc;
 
 use au_contracts::engine::{SettingKey, SettingsIntent};
@@ -13,18 +16,24 @@ use crate::spine::{EngineCx, unfilled};
 
 /// Held from the store to the slice, so that the values read at startup cannot replace a newer choice there.
 #[derive(Default)]
-pub(crate) struct Writes(pub(crate) tokio::sync::Mutex<()>);
+pub(crate) struct Writes(pub(crate) Arc<tokio::sync::Mutex<()>>);
 
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     if cx.db().is_err() {
         return None;
     }
+    // Reserve the first turn before tasks start. Sound must see the loaded defaults
+    // before it can overlay the first output's quality on the settings slice.
+    let writes = cx.state::<Writes>();
+    let opening = writes.0.clone().try_lock_owned().ok();
     let hold = cx.hold();
     let own = cx.clone();
     Some(cx.spawn(async move {
         if let Ok(db) = own.db() {
-            let writes = own.state::<Writes>();
-            let _writing = writes.0.lock().await;
+            let _writing = match opening {
+                Some(guard) => guard,
+                None => writes.0.clone().lock_owned().await,
+            };
             match SettingsRepo::new(db.clone()).all().await {
                 Ok(values) => own.slices.settings.update(|settings| {
                     settings.values = Arc::new(values);
@@ -53,7 +62,7 @@ pub(crate) async fn handle(cx: &EngineCx, intent: SettingsIntent) -> Result<(), 
     }
 }
 
-async fn set(cx: &EngineCx, key: SettingKey, value: Value) -> Result<(), CoreError> {
+pub(super) async fn set(cx: &EngineCx, key: SettingKey, value: Value) -> Result<(), CoreError> {
     let repo = SettingsRepo::new(cx.db()?.clone());
     let writes = cx.state::<Writes>();
     let writing = writes.0.lock().await;

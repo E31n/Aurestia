@@ -12,6 +12,7 @@ use au_store::settings::SettingsRepo;
 use serde::{Deserialize, Serialize};
 
 use super::profiles::{Book, Profiles, limits};
+use crate::handlers::settings::Writes;
 use crate::spine::{EngineCx, notice};
 
 #[derive(Serialize, Deserialize)]
@@ -49,7 +50,11 @@ pub(super) async fn read(cx: &EngineCx) -> Book {
     let repo = cx.db().ok().cloned().map(SettingsRepo::new);
     let mut settings = SettingsSlice::default();
     if let Some(repo) = &repo {
-        settings.values = Arc::new(fallback(cx, repo.all().await));
+        settings.values = {
+            let writes = cx.state::<Writes>();
+            let _writing = writes.0.lock().await;
+            Arc::new(fallback(cx, repo.all().await))
+        };
         // A device is asked about once, not once a day.
         if let Some(value) = settings.values.get(&offered_key()) {
             book.offered = serde_json::from_value(value.clone()).unwrap_or_default();

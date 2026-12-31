@@ -11,7 +11,7 @@ use au_contracts::error::CoreError;
 use au_contracts::rt::TaskHandle;
 
 pub(crate) use self::profiles::{Profiles, cast};
-use crate::handlers::playback;
+use crate::handlers::{playback, settings::Writes};
 use crate::spine::{EngineCx, unfilled};
 
 pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
@@ -21,6 +21,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
     let opening = profiles.writing.clone().try_lock_owned().ok()?;
     let hold = cx.hold();
     let mut settings = cx.slices.settings.watch();
+    let writes = cx.state::<Writes>();
     let own = cx.clone();
     Some(cx.spawn(async move {
         let mut book = store::read(&own).await;
@@ -36,6 +37,7 @@ pub(crate) fn start(cx: &EngineCx) -> Option<TaskHandle> {
                 Ok(()) = settings.changed() => false,
             };
             let _writer = profiles.writing.lock().await;
+            let _writing = writes.0.lock().await;
             profiles.book().read_quality();
             store::flush(&own, &profiles).await;
             if stopping {
@@ -54,6 +56,12 @@ pub(crate) async fn for_player(cx: &EngineCx) -> Arc<Profiles> {
 pub(crate) async fn handle(cx: &EngineCx, intent: SoundIntent) -> Result<(), CoreError> {
     let profiles = cx.state::<Profiles>();
     let _writer = profiles.writing.lock().await;
+    // Finish catalogue and EQ work before blocking other settings writers.
+    enum DeviceChange {
+        Save(String),
+        Forget(String),
+    }
+    let mut change = None;
     match intent {
         SoundIntent::SaveEq { id, name, curve } => {
             library::save(cx, &profiles, id, name, EqOrigin::User, curve).await?;
@@ -61,20 +69,30 @@ pub(crate) async fn handle(cx: &EngineCx, intent: SoundIntent) -> Result<(), Cor
         SoundIntent::DeleteEq { id } => library::delete(cx, &profiles, id).await?,
         SoundIntent::ImportEq { name, text } => library::import(cx, &profiles, name, text).await?,
         SoundIntent::UseHeadphones { key } => library::headphones(cx, &profiles, key).await?,
-        SoundIntent::SaveDevice { device } => {
+        SoundIntent::SaveDevice { device } => change = Some(DeviceChange::Save(device)),
+        SoundIntent::ForgetDevice { device } => change = Some(DeviceChange::Forget(device)),
+        _ => return unfilled(),
+    }
+    // Always take the profile writer first. Forget and the subsequent flush
+    // share this guard, including any restoration of the network defaults.
+    let writes = cx.state::<Writes>();
+    let _writing = writes.0.lock().await;
+    profiles.book().read_quality();
+    match change {
+        Some(DeviceChange::Save(device)) => {
             let mut book = profiles.book();
             book.remember(device, &cx.slices);
             // Keep the fallback even if the session is next saved on this output.
             book.pending.default = true;
         }
-        SoundIntent::ForgetDevice { device } => {
+        Some(DeviceChange::Forget(device)) => {
             store::forget(cx, device.clone()).await?;
             let mut book = profiles.book();
             book.sound.devices.retain(|p| p.device != device);
             book.custom.remove(&device);
             book.show_quality();
         }
-        _ => return unfilled(),
+        None => {}
     }
     profiles.book().publish();
     playback::refresh_sound(cx)?;

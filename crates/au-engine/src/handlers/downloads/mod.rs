@@ -184,7 +184,8 @@ async fn run(
     };
     // Settings may still be loading when this module starts; read the values once so the first resumed download
     // already has the limits they name. Changes after that come from `SettingsSlice`.
-    let fallback = cx.slices.settings.get();
+    let mut settings_rx = cx.slices.settings.watch();
+    let fallback = settings_rx.borrow_and_update().clone();
     let cache_limit = setting(&repo, SettingKey::CacheLimitBytes, fallback.cache_limit_bytes()).await;
     let cache = cx.state::<SongCache>();
     let memory = !cfg!(any(target_family = "wasm", target_os = "android"))
@@ -243,8 +244,6 @@ async fn run(
     drop(hold);
     let _ = network_tx.send(current_network);
 
-    let mut settings_rx = cx.slices.settings.watch();
-    let _ = settings_rx.borrow_and_update();
     let mut seen_settings = (cache_limit, metered, memory);
     let mut library_rx = cx.slices.library.watch();
     let mut revision = library_rx.borrow_and_update().revision;
@@ -364,7 +363,8 @@ async fn run(
                 dirty = true;
             }
             Wake::Settings(Some(next)) => {
-                if next != seen_settings {
+                // A direct limit change and a reset can coalesce into one notification.
+                if next != seen_settings || next.0 != offline.cache_limit() {
                     cache.configure(next.2, next.0);
                     if let Some(window) = cache.disk_window() {
                         offline.retain_cache(window);

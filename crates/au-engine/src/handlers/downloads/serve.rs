@@ -1,7 +1,7 @@
 //! Carrying out download intents, keeping the slice, and syncing the wishes that stay.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use au_contracts::engine::{
     DownloadIntent, DownloadItem, DownloadsSlice, NoticeLevel, PlayTarget, Quality, SettingKey,
@@ -15,6 +15,7 @@ use tokio::sync::watch;
 
 use super::songs::{self, Chosen};
 use super::{Saved, Wish, lock, saved_key};
+use crate::handlers::settings;
 use crate::spine::{EngineCx, notice, unfilled};
 
 pub(super) async fn serve_intent(
@@ -114,15 +115,8 @@ pub(super) async fn serve_intent(
             Ok(())
         }
         DownloadIntent::SetCacheLimit { bytes } => {
-            let key = SettingKey::CacheLimitBytes;
-            repo.set(key.clone(), Value::from(bytes)).await?;
+            settings::set(cx, SettingKey::CacheLimitBytes, Value::from(bytes)).await?;
             offline.set_cache_limit(bytes);
-            let stored = repo.get(key.clone()).await?;
-            cx.slices.settings.update(|settings| {
-                let mut values = (*settings.values).clone();
-                values.insert(key.clone(), stored);
-                settings.values = Arc::new(values);
-            });
             Ok(())
         }
         DownloadIntent::PauseAll => {
