@@ -153,20 +153,22 @@ class Checks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / ".github" / "workflows"
             folder.mkdir(parents=True)
-            config = ("on:\n  release:\n    types: [published]\n  workflow_dispatch:\n"
+            header = ("on:\n  release:\n    types: [published]\n  workflow_dispatch:\n"
                       "jobs:\n  guard:\n    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease\n")
             for name in ("aur.yml", "winget.yml"):
                 path = folder / name
+                config = header + f"  {path.stem}:\n    needs: guard\n"
                 for content, allowed in (
                     (config, True),
                     (config.replace("[published]", "[created]"), False),
                     (config.replace("!github.event.release.prerelease", "true"), False),
+                    (config.replace("    needs: guard\n", ""), False),
                     (config.replace("  release:", "  push:\n  release:"), False),
                 ):
                     path.write_text(content, encoding="utf-8")
                     self.assertEqual(not workflows.check_workflows(Path(tmp)), allowed)
                 path.unlink()
-            (folder / "ci.yml").write_text(config, encoding="utf-8")
+            (folder / "ci.yml").write_text(header + "  ci:\n    needs: guard\n", encoding="utf-8")
             self.assertTrue(workflows.check_workflows(Path(tmp)))
 
     test_layer_violation_fails = layer_violation_fails

@@ -93,8 +93,10 @@ def check_workflows(root: Path) -> list[str]:
             if name == "release" and rel in (".github/workflows/aur.yml", ".github/workflows/winget.yml"):
                 # Restrict the exception to the repository's published-only
                 # release block and its explicit prerelease guard.
+                guard = "    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease"
                 if (re.search(r"(?m)^  release:\s*\n    types: \[published\]\s*$", text)
-                        and re.search(r"(?m)^    if: github\.event_name == 'workflow_dispatch' \|\| !github\.event\.release\.prerelease\s*$", text)):
+                        and f"\n  guard:\n{guard}\n" in text
+                        and f"\n  {path.stem}:\n    needs: guard\n" in text):
                     continue
             problems.append(f"{rel}: automatic trigger '{name}' is not allowed")
     return problems
