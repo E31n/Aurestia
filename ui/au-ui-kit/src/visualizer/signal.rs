@@ -61,6 +61,30 @@ const WAVE_STOP_ECHO_REDUCED_TAU: f32 = 0.24;
 // The quick radial envelope in sympHH is tuned at 66 Hz. Our tap already
 // normalizes the spectrum, so only apply its time response, never a second AGC.
 const RESPONSE_HZ: f32 = 66.0;
+
+fn radial_release(seconds: f32) -> f32 {
+    // The same 66 Hz unit impulse as Android's quickRelease. Sampling by
+    // elapsed time avoids integrating a different curve at each refresh rate.
+    const CURVE: [f32; 67] = {
+        let mut curve = [0.0; 67];
+        curve[0] = 1.0;
+        let mut i = 1;
+        while i < curve.len() {
+            let drop = i as f32 * 0.05;
+            let raw = 1.0 - 4.0 * drop * drop;
+            let level = if raw > 0.0 { raw } else { 0.0 };
+            curve[i] = 0.5 * (level + curve[i - 1]);
+            i += 1;
+        }
+        curve
+    };
+    let tick = seconds * RESPONSE_HZ;
+    let i = tick as usize;
+    if i >= CURVE.len() - 1 {
+        return 0.0;
+    }
+    CURVE[i] + (CURVE[i + 1] - CURVE[i]) * tick.fract()
+}
 const BAR_V0: f32 = 0.35;
 const BAR_GRAVITY: f32 = 4.2;
 const PEAK_V0: f32 = 0.12;
@@ -288,8 +312,7 @@ impl DisplayFrame {
     ) -> bool {
         let dt = seconds.clamp(0.0, 1.0);
         let previous_radial = self.radial;
-        let step = dt.min(0.1) * RESPONSE_HZ;
-        let carry = 0.5_f32.powf(step);
+        let step = dt.min(0.1);
         let attack = 1.0 - (-dt / if reduced { 0.65 } else { 0.025 }).exp();
         let release = dt / if reduced { 1.0 } else { 0.46 };
         let mut moving = false;
@@ -365,17 +388,13 @@ impl DisplayFrame {
                     curve_out.apply(self.radial[i], 0.0)
                 };
             } else {
-                let fall = self.radial_fall[i];
-                let falling = self.radial_peak[i] * (1.0 - 4.0 * fall * fall);
-                let level = if target >= falling {
+                self.radial_fall[i] += step;
+                let falling = self.radial_peak[i] * radial_release(self.radial_fall[i]);
+                if target >= falling {
                     self.radial_peak[i] = target;
                     self.radial_fall[i] = 0.0;
-                    target
-                } else {
-                    self.radial_fall[i] += 0.05 * step;
-                    falling
-                };
-                self.radial[i] = level + (self.radial[i] - level) * carry;
+                }
+                self.radial[i] = target.max(falling);
             }
             moving |= self.radial[i] > REST_EPS;
 
@@ -576,6 +595,33 @@ impl DisplayFrame {
 #[cfg(test)]
 mod halo_tests {
     use super::*;
+
+    #[test]
+    fn a_bass_hit_falls_at_the_same_rate_on_every_display() {
+        let high = Frame {
+            bars: vec![1.0; BINS],
+            ..Frame::default()
+        };
+        let low = Frame::default();
+        for hz in [30, 60, 90, 120] {
+            let mut frame = DisplayFrame::default();
+            let dt = 1.0 / hz as f32;
+            for _ in 0..hz {
+                frame.advance(Some(&high), dt, false);
+            }
+            for _ in 0..hz / 10 {
+                frame.advance(Some(&low), dt, false);
+            }
+            // 100 ms is 60% of the way between samples 6 and 7 of the
+            // 66 Hz reference curve, the same interpolation used by Android.
+            assert!(
+                (frame.radial[0] - 0.6643281).abs() < 0.0001,
+                "{hz} Hz: {}",
+                frame.radial[0]
+            );
+            assert!((frame.art_bass - frame.radial[0]).abs() < 0.0001);
+        }
+    }
 
     #[test]
     fn the_stage_turns_with_energy_and_freezes_on_pause_or_reduced_motion() {
