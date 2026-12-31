@@ -86,7 +86,7 @@ impl Style for Looked {
             Kind::Burst => plot.burst(window),
             Kind::Wave => plot.wave(window),
             Kind::Strings => plot.strings(window),
-            Kind::Dots => plot.dots(window),
+            Kind::Dots => window.paint_layer(|window| plot.dots(window)),
             Kind::Ascii => plot.ascii(window),
             Kind::Spectrogram => window.paint_layer(|window| plot.spectrogram(window)),
             Kind::Line => plot.curve(window, false),
@@ -426,7 +426,7 @@ impl Plot<'_> {
                 area,
                 if self.look.fade {
                     // The strong side is at the line, also upside down.
-                    let ends = [first.opacity(0.42), middle.opacity(0.13)];
+                    let ends = [first.opacity(0.42), middle.opacity(0.0)];
                     let [top, bottom] = if self.look.flip { [ends[1], ends[0]] } else { ends };
                     vertical_gradient(top, bottom)
                 } else {

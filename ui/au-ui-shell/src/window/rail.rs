@@ -82,7 +82,13 @@ pub(super) fn draw(
         .py_3()
         .child(places)
         .child(div().w(px(width - 32.0)).h(px(1.0)).my_2().flex_shrink_0().bg(edge))
-        .child(div().flex_1().min_h(px(72.0)).w_full().child(shelf));
+        .child(
+            div()
+                .flex_1()
+                .min_h(px(72.0))
+                .w_full()
+                .child(gpui_kit::AnyView::from(shelf).cached(gpui_kit::StyleRefinement::default().size_full())),
+        );
     rail.child(content)
 }
 

@@ -14,13 +14,13 @@ use crate::tokens::{ResolvedMode, ensure_contrast, translucent};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ColorStyle {
-    Vibrant,
+    Tonal,
     Expressive,
     Faithful,
     Mono,
     #[default]
     #[serde(other)]
-    Tonal,
+    Vibrant,
 }
 
 impl ColorStyle {

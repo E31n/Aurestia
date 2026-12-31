@@ -658,6 +658,21 @@ fn songs_albums_and_artists_are_consecutive_keyboard_stops(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn escape_unwinds_utility_pages_and_stops_at_a_library_tab(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Home), |_| {});
+    for kind in [RouteKind::Tracks, RouteKind::Player, RouteKind::Visualizer] {
+        go(&session, cx, kind);
+    }
+    for expected in [RouteKind::Player, RouteKind::Tracks, RouteKind::Tracks] {
+        cx.simulate_keystrokes("escape");
+        frame(cx);
+        assert_eq!(current(&session, cx), route(expected));
+    }
+}
+
+#[gpui_kit::test]
 fn back_and_forward(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);
@@ -1187,6 +1202,55 @@ fn sample_backdrop() -> Vec<u8> {
         }
     }
     pixels
+}
+
+#[test]
+fn library_and_shortcuts_in_the_desktop_frame() {
+    use au_contracts::engine::{SourceState, SourceStatus, SourcesSlice};
+    use au_contracts::ids::SourceId;
+    use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
+    for (name, kind) in [("sources", RouteKind::Sources), ("shortcuts", RouteKind::Settings)] {
+        shot(&format!("shell/{name}"), DESKTOP, ThemeMode::Dark, move |_, cx| {
+            let engine = FakeEngine::new();
+            engine.set_playback(paused_slice());
+            let source = |id, kind, name: &str, tracks| SourceStatus {
+                config: SourceConfig {
+                    id: SourceId(id),
+                    name: name.into(),
+                    kind,
+                    base_url: None,
+                    enabled: true,
+                    username: None,
+                    priority: 1,
+                    options: json!({}),
+                },
+                capabilities: Capabilities::INDEXABLE,
+                tracks,
+                state: SourceState::Idle,
+                last_sync_at: None,
+            };
+            engine.set_sources(SourcesSlice {
+                sources: vec![
+                    source(1, SourceKind::Local, "Music", 423),
+                    source(2, SourceKind::Subsonic, "Home library", 1932),
+                    source(3, SourceKind::Jellyfin, "Concerts", 64),
+                ],
+                ..Default::default()
+            });
+            let mut destination = route(kind);
+            if kind == RouteKind::Settings {
+                destination.text = Some("shortcuts".into());
+            }
+            let ui = UiCx {
+                engine,
+                nav: Nav::new(destination, cx),
+            };
+            ui.share(cx);
+            let mut reg = Registry::default();
+            au_ui_shell::register(&mut reg);
+            cx.new(|_| Shell::new(ui, reg)).into()
+        });
+    }
 }
 
 #[test]

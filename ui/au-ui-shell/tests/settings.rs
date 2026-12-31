@@ -1287,7 +1287,7 @@ fn settings_looks_right() {
 fn appearance_edits_the_global_style_and_resets_past_legacy_preferences(cx: &mut TestAppContext) {
     let engine = FakeEngine::new();
     engine.set_settings(settings(
-        &[(SettingKey::Ui("visualizer".into()), json!({"colorStyle":"vibrant"}))],
+        &[(SettingKey::Ui("visualizer".into()), json!({"colorStyle":"tonal"}))],
         vec![],
     ));
     let cx = open(cx, engine.clone());
@@ -1296,7 +1296,7 @@ fn appearance_edits_the_global_style_and_resets_past_legacy_preferences(cx: &mut
     cx.simulate_input("colour style");
     frame(cx);
     click(cx, "choices-ui.appearance.colorStyle");
-    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes("down down enter");
     frame(cx);
     let key = SettingKey::Ui("appearance.colorStyle".into());
     assert_eq!(
@@ -1311,7 +1311,7 @@ fn appearance_edits_the_global_style_and_resets_past_legacy_preferences(cx: &mut
         engine.intents().last(),
         Some(&Intent::Settings(SettingsIntent::Set {
             key,
-            value: json!("tonal"),
+            value: json!("vibrant"),
         }))
     );
 }

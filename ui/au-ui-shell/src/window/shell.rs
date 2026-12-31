@@ -43,6 +43,7 @@ pub struct Shell {
     /// What the engine was told last.
     dark: Option<bool>,
     _keys: Option<Subscription>,
+    _escape: Option<Subscription>,
     _rail: Option<Subscription>,
     /// What was chosen in the palette lately.
     pub(super) recent: palette::Recent,
@@ -71,6 +72,7 @@ impl Shell {
             _appearance: None,
             dark: None,
             _keys: None,
+            _escape: None,
             _rail: None,
             recent: palette::Recent::default(),
             shelf: None,
@@ -219,8 +221,46 @@ impl Shell {
         let weak = cx.weak_entity();
         let ui = self.ui.clone();
         let recent = self.recent.clone();
+        // Only unhandled Escape reaches this observer. A focused widget, dropdown,
+        // embedded panel or fullscreen view gets the first chance to close.
+        let back = weak.clone();
+        self._escape = Some(App::observe_keystrokes(cx, move |event, window, cx| {
+            if window.window_handle() != handle
+                || event.keystroke.key != "escape"
+                || event.keystroke.modifiers.modified()
+                || event.action.is_some()
+                || window.default_prevented()
+                || window.has_active_dialog(cx)
+                || window.has_active_sheet(cx)
+                || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
+            {
+                return;
+            }
+            let _ = back.update(cx, |shell, cx| {
+                let kind = shell.ui.nav.current(cx).kind;
+                if nav::RAIL.iter().any(|(tab, _)| *tab == kind)
+                    || matches!(
+                        kind,
+                        RouteKind::Onboarding | RouteKind::WidgetBuilder | RouteKind::Customise
+                    )
+                {
+                    return;
+                }
+                if !shell.go_back(cx) {
+                    shell.ui.nav.go(nav::route(RouteKind::Home), cx);
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+            });
+        }));
         self._keys = Some(cx.intercept_keystrokes(move |event, window, cx| {
-            if window.window_handle() != handle || window.has_active_dialog(cx) {
+            if window.window_handle() != handle
+                || window.has_active_dialog(cx)
+                || window.has_active_sheet(cx)
+                || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
+                || window.default_prevented()
+                || event.keystroke.key == "escape"
+            {
                 return;
             }
             let stroke = &event.keystroke;
@@ -410,13 +450,20 @@ impl Render for Shell {
             self.page = Some(page);
             self.shown_route = Some(route.clone());
         }
-        // The lobby reaches to the edges of the window: its frame is glass over the same blurred cover.
-        let frosted_frame = matches!(route.kind, RouteKind::Player | RouteKind::Home);
+        let immersive = matches!(route.kind, RouteKind::Player | RouteKind::Home);
+        let frosted_frame = phone && immersive;
         let page = self.page.clone();
+        // A fullscreen visualizer paints its own viewport. Don't also paint the
+        // shelf, title bar and a second transport under its opaque backdrop.
+        if route.kind == RouteKind::Visualizer && window.is_fullscreen() {
+            self.player_bar = None;
+            self.shelf = None;
+            return div().size_full().text_base().text_color(tokens.ink).children(page);
+        }
         let wide = width >= 1100.0 && frame::wide(cx);
         let target: f32 = if wide { 220.0 } else { 56.0 };
         let still = !Category::Navigation.enabled(cx) || self.ui.engine.slices().theme.borrow().reduce_motion;
-        let bar = self.playback_strip(!frosted_frame, phone, !still, window, cx);
+        let bar = self.playback_strip(!immersive, phone, !still, window, cx);
         let rail_width = spring_with_travel(
             "shell-rail-width",
             target,
@@ -448,7 +495,7 @@ impl Render for Shell {
             .text_base()
             .flex()
             .flex_col()
-            .bg(tokens.background)
+            .bg(if phone { tokens.background } else { tokens.surface })
             .text_color(tokens.ink)
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
@@ -474,6 +521,13 @@ impl Render for Shell {
             }
             root = root.child(self.bottom_nav(&route, frosted_frame, &tokens, width, cx));
         } else {
+            // A shared frame surrounds the content, including pages that paint
+            // edge-to-edge artwork. Popovers are deferred above these corners.
+            page_area = page_area
+                .mr(px(8.))
+                .mb(px(if bar.is_some() { 0. } else { 8. }))
+                .bg(tokens.background)
+                .child(frame_corners(tokens.surface));
             let shelf = self
                 .shelf
                 .get_or_insert_with(|| {
@@ -485,7 +539,13 @@ impl Render for Shell {
             // rail covers its place from the start, a closing one lies over the page until it is gone.
             let closes = rail_width > target + 0.5;
             let panel = rail_width.max(target);
-            shelf.update(cx, |shelf, _| shelf.reveal = rail::label_opacity(rail_width));
+            let reveal = rail::label_opacity(rail_width);
+            if shelf.read(cx).reveal != reveal {
+                shelf.update(cx, |shelf, cx| {
+                    shelf.reveal = reveal;
+                    cx.notify();
+                });
+            }
             let rail = rail::draw(&self.ui, shelf, &route, panel, rail_width, frosted_frame, &tokens);
             let body = div().relative().flex().flex_1().min_h_0().w_full();
             root = root.child(if closes {
@@ -500,4 +560,37 @@ impl Render for Shell {
         }
         root
     }
+}
+
+// GPUI content masks are rectangular. Cover just the outside of each arc
+// without adding a second full-size texture or intercepting pointer events.
+fn frame_corners(color: gpui_kit::Hsla) -> impl IntoElement {
+    use gpui_kit::{PathBuilder, canvas, point};
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let r = 18_f32
+                .min(bounds.size.width.as_f32() * 0.5)
+                .min(bounds.size.height.as_f32() * 0.5);
+            if r <= 0. {
+                return;
+            }
+            for (x, dx) in [(bounds.left(), 1.), (bounds.right(), -1.)] {
+                for (y, dy) in [(bounds.top(), 1.), (bounds.bottom(), -1.)] {
+                    let mut cut = PathBuilder::fill();
+                    cut.move_to(point(x, y));
+                    for i in 0..=12 {
+                        let (sin, cos) = (std::f32::consts::FRAC_PI_2 * i as f32 / 12.).sin_cos();
+                        cut.line_to(point(x + px(dx * r * (1. - cos)), y + px(dy * r * (1. - sin))));
+                    }
+                    cut.close();
+                    if let Ok(path) = cut.build() {
+                        window.paint_path(path, color);
+                    }
+                }
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
 }
