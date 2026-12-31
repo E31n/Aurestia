@@ -1,14 +1,14 @@
 //! What the user changes about the frame itself: how wide the rail is and how large everything is drawn.
 
-use au_contracts::engine::{Intent, SettingKey, SettingsIntent};
+use au_contracts::engine::{Intent, SettingKey, SettingsIntent, SettingsSlice};
 use au_ui_kit::{Command, Registry, UiCx};
 use gpui_kit::{App, Global};
 use serde_json::json;
 
-/// Whether the rail shows words. The app always opens with icons only, so this is not kept.
-#[derive(Clone, Copy, Default)]
-pub(super) struct Wide(pub bool);
+const SIDEBAR_EXPANDED: &str = "sidebar.expanded";
 
+// Keep toggles immediate even while the engine is persisting the change.
+pub(super) struct Wide(pub bool);
 impl Global for Wide {}
 
 const STEPS: [f32; 11] = [0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5];
@@ -33,14 +33,22 @@ fn set(ui: &UiCx, zoom: f32) {
     }));
 }
 
-/// Only looks: touching the global would draw the frame again, for ever.
+/// Narrow windows temporarily hide labels without changing the saved preference.
+pub(super) fn saved_expansion(settings: &SettingsSlice) -> bool {
+    settings.ui::<bool>(SIDEBAR_EXPANDED).unwrap_or(false)
+}
+
 pub(super) fn wide(cx: &App) -> bool {
     cx.try_global::<Wide>().is_some_and(|wide| wide.0)
 }
 
-pub(super) fn toggle(cx: &mut App) {
-    let wide = wide(cx);
-    cx.set_global(Wide(!wide));
+pub(super) fn toggle(ui: &UiCx, cx: &mut App) {
+    let expanded = !wide(cx);
+    cx.set_global(Wide(expanded));
+    ui.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+        key: SettingKey::Ui(SIDEBAR_EXPANDED.into()),
+        value: json!(expanded),
+    }));
 }
 
 pub fn register(reg: &mut Registry) {
@@ -53,7 +61,7 @@ pub fn register(reg: &mut Registry) {
             section: "navigation",
             widgets: None,
         };
-    reg.command(command("sidebar", "palette.sidebar", &["ctrl-b"], |_, cx| toggle(cx)));
+    reg.command(command("sidebar", "palette.sidebar", &["ctrl-b"], toggle));
     // A browser scales its pages itself.
     if cfg!(target_family = "wasm") {
         return;

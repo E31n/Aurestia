@@ -46,7 +46,7 @@ pub(super) fn draw(
         };
         icon_button("shell-sidebar", IconName::Sidebar, label)
             .aria_expanded(wide)
-            .on_click(|_, _, cx| frame::toggle(cx))
+            .on_click(cx.listener(|shell, _: &ClickEvent, _, cx| frame::toggle(&shell.ui, cx)))
     });
     let back = icon_button("shell-back", IconName::ArrowLeft, t!("shell.back"))
         .disabled(!shell.ui.nav.can_go_back(cx))

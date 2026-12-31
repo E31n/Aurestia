@@ -12,18 +12,7 @@ pub fn register(reg: &mut Registry) {
         section: "player",
         keys: &["shift-l"],
         widgets: Some("library"),
-        run: |ui: &UiCx, _: &mut App| {
-            let change = {
-                let slice = ui.engine.slices().playback.borrow();
-                slice.track.as_ref().map(|track| (track.id, !track.state.liked))
-            };
-            if let Some((id, on)) = change {
-                ui.engine.dispatch(Intent::Library(LibraryIntent::SetLiked {
-                    what: PlayTarget::Tracks(vec![id]),
-                    on,
-                }));
-            }
-        },
+        run: |ui, _| toggle_like(ui),
     });
     reg.command(Command {
         id: "play-pause",
@@ -55,4 +44,17 @@ pub fn register(reg: &mut Registry) {
             ui.engine.dispatch(Intent::Playback(PlaybackIntent::Previous));
         },
     });
+}
+
+pub(super) fn toggle_like(ui: &UiCx) {
+    let change = {
+        let slice = ui.engine.slices().playback.borrow();
+        slice.track.as_ref().map(|track| (track.id, !track.state.liked))
+    };
+    if let Some((id, on)) = change {
+        ui.engine.dispatch(Intent::Library(LibraryIntent::SetLiked {
+            what: PlayTarget::Tracks(vec![id]),
+            on,
+        }));
+    }
 }

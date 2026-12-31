@@ -158,7 +158,9 @@ impl Render for Visualizer {
             })
         };
         let layers = self.ui.engine.slices().lyrics.borrow().layers;
-        let layout = Layout::new(area, full, &self.prefs, layers);
+        let with_bar = !full && (self.shell_bar || inset > px(0.));
+        let text_scale = f32::from(window.rem_size()) / f32::from(au_ui_kit::ROOT_FONT_SIZE);
+        let layout = Layout::new(area, full, &self.prefs, layers, with_bar, text_scale);
         let lyric = if layout.lyric_height >= 20.0 {
             overlay::lyric(&self.ui, &layout, &tokens, &mut self.lyric_width, window, cx)
         } else {
@@ -203,7 +205,7 @@ impl Render for Visualizer {
             cx,
         )));
         if info.is_some() {
-            backdrop = backdrop.child(overlay::top_scrim(&tokens, radius));
+            backdrop = backdrop.child(overlay::top_scrim(&tokens, radius, layout.top));
         }
         if self.prefs.lyrics || self.prefs.watermark {
             backdrop = backdrop.child(overlay::bottom_scrim(&tokens, radius, inset));

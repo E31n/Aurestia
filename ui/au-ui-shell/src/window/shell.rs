@@ -101,6 +101,13 @@ impl Shell {
         crate::settings::fonts::watch(&self.ui, cx);
         crate::settings::updates::watch_settings(&self.ui, cx);
         let settings = &self.ui.engine.slices().settings;
+        cx.set_global(Wide(frame::saved_expansion(&settings.borrow())));
+        au_ui_kit::follow_when(
+            settings,
+            cx,
+            |before, after| frame::saved_expansion(before) != frame::saved_expansion(after),
+            |_: &mut Self, settings, cx| cx.set_global(Wide(frame::saved_expansion(&settings))),
+        );
         au_ui_kit::follow_when(
             settings,
             cx,
@@ -368,7 +375,7 @@ impl Shell {
         });
         bar.update(cx, |bar, cx| bar.set_frame_width(frame_width, cx));
         let inset = bar.read(cx).inset(phone);
-        let height = (bar.read(cx).height(phone) + 2. * inset) * shown;
+        let height = (bar.read(cx).height(phone, window) + 2. * inset) * shown;
         let mut slot = div().relative().w_full().flex_shrink_0();
         slot = if inset > 0. {
             slot.child(div().w_full().p(px(inset)).child(bar.clone()))
@@ -459,6 +466,14 @@ impl Render for Shell {
         top_field::host(!phone, cx);
         if self.shown_route.as_ref() != Some(&route) || self.page.is_none() {
             self.page_motion.visit(self.shown_route.as_ref(), &route, &self.ui, cx);
+            // A non-floating strip takes layout space and has zero player_inset.
+            // Tell the visualizer it shares the page with a strip in either style.
+            if route.kind == RouteKind::Visualizer {
+                self.ui
+                    .nav
+                    .keep::<std::rc::Rc<std::cell::Cell<bool>>>("visualizer-shell-bar", cx)
+                    .set(true);
+            }
             let page = Registry::open(route.clone(), &self.ui, window, cx);
             self.page = Some(page);
             self.shown_route = Some(route.clone());

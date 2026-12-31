@@ -4,7 +4,7 @@ use au_contracts::lyrics::SyncLevel;
 use au_lyrics::timing::Timing;
 use au_ui_kit::motion::{Category, Preset, Reveal};
 use au_ui_kit::sung_line::{SungLook, fitted_line, longest_line_em};
-use au_ui_kit::{Tokens, UiCx};
+use au_ui_kit::{Tokens, UiCx, type_size};
 use gpui_kit::{
     AnyElement, FontWeight, InteractiveElement as _, IntoElement as _, ParentElement as _, Pixels, SharedString,
     Styled as _, TestSupportExt as _, div, linear_color_stop, linear_gradient, px, text,
@@ -13,7 +13,7 @@ use gpui_kit::{
 use crate::nerds;
 
 /// Soft top fade so fullscreen song details stay legible over bright artwork or strokes.
-pub(super) fn top_scrim(tokens: &Tokens, radius: Pixels) -> AnyElement {
+pub(super) fn top_scrim(tokens: &Tokens, radius: Pixels, top: f32) -> AnyElement {
     let shade = linear_gradient(
         180.0,
         linear_color_stop(tokens.background.opacity(0.72), 0.0),
@@ -26,7 +26,7 @@ pub(super) fn top_scrim(tokens: &Tokens, radius: Pixels) -> AnyElement {
         .top_0()
         .left_0()
         .right_0()
-        .h(px(188.0))
+        .h(px(top + 52.))
         .max_h_full()
         .rounded(radius)
         .bg(shade)
@@ -59,6 +59,7 @@ pub(super) struct Details {
     title: SharedString,
     subtitle: SharedString,
     quality: SharedString,
+    album_quality: SharedString,
     cover: Option<au_contracts::ids::CoverId>,
 }
 
@@ -87,37 +88,33 @@ impl Details {
         if server.is_some() {
             facts.local = None;
         }
-        let mut quality = nerds::line(&facts);
-        if playback.duration_ms > 0 {
-            if !quality.is_empty() {
-                quality.push_str("   ·   ");
-            }
-            quality.push_str(&crate::format_time(playback.duration_ms));
-        }
-        if let Some(server) = server {
-            if !quality.is_empty() {
-                quality.push_str("   ·   ");
-            }
-            quality.push_str(server);
-        }
-        let mut subtitle = track
+        let audio = nerds::line(&facts);
+        let album = track.album.as_ref().map(|album| album.title.as_str());
+        let duration = (playback.duration_ms > 0).then(|| crate::format_time(playback.duration_ms));
+        let artists = track
             .artists
             .iter()
             .map(|a| a.name.as_str())
             .collect::<Vec<_>>()
             .join(", ");
-        if let Some(album) = &track.album
-            && !album.title.is_empty()
-        {
-            if !subtitle.is_empty() {
-                subtitle.push_str("  ·  ");
-            }
-            subtitle.push_str(&album.title);
-        }
+        let join = |parts: &[Option<&str>]| {
+            parts
+                .iter()
+                .flatten()
+                .copied()
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join("  ·  ")
+        };
+        let subtitle = join(&[Some(&artists), album]);
+        let quality = join(&[Some(&audio), duration.as_deref(), server]);
+        // The shell strip already supplies title, artist, cover and duration.
+        let album_quality = join(&[album, Some(&audio), server]);
         Some(Self {
             title: track.title.clone().into(),
             subtitle: subtitle.into(),
             quality: quality.into(),
+            album_quality: album_quality.into(),
             cover: track.cover,
         })
     }
@@ -141,43 +138,50 @@ impl Details {
             .flex_col()
             .flex_1()
             .min_w_0()
-            .gap(px(3.0 + scale))
-            .child(
-                div()
-                    .w_full()
-                    .truncate()
-                    .text_size(px(20.0 + 14.0 * scale))
-                    .line_height(px(25.0 + 16.0 * scale))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(tokens.ink)
-                    .child(text!(self.title.clone())),
-            );
-        if !self.subtitle.is_empty() {
+            .gap(px(3.0 + scale));
+        if !layout.with_bar {
             column = column.child(
                 div()
                     .w_full()
                     .truncate()
-                    .text_size(px(13.0 + 4.0 * scale))
-                    .line_height(px(17.0 + 5.0 * scale))
+                    .text_size(type_size(20.0 + 14.0 * scale))
+                    .line_height(type_size(25.0 + 16.0 * scale))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(tokens.ink)
+                    .child(text!(self.title.clone())),
+            );
+        }
+        if !layout.with_bar && !self.subtitle.is_empty() {
+            column = column.child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .text_size(type_size(13.0 + 4.0 * scale))
+                    .line_height(type_size(17.0 + 5.0 * scale))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(tokens.accent)
                     .child(text!(self.subtitle.clone())),
             );
         }
-        if !self.quality.is_empty() {
+        let quality = if layout.with_bar {
+            &self.album_quality
+        } else {
+            &self.quality
+        };
+        if !quality.is_empty() {
             column = column.child(
                 div()
                     .w_full()
                     .truncate()
                     .pt(px(2.0 + 3.0 * scale))
-                    .text_size(px(11.0 + 3.5 * scale))
-                    .line_height(px(15.0 + 5.0 * scale))
+                    .text_size(type_size(11.0 + 3.5 * scale))
+                    .line_height(type_size(15.0 + 5.0 * scale))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(tokens.ink_muted)
-                    .child(text!(self.quality.clone())),
+                    .child(text!(quality.clone())),
             );
         }
-        let art = self.cover.filter(|_| show_art).map(|id| {
+        let art = self.cover.filter(|_| show_art && !layout.with_bar).map(|id| {
             div()
                 .id("visualizer-album-art")
                 .test_support()

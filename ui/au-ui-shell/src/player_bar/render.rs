@@ -2,10 +2,10 @@
 
 use au_contracts::engine::PlayStatus;
 use au_contracts::nav::RouteKind;
-use au_ui_kit::Tokens;
 use au_ui_kit::controls::{ContextMenuExt as _, PopupMenu, hover_response};
 use au_ui_kit::motion::Category;
 use au_ui_kit::track_list::Menu;
+use au_ui_kit::{ROOT_FONT_SIZE, Tokens};
 use gpui_kit::{
     AnyElement, ClickEvent, Context, InteractiveElement as _, IntoElement, MouseButton, ParentElement, Render,
     StatefulInteractiveElement as _, Styled, TestSupportExt as _, Window, div, px,
@@ -19,7 +19,9 @@ use super::parts::{
 };
 use super::state::PlayerBar;
 
-const PHONE_HEIGHT: f32 = 72.;
+fn text_scale(window: &Window) -> f32 {
+    f32::from(window.rem_size()) / f32::from(ROOT_FONT_SIZE)
+}
 
 impl PlayerBar {
     pub(crate) fn inset(&self, phone: bool) -> f32 {
@@ -30,11 +32,15 @@ impl PlayerBar {
         }
     }
 
-    pub(crate) fn height(&self, phone: bool) -> f32 {
+    pub(crate) fn height(&self, phone: bool, window: &Window) -> f32 {
+        // Preserve the control hit areas at small sizes. On phones the metadata
+        // and the seek labels stack, while on desktop they share the same row.
+        let extra = (text_scale(window) - 1.).max(0.);
         if phone {
-            PHONE_HEIGHT
+            72. + 60. * extra
         } else {
-            self.layout.style.height()
+            let lines = if self.layout.style == BarStyle::Compact { 1. } else { 2. };
+            self.layout.style.height() + lines * 20. * extra
         }
     }
 }
@@ -66,7 +72,12 @@ impl Render for PlayerBar {
         let has_track = slice.track.is_some();
         let song_left = self.song_motion(&slice, !reduce_motion, window, cx);
 
+        let height = self.height(phone, window);
+        let tight = phone && width < 380.;
+        let time_width = if slice.duration_ms >= 3_600_000 { 64. } else { 48. } * text_scale(window);
         let view = BarView {
+            time_width,
+            show_like: self.layout.shows(BarButton::Like) && !tight,
             ui: &self.ui,
             weak: cx.weak_entity(),
             slice: slice.as_ref(),
@@ -90,7 +101,7 @@ impl Render for PlayerBar {
         };
 
         if phone {
-            return render_phone(&view, window, cx);
+            return render_phone(&view, height, tight, window, cx);
         }
 
         let style = self.layout.style;
@@ -101,7 +112,11 @@ impl Render for PlayerBar {
             side_target += BarButton::Visualizer.extra_width();
         }
         // Floating keeps its time labels below the transport, leaving more room for narrow side controls.
-        let min_centre = if self.floating() { 264. } else { 304. };
+        let min_centre = match style {
+            BarStyle::Floating => 264.,
+            BarStyle::Classic => 304.,
+            BarStyle::Line | BarStyle::Compact => 304. + 2. * (time_width - 48.).max(0.),
+        };
         let centre_w = (inner_w - 2. * side_target).clamp(min_centre, 560.0);
         let side_w = ((inner_w - centre_w) * 0.5).max(0.0);
         let (shown_extras, overflow_extras) = partition_extras(&self.layout, roomy, side_w);
@@ -132,10 +147,10 @@ impl Render for PlayerBar {
             .flex()
             .items_center()
             .w_full()
-            .h(px(style.height()))
+            .h(px(height))
             .flex_shrink_0()
             .bg(tokens.surface)
-            .px_4();
+            .px(px(16.));
 
         bar = if self.floating() {
             bar.rounded(px(20.)).border_1().shadow_md()
@@ -151,9 +166,9 @@ impl Render for PlayerBar {
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(elapsed_time(&view, Some(48.0)))
+                    .child(elapsed_time(&view))
                     .child(classic_seek(&view))
-                    .child(right_time(&view, Some(48.0)));
+                    .child(right_time(&view));
                 let centre = div()
                     .flex()
                     .flex_col()
@@ -166,7 +181,8 @@ impl Render for PlayerBar {
                     .child(seek_row);
                 bar.child(left).child(centre).child(right)
             }
-            BarStyle::Line => {
+            BarStyle::Line | BarStyle::Compact => {
+                let edge = if style == BarStyle::Line { 3. } else { 2. };
                 let centre = div()
                     .flex()
                     .flex_shrink_0()
@@ -175,33 +191,13 @@ impl Render for PlayerBar {
                     .justify_center()
                     .child(transport_row(
                         &view,
-                        Some(elapsed_time(&view, Some(48.0))),
-                        Some(right_time(&view, Some(48.0))),
+                        Some(elapsed_time(&view)),
+                        Some(right_time(&view)),
                         window,
                         cx,
                     ));
-                bar.pt(px(3.0))
-                    .child(edge_seek(&view, 3.0, window, cx))
-                    .child(left)
-                    .child(centre)
-                    .child(right)
-            }
-            BarStyle::Compact => {
-                let centre = div()
-                    .flex()
-                    .flex_shrink_0()
-                    .w(px(centre_w))
-                    .items_center()
-                    .justify_center()
-                    .child(transport_row(
-                        &view,
-                        Some(elapsed_time(&view, Some(44.0))),
-                        Some(right_time(&view, Some(44.0))),
-                        window,
-                        cx,
-                    ));
-                bar.pt(px(2.0))
-                    .child(edge_seek(&view, 2.0, window, cx))
+                bar.pt(px(edge))
+                    .child(edge_seek(&view, edge, window, cx))
                     .child(left)
                     .child(centre)
                     .child(right)
@@ -256,7 +252,7 @@ fn song_group(
     } else {
         group.w_full().max_w(px(if roomy { 320. } else { 248. }))
     };
-    if view.layout.shows(BarButton::Like) {
+    if view.show_like {
         group = group.child(
             div()
                 .ml_auto()
@@ -297,16 +293,33 @@ fn now_playing(view: &BarView<'_>, phone: bool, roomy: bool) -> [AnyElement; 2] 
     ]
 }
 
-fn render_phone(view: &BarView<'_>, window: &mut Window, cx: &mut Context<PlayerBar>) -> AnyElement {
-    let menu_snapshot = MenuSnapshot::from_view(view, Vec::new());
+fn render_phone(
+    view: &BarView<'_>,
+    height: f32,
+    tight: bool,
+    window: &mut Window,
+    cx: &mut Context<PlayerBar>,
+) -> AnyElement {
+    // Every enabled utility that has no direct button stays in the same
+    // keyboard-accessible menu as on desktop, including queue modes.
+    let overflow = BarButton::ALL
+        .into_iter()
+        .filter(|&button| {
+            view.layout.shows(button)
+                && button != BarButton::Visualizer
+                && !(button == BarButton::Like && view.show_like)
+        })
+        .collect();
+    let menu_snapshot = MenuSnapshot::from_view(view, overflow);
+    let skip_size = if tight { 32. } else { 40. };
     let mut transport = div()
         .flex()
         .flex_shrink_0()
         .items_center()
-        .gap(px(6.))
-        .child(previous_button(view, 40.0))
+        .gap(px(if tight { 4. } else { 6. }))
+        .child(previous_button(view, skip_size))
         .child(play_button(view, 40.0, window, cx))
-        .child(next_button(view, 40.0));
+        .child(next_button(view, skip_size));
     if view.layout.shows(BarButton::Visualizer) {
         transport = transport.child(PageAction::VISUALIZER.button(view));
     }
@@ -315,16 +328,16 @@ fn render_phone(view: &BarView<'_>, window: &mut Window, cx: &mut Context<Player
         .items_center()
         .gap_2()
         .child(song_group(view, true, false, window, cx))
-        .child(transport);
+        .child(transport.child(more_button(menu_snapshot.clone())));
     let seek_group = div()
         .flex()
         .flex_1()
         .min_w_0()
         .items_center()
         .gap_2()
-        .child(elapsed_time(view, Some(48.0)))
+        .child(elapsed_time(view))
         .child(classic_seek(view))
-        .child(right_time(view, Some(48.0)));
+        .child(right_time(view));
 
     let bar = div()
         .id("shell-player-bar")
@@ -333,10 +346,10 @@ fn render_phone(view: &BarView<'_>, window: &mut Window, cx: &mut Context<Player
         .flex_col()
         .items_stretch()
         .w_full()
-        .h(px(PHONE_HEIGHT))
+        .h(px(height))
         .flex_shrink_0()
-        .gap_1()
-        .py_1()
+        .gap(px(4.))
+        .py(px(4.))
         .bg(view.tokens.surface)
         .border_color(view.tokens.border)
         .child(top)
@@ -344,7 +357,7 @@ fn render_phone(view: &BarView<'_>, window: &mut Window, cx: &mut Context<Player
     let bar = if view.layout.style == BarStyle::Floating {
         bar.px(px(6.)).rounded(px(14.)).border_1().shadow_md()
     } else {
-        bar.px_3().border_t_1()
+        bar.px(px(12.)).border_t_1()
     };
     bar.context_menu(move |menu, window, cx| build_bar_menu(menu, &menu_snapshot, window, cx))
         .into_any_element()
@@ -368,7 +381,7 @@ fn transport_row(
     } else {
         32.0
     };
-    // Leave room for both 48px time labels at the minimum centre width.
+    // Keep the time labels clear of the transport at the minimum centre width.
     let gap = px(if left_time.is_some() { 6. } else { 8. });
     let mut left_side = div().flex().flex_1().min_w_0().items_center().justify_end().gap(gap);
     if let Some(time) = left_time {

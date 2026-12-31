@@ -6,7 +6,7 @@ use au_ui_kit::controls::{
     seek_bar, slider_state,
 };
 use au_ui_kit::loading::{buffering_button, loading_button};
-use au_ui_kit::{IconName, Playhead, Tokens, t};
+use au_ui_kit::{IconName, Playhead, ROOT_FONT_SIZE, Tokens, t, type_size};
 use gpui_kit::component::{Icon, h_flex};
 use gpui_kit::{
     AnyElement, Context, Entity, FocusHandle, FontWeight, InteractiveElement as _, IntoElement as _,
@@ -148,9 +148,12 @@ impl Visualizer {
                 button.into_any_element()
             }
         };
+        let scale = (f32::from(window.rem_size()) / f32::from(ROOT_FONT_SIZE)).max(1.);
+        let time_width = if duration < 3_600_000 { 48. } else { 68. };
+        let extra = (scale - 1.) * time_width;
         let time = |ms| {
             div()
-                .text_size(px(12.0))
+                .text_size(type_size(12.0))
                 .font_features(crate::tabular())
                 .text_color(tokens.ink_muted)
                 .flex_shrink_0()
@@ -183,9 +186,12 @@ impl Visualizer {
                 t!("now_playing.next"),
                 PlaybackIntent::Next,
             ))
-            .children((slice.track.is_some() && width >= 210.0).then(|| time(position)))
+            .children((slice.track.is_some() && width >= 210.0 + extra).then(|| time(position)))
             .children(rail)
-            .children((seekable && width >= if duration < 3_600_000 { 280.0 } else { 340.0 }).then(|| time(duration)))
+            .children(
+                (seekable && width >= 2. * extra + if duration < 3_600_000 { 280.0 } else { 340.0 })
+                    .then(|| time(duration)),
+            )
             .into_any_element()
     }
 }

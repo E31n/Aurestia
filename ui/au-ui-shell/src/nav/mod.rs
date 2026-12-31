@@ -16,7 +16,7 @@ pub(crate) const RAIL: [(RouteKind, IconName); 9] = [
     (RouteKind::Artists, IconName::UserSpeakRounded),
     (RouteKind::Playlists, IconName::Playlist2),
     (RouteKind::Search, IconName::Search),
-    (RouteKind::Mixes, IconName::Shuffle),
+    (RouteKind::Mixes, IconName::MagicWand2),
     (RouteKind::Downloads, IconName::Download),
     (RouteKind::Sources, IconName::Server),
 ];

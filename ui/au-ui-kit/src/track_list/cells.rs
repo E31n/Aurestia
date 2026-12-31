@@ -155,7 +155,7 @@ pub(super) fn render_td(
             .child(track.state.play_count.to_string())
             .into_any_element(),
         Column::Rating => rating(track.state.rating, &tokens),
-        Column::Like => Icon::new(IconName::Heart)
+        Column::Like => super::like_icon(track.state.liked)
             .with_size(gpui_kit::component::Size::Size(px(16.0)))
             .text_color(if track.state.liked { tokens.accent } else { subtle })
             .into_any_element(),

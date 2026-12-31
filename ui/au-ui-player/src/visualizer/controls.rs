@@ -102,7 +102,7 @@ impl Visualizer {
                             .test_support()
                             .min_w_0()
                             .truncate()
-                            .text_size(px(14.0))
+                            .text_size(au_ui_kit::type_size(14.0))
                             .child(text!(style_name)),
                     )
                     .child(

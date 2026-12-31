@@ -7,7 +7,7 @@ use au_contracts::home::Action;
 use au_ui_kit::controls::{IconSized as _, icon_button};
 use au_ui_kit::cover::cover;
 use au_ui_kit::loading::{buffering_button, loading_button};
-use au_ui_kit::{IconName, Playhead, Tokens, UiCx, follow, t};
+use au_ui_kit::{IconName, Playhead, Tokens, UiCx, follow, t, type_size};
 use gpui_kit::{
     Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Render,
     SharedString, Styled as _, Subscription, Task, Window, WindowControlArea, div, px, relative, text,
@@ -235,7 +235,7 @@ impl Render for Mini {
                 .gap_2()
                 .w_full()
                 .mt_2()
-                .text_size(px(13.0))
+                .text_size(type_size(13.0))
                 .text_color(shade)
                 .child(text!(format_time(position)))
                 .child(
@@ -301,7 +301,7 @@ impl Render for Mini {
                             div()
                                 .w_full()
                                 .truncate()
-                                .text_size(px(23.))
+                                .text_size(type_size(23.))
                                 .font_weight(FontWeight::BOLD)
                                 .child(text!(title)),
                         )
@@ -309,7 +309,7 @@ impl Render for Mini {
                             div()
                                 .w_full()
                                 .truncate()
-                                .text_size(px(17.))
+                                .text_size(type_size(17.))
                                 .text_color(shade)
                                 .child(text!(artist)),
                         )
@@ -355,7 +355,8 @@ impl Render for Mini {
                             .w_full()
                             .truncate()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_size(px(if self.tiny { 12.0 } else { 14.0 }))
+                            .text_size(type_size(if self.tiny { 12.0 } else { 14.0 }))
+                            .line_height(type_size(if self.tiny { 13. } else { 18. }))
                             .child(text!(title)),
                     )
                     .child(
@@ -363,7 +364,8 @@ impl Render for Mini {
                             .w_full()
                             .truncate()
                             .text_color(tokens.ink_muted)
-                            .text_size(px(if self.tiny { 11.0 } else { 12.0 }))
+                            .text_size(type_size(if self.tiny { 11.0 } else { 12.0 }))
+                            .line_height(type_size(if self.tiny { 13. } else { 16. }))
                             .child(text!(artist)),
                     ),
             );

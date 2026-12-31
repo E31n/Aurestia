@@ -3,8 +3,7 @@
 use std::sync::{Arc, LazyLock};
 
 use au_contracts::engine::{
-    Intent, LibraryIntent, PlayStatus, PlayTarget, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode, ShuffleMode,
-    SleepMode,
+    Intent, PlayStatus, PlaybackIntent, PlaybackSlice, QueueIntent, RepeatMode, ShuffleMode, SleepMode,
 };
 use au_contracts::nav::RouteKind;
 use au_ui_kit::controls::{
@@ -13,7 +12,7 @@ use au_ui_kit::controls::{
 };
 use au_ui_kit::loading::{buffering_button, loading_button, loading_line};
 use au_ui_kit::motion::{Category, Preset, spring_with_travel};
-use au_ui_kit::{IconName, Registry, Tokens, UiCx, t};
+use au_ui_kit::{IconName, Registry, Tokens, UiCx, t, type_size};
 use gpui_kit::base::{Slider as BaseSlider, SliderIndicator, SliderTrack};
 use gpui_kit::component::Side;
 use gpui_kit::{
@@ -79,6 +78,8 @@ pub(super) struct BarView<'a> {
     pub(super) layout: &'a BarLayout,
     pub(super) shuffle: ShuffleMode,
     pub(super) repeat: RepeatMode,
+    pub(super) time_width: f32,
+    pub(super) show_like: bool,
     pub(super) position: u32,
     pub(super) loading: bool,
     pub(super) failed: bool,
@@ -174,7 +175,7 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(px(13.5))
+                .text_size(type_size(13.5))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(text!(title)),
         );
@@ -182,7 +183,7 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
             meta = meta.child(
                 div()
                     .flex_shrink_0()
-                    .text_size(px(12.5))
+                    .text_size(type_size(12.5))
                     .text_color(artist_color)
                     .child("·"),
             );
@@ -190,7 +191,7 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(12.5))
+                    .text_size(type_size(12.5))
                     .text_color(artist_color)
                     .child(text!(artist)),
             );
@@ -206,7 +207,7 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(px(14.0))
+                .text_size(type_size(14.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(text!(title)),
         );
@@ -215,7 +216,7 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(12.5))
+                    .text_size(type_size(12.5))
                     .text_color(artist_color)
                     .child(text!(artist)),
             );
@@ -226,28 +227,40 @@ pub(super) fn track_meta(view: &BarView<'_>, single_line: bool, phone: bool, roo
 
 pub(super) fn like_button(view: &BarView<'_>) -> AnyElement {
     let liked = view.slice.track.as_ref().is_some_and(|track| track.state.liked);
-    let engine = view.ui.engine.clone();
+    let ui = view.ui.clone();
+    let label = t!("bar.like");
+    let button = gpui_kit::component::button::Button::new("shell-like")
+        .ghost()
+        .icon(au_ui_kit::track_list::like_icon(liked))
+        .accessibility_label(label.clone())
+        .tooltip(label)
+        .toggled(liked)
+        .text_color(if liked {
+            view.tokens.accent
+        } else {
+            view.tokens.ink_muted
+        })
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            super::commands::toggle_like(&ui);
+        });
     slot(
         "shell-like-slot",
-        icon_toggle("shell-like", IconName::Heart, t!("shell.like"), liked).on_click(move |_, _, cx| {
-            cx.stop_propagation();
-            let change = {
-                let slice = engine.slices().playback.borrow();
-                slice.track.as_ref().map(|track| (track.id, !track.state.liked))
-            };
-            if let Some((id, on)) = change {
-                engine.dispatch(Intent::Library(LibraryIntent::SetLiked {
-                    what: PlayTarget::Tracks(vec![id]),
-                    on,
-                }));
-            }
-        }),
+        transport_icon("like-motion", button, 32., view.has_track),
     )
+}
+
+fn next_shuffle(mode: ShuffleMode) -> ShuffleMode {
+    if mode == ShuffleMode::Off {
+        ShuffleMode::Tracks
+    } else {
+        ShuffleMode::Off
+    }
 }
 
 pub(super) fn shuffle_button(view: &BarView<'_>, size: f32) -> AnyElement {
     let on = view.shuffle != ShuffleMode::Off;
-    let next = if on { ShuffleMode::Off } else { ShuffleMode::Tracks };
+    let next = next_shuffle(view.shuffle);
     let engine = view.ui.engine.clone();
     slot(
         "shell-shuffle-slot",
@@ -260,14 +273,17 @@ pub(super) fn shuffle_button(view: &BarView<'_>, size: f32) -> AnyElement {
     )
 }
 
-pub(super) fn repeat_button(view: &BarView<'_>, size: f32) -> AnyElement {
-    let on = view.repeat != RepeatMode::Off;
-    let (icon_name, label, next) = match view.repeat {
-        RepeatMode::Off => (IconName::Repeat, t!("bar.repeat"), RepeatMode::All),
+fn repeat_state(mode: RepeatMode) -> (IconName, SharedString, RepeatMode) {
+    match mode {
         RepeatMode::All => (IconName::Repeat, t!("bar.repeat-all"), RepeatMode::One),
         RepeatMode::One => (IconName::RepeatOne, t!("bar.repeat-one"), RepeatMode::Off),
-        _ => (IconName::Repeat, t!("bar.repeat"), RepeatMode::All),
-    };
+        _ => (IconName::RepeatOff, t!("bar.repeat"), RepeatMode::All),
+    }
+}
+
+pub(super) fn repeat_button(view: &BarView<'_>, size: f32) -> AnyElement {
+    let on = view.repeat != RepeatMode::Off;
+    let (icon_name, label, next) = repeat_state(view.repeat);
     let engine = view.ui.engine.clone();
     slot(
         "shell-repeat-slot",
@@ -367,28 +383,26 @@ pub(super) fn play_button(view: &BarView<'_>, size: f32, window: &mut Window, cx
     slot("shell-play-slot", inner)
 }
 
-pub(super) fn elapsed_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
+pub(super) fn elapsed_time(view: &BarView<'_>) -> AnyElement {
     let label = match view.slice.download_percent {
         Some(percent) => SharedString::from(format!("{percent}%")),
         None => SharedString::from(format_time(view.position)),
     };
-    let mut el = div()
+    div()
         .id("shell-time-elapsed")
+        .w(px(view.time_width))
         .test_support()
         .flex()
         .flex_shrink_0()
         .justify_end()
         .font_features(tabular())
-        .text_size(px(12.0))
+        .text_size(type_size(12.0))
         .text_color(view.tokens.ink_muted)
-        .child(text!(label));
-    if let Some(w) = width {
-        el = el.w(px(w));
-    }
-    el.into_any_element()
+        .child(text!(label))
+        .into_any_element()
 }
 
-pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
+pub(super) fn right_time(view: &BarView<'_>) -> AnyElement {
     let duration = view.slice.duration_ms;
     let (label, aria) = if duration == 0 {
         (SharedString::from(UNKNOWN_TIME), t!("bar.time-duration"))
@@ -403,15 +417,13 @@ pub(super) fn right_time(view: &BarView<'_>, width: Option<f32>) -> AnyElement {
     };
     let mut el = div()
         .id("shell-time-right")
+        .w(px(view.time_width))
         .test_support()
         .flex()
         .flex_shrink_0()
         .font_features(tabular())
-        .text_size(px(12.0))
+        .text_size(type_size(12.0))
         .text_color(view.tokens.ink_muted);
-    if let Some(w) = width {
-        el = el.w(px(w));
-    }
     if duration > 0 {
         let weak = view.weak.clone();
         el = el
@@ -631,7 +643,7 @@ pub(super) fn volume_control(view: &BarView<'_>) -> AnyElement {
         "shell-volume-slot",
         div()
             .w(px(VOLUME_TRACK))
-            .child(slider(view.volume, t!("shell.volume")).dimmed(view.slice.dsp.muted)),
+            .child(slider(view.volume, t!("bar.volume")).dimmed(view.slice.dsp.muted)),
     );
     let weak = view.weak.clone();
     div()
@@ -658,7 +670,7 @@ pub(super) fn output_button(view: &BarView<'_>) -> AnyElement {
     let ui = view.ui.clone();
     slot(
         "shell-output-slot",
-        icon_button("shell-output", IconName::Speaker, t!("shell.output"))
+        icon_button("shell-output", IconName::Speaker, t!("bar.output"))
             .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
             .dropdown_menu_with_anchor(Anchor::BottomRight, move |menu, window, _| {
                 populate_output_menu(popup_menu(menu, window), &ui)
@@ -702,7 +714,6 @@ fn populate_output_menu(menu: PopupMenu, ui: &UiCx) -> PopupMenu {
 pub(super) struct PageAction {
     kind: RouteKind,
     icon: IconName,
-    label: &'static str,
     id: &'static str,
     slot: &'static str,
 }
@@ -711,21 +722,18 @@ impl PageAction {
     pub(super) const QUEUE: Self = Self {
         kind: RouteKind::Queue,
         icon: IconName::Playlist,
-        label: "shell.queue",
         id: "shell-queue",
         slot: "shell-queue-slot",
     };
     pub(super) const LYRICS: Self = Self {
         kind: RouteKind::Lyrics,
         icon: IconName::ChatSquareQuote,
-        label: "shell.lyrics",
         id: "shell-lyrics",
         slot: "shell-lyrics-slot",
     };
     pub(super) const VISUALIZER: Self = Self {
         kind: RouteKind::Visualizer,
         icon: IconName::Soundwave,
-        label: "shell.page-visualizer",
         id: "shell-visualizer",
         slot: "shell-visualizer-slot",
     };
@@ -734,7 +742,7 @@ impl PageAction {
         let ui = view.ui.clone();
         slot(
             self.slot,
-            icon_toggle(self.id, self.icon, t!(self.label), view.page == self.kind)
+            icon_toggle(self.id, self.icon, nav::title(self.kind), view.page == self.kind)
                 .with_size(px(super::layout::EXTRA_BUTTON))
                 .on_click(move |_, _, cx| nav::toggle(&ui, self.kind, cx)),
         )
@@ -743,7 +751,12 @@ impl PageAction {
     fn overflow(self, menu: PopupMenu, ui: &UiCx, cx: &App) -> PopupMenu {
         let active = ui.nav.current(cx).kind == self.kind;
         let ui = ui.clone();
-        menu.item(menu_item(t!(self.label), self.icon, move |_, cx| nav::toggle(&ui, self.kind, cx)).checked(active))
+        menu.item(
+            menu_item(nav::title(self.kind), self.icon, move |_, cx| {
+                nav::toggle(&ui, self.kind, cx)
+            })
+            .checked(active),
+        )
     }
 }
 
@@ -873,6 +886,9 @@ pub(super) struct MenuSnapshot {
     pub(super) speed: f32,
     pub(super) sleep: SleepMode,
     pub(super) muted: bool,
+    shuffle: ShuffleMode,
+    repeat: RepeatMode,
+    liked: Option<bool>,
 }
 
 impl MenuSnapshot {
@@ -883,6 +899,9 @@ impl MenuSnapshot {
             layout: view.layout.clone(),
             overflow,
             speed: view.slice.dsp.speed,
+            shuffle: view.shuffle,
+            repeat: view.repeat,
+            liked: view.slice.track.as_ref().map(|track| track.state.liked),
             sleep: view.slice.sleep.map(|state| state.mode).unwrap_or(SleepMode::Off),
             muted: view.slice.dsp.muted || view.slice.dsp.volume <= 0.0,
         }
@@ -954,6 +973,36 @@ fn add_overflow_item(
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
     match button {
+        BarButton::Shuffle => {
+            let engine = snapshot.ui.engine.clone();
+            let mode = next_shuffle(snapshot.shuffle);
+            menu.item(
+                menu_item(t!("bar.shuffle"), IconName::Shuffle, move |_, _| {
+                    engine.dispatch(Intent::Queue(QueueIntent::SetShuffle { mode }));
+                })
+                .checked(snapshot.shuffle != ShuffleMode::Off),
+            )
+        }
+        BarButton::Repeat => {
+            let engine = snapshot.ui.engine.clone();
+            let (icon, label, mode) = repeat_state(snapshot.repeat);
+            menu.item(
+                menu_item(label, icon, move |_, _| {
+                    engine.dispatch(Intent::Queue(QueueIntent::SetRepeat { mode }));
+                })
+                .checked(snapshot.repeat != RepeatMode::Off),
+            )
+        }
+        BarButton::Like => {
+            let ui = snapshot.ui.clone();
+            menu.item(
+                menu_choice(t!("bar.like"))
+                    .icon(au_ui_kit::track_list::like_icon(snapshot.liked.unwrap_or(false)))
+                    .checked(snapshot.liked == Some(true))
+                    .disabled(snapshot.liked.is_none())
+                    .on_click(move |_, _, _| super::commands::toggle_like(&ui)),
+            )
+        }
         BarButton::Volume => {
             let engine = snapshot.ui.engine.clone();
             let next_muted = !snapshot.muted;
@@ -962,15 +1011,35 @@ fn add_overflow_item(
             } else {
                 (t!("bar.mute"), IconName::VolumeCross)
             };
-            menu.item(menu_item(label, icon, move |_, _| {
-                engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
-            }))
+            let ui = snapshot.ui.clone();
+            menu.submenu_with_icon(
+                Some(gpui_kit::component::Icon::new(IconName::VolumeLoud)),
+                t!("bar.volume"),
+                window,
+                cx,
+                move |sub, window, _| {
+                    let engine = engine.clone();
+                    let mut sub = popup_menu(sub, window).item(menu_item(label.clone(), icon, move |_, _| {
+                        engine.dispatch(Intent::Playback(PlaybackIntent::SetMuted { on: next_muted }));
+                    }));
+                    for (id, label) in [
+                        ("volume-up", t!("palette.volume-up")),
+                        ("volume-down", t!("palette.volume-down")),
+                    ] {
+                        let ui = ui.clone();
+                        sub = sub.item(menu_choice(label).on_click(move |_, _, cx| {
+                            let _ = Registry::run(id, None, &ui, cx);
+                        }));
+                    }
+                    sub
+                },
+            )
         }
         BarButton::Output => {
             let ui = snapshot.ui.clone();
             menu.submenu_with_icon(
                 Some(gpui_kit::component::Icon::new(IconName::Speaker)),
-                t!("shell.output"),
+                t!("bar.output"),
                 window,
                 cx,
                 move |sub, window, _| populate_output_menu(popup_menu(sub, window), &ui),
@@ -1008,6 +1077,5 @@ fn add_overflow_item(
                 let _ = Registry::run("mini-player", None, &ui, cx);
             }))
         }
-        _ => menu,
     }
 }

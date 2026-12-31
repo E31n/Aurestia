@@ -6,6 +6,7 @@ use super::Prefs;
 
 pub(super) struct Layout {
     pub scale: f32,
+    pub(super) with_bar: bool,
     pub(super) top: f32,
     pub(super) bottom: f32,
     pub(super) controls: f32,
@@ -26,6 +27,8 @@ impl Layout {
         full: bool,
         prefs: &Prefs,
         layers: au_contracts::lyrics::LyricLayers,
+        with_bar: bool,
+        text_scale: f32,
     ) -> Self {
         let width = area.width.as_f32();
         let height = area.height.as_f32();
@@ -41,7 +44,14 @@ impl Layout {
         let tools_offset = if beside { 2.0 * (pill_width + 12.0) } else { 0.0 };
         let tools_bottom = margin + if full && !beside { spacing } else { 0.0 };
         let controls = tools_bottom + spacing;
-        let top = if prefs.info { 88.0 + 48.0 * scale } else { 16.0 };
+        let top = if !prefs.info {
+            16.
+        } else if with_bar {
+            28. + 12. * scale + (15. + 5. * scale) * text_scale
+        } else {
+            // Cover art stays fixed. Only the three lines of text grow.
+            88. + 48. * scale + (57. + 26. * scale) * (text_scale - 1.).max(0.)
+        };
         let lyric_size = 18.0 + 16.0 * scale;
         // Keep the normal drawing baseline. Only the enabled layers reserve
         // space, even before a lyric document arrives or during an interlude.
@@ -84,6 +94,7 @@ impl Layout {
         let top = top.min((height - bottom - 24.).max(0.));
         Self {
             scale,
+            with_bar,
             top,
             bottom,
             controls,

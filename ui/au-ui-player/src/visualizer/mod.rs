@@ -102,6 +102,7 @@ struct Visualizer {
     panel_fullscreen: Option<bool>,
     style: Kind,
     prefs: Prefs,
+    shell_bar: bool,
     details: Option<overlay::Details>,
     scene: stage::Scene,
     choosing: bool,
@@ -350,6 +351,11 @@ impl Visualizer {
             |_, _, _| {},
         );
         let mut view = Self {
+            shell_bar: mode == Mode::Standalone
+                && ui
+                    .nav
+                    .keep::<std::rc::Rc<std::cell::Cell<bool>>>("visualizer-shell-bar", cx)
+                    .get(),
             details: overlay::Details::read(&ui),
             scene: stage::Scene::default(),
             ui,

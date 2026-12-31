@@ -36,6 +36,21 @@ pub use self::source::{PageSource, PlaylistSource, TrackSource};
 
 pub fn register(_: &mut Registry) {}
 
+/// Shared by the Liked column and the playback toggle. Solar's heart is filled.
+pub fn like_icon(liked: bool) -> gpui_kit::component::Icon {
+    use gpui_kit::component::Icon;
+
+    if liked {
+        Icon::new(crate::IconName::Heart)
+    } else {
+        Icon::empty().data(
+            br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+                <path d="M12 20.5C10 20.5 2 14.5 2 9C2 4 7.5 1 12 5.5C16.5 1 22 4 22 9C22 14.5 14 20.5 12 20.5Z"/>
+            </svg>"#,
+        )
+    }
+}
+
 type ListHeader = Box<dyn FnOnce(Option<AnyElement>) -> AnyElement>;
 
 /// A virtual list of songs. Create it while drawing a screen; its state belongs to the list.
