@@ -453,6 +453,7 @@ impl Render for Shell {
         let immersive = matches!(route.kind, RouteKind::Player | RouteKind::Home);
         let frosted_frame = phone && immersive;
         let page = self.page.clone();
+        let shell = cx.weak_entity();
         let mut root = div()
             .relative()
             .size_full()
@@ -460,17 +461,29 @@ impl Render for Shell {
             .flex()
             .flex_col()
             .text_color(tokens.ink)
-            .on_mouse_down(
-                MouseButton::Navigate(NavigationDirection::Back),
-                cx.listener(|shell, _: &MouseDownEvent, _, cx| {
-                    shell.go_back(cx);
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Navigate(NavigationDirection::Forward),
-                cx.listener(|shell, _: &MouseDownEvent, _, cx| {
-                    shell.go_forward(cx);
-                }),
+            // Deferred fullscreen content occludes the shell's hitbox. Window
+            // capture still receives the two dedicated mouse navigation buttons.
+            .child(
+                gpui_kit::canvas(
+                    |_, _, _| (),
+                    move |_, (), window, _| {
+                        window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                            if !phase.capture() || window.has_active_dialog(cx) || window.has_active_sheet(cx) {
+                                return;
+                            }
+                            let MouseButton::Navigate(direction) = event.button else {
+                                return;
+                            };
+                            let _ = shell.update(cx, |shell, cx| match direction {
+                                NavigationDirection::Back => shell.go_back(cx),
+                                NavigationDirection::Forward => shell.go_forward(cx),
+                            });
+                            cx.stop_propagation();
+                        });
+                    },
+                )
+                .absolute()
+                .inset_0(),
             );
         // A fullscreen visualizer paints its own viewport. Don't also paint the
         // shelf, title bar and a second transport under its opaque backdrop.

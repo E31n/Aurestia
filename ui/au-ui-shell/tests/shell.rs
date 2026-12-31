@@ -658,6 +658,37 @@ fn songs_albums_and_artists_are_consecutive_keyboard_stops(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn fullscreen_visualizer_keeps_mouse_history_without_the_covered_shell(cx: &mut TestAppContext) {
+    struct Full;
+    impl Render for Full {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            use gpui_kit::InteractiveElement as _;
+            gpui_kit::deferred(div().size_full().occlude())
+        }
+    }
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    reg.view(RouteKind::Visualizer, |_, _, _, cx| cx.new(|_| Full).into());
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    go(&session, cx, RouteKind::Visualizer);
+    cx.update(|window, _| window.toggle_fullscreen());
+    frame(cx);
+    assert!(!present(cx, "shell-rail"));
+    for (direction, kind) in [
+        (NavigationDirection::Back, RouteKind::Tracks),
+        (NavigationDirection::Forward, RouteKind::Visualizer),
+    ] {
+        cx.simulate_mouse_down(
+            point(px(320.), px(240.)),
+            MouseButton::Navigate(direction),
+            Modifiers::none(),
+        );
+        frame(cx);
+        assert_eq!(current(&session, cx).kind, kind);
+    }
+}
+
+#[gpui_kit::test]
 fn escape_unwinds_utility_pages_and_stops_at_a_library_tab(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);
