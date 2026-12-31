@@ -79,8 +79,9 @@ impl Details {
             });
         // Data Saver may substitute a different provider while leaving the
         // library version intact. In that case only the generic source is known.
-        let server =
-            server.filter(|_| !ui.engine.slices().settings.borrow().data_saver() && facts.local == Some(false));
+        // A substituted stream stays marked transcoded for the whole play,
+        // even if the listener turns Data Saver off before the next track.
+        let server = server.filter(|_| !playback.transcoded && facts.local == Some(false));
         if server.is_some() {
             facts.local = None;
         }
