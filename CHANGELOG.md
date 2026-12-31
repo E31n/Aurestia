@@ -20,6 +20,8 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Aligned the stacked Favourites and Bookmarks shortcuts with their neighbours in Snowline, Signal, Velvet, Night Watch, Harvest and Shelf. Custom lobby layouts keep their saved positions.
+
 - Bass notes occupy fewer adjacent visualizer bands on desktop and Android. The desktop analyzer uses one high-resolution transform and lets the display handle decay, so Ring and Halo recede between hits.
 - Continuous desktop playback animations share a 30 Hz redraw schedule. Pulsing artwork keeps a stable texture size, and circular visualizers omit the duplicate corner cover.
 - The desktop search box opens music search and shows its configured shortcut (Ctrl+F by default). Ctrl+K still opens the command palette. Lyrics points to Japanese dictionary setup when needed and disables unavailable layers without changing your preferences.

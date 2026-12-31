@@ -21,7 +21,7 @@
       {"id": "downloads", "widget": "downloads", "rect": [8.0, 70.3, 14.3, 15.6], "style": {"variant": "tile"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}},
       {"id": "recent", "widget": "recent", "rect": [124.5, 70.9, 30.5, 15], "style": {"variant": "tile"}},
       {"id": "stats", "widget": "stats", "rect": [104.9, 66.9, 18, 8.7], "style": {"variant": "tile"}},
-      {"id": "favourites", "widget": "favourites", "rect": [102.1, 77.2, 18, 8.7], "style": {"variant": "tile"}}
+      {"id": "favourites", "widget": "favourites", "rect": [104.9, 77.2, 18, 8.7], "style": {"variant": "tile"}}
     ] },
     "portrait": { "tiles": [
       {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "chip"}},

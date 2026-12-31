@@ -69,6 +69,26 @@ fn lower_left_cards_leave_room_for_the_cover_and_titles() {
 }
 
 #[test]
+fn favourites_and_bookmark_shortcuts_share_a_column() {
+    for doc in presets() {
+        let tiles = &doc.layouts.landscape.tiles;
+        // Some themes put Favourites above Bookmarks, others pair one of
+        // them with Stats or Sleep. Shelf mirrors the column on the right.
+        let mut pair = tiles
+            .iter()
+            .filter(|tile| matches!(tile.widget.as_str(), "favourites" | "bookmarks" | "stats" | "sleep"))
+            .collect::<Vec<_>>();
+        pair.sort_by(|a, b| a.rect.y.total_cmp(&b.rect.y));
+        let [upper, lower] = pair.as_slice() else {
+            panic!("{}: expected two stacked shortcuts", doc.name);
+        };
+        assert_eq!(upper.rect.x, lower.rect.x, "{}: left edge", doc.name);
+        assert_eq!(upper.rect.w, lower.rect.w, "{}: width", doc.name);
+        assert!(upper.rect.y + upper.rect.h < lower.rect.y, "{}: missing gap", doc.name);
+    }
+}
+
+#[test]
 fn every_link_is_checked_art_with_a_fallback() {
     // Only hosts that answer quickly and never change what is behind an address.
     let check = |name: &str, url: &str| {

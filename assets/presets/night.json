@@ -22,7 +22,7 @@
       {"id": "ambient", "widget": "ambient", "rect": [8, 48.3, 23, 15], "style": {"variant": "tile"}},
       {"id": "top", "widget": "top", "rect": [5, 64.9, 34.5, 21], "style": {"variant": "tile"}},
       {"id": "sleep", "widget": "sleep", "rect": [41.1, 66.9, 18, 8.7], "style": {"variant": "tile"}},
-      {"id": "bookmarks", "widget": "bookmarks", "rect": [43.9, 77.2, 18, 8.7], "style": {"variant": "tile"}}
+      {"id": "bookmarks", "widget": "bookmarks", "rect": [41.1, 77.2, 18, 8.7], "style": {"variant": "tile"}}
     ] },
     "portrait": { "tiles": [
       {"id": "actions", "widget": "hud-actions", "rect": [3, 3, 40, 8], "style": {"variant": "chip"}},
