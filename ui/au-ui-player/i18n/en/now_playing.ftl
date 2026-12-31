@@ -28,7 +28,7 @@ customise-done = Done
 customise-elements = Show in player
 
 opt-stack = Stack artwork above controls on wide screens
-opt-quality = Audio quality
+opt-quality = Extended audio stats
 opt-visualiser = Visualiser button
 opt-cover-size = Cover size
 cover-large = Large
@@ -84,8 +84,6 @@ panel-missing = Not available right now.
 
 audio-info = Audio information
 audio-source = Recording
-audio-channels = Channels
-audio-device = Output device
 audio-limiter = Limiter gain
 audio-effects = Sound settings
 audio-pitch = { $value } semitones

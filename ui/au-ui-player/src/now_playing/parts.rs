@@ -8,11 +8,12 @@ use au_contracts::engine::{
 };
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{
-    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, icon_button, icon_toggle, menu_item, moving_icon,
-    popup_menu, seek_bar, slider,
+    ButtonVariants, DropdownMenu, IconSized as _, SeekLook, Sizable as _, icon_button, icon_toggle, menu_item,
+    moving_icon, popup_menu, seek_bar, slider,
 };
 use au_ui_kit::loading::{loading_button, loading_line};
 use au_ui_kit::{IconName, t};
+use gpui_kit::component::Icon;
 use gpui_kit::component::button::Button;
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
@@ -24,16 +25,16 @@ use super::layout::{Hidden, Panel, SeekStyle};
 use super::metrics::marquee_ease;
 use super::page::Page;
 use super::{format_time, tabular};
+use crate::nerds;
 
 const SEEK_HEIGHT: f32 = 44.0;
 
 impl Page<'_> {
-    pub(super) fn header_row(&self) -> Option<AnyElement> {
+    pub(super) fn header_row(&self) -> AnyElement {
         let title = self.shows(Hidden::Title);
         let artist = self.shows(Hidden::Artist);
         let loading = self.slice.download_percent.is_some()
             || matches!(self.slice.status, PlayStatus::Loading | PlayStatus::Buffering);
-        let quality = self.shows_quality();
 
         let like_engine = self.ui.engine.clone();
         let like = div().id("now-playing-like-slot").test_support().flex_shrink_0().child(
@@ -59,10 +60,6 @@ impl Page<'_> {
             }),
         );
 
-        if !title && !artist && !loading && !quality {
-            return Some(div().w_full().flex().justify_end().child(like).into_any_element());
-        }
-
         let mut meta = div().flex_1().min_w_0().flex().flex_col().items_start().gap(px(4.0));
         if title {
             meta = meta.child(self.title());
@@ -70,24 +67,20 @@ impl Page<'_> {
         if artist {
             meta = meta.child(self.artists());
         }
-        if quality {
-            meta = meta.child(self.quality_line());
-        }
+        meta = meta.child(self.format_button());
         if loading {
             meta = meta.child(self.loading_line());
         }
 
-        Some(
-            div()
-                .w_full()
-                .flex()
-                .items_start()
-                .justify_between()
-                .gap(px(16.0))
-                .child(meta)
-                .child(like)
-                .into_any_element(),
-        )
+        div()
+            .w_full()
+            .flex()
+            .items_start()
+            .justify_between()
+            .gap(px(16.0))
+            .child(meta)
+            .child(like)
+            .into_any_element()
     }
 
     pub(super) fn title(&self) -> AnyElement {
@@ -188,18 +181,45 @@ impl Page<'_> {
         row.into_any_element()
     }
 
-    fn quality_line(&self) -> AnyElement {
-        div()
-            .id("now-playing-nerds")
-            .test_support()
-            .w_full()
+    fn format_button(&self) -> AnyElement {
+        let facts = nerds::Facts::of(self.slice, self.track, self.position);
+        let advanced = self.config.show_quality && self.shows(Hidden::Nerds);
+        let summary = if advanced {
+            nerds::line(&facts)
+        } else {
+            nerds::compact(&facts)
+        };
+        let label = t!("now_playing.audio-info");
+        let value = if summary.is_empty() {
+            label.clone()
+        } else {
+            summary.into()
+        };
+        let caption = div()
             .min_w_0()
             .truncate()
-            .pt(px(4.0))
             .text_size(px(12.0))
-            .text_color(self.tokens.ink_muted)
             .font_features(tabular())
-            .child(text!(self.line.clone()))
+            .child(text!(value.clone()));
+        let ui = self.ui.clone();
+        Button::new("now-playing-audio-info")
+            .ghost()
+            .small()
+            .max_w_full()
+            .h(px(30.0))
+            .px(px(10.0))
+            .rounded(px(999.0))
+            .bg(self.tokens.pressable(0.08))
+            .text_color(self.tokens.ink_muted)
+            .accessibility_label(label)
+            .tooltip(value)
+            .child(if advanced {
+                caption.id("now-playing-nerds").test_support().into_any_element()
+            } else {
+                caption.into_any_element()
+            })
+            .child(Icon::new(IconName::InfoCircle).with_size(px(15.0)))
+            .on_click(move |_, window, cx| nerds::open(ui.clone(), window, cx))
             .into_any_element()
     }
 
@@ -643,7 +663,7 @@ impl Page<'_> {
                         menu = menu.item(menu_item(
                             t!("now_playing.audio-info"),
                             IconName::InfoCircle,
-                            move |window, cx| crate::nerds::open(ui.clone(), window, cx),
+                            move |window, cx| nerds::open(ui.clone(), window, cx),
                         ));
                         let weak_customise = weak_customise.clone();
                         menu = menu.item(menu_item(

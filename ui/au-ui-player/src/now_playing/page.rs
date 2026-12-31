@@ -22,7 +22,6 @@ use super::metrics::{
     controls_width_px, cover_px, fit_title, measure_title, play_radius, stage_gap, stage_pad, title_px,
 };
 use super::{NowPlaying, PANEL_RADIUS};
-use crate::nerds;
 
 /// Everything one frame of the page is built from.
 pub(super) struct Page<'a> {
@@ -46,7 +45,6 @@ pub(super) struct Page<'a> {
     pub(super) slide: f32,
     pub(super) alpha: f32,
     pub(super) play_radius: f32,
-    pub(super) line: String,
     pub(super) phone: bool,
     pub(super) rtl: bool,
     pub(super) width: f32,
@@ -114,11 +112,6 @@ impl Render for NowPlaying {
             f32::from(measure_title(window, &track.title, title_size))
         };
         let (title_size, title_width) = fit_title(title_size, title_width, title_available);
-        let line = if show_quality {
-            nerds::line(&nerds::Facts::of(&slice, track, position))
-        } else {
-            String::new()
-        };
         let reduce_motion = !Category::Player.enabled(cx) || !window.is_visible();
         let animating = slice.status == PlayStatus::Playing && window.visibility().is_visible();
         let playing = matches!(slice.status, PlayStatus::Playing | PlayStatus::Buffering);
@@ -159,7 +152,6 @@ impl Render for NowPlaying {
             slide,
             alpha: 1.0 - 0.55 * slide * slide,
             play_radius,
-            line,
             phone,
             rtl: LayoutDirection::global(cx).is_rtl(),
             width,
@@ -245,10 +237,6 @@ impl Page<'_> {
         !self.config.hidden.contains(&part)
     }
 
-    pub(super) fn shows_quality(&self) -> bool {
-        self.config.show_quality && self.shows(Hidden::Nerds) && !self.line.is_empty()
-    }
-
     fn cover_size(&self) -> f32 {
         cover_px(self.split, self.config.cover_small, self.phone, self.width, self.height)
     }
@@ -267,10 +255,13 @@ impl Page<'_> {
     }
 
     fn controls_column(&self, gap: f32) -> AnyElement {
-        let mut column = div().w_full().min_w_0().flex().flex_col().gap(px(gap));
-        if let Some(header) = self.header_row() {
-            column = column.child(header);
-        }
+        let mut column = div()
+            .w_full()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(gap))
+            .child(self.header_row());
         if self.slice.download_percent.is_some() || self.trimming.is_some() || self.shows(Hidden::Seek) {
             column = column.child(self.seek_block());
         }

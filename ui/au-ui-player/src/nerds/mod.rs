@@ -1,14 +1,20 @@
-//! Stats for nerds: what plays and how it reaches the ears, as one quiet line.
+//! Now Playing's format button, extended stats and live signal path.
 
+use au_contracts::audio::{OutputDevice, OutputKind};
 use au_contracts::engine::PlaybackSlice;
 use au_contracts::model::{AudioFormat, Availability, Codec, Track};
 use au_ui_kit::Registry;
 use au_ui_kit::t;
 
 mod info;
+mod signal;
 pub(crate) use info::open;
 
 pub fn register(_: &mut Registry) {}
+
+fn is_cast(device: &OutputDevice) -> bool {
+    device.kind == OutputKind::Cast || device.key.starts_with("cast:")
+}
 
 /// What the line is made from. Something unknown is `None` and is left out.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -27,7 +33,10 @@ impl Facts {
         let version = slice
             .version
             .and_then(|id| track.versions.iter().find(|version| version.id == id));
-        let format = slice.format.or(version.map(|version| version.format));
+        // A server transcode can have a different codec and rate from the library version.
+        let format = slice
+            .format
+            .or_else(|| version.filter(|_| !slice.transcoded).map(|v| v.format));
         let local = version.and_then(|version| match version.availability {
             Availability::Local | Availability::Downloaded => Some(true),
             Availability::Online => Some(false),
@@ -41,7 +50,12 @@ impl Facts {
             .max();
         Self {
             format,
-            output_rate_hz: slice.output.as_ref().and_then(|device| device.sample_rate_hz),
+            // A receiver's device rate cannot establish conversion in the local player.
+            output_rate_hz: slice
+                .output
+                .as_ref()
+                .filter(|device| !is_cast(device))
+                .and_then(|device| device.sample_rate_hz),
             local,
             transcoded: slice.transcoded,
             buffer_ms,
@@ -49,21 +63,29 @@ impl Facts {
     }
 }
 
-/// `FLAC / 24 bit / 96 kHz / 2 914 kbps / Local`, with only what is known: nothing is shown as 0.
-pub fn line(facts: &Facts) -> String {
+fn details(format: AudioFormat) -> Vec<String> {
     let mut parts: Vec<String> = Vec::new();
-    if let Some(format) = facts.format {
-        parts.push(codec_name(format.codec).to_owned());
-        if let Some(bits) = format.bit_depth.filter(|bits| *bits > 0) {
-            parts.push(t!("now_playing.nerds-bit", value = bits.to_string()).to_string());
-        }
-        if let Some(hz) = format.sample_rate_hz.filter(|hz| *hz > 0) {
-            parts.push(rate(hz));
-        }
-        if let Some(kbps) = format.bitrate_kbps.filter(|kbps| *kbps > 0) {
-            parts.push(t!("now_playing.nerds-bitrate", value = grouped(kbps)).to_string());
-        }
+    if let Some(bits) = format.bit_depth.filter(|bits| *bits > 0) {
+        parts.push(t!("now_playing.nerds-bit", value = bits.to_string()).to_string());
     }
+    if let Some(hz) = format.sample_rate_hz.filter(|hz| *hz > 0) {
+        parts.push(rate(hz));
+    }
+    if let Some(kbps) = format.bitrate_kbps.filter(|kbps| *kbps > 0) {
+        parts.push(t!("now_playing.nerds-bitrate", value = grouped(kbps)).to_string());
+    }
+    parts
+}
+
+fn recording(facts: &Facts) -> Vec<String> {
+    let Some(format) = facts.format else { return Vec::new() };
+    let mut parts = vec![codec_name(format.codec).to_owned()];
+    parts.extend(details(format));
+    parts
+}
+
+fn source(facts: &Facts) -> Vec<String> {
+    let mut parts = Vec::new();
     match facts.local {
         Some(true) => parts.push(t!("now_playing.nerds-local").to_string()),
         Some(false) => parts.push(t!("now_playing.nerds-stream").to_string()),
@@ -72,6 +94,17 @@ pub fn line(facts: &Facts) -> String {
     if facts.transcoded {
         parts.push(t!("now_playing.nerds-transcoded").to_string());
     }
+    parts
+}
+
+pub(crate) fn compact(facts: &Facts) -> String {
+    recording(facts).join(" · ")
+}
+
+/// `FLAC / 24 bit / 96 kHz / 2 914 kbps / Local`, with only what is known: nothing is shown as 0.
+pub fn line(facts: &Facts) -> String {
+    let mut parts = recording(facts);
+    parts.extend(source(facts));
     let source_rate = facts
         .format
         .and_then(|format| format.sample_rate_hz)
