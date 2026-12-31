@@ -51,11 +51,13 @@ pub fn sheet(
     });
 }
 
+pub(super) const MENU_MIN_WIDTH: Pixels = px(224.);
+
 /// Allow even a short list to scroll when the window is shorter than its rows.
 pub fn popup_menu(menu: PopupMenu, window: &Window) -> PopupMenu {
     let viewport = window.viewport_size();
     let width = menu_width(window);
-    menu.min_w(width.min(px(224.)))
+    menu.min_w(width.min(MENU_MIN_WIDTH))
         .max_w(width)
         // Use the available height before adding a scroll thumb on long menus.
         .max_h((viewport.height - px(32.)).max(px(1.)))
@@ -79,7 +81,7 @@ pub(super) fn reveal_choice(row: Div, category: Category, window: &Window, cx: &
     })
 }
 
-fn menu_width(window: &Window) -> Pixels {
+pub(super) fn menu_width(window: &Window) -> Pixels {
     (window.viewport_size().width - px(24.)).clamp(px(1.), px(320.))
 }
 

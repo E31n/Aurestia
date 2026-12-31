@@ -27,9 +27,13 @@ pub fn control_owns_key(event: &KeystrokeEvent) -> bool {
         if context.contains("CoverGrid") {
             return navigation || (!modifiers.modified() && key == "enter");
         }
+        if context.contains("LobbyEditor") {
+            return activate || matches!(key, "left" | "right" | "up" | "down");
+        }
         !modifiers.modified()
-            && ((context.contains("AuTabs") && (navigation || activate))
-                || (context.contains("AuButton") && activate)
+            && ((context.contains("AuPages") && (navigation || matches!(key, "pageup" | "pagedown")))
+                || (context.contains("AuTabs") && (navigation || activate))
+                || ((context.contains("AuButton") || context.contains("Popover")) && activate)
                 || (context.contains("Select") && (activate || matches!(key, "up" | "down"))))
     })
 }
@@ -186,12 +190,33 @@ mod tests {
 
     #[test]
     fn plain_activation_keys_reach_controls() {
-        for context in ["AuButton", "AuTabs", "Select"] {
+        for context in ["AuButton", "AuTabs", "Select", "Popover"] {
             for key in ["space", "enter"] {
                 assert!(owns(context, key));
             }
             assert!(!owns(context, "ctrl-space"));
         }
         assert!(!owns("AuButton", "left"));
+        assert!(!owns("Popover", "down"));
+    }
+
+    #[test]
+    fn lobby_editor_keeps_nudge_resize_and_activation_keys() {
+        for key in ["left", "right", "shift-up", "shift-down", "space", "enter"] {
+            assert!(owns("LobbyEditor", key), "{key}");
+        }
+        for key in ["alt-left", "ctrl-right", "m", "ctrl-k"] {
+            assert!(!owns("LobbyEditor", key), "{key}");
+        }
+    }
+
+    #[test]
+    fn page_navigation_keeps_only_plain_movement_keys() {
+        for key in ["left", "right", "up", "down", "home", "end", "pageup", "pagedown"] {
+            assert!(owns("AuPages", key), "{key}");
+        }
+        for key in ["space", "enter", "shift-down", "ctrl-left", "alt-right", "q"] {
+            assert!(!owns("AuPages", key), "{key}");
+        }
     }
 }

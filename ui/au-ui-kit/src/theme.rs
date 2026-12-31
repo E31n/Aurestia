@@ -14,6 +14,7 @@ use serde_json::json;
 
 mod accents;
 mod appearance;
+mod popover;
 
 pub(crate) use appearance::{album, set_album};
 
@@ -351,14 +352,17 @@ fn apply(theme: &ThemeSlice, cx: &mut App) {
     colours.blend = Some(blend);
 }
 
+fn channels(colour: Hsla) -> [u8; 4] {
+    let c = gpui_kit::Rgba::from(colour);
+    [c.r, c.g, c.b, c.a].map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
 /// The controls of `gpui-kit` have a theme of their own. This is the only place that fills it from ours.
 fn dress(tokens: &Tokens, cx: &mut App) {
     let dark = tokens.is_dark();
+    let popup = popover::colours(tokens);
     let hex = |colour: Hsla| {
-        let [r, g, b, a] = {
-            let c = gpui_kit::Rgba::from(colour);
-            [c.r, c.g, c.b, c.a].map(|part| (part.clamp(0.0, 1.0) * 255.0).round() as u8)
-        };
+        let [r, g, b, a] = channels(colour);
         format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
     };
     let over = |share: f32| hex(mix(tokens.surface, tokens.ink, share));
@@ -392,11 +396,11 @@ fn dress(tokens: &Tokens, cx: &mut App) {
             "button.hover.background": over(0.14),
             "button.active.background": over(0.19),
             "button.foreground": hex(tokens.ink),
-            "accent.background": over(0.08),
-            "accent.foreground": hex(tokens.ink),
+            "accent.background": hex(popup.highlight),
+            "accent.foreground": hex(popup.highlight_ink),
             "muted.background": hex(tokens.surface),
             "muted.foreground": hex(tokens.ink_muted),
-            "popover.background": hex(tokens.surface_raised),
+            "popover.background": hex(popup.surface),
             "popover.foreground": hex(tokens.ink),
             "overlay": hex(tokens.scrim),
             "danger.background": hex(tokens.danger),

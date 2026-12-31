@@ -3,8 +3,9 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::{Icon, Sizable, Size};
 use gpui_kit::{
-    App, ClickEvent, Div, ElementId, Hsla, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    Pixels, RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _, Styled, Window, div, px,
+    App, ClickEvent, Div, ElementId, FocusHandle, Hsla, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Pixels, RenderOnce, SharedString, Stateful, StatefulInteractiveElement as _, Styled, Window,
+    div, px,
 };
 
 use crate::icons::IconName;
@@ -252,6 +253,7 @@ pub struct IconToggle {
     on: bool,
     size: Option<Pixels>,
     icon_size: Option<Pixels>,
+    focus: Option<FocusHandle>,
     press: Option<OnPress>,
 }
 
@@ -264,11 +266,18 @@ pub fn icon_toggle(id: impl Into<ElementId>, icon: IconName, label: impl Into<Sh
         on,
         size: None,
         icon_size: None,
+        focus: None,
         press: None,
     }
 }
 
 impl IconToggle {
+    /// Let the panel opened by this toggle return focus to its button.
+    pub fn track_focus(mut self, handle: &FocusHandle) -> Self {
+        self.focus = Some(handle.clone());
+        self
+    }
+
     pub fn with_size(mut self, size: Pixels) -> Self {
         self.size = Some(size);
         self
@@ -298,6 +307,9 @@ impl RenderOnce for IconToggle {
         let mut button = icon_button(self.id.clone(), self.icon, self.label)
             .toggled(self.on)
             .text_color(colour);
+        if let Some(handle) = self.focus {
+            button = button.track_focus(&handle);
+        }
         if tokens.gradient_enabled() && amount > 0. {
             button = button.bg(tokens.accent_fill().opacity(0.12 * amount));
         }
