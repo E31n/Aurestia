@@ -236,6 +236,7 @@ impl BookmarksView {
             .test_support()
             .relative()
             .role(Role::Button)
+            .key_context("AuButton")
             .aria_label(SharedString::from(aria))
             .track_focus(&focus)
             .tab_index(0)

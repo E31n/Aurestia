@@ -82,6 +82,7 @@ impl Visualizer {
                     .child(text!(label.clone())),
             );
         let choice = Button::new(style.name())
+            .key_context("AuButton")
             .ghost()
             .accessibility_label(label)
             .w_full()

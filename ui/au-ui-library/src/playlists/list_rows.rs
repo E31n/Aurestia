@@ -187,6 +187,7 @@ impl PlaylistsView {
             .test_support()
             .relative()
             .role(Role::Button)
+            .key_context("AuButton")
             .aria_label(label)
             .track_focus(&focus)
             .tab_index(0)

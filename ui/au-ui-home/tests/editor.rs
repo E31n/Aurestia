@@ -446,6 +446,13 @@ fn undo_chip(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn keyboard_only(cx: &mut TestAppContext) {
     let fake = sample(lobby(), false);
+    let _keys = cx.update(|cx| {
+        cx.intercept_keystrokes(|event, _, _| {
+            if matches!(event.keystroke.key.as_str(), "right" | "down") {
+                assert!(au_ui_kit::player_keys::control_owns_key(event));
+            }
+        })
+    });
     let (_, v) = open(cx, fake.clone());
     key(v, "e tab");
     assert!(labels(v).contains("Library"));
@@ -835,6 +842,9 @@ fn pictures() {
         let (w, h) = if name == "phone" { (360., 640.) } else { (1280., 720.) };
         let dimensions = size(px(w), px(h));
         shot(&format!("editor/{name}"), dimensions, ThemeMode::Dark, |window, cx| {
+            // This fixture opens the editor directly, bypassing the shell's
+            // single-colour default. The kit gallery covers gradients.
+            au_ui_kit::set_gradient(false, cx);
             let doc = if name == "dragging" {
                 lobby()
             } else {

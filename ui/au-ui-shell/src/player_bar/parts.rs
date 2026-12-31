@@ -230,6 +230,7 @@ pub(super) fn like_button(view: &BarView<'_>) -> AnyElement {
     let ui = view.ui.clone();
     let label = t!("bar.like");
     let button = gpui_kit::component::button::Button::new("shell-like")
+        .key_context("AuButton")
         .ghost()
         .icon(au_ui_kit::track_list::like_icon(liked))
         .accessibility_label(label.clone())

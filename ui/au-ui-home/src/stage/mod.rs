@@ -485,6 +485,10 @@ impl Stage {
             .bg(Tokens::get(cx).background)
             .child(root);
         if active && !self.hidden {
+            if self.editor.loose || self.editor.has_overlay() {
+                // Editing also uses Shift+arrows to resize the selected tile.
+                page = page.key_context("LobbyEditor");
+            }
             let settings = self.draw_settings(&area, window, cx);
             let layer = self.overlay(&area, animate, window, cx).children(settings);
             if self.editor.loose {

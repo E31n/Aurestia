@@ -35,6 +35,7 @@ impl FolderView {
             let menu_path = entry.path.clone();
             let menu_ui = self.ui.clone();
             let row = Button::new(("folder-row", index))
+                .key_context("AuButton")
                 .ghost()
                 .w_full()
                 .h(px(ROW_HEIGHT))

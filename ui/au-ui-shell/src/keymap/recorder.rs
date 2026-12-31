@@ -4,7 +4,8 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::{
     App, AppContext as _, Context, FocusHandle, InteractiveElement as _, IntoElement, Keystroke, ParentElement as _,
-    Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, px, text,
+    Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, TestSupportExt as _,
+    Window, div, px, text,
 };
 
 pub(crate) fn feedback(message: SharedString, error: bool, cx: &App) -> impl IntoElement + use<> {
@@ -88,6 +89,7 @@ impl Render for Recorder {
         let prompt = t!("settings.shortcuts.record");
         div()
             .id("shortcut-capture")
+            .test_support()
             .track_focus(&self.focus)
             .role(Role::Group)
             .aria_label(prompt.clone())

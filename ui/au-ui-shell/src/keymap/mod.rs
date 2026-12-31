@@ -6,9 +6,9 @@ pub(crate) mod recorder;
 use au_contracts::engine::{Intent, PlaybackIntent};
 use au_contracts::nav::RouteKind;
 use au_ui_kit::player_keys::{Action, BINDINGS};
-use au_ui_kit::{Command, Registry, UiCx};
+use au_ui_kit::{Command, Registry, UiCx, top_field};
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{App, InputPreference, KeystrokeEvent, Window};
+use gpui_kit::{App, Focusable as _, InputPreference, KeystrokeEvent, Window};
 
 use crate::{nav, palette, settings};
 pub(crate) use bindings::{Bindings, HELP, PALETTE, Preset, Shortcut, shortcuts};
@@ -122,7 +122,20 @@ pub(crate) fn handle(
     match id {
         Some(PALETTE) => palette::open(ui, recent.clone(), window, cx),
         Some(HELP) => settings::shortcuts::open(ui, window, cx),
-        Some("search") if ui.nav.current(cx).kind == RouteKind::Search && key == "ctrl-f" => return false,
+        Some("search") if ui.nav.current(cx).kind == RouteKind::Search => {
+            // Navigating to the same route is a no-op. Reuse its field for every
+            // effective shortcut, including the Vim preset and user assignments.
+            let Some((field, _)) = top_field::offered(cx) else {
+                return false;
+            };
+            if !field.focus_handle(cx).is_rendered(window) {
+                return false;
+            }
+            field.update(cx, |input, cx| {
+                input.focus(window, cx);
+                input.select_all(window, cx);
+            });
+        }
         Some(id) => {
             let Some(binding) = BINDINGS.iter().find(|binding| binding.id == id) else {
                 return Registry::run(id, None, ui, cx).is_ok();

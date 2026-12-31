@@ -168,6 +168,7 @@ impl Page<'_> {
                 .text_color(self.tokens.ink_muted)
                 .child(artist.name.clone());
             let link = Button::new(("now-playing-artist", index))
+                .key_context("AuButton")
                 .text()
                 .max_w_full()
                 .min_w_0()
@@ -203,6 +204,7 @@ impl Page<'_> {
             .child(text!(value.clone()));
         let player = self.weak.clone();
         let badge = Button::new("now-playing-audio-info")
+            .key_context("AuButton")
             .text()
             .max_w_full()
             .h(px(24.0))
@@ -254,6 +256,7 @@ impl Page<'_> {
                 t!("audio_info.details")
             };
             let switch = Button::new("audio-info-toggle")
+                .key_context("AuButton")
                 .label(label)
                 .text()
                 .small()

@@ -261,6 +261,7 @@ impl ShortcutsView {
         let name = t!("mini.binding", name = title.to_string(), keys = labels.join(", "));
         let edit_title = title.clone();
         let edit = Button::new(format!("shortcut-edit-{id}"))
+            .key_context("AuButton")
             .ghost()
             .accessibility_label(name)
             .tooltip(t!("mini.edit", name = title.to_string()))

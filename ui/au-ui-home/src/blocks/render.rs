@@ -307,13 +307,18 @@ impl Render for Part {
                         let _ = weak.update(cx, |part, _| part.press(false));
                     });
             }
-            body = body.on_key_down(cx.listener(|part, event: &KeyDownEvent, window, cx| {
-                if !window.default_prevented() && matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                    part.press(event.keystroke.modifiers.shift);
-                    cx.stop_propagation();
-                    window.prevent_default();
-                }
-            }));
+            body = body
+                .key_context("AuButton")
+                .on_key_down(cx.listener(|part, event: &KeyDownEvent, window, cx| {
+                    if !event.is_held
+                        && !window.default_prevented()
+                        && matches!(event.keystroke.key.as_str(), "enter" | "space" | " ")
+                    {
+                        part.press(event.keystroke.modifiers.shift);
+                        cx.stop_propagation();
+                        window.prevent_default();
+                    }
+                }));
         }
         let settle = alpha < 1. && (c.key.is_some() || c.enter == Enter::Slide);
         if c.lift <= 0. {

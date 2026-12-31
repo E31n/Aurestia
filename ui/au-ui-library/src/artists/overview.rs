@@ -160,6 +160,7 @@ impl RenderOnce for AlbumCard {
             ))
             .test_support()
             .role(Role::Button)
+            .key_context("AuButton")
             .aria_label(format!("{} — {subtitle}", album.title))
             .track_focus(&self.focus)
             .tab_index(0)

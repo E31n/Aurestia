@@ -55,6 +55,7 @@ impl Lobbies {
             .id(("lobby-card", key))
             .debug_selector(move || format!("lobby-card-{key}"))
             .role(Role::Button)
+            .key_context("AuButton")
             .aria_label(card_label)
             .aria_selected(active)
             .track_focus(&card.card_focus.clone().tab_stop(true))

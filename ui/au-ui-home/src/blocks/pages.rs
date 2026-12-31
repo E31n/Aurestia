@@ -108,6 +108,9 @@ impl Part {
     }
 
     fn key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
         let key = event.keystroke.key.as_str();
         let direction = match key {
             "up" | "left" | "pageup" | "home" => -1,
@@ -151,6 +154,7 @@ impl Part {
         let focus = self.pages.focus.get_or_insert_with(|| cx.focus_handle()).clone();
         let base = div()
             .id("pages")
+            .key_context("AuPages")
             .size_full()
             .relative()
             .track_focus(&focus)

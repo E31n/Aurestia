@@ -498,6 +498,20 @@ fn scroll_and_carousel(cx: &mut TestAppContext) {
         view.simulate_keystrokes("home");
         paint(view);
         assert_eq!(page(view), 0);
+        if index == 1 {
+            let _keys = view.update(|_, cx| {
+                cx.intercept_keystrokes(|event, _, _| {
+                    if matches!(event.keystroke.key.as_str(), "left" | "right") {
+                        assert!(au_ui_kit::player_keys::control_owns_key(event));
+                    }
+                })
+            });
+            for (key, expected) in [("right", 1), ("left", 0)] {
+                view.simulate_keystrokes(key);
+                paint(view);
+                assert_eq!(page(view), expected);
+            }
+        }
         view.simulate_mouse_move(at, None, Modifiers::none());
         paint(view);
         view.executor().advance_clock(Duration::from_secs(2));

@@ -140,6 +140,7 @@ impl Visualizer {
     pub(super) fn toggle_options(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.choosing = false;
         self.options = if self.options.is_some() {
+            window.focus(&self.options_button, cx);
             None
         } else {
             let options = Options::new(self.style, &self.prefs.setup(self.style), cx);

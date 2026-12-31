@@ -343,6 +343,14 @@ fn playlist_context_actions_use_the_highlighted_songs(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, fix.engine.clone(), at(RouteKind::Playlist, Some(1)));
     frame(cx);
     click(cx, ("playlist-row", 0usize));
+    let _keys = cx.update(|_, cx| {
+        cx.intercept_keystrokes(|event, _, _| {
+            if event.keystroke.key == "space" {
+                assert!(au_ui_kit::player_keys::control_owns_key(event));
+            }
+        })
+    });
+    key(cx, "space");
     cx.update(|w, c| w.right_click(("playlist-row", 1usize), c));
     frame(cx);
     assert_eq!(

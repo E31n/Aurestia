@@ -250,6 +250,26 @@ fn keyboard_reveals_the_last_choice_on_a_phone(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn space_activates_the_focused_choice_before_a_remapped_style_key(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(
+        SettingKey::Ui("shortcuts".into()),
+        json!({"player.next-style": "space"}),
+    );
+    engine.set_settings(settings);
+    let (_, view) = open_with(cx, None, engine);
+    view.simulate_keystrokes("s");
+    draw(view);
+    assert!(shown(view, "visualizer-chooser"));
+    view.update(|window, cx| window.press("space", cx));
+    draw(view);
+    assert!(!shown(view, "visualizer-chooser"));
+    assert!(shown(view, "visualizer.bars"));
+    view.update(|window, _| assert_eq!(window.find("visualizer-select-style").focused(), Some(true)));
+}
+
+#[gpui_kit::test]
 fn chooser_selects_and_saves_a_style_and_keeps_panels_exclusive(cx: &mut TestAppContext) {
     let (engine, view) = open_with(cx, None, FakeEngine::new());
     view.simulate_keystrokes("o");
@@ -335,6 +355,7 @@ fn embedded_visualizer_dismisses_one_layer_at_a_time(cx: &mut TestAppContext) {
     draw(view);
     assert!(!shown(view, "visualizer-options-panel"));
     assert!(shown(view, "visualizer-transport"));
+    view.update(|window, _| assert_eq!(window.find("visualizer-options").focused(), Some(true)));
 
     engine.set_playback(PlaybackSlice::default());
     draw(view);

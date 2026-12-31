@@ -31,6 +31,7 @@ impl SettingsView {
         };
         let changed_label = t!("settings.modified");
         let modified = Button::new("settings-modified")
+            .key_context("AuButton")
             .ghost()
             .accessibility_label(t!("settings.modified-count", count = count.to_string()))
             .selected(self.modified)
@@ -105,6 +106,7 @@ impl SettingsView {
                 );
             let page_id = page.id;
             let button = Button::new(format!("settings-page-{}", page.id))
+                .key_context("AuButton")
                 .ghost()
                 .accessibility_label(title)
                 .child(content)

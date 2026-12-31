@@ -408,6 +408,7 @@ impl SongTable {
                 .test_support()
                 .relative()
                 .role(Role::Button)
+                .key_context("AuButton")
                 .aria_label(format!("{title} — {secondary}, {duration}"))
                 .aria_selected(selected)
                 .track_focus(&focus)

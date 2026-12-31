@@ -336,6 +336,7 @@ pub(super) fn recent_row(
         .test_support()
         .relative()
         .role(Role::Button)
+        .key_context("AuButton")
         .aria_label(SharedString::from(label))
         .track_focus(&focus)
         .tab_index(0)

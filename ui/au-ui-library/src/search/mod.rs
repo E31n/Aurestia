@@ -118,6 +118,12 @@ impl SearchView {
                 let handled = keys_weak
                     .update(cx, |view, cx| match stroke.key.as_str() {
                         "f" if is_command(&stroke.modifiers) => {
+                            // The shell resolves Ctrl+F, including a cleared or reassigned binding.
+                            if stroke.modifiers.control
+                                && Registry::get(cx).commands().iter().any(|cmd| cmd.id == "search")
+                            {
+                                return false;
+                            }
                             let open = here || view.ui.nav.current(cx).kind == RouteKind::Search;
                             if open {
                                 view.focus_field(window, cx);

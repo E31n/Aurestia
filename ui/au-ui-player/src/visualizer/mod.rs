@@ -107,6 +107,7 @@ struct Visualizer {
     scene: stage::Scene,
     choosing: bool,
     chooser_button: gpui_kit::FocusHandle,
+    options_button: gpui_kit::FocusHandle,
     selected_choice: gpui_kit::FocusHandle,
     choices_scroll: gpui_kit::ScrollHandle,
     options: Option<Options>,
@@ -162,6 +163,7 @@ impl Visualizer {
             }
             if window.default_prevented()
                 || au_ui_kit::player_keys::in_popup(event)
+                || au_ui_kit::player_keys::control_owns_key(event)
                 || window.has_focused_input(cx)
                 || window.has_active_dialog(cx)
                 || window.has_active_sheet(cx)
@@ -365,6 +367,7 @@ impl Visualizer {
             prefs,
             choosing: false,
             chooser_button: cx.focus_handle(),
+            options_button: cx.focus_handle(),
             selected_choice: cx.focus_handle(),
             choices_scroll: gpui_kit::ScrollHandle::new(),
             options: None,

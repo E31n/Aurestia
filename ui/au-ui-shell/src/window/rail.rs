@@ -116,6 +116,7 @@ fn place(ui: &UiCx, index: usize, route: &Route, reveal: f32, tokens: &Tokens) -
         tokens.ink_muted
     };
     let mut button = Button::new(("shell-nav", index))
+        .key_context("AuButton")
         .ghost()
         .accessibility_label(label.clone())
         .p_0()
@@ -381,6 +382,7 @@ impl Shelf {
             t!("shell.rail-item", title = title.to_string(), detail = below.to_string())
         };
         let mut row = Button::new(id)
+            .key_context("AuButton")
             .ghost()
             .accessibility_label(tooltip.clone())
             .flex_shrink_0()

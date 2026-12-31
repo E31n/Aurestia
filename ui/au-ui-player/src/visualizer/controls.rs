@@ -73,6 +73,7 @@ impl Visualizer {
                 options,
                 self.options.is_some(),
             )
+            .track_focus(&self.options_button)
             .with_size(px(36.0))
             .icon_size(px(18.0))
             .on_click(cx.listener(|view, _, window, cx| view.toggle_options(window, cx))),
@@ -82,6 +83,7 @@ impl Visualizer {
             .on_click(cx.listener(|view, _, window, cx| view.toggle(window, cx)));
         let style_name = t!(label);
         let choose = Button::new("visualizer-select-style")
+            .key_context("AuButton")
             .track_focus(&self.chooser_button)
             .ghost()
             .w_full()

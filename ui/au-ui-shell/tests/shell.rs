@@ -667,6 +667,19 @@ fn songs_albums_and_artists_are_consecutive_keyboard_stops(cx: &mut TestAppConte
         }
     }
     assert!(focused(cx, 1), "Songs is reachable with Tab");
+    cx.simulate_keystrokes("ctrl-/");
+    frame(cx);
+    assert!(present(cx, "shortcut-normal"));
+    cx.simulate_keystrokes("enter");
+    frame(cx);
+    assert!(present(cx, "shortcut-capture"));
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    assert!(!present(cx, "shortcut-capture"));
+    assert!(present(cx, "shortcut-normal"));
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    assert!(focused(cx, 1), "closing both dialogs restores the sidebar");
     for (index, kind) in [(2_usize, RouteKind::Albums), (3, RouteKind::Artists)] {
         cx.simulate_keystrokes("tab");
         frame(cx);
@@ -675,6 +688,13 @@ fn songs_albums_and_artists_are_consecutive_keyboard_stops(cx: &mut TestAppConte
         frame(cx);
         assert_eq!(current(&session, cx), route(kind));
     }
+    cx.simulate_keystrokes("shift-tab");
+    frame(cx);
+    assert!(focused(cx, 2));
+    cx.update(|window, cx| window.press("space", cx));
+    frame(cx);
+    assert_eq!(current(&session, cx), route(RouteKind::Albums));
+    assert!(action_intents(&session.engine).is_empty());
 }
 
 #[gpui_kit::test]
@@ -1689,13 +1709,18 @@ impl Render for SearchingPage {
 #[gpui_kit::test]
 fn one_search_box_for_the_search_page(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
+    au_ui_shell::keymap::register(&mut reg);
     reg.view(RouteKind::Albums, page);
     reg.view(RouteKind::Search, |_, _, window, cx| {
         let input = field_state("Find", window, cx);
         top_field::offer(&input, "Find".into(), cx);
         cx.new(|_| SearchingPage { input }).into()
     });
-    let (session, cx) = open(cx, reg, route(RouteKind::Search), |_| {});
+    let (session, cx) = open(cx, reg, route(RouteKind::Search), |engine| {
+        let mut settings = SettingsSlice::default();
+        Arc::make_mut(&mut settings.values).insert(SettingKey::Ui("shortcuts".into()), json!({"search": "ctrl-j"}));
+        engine.set_settings(settings);
+    });
     frame(cx);
     let there = |cx: &mut VisualTestContext, id: &'static str| cx.update(|window, _| window.try_find(id).is_some());
     assert!(!there(cx, "own-field"), "the title bar has it");
@@ -1706,6 +1731,19 @@ fn one_search_box_for_the_search_page(cx: &mut TestAppContext) {
     frame(cx);
     let typed = cx.update(|_, cx| top_field::offered(cx).map(|(input, _)| input.read(cx).value().to_string()));
     assert_eq!(typed.as_deref(), Some("rain"));
+
+    cx.update(|window, cx| window.blur(cx));
+    frame(cx);
+    cx.simulate_keystrokes("ctrl-j");
+    frame(cx);
+    cx.simulate_input("sun");
+    frame(cx);
+    let typed = cx.update(|_, cx| top_field::offered(cx).map(|(input, _)| input.read(cx).value().to_string()));
+    assert_eq!(
+        typed.as_deref(),
+        Some("sun"),
+        "the remapped key selects the current query"
+    );
 
     // A narrow window has no room for it at the top.
     cx.simulate_resize(gpui_kit::size(px(400.0), px(800.0)));

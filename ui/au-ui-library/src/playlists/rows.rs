@@ -230,6 +230,7 @@ impl PlaylistView {
             .test_support()
             .relative()
             .role(Role::Button)
+            .key_context("AuButton")
             .aria_label(SharedString::from(label))
             .aria_selected(selected)
             .track_focus(&focus)

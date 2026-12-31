@@ -212,6 +212,7 @@ fn search_bar(shell: &Shell, frosted_frame: bool, tokens: &Tokens, cx: &mut Cont
         (tokens.surface_raised, tokens.border)
     };
     Button::new("shell-search")
+        .key_context("AuButton")
         .ghost()
         .accessibility_label(label)
         .child(content)
