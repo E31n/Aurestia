@@ -304,6 +304,26 @@ fn top_of(bounds: Bounds<Pixels>) -> f32 {
 }
 
 #[gpui_kit::test]
+fn gradient_defaults_to_off_at_startup_and_after_reset(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Tracks), |_| {});
+    assert!(!cx.update(|_, cx| Tokens::get(cx).gradient_enabled()));
+    session.engine.set_settings(SettingsSlice {
+        values: Arc::new(BTreeMap::from([(
+            SettingKey::Ui(au_ui_kit::GRADIENT_SETTING.into()),
+            json!(true),
+        )])),
+        ..SettingsSlice::default()
+    });
+    frame(cx);
+    assert!(cx.update(|_, cx| Tokens::get(cx).gradient_enabled()));
+    session.engine.set_settings(SettingsSlice::default());
+    frame(cx);
+    assert!(!cx.update(|_, cx| Tokens::get(cx).gradient_enabled()));
+}
+
+#[gpui_kit::test]
 fn opens_registered_view_and_falls_back(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     register_pages(&mut reg);
@@ -1315,6 +1335,38 @@ fn library_and_shortcuts_in_the_desktop_frame() {
             au_ui_shell::register(&mut reg);
             cx.new(|_| Shell::new(ui, reg)).into()
         });
+    }
+}
+
+#[test]
+fn floating_bar_and_shortcut_panel() {
+    for (name, panel) in [("floating", false), ("shortcut-panel", true)] {
+        au_ui_kit::testing::shot_after(
+            &format!("shell/{name}"),
+            DESKTOP,
+            ThemeMode::Dark,
+            move |_, cx| {
+                let engine = FakeEngine::new();
+                engine.set_playback(paused_slice());
+                let mut settings = SettingsSlice::default();
+                Arc::make_mut(&mut settings.values)
+                    .insert(SettingKey::Ui("player-bar".into()), json!({"style":"floating"}));
+                engine.set_settings(settings);
+                let ui = UiCx {
+                    engine,
+                    nav: Nav::new(route(RouteKind::Sources), cx),
+                };
+                ui.share(cx);
+                let mut reg = Registry::default();
+                au_ui_shell::register(&mut reg);
+                cx.new(|_| Shell::new(ui, reg)).into()
+            },
+            move |window, cx| {
+                if panel {
+                    window.press("ctrl-/", cx);
+                }
+            },
+        );
     }
 }
 

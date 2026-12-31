@@ -102,6 +102,7 @@ impl KeyControl {
             };
             let mut subs = Vec::new();
             let kind = match &key {
+                SettingKey::Ui(name) if name == super::VISUAL_GRADIENT => Kind::VisualizerColours,
                 key if Category::from_key(key).is_some() => Kind::Bool,
                 key if super::format::toggle_default(key).is_some() => Kind::Bool,
                 SettingKey::PlaybackAutoplay
@@ -123,7 +124,6 @@ impl KeyControl {
                 SettingKey::PlaybackSeekStep => Kind::SeekStep,
                 SettingKey::DesktopCloseAction => Kind::CloseAction,
                 SettingKey::ThemeMode => Kind::ThemeMode,
-                SettingKey::Ui(name) if name == super::VISUAL_GRADIENT => Kind::VisualizerColours,
                 SettingKey::ThemeAccent => {
                     let input = text_input(&accent_display(&initial), window, cx);
                     subs.push(subscribe_text(cx, window, &input, key.clone()));
@@ -268,7 +268,7 @@ impl KeyControl {
             Kind::VisualizerColours => choices::visualizer_colours(
                 &self.key,
                 self.ui.engine.clone(),
-                current.as_bool().unwrap_or(true),
+                current.as_bool().unwrap_or(false),
                 label,
             ),
             Kind::ThemeMode => choices::mode(&self.key, self.ui.engine.clone(), current, label, blocked),

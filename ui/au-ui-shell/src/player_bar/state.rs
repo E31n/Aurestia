@@ -7,13 +7,18 @@ use au_contracts::ids::TrackId;
 use au_ui_kit::controls::{SliderEvent, SliderState, slider_state};
 use au_ui_kit::motion::{Preset, Reveal};
 use au_ui_kit::{Playhead, UiCx, follow};
-use gpui_kit::{Context, Entity, FocusHandle, Subscription, Task, Window};
+use gpui_kit::{Context, Entity, EventEmitter, FocusHandle, Subscription, Task, Window};
 
 use super::layout::{BarButton, BarLayout, BarStyle, SETTING};
+
+pub(crate) struct PlacementChanged;
+
+impl EventEmitter<PlacementChanged> for PlayerBar {}
 
 pub struct PlayerBar {
     pub(super) ui: UiCx,
     pub(super) layout: BarLayout,
+    pub(super) frame_width: f32,
     pub(super) seek: Entity<SliderState>,
     pub(super) volume: Entity<SliderState>,
     pub(super) seek_hovered: bool,
@@ -30,7 +35,7 @@ pub struct PlayerBar {
 }
 
 impl PlayerBar {
-    pub(crate) fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new(ui: UiCx, frame_width: f32, cx: &mut Context<Self>) -> Self {
         let slice = ui.engine.slices().playback.borrow().clone();
         let layout = {
             let settings = ui.engine.slices().settings.borrow();
@@ -64,15 +69,12 @@ impl PlayerBar {
         );
         follow(&ui.engine.slices().queue, cx, |_: &mut Self, _, cx| cx.notify());
         follow(&ui.engine.slices().settings, cx, |bar: &mut Self, settings, cx| {
-            let next = BarLayout::from_settings(&settings);
-            if next != bar.layout {
-                bar.layout = next;
-                cx.notify();
-            }
+            bar.replace_layout(BarLayout::from_settings(&settings), cx);
         });
         Self {
             ui,
             layout,
+            frame_width,
             seek,
             volume: volume_state,
             seek_hovered: false,
@@ -245,17 +247,38 @@ impl PlayerBar {
         }
     }
 
+    pub(crate) fn floating(&self) -> bool {
+        self.layout.style == BarStyle::Floating
+    }
+
+    pub(crate) fn set_frame_width(&mut self, width: f32, cx: &mut Context<Self>) {
+        if self.frame_width != width {
+            self.frame_width = width;
+            if self.floating() {
+                cx.notify();
+            }
+        }
+    }
+
+    fn replace_layout(&mut self, layout: BarLayout, cx: &mut Context<Self>) {
+        let was_floating = self.floating();
+        self.layout = layout;
+        if self.floating() != was_floating {
+            cx.emit(PlacementChanged);
+        }
+    }
+
     pub(super) fn set_style(&mut self, style: BarStyle, cx: &mut Context<Self>) {
         if self.layout.style == style {
             return;
         }
-        self.layout.style = style;
-        self.save_layout();
-        cx.notify();
-    }
-
-    pub(super) fn toggle_tint(&mut self, cx: &mut Context<Self>) {
-        self.layout.tint = !self.layout.tint;
+        self.replace_layout(
+            BarLayout {
+                style,
+                ..self.layout.clone()
+            },
+            cx,
+        );
         self.save_layout();
         cx.notify();
     }
@@ -273,7 +296,7 @@ impl PlayerBar {
     }
 
     pub(super) fn reset_layout(&mut self, cx: &mut Context<Self>) {
-        self.layout = BarLayout::default();
+        self.replace_layout(BarLayout::default(), cx);
         self.save_layout();
         cx.notify();
     }

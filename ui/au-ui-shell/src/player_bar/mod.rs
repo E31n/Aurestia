@@ -7,6 +7,7 @@ mod render;
 mod state;
 
 pub(crate) use self::parts::format_time;
+pub(crate) use self::state::PlacementChanged;
 pub use self::state::PlayerBar;
 
 pub fn register(reg: &mut au_ui_kit::Registry) {

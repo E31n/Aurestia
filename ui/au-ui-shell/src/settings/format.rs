@@ -30,7 +30,8 @@ pub(super) fn toggle_default(key: &SettingKey) -> Option<bool> {
     let SettingKey::Ui(name) = key else { return None };
     match name.as_str() {
         SettingsSlice::LIGHTWEIGHT_TRAY | super::SIDEBAR_DETAILS => Some(true),
-        au_ui_kit::cover::MEMORY_SETTING
+        super::VISUAL_GRADIENT
+        | au_ui_kit::cover::MEMORY_SETTING
         | SettingsSlice::SONG_MEMORY
         | SettingsSlice::DATA_SAVER
         | SettingsSlice::PREFER_ONLINE_LYRICS => Some(false),
@@ -76,7 +77,7 @@ pub(super) fn is_changed(key: &SettingKey, settings: &SettingsSlice) -> bool {
     if let Some(default) = toggle_default(key) {
         return effective(key, settings).as_bool() != Some(default);
     }
-    if Category::from_key(key).is_some() || matches!(key, SettingKey::Ui(name) if name == super::VISUAL_GRADIENT) {
+    if Category::from_key(key).is_some() {
         return effective(key, settings).as_bool() == Some(false);
     }
     effective(key, settings) != key.default_value()
@@ -229,7 +230,7 @@ pub(super) fn format_value(key: &SettingKey, value: &Value) -> SharedString {
         SettingKey::Ui(_) if Category::from_key(key).is_some() => bool_label(value.as_bool().unwrap_or(true)),
         key if super::is_color_style(key) => style_label(parse(value).unwrap_or_default()),
         SettingKey::Ui(name) if name == super::VISUAL_GRADIENT => {
-            if value.as_bool().unwrap_or(true) {
+            if value.as_bool().unwrap_or(false) {
                 t!("settings.colour-gradient")
             } else {
                 t!("settings.colour-single")

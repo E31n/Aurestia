@@ -19,8 +19,9 @@ use au_ui_shell::window::Shell;
 use gpui_kit::component::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AnyView, App, AppContext, Bounds, Context, FontWeight, IntoElement, Modifiers, ParentElement, Pixels, Point,
-    Render, Size, Styled, TestAppContext, VisualTestContext, Window, div, px, text,
+    AnyView, App, AppContext, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement, Modifiers,
+    ParentElement, Pixels, Point, Render, Size, Styled, TestAppContext, TestSupportExt as _, VisualTestContext, Window,
+    div, px, text,
 };
 use serde_json::{Value, json};
 
@@ -38,7 +39,7 @@ struct TestPage {
 
 impl Render for TestPage {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().p_6().child(
+        div().id("bar-test-page").test_support().size_full().p_6().child(
             div()
                 .text_size(px(20.0))
                 .font_weight(FontWeight::SEMIBOLD)
@@ -220,6 +221,51 @@ fn choosing_a_style_is_kept(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn floating_sits_inside_the_frame_and_reserves_the_bottom_of_the_page(cx: &mut TestAppContext) {
+    let (session, cx) = open(cx, |engine| engine.set_playback(paused_slice()));
+    assert_eq!(bounds_of(cx, "shell-player-bar").left(), px(0.));
+    let more = center_of(cx, "shell-more-slot");
+    cx.simulate_click(more, Modifiers::none());
+    frame(cx);
+    // Style heading, Classic, Line, Compact, Floating.
+    cx.update(|window, cx| window.click(4_usize, cx));
+    frame(cx);
+    assert!(action_intents(&session.engine).iter().any(|intent| matches!(
+        intent,
+        Intent::Settings(SettingsIntent::Set { key, value })
+            if *key == SettingKey::Ui("player-bar".into()) && value["style"] == "floating" && value.get("tint").is_none()
+    )));
+    for width in [1280., 900., 720., 320.] {
+        cx.simulate_resize(Size {
+            width: px(width),
+            height: px(800.),
+        });
+        frame(cx);
+        let page = bounds_of(cx, "bar-test-page");
+        let bar = bounds_of(cx, "shell-player-bar");
+        assert!(bar.left() > page.left() && bar.right() < page.right());
+        assert!(bar.top() > page.bottom());
+        let bottom = if width < 720. {
+            bounds_of(cx, "shell-bottom-nav").top()
+        } else {
+            assert!(bounds_of(cx, "shell-more-slot").right() <= bar.right());
+            assert!((center_of(cx, "shell-play-slot").x - bar.center().x).abs() <= px(1.));
+            px(800. - 8.)
+        };
+        assert!(bar.bottom() < bottom);
+        assert!(bounds_of(cx, "shell-next-slot").right() < bar.right());
+        assert!(bounds_of(cx, "shell-visualizer-slot").right() <= bar.right());
+        assert!(present(cx, "shell-seek-slot"));
+    }
+    cx.simulate_resize(DESKTOP);
+    session
+        .engine
+        .set_settings(settings_with_bar(json!({ "style": "classic" })));
+    frame(cx);
+    assert_eq!(bounds_of(cx, "shell-player-bar").left(), px(0.));
+}
+
+#[gpui_kit::test]
 fn visualizer_opens_its_page_and_returns_on_desktop_and_phone(cx: &mut TestAppContext) {
     let (session, cx) = open(cx, |engine| engine.set_playback(paused_slice()));
     for width in [1280., 900., 320.] {
@@ -282,6 +328,7 @@ fn hidden_buttons_are_gone(cx: &mut TestAppContext) {
     let (_, cx) = open(cx, |engine| {
         engine.set_playback(paused_slice());
         engine.set_settings(settings_with_bar(json!({
+            "buttons_version": 2,
             "buttons": ["like", "queue"]
         })));
     });

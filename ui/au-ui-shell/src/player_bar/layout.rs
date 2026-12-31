@@ -13,6 +13,7 @@ pub(super) const VOLUME_MUTE: f32 = 28.;
 
 /// Key suffix under `SettingKey::Ui`.
 pub(super) const SETTING: &str = "player-bar";
+const BUTTONS_VERSION: u64 = 2;
 
 /// Visual arrangement of the desktop player strip.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,16 +23,18 @@ pub(super) enum BarStyle {
     Classic,
     Line,
     Compact,
+    Floating,
 }
 
 impl BarStyle {
-    pub(super) const ALL: [Self; 3] = [Self::Classic, Self::Line, Self::Compact];
+    pub(super) const ALL: [Self; 4] = [Self::Classic, Self::Line, Self::Compact, Self::Floating];
 
     pub(super) fn from_key(key: &str) -> Option<Self> {
         match key {
             "classic" => Some(Self::Classic),
             "line" => Some(Self::Line),
             "compact" => Some(Self::Compact),
+            "floating" => Some(Self::Floating),
             _ => None,
         }
     }
@@ -41,12 +44,13 @@ impl BarStyle {
             Self::Classic => "bar.style-classic",
             Self::Line => "bar.style-line",
             Self::Compact => "bar.style-compact",
+            Self::Floating => "bar.style-floating",
         }
     }
 
     pub(super) const fn height(self) -> f32 {
         match self {
-            Self::Classic => 92.0,
+            Self::Classic | Self::Floating => 92.0,
             Self::Line => 68.0,
             Self::Compact => 52.0,
         }
@@ -54,14 +58,14 @@ impl BarStyle {
 
     pub(super) const fn cover_size(self) -> f32 {
         match self {
-            Self::Classic | Self::Line => 48.0,
+            Self::Classic | Self::Line | Self::Floating => 48.0,
             Self::Compact => 36.0,
         }
     }
 
     pub(super) const fn cover_radius(self) -> f32 {
         match self {
-            Self::Classic | Self::Line => 8.0,
+            Self::Classic | Self::Line | Self::Floating => 8.0,
             Self::Compact => 6.0,
         }
     }
@@ -164,12 +168,9 @@ impl BarButton {
 }
 
 /// Persisted settings for the player strip.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(super) struct BarLayout {
     pub(super) style: BarStyle,
-    // Retain the old preference on round-trip. The strip is always docked.
-    floating: bool,
-    pub(super) tint: bool,
     pub(super) remaining: bool,
     pub(super) buttons: Vec<BarButton>,
 }
@@ -178,8 +179,6 @@ impl Default for BarLayout {
     fn default() -> Self {
         Self {
             style: BarStyle::Classic,
-            floating: false,
-            tint: false,
             remaining: false,
             buttons: BarButton::DEFAULT.to_vec(),
         }
@@ -204,8 +203,6 @@ impl BarLayout {
             .and_then(Value::as_str)
             .and_then(BarStyle::from_key)
             .unwrap_or_default();
-        let floating = object.get("floating").and_then(Value::as_bool).unwrap_or(false);
-        let tint = object.get("tint").and_then(Value::as_bool).unwrap_or_default();
         let remaining = object.get("remaining").and_then(Value::as_bool).unwrap_or(false);
         let buttons = match object.get("buttons").and_then(Value::as_array) {
             Some(items) => {
@@ -221,13 +218,18 @@ impl BarLayout {
             }
             None => BarButton::DEFAULT.to_vec(),
         };
-        Self {
+        let mut layout = Self {
             style,
-            floating,
-            tint,
             remaining,
             buttons,
+        };
+        // Older button lists predate the Visualizer default. Once saved, omissions are intentional.
+        if object.get("buttons_version").and_then(Value::as_u64).unwrap_or(1) < BUTTONS_VERSION
+            && !layout.shows(BarButton::Visualizer)
+        {
+            layout.toggle_button(BarButton::Visualizer);
         }
+        layout
     }
 
     pub(super) fn shows(&self, button: BarButton) -> bool {
@@ -249,7 +251,9 @@ impl BarLayout {
     }
 
     pub(super) fn to_value(&self) -> Option<Value> {
-        serde_json::to_value(self).ok()
+        let mut value = serde_json::to_value(self).ok()?;
+        value["buttons_version"] = BUTTONS_VERSION.into();
+        Some(value)
     }
 }
 
@@ -276,28 +280,46 @@ mod tests {
         });
         let repaired = BarLayout::from_value(&wrong);
         assert_eq!(repaired.style, BarStyle::Classic);
-        assert!(!repaired.floating);
-        assert!(!repaired.tint);
         assert!(!repaired.remaining);
-        assert_eq!(repaired.buttons, vec![BarButton::Like, BarButton::Mini]);
+        assert_eq!(
+            repaired.buttons,
+            vec![BarButton::Like, BarButton::Visualizer, BarButton::Mini]
+        );
 
-        let empty_buttons = BarLayout::from_value(&json!({ "buttons": [] }));
+        let empty_buttons = BarLayout::from_value(&json!({ "buttons_version": BUTTONS_VERSION, "buttons": [] }));
         assert!(empty_buttons.buttons.is_empty());
 
         let custom = BarLayout {
-            style: BarStyle::Compact,
-            floating: true,
-            tint: true,
+            style: BarStyle::Floating,
             remaining: true,
             buttons: BarButton::ALL.to_vec(),
         };
         let encoded = custom.to_value().expect("bar layout serializes");
-        assert_eq!(encoded["style"], "compact");
-        assert_eq!(encoded["floating"], true);
-        assert_eq!(encoded["tint"], true);
+        assert_eq!(encoded["style"], "floating");
+        assert!(encoded.get("floating").is_none());
+        assert!(encoded.get("tint").is_none());
         assert_eq!(encoded["remaining"], true);
         let decoded = BarLayout::from_value(&encoded);
         assert_eq!(decoded, custom);
         assert_eq!(decoded.to_value(), Some(encoded));
+    }
+
+    #[test]
+    fn legacy_layouts_gain_visualizer_once_and_ignore_old_appearance_flags() {
+        let mut layout = BarLayout::from_value(&json!({
+            "floating": true, "tint": true, "buttons": ["lyrics", "speed"]
+        }));
+        assert_eq!(layout.style, BarStyle::Classic);
+        assert_eq!(
+            layout.buttons,
+            [BarButton::Lyrics, BarButton::Visualizer, BarButton::Speed]
+        );
+        layout.toggle_button(BarButton::Visualizer);
+        let saved = layout.to_value().expect("bar layout serializes");
+        assert!(saved.get("tint").is_none());
+        assert_eq!(
+            BarLayout::from_value(&saved).buttons,
+            [BarButton::Lyrics, BarButton::Speed]
+        );
     }
 }

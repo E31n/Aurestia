@@ -23,7 +23,9 @@ use super::requests;
 use super::title_bar;
 use crate::nav::{self, PageMotion, Trail};
 use crate::palette;
-use crate::player_bar::PlayerBar;
+use crate::player_bar::{PlacementChanged, PlayerBar};
+
+const FRAME_MARGIN: f32 = 8.;
 
 /// The window frame. What is inside comes only from the [`Registry`] it is given.
 pub struct Shell {
@@ -130,7 +132,7 @@ impl Shell {
         );
         Tokens::set_color_style(Tokens::preferred_style(&settings.borrow()), cx);
         let gradient = |settings: &au_contracts::engine::SettingsSlice| {
-            settings.ui::<bool>(au_ui_kit::GRADIENT_SETTING).unwrap_or(true)
+            settings.ui::<bool>(au_ui_kit::GRADIENT_SETTING).unwrap_or(false)
         };
         au_ui_kit::follow_when(
             settings,
@@ -337,6 +339,7 @@ impl Shell {
         &mut self,
         visible: bool,
         phone: bool,
+        frame_width: f32,
         travel: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -358,11 +361,21 @@ impl Shell {
         }
         let bar = self.player_bar.get_or_insert_with(|| {
             let ui = self.ui.clone();
-            cx.new(|cx| PlayerBar::new(ui, cx))
+            let bar = cx.new(|cx| PlayerBar::new(ui, frame_width, cx));
+            cx.subscribe(&bar, |_, _, _: &PlacementChanged, cx| cx.notify())
+                .detach();
+            bar
         });
-        let mut slot = div().relative().w_full().flex_shrink_0().child(bar.clone());
+        bar.update(cx, |bar, cx| bar.set_frame_width(frame_width, cx));
+        let inset = bar.read(cx).inset(phone);
+        let mut slot = div().relative().w_full().flex_shrink_0();
+        slot = if inset > 0. {
+            slot.child(div().w_full().p(px(inset)).child(bar.clone()))
+        } else {
+            slot.child(bar.clone())
+        };
         if shown < 1. {
-            let height = bar.read(cx).height(phone);
+            let height = bar.read(cx).height(phone) + 2. * inset;
             slot = slot.h(px(height * shown)).overflow_hidden().opacity(shown);
         }
         if !visible {
@@ -495,7 +508,8 @@ impl Render for Shell {
         let wide = width >= 1100.0 && frame::wide(cx);
         let target: f32 = if wide { 220.0 } else { 56.0 };
         let still = !Category::Navigation.enabled(cx) || self.ui.engine.slices().theme.borrow().reduce_motion;
-        let bar = self.playback_strip(!immersive, phone, !still, window, cx);
+        let frame_width = if phone { width } else { width - target - FRAME_MARGIN };
+        let mut bar = self.playback_strip(!immersive, phone, frame_width, !still, window, cx);
         let rail_width = spring_with_travel(
             "shell-rail-width",
             target,
@@ -534,11 +548,26 @@ impl Render for Shell {
             }
             root = root.child(self.bottom_nav(&route, frosted_frame, &tokens, width, cx));
         } else {
+            // Reserve the strip's space in the frame so the page can scroll its last row fully into view.
+            if self.player_bar.as_ref().is_some_and(|bar| bar.read(cx).floating())
+                && let Some(strip) = bar.take()
+            {
+                page_area = div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .child(page_area)
+                    .child(strip);
+            }
             // A shared frame surrounds the content, including pages that paint
             // edge-to-edge artwork. Popovers are deferred above these corners.
             page_area = page_area
-                .mr(px(8.))
-                .mb(px(if bar.is_some() { 0. } else { 8. }))
+                .mr(px(FRAME_MARGIN))
+                .mb(px(if bar.is_some() { 0. } else { FRAME_MARGIN }))
                 .bg(tokens.background)
                 .child(frame_corners(tokens.surface));
             let shelf = self

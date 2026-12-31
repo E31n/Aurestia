@@ -927,15 +927,6 @@ pub(super) fn build_bar_menu(
         );
     }
 
-    let weak_tint = snapshot.weak.clone();
-    menu = menu.item(
-        menu_choice(t!("bar.tint"))
-            .checked(snapshot.layout.tint)
-            .on_click(move |_, _, cx| {
-                let _ = weak_tint.update(cx, |bar, cx| bar.toggle_tint(cx));
-            }),
-    );
-
     menu = menu.separator();
     for button in BarButton::ALL {
         let weak = snapshot.weak.clone();

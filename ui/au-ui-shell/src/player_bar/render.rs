@@ -1,4 +1,4 @@
-//! Rendering of the classic, line, compact and phone player strips.
+//! Rendering of the desktop and phone player strips.
 
 use au_contracts::engine::PlayStatus;
 use au_contracts::nav::RouteKind;
@@ -22,6 +22,14 @@ use super::state::PlayerBar;
 const PHONE_HEIGHT: f32 = 72.;
 
 impl PlayerBar {
+    pub(crate) fn inset(&self, phone: bool) -> f32 {
+        match (self.floating(), phone) {
+            (false, _) => 0.,
+            (true, true) => 8.,
+            (true, false) => 16.,
+        }
+    }
+
     pub(crate) fn height(&self, phone: bool) -> f32 {
         if phone {
             PHONE_HEIGHT
@@ -42,8 +50,13 @@ impl Render for PlayerBar {
         self.sync_sliders(slice.as_ref(), position, window, cx);
         self.schedule_tick(slice.as_ref(), position, now, window, cx);
 
-        let width = f32::from(window.viewport_size().width);
-        let phone = width < 720.0;
+        let viewport = f32::from(window.viewport_size().width);
+        let phone = viewport < 720.0;
+        let width = if self.floating() {
+            self.frame_width - 2. * self.inset(phone) - 2. // Both 1 px borders.
+        } else {
+            viewport
+        };
         let roomy = width >= 1100.0;
         let still = !window.is_visible() || self.ui.engine.slices().theme.borrow().reduce_motion;
         let reduce_motion = still || !Category::Player.enabled(cx);
@@ -76,14 +89,8 @@ impl Render for PlayerBar {
             page: self.ui.nav.current(cx).kind,
         };
 
-        let bg = if self.layout.tint {
-            tokens.accent_tint(tokens.surface, if tokens.gradient_enabled() { 0.12 } else { 0.05 })
-        } else {
-            tokens.surface.into()
-        };
-
         if phone {
-            return render_phone(&view, bg, window, cx);
+            return render_phone(&view, window, cx);
         }
 
         let style = self.layout.style;
@@ -93,7 +100,9 @@ impl Render for PlayerBar {
         if self.layout.shows(BarButton::Visualizer) {
             side_target += BarButton::Visualizer.extra_width();
         }
-        let centre_w = (inner_w - 2. * side_target).clamp(304.0, 560.0);
+        // Floating keeps its time labels below the transport, leaving more room for narrow side controls.
+        let min_centre = if self.floating() { 264. } else { 304. };
+        let centre_w = (inner_w - 2. * side_target).clamp(min_centre, 560.0);
         let side_w = ((inner_w - centre_w) * 0.5).max(0.0);
         let (shown_extras, overflow_extras) = partition_extras(&self.layout, roomy, side_w);
         let menu_snapshot = MenuSnapshot::from_view(&view, overflow_extras);
@@ -125,11 +134,17 @@ impl Render for PlayerBar {
             .w_full()
             .h(px(style.height()))
             .flex_shrink_0()
-            .bg(bg)
+            .bg(tokens.surface)
             .px_4();
 
+        bar = if self.floating() {
+            bar.rounded(px(20.)).border_1().shadow_md()
+        } else {
+            bar.border_t_1()
+        };
+
         bar = match style {
-            BarStyle::Classic => {
+            BarStyle::Classic | BarStyle::Floating => {
                 let transport = transport_row(&view, None, None, window, cx);
                 let seek_row = div()
                     .w_full()
@@ -193,8 +208,7 @@ impl Render for PlayerBar {
             }
         };
 
-        bar.border_t_1()
-            .border_color(tokens.border)
+        bar.border_color(tokens.border)
             .context_menu(move |menu, window, cx| build_bar_menu(menu, &menu_snapshot, window, cx))
             .into_any_element()
     }
@@ -283,12 +297,7 @@ fn now_playing(view: &BarView<'_>, phone: bool, roomy: bool) -> [AnyElement; 2] 
     ]
 }
 
-fn render_phone(
-    view: &BarView<'_>,
-    bg: gpui_kit::Background,
-    window: &mut Window,
-    cx: &mut Context<PlayerBar>,
-) -> AnyElement {
+fn render_phone(view: &BarView<'_>, window: &mut Window, cx: &mut Context<PlayerBar>) -> AnyElement {
     let menu_snapshot = MenuSnapshot::from_view(view, Vec::new());
     let mut transport = div()
         .flex()
@@ -317,7 +326,7 @@ fn render_phone(
         .child(classic_seek(view))
         .child(right_time(view, Some(48.0)));
 
-    div()
+    let bar = div()
         .id("shell-player-bar")
         .test_support()
         .flex()
@@ -327,14 +336,17 @@ fn render_phone(
         .h(px(PHONE_HEIGHT))
         .flex_shrink_0()
         .gap_1()
-        .px_3()
         .py_1()
-        .bg(bg)
-        .border_t_1()
+        .bg(view.tokens.surface)
         .border_color(view.tokens.border)
         .child(top)
-        .child(seek_group)
-        .context_menu(move |menu, window, cx| build_bar_menu(menu, &menu_snapshot, window, cx))
+        .child(seek_group);
+    let bar = if view.layout.style == BarStyle::Floating {
+        bar.px(px(6.)).rounded(px(14.)).border_1().shadow_md()
+    } else {
+        bar.px_3().border_t_1()
+    };
+    bar.context_menu(move |menu, window, cx| build_bar_menu(menu, &menu_snapshot, window, cx))
         .into_any_element()
 }
 

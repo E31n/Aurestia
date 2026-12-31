@@ -5,7 +5,7 @@ style = Style
 style-classic = Classic
 style-line = Line
 style-compact = Compact
-tint = Cover colour
+style-floating = Floating
 reset = Back to the original
 failed = Could not play
 
