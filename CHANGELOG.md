@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Restoring preferences now keeps the active output’s playback quality and updates the saved Wi-Fi and metered defaults independently.
 - The trim editor offers a two-second preview at each marker. Previews wait for seeking to finish and stay inside the currently playable audio.
 - Android reads the same visualizer defaults as desktop. Audio Info leaves the output rate unknown when Android reports only a list of supported rates.
 - Windows file properties now identify the desktop player and its Cargo version. The proposed portable signing configuration follows the MSI packaging layout and leaves Authenticode disabled.

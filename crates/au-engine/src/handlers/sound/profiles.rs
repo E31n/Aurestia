@@ -14,7 +14,7 @@ use crate::spine::Publishers;
 
 #[derive(Default)]
 pub(crate) struct Profiles {
-    pub(super) writing: Arc<tokio::sync::Mutex<()>>,
+    pub(in crate::handlers) writing: Arc<tokio::sync::Mutex<()>>,
     pub(super) wake: Notify,
     book: Mutex<Book>,
 }
@@ -57,6 +57,29 @@ pub(crate) fn cast(output: &OutputDevice) -> bool {
 impl Profiles {
     pub(super) fn book(&self) -> MutexGuard<'_, Book> {
         self.book.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Both writers are held. Consume any earlier Set before merging the backup, so a
+    /// pending device write will put back the restored defaults when it flushes.
+    pub(crate) fn restore_settings(&self, slices: &Publishers, values: BTreeMap<SettingKey, serde_json::Value>) {
+        let mut book = self.book();
+        book.read_quality();
+        let wifi = values.contains_key(&SettingKey::PlaybackQualityWifi);
+        let metered = values.contains_key(&SettingKey::PlaybackQualityMetered);
+        slices.settings.update(|settings| {
+            Arc::make_mut(&mut settings.values).extend(values);
+            if book.slices.is_none() {
+                return;
+            }
+            // Omitted keys may still show a device limit. Keep their saved defaults.
+            if wifi {
+                book.quality[0] = settings.quality_wifi();
+            }
+            if metered {
+                book.quality[1] = settings.quality_metered();
+            }
+            book.overlay_quality(settings);
+        });
     }
 
     /// Also used when the session restores the last DSP, which might belong to another output.
@@ -226,16 +249,17 @@ impl Book {
     /// The policy reads the settings slice. Overlay the device limit there, leaving both network
     /// defaults intact for the next output with no profile.
     pub fn show_quality(&mut self) {
-        let Some(slices) = &self.slices else { return };
+        let Some(slices) = self.slices.clone() else { return };
+        slices.settings.update(|settings| self.overlay_quality(settings));
+    }
+
+    fn overlay_quality(&mut self, settings: &mut SettingsSlice) {
         self.shown = self.current().and_then(|p| p.quality).map_or(self.quality, |q| [q; 2]);
-        let shown = self.shown;
-        slices.settings.update(|settings| {
-            if limits(settings) != shown {
-                let values = Arc::make_mut(&mut settings.values);
-                values.insert(SettingKey::PlaybackQualityWifi, serde_json::json!(shown[0]));
-                values.insert(SettingKey::PlaybackQualityMetered, serde_json::json!(shown[1]));
-            }
-        });
+        if limits(settings) != self.shown {
+            let values = Arc::make_mut(&mut settings.values);
+            values.insert(SettingKey::PlaybackQualityWifi, serde_json::json!(self.shown[0]));
+            values.insert(SettingKey::PlaybackQualityMetered, serde_json::json!(self.shown[1]));
+        }
     }
 
     pub fn read_quality(&mut self) {

@@ -303,6 +303,60 @@ fn holds_eq_gain_quality_volume() {
 }
 
 #[test]
+fn restoring_network_defaults_preserves_the_active_device_limit() {
+    let k = Kit::new();
+    let set = |key, quality: Quality| {
+        k.engine.dispatch(Intent::Settings(SettingsIntent::Set {
+            key,
+            value: serde_json::json!(quality),
+        }));
+        k.rt.run_until_idle();
+    };
+    let export = || {
+        let QueryResult::PreferencesBackup(data) = k.rt.block_on(k.engine.query(Query::ExportPreferences)).unwrap()
+        else {
+            panic!("expected backup")
+        };
+        data
+    };
+    let restore = |data: au_contracts::platform::Private| {
+        k.rt.block_on(k.engine.query(Query::PreviewRestore { data: data.clone() }))
+            .unwrap();
+        k.engine
+            .dispatch(Intent::Settings(SettingsIntent::RestorePreferences { data }));
+        k.rt.run_until_idle();
+        assert!(k.notices().iter().any(|n| n.key == "sources.preferences-restored"));
+        assert_eq!(k.slice().devices[0].quality, Some(Quality::Kbps128));
+        assert_eq!(k.engine.slices().settings.borrow().quality_wifi(), Quality::Kbps128);
+        assert_eq!(k.engine.slices().settings.borrow().quality_metered(), Quality::Kbps128);
+    };
+
+    set(SettingKey::PlaybackQualityMetered, Quality::Kbps96);
+    let metered_only = export();
+    set(SettingKey::PlaybackQualityMetered, Quality::Kbps192);
+    k.remember("desk");
+    set(SettingKey::PlaybackQualityWifi, Quality::Kbps128);
+    let original = export();
+    restore(original.clone());
+
+    // A missing Wi-Fi key keeps the network default, even while the device masks it.
+    k.select("phones");
+    set(SettingKey::PlaybackQualityWifi, Quality::Kbps320);
+    k.select("desk");
+    restore(metered_only);
+    k.select("phones");
+    assert_eq!(k.engine.slices().settings.borrow().quality_wifi(), Quality::Kbps320);
+    assert_eq!(k.engine.slices().settings.borrow().quality_metered(), Quality::Kbps96);
+    k.select("desk");
+    restore(original);
+    let k = k.restart("desk");
+    assert_eq!(k.engine.slices().settings.borrow().quality_wifi(), Quality::Kbps128);
+    k.select("phones");
+    assert_eq!(k.engine.slices().settings.borrow().quality_wifi(), Quality::Original);
+    assert_eq!(k.engine.slices().settings.borrow().quality_metered(), Quality::Kbps192);
+}
+
+#[test]
 fn deleted_eq_falls_back() {
     let k = Kit::new();
     k.remember("desk");

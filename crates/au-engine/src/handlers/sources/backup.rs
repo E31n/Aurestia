@@ -1,7 +1,7 @@
 //! Portable preferences. No provider is built, probed or signed in during an import.
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use au_contracts::engine::{NoticeLevel, Query, QueryResult, RestorePreview, SettingKey, SourceState, SourceStatus};
 use au_contracts::error::{CoreError, ErrorCode};
@@ -16,7 +16,7 @@ use serde_json::Value;
 use tokio::sync::oneshot;
 
 use super::{Inbox, Message, config};
-use crate::handlers::settings::Writes;
+use crate::handlers::{settings::Writes, sound::Profiles};
 use crate::spine::{EngineCx, notice, unfilled};
 
 const LIMIT: usize = 2 * 1024 * 1024;
@@ -373,16 +373,19 @@ pub(super) async fn apply(cx: &EngineCx, plan: Preferences) -> Result<(), CoreEr
             }
         }
     }
-    let writes = cx.state::<Writes>();
-    let writing = writes.0.lock().await;
-    let inserted = repo
-        .restore_preferences(&plan.settings, sources, cx.rt.unix_ms())
-        .await?;
     let affects_library = plan.settings.contains_key(&SettingKey::LibraryKeepWhenOff);
-    cx.slices
-        .settings
-        .update(|current| Arc::make_mut(&mut current.values).extend(plan.settings));
-    drop(writing);
+    let inserted = {
+        // Match sound's lock order and keep its flush out of the store-to-slice update.
+        let profiles = cx.state::<Profiles>();
+        let _writer = profiles.writing.lock().await;
+        let writes = cx.state::<Writes>();
+        let _writing = writes.0.lock().await;
+        let inserted = repo
+            .restore_preferences(&plan.settings, sources, cx.rt.unix_ms())
+            .await?;
+        profiles.restore_settings(&cx.slices, plan.settings);
+        inserted
+    };
     if !inserted.is_empty() {
         cx.slices.sources.update(|current| {
             current.sources.extend(inserted.into_iter().map(|config| SourceStatus {
