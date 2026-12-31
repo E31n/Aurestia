@@ -74,7 +74,7 @@ impl Practice {
                 let stroke = &event.keystroke;
                 if window.window_handle() != handle
                     || window.default_prevented()
-                    || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
+                    || au_ui_kit::player_keys::in_popup(event, cx)
                     || stroke.modifiers.modified()
                     || window.has_focused_input(cx)
                     || window.has_active_dialog(cx)
@@ -222,9 +222,27 @@ impl Practice {
             (Mark::From, Some(ms)) => ("practice-from", t!("practice.from-at", time = moment(ms))),
             (Mark::To, Some(ms)) => ("practice-to", t!("practice.to-at", time = moment(ms))),
         };
-        button(id, label)
+        let tokens = *Tokens::get(cx);
+        let mark = if matches!(which, Mark::From) { "A" } else { "B" };
+        let value = at.map(moment).unwrap_or_else(|| "–:––".into());
+        button(id, format!("{mark}   {value}"))
+            .ghost()
             .small()
-            .tooltip(t!("practice.nudge"))
+            .h(px(32.))
+            .px(px(9.))
+            .rounded(px(8.))
+            .bg(if at.is_some() {
+                tokens.accent_soft
+            } else {
+                tokens.pressable(0.09)
+            })
+            .text_color(if at.is_some() {
+                tokens.accent_soft_ink
+            } else {
+                tokens.ink
+            })
+            .accessibility_label(label.clone())
+            .tooltip(format!("{label} · {}", t!("practice.nudge")))
             .track_focus(&self.focus[which as usize])
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.focus[which as usize].focus(window, cx);
@@ -262,15 +280,22 @@ impl Practice {
                     .text_color(tokens.ink_muted)
                     .child(text!(name)),
             )
-            .child(press(less, IconName::Minus))
             .child(
                 div()
-                    .min_w(px(40.0))
-                    .text_center()
-                    .text_size(px(13.0))
-                    .child(text!(value)),
+                    .flex()
+                    .items_center()
+                    .rounded(px(9.))
+                    .bg(tokens.pressable(0.07))
+                    .child(press(less, IconName::Minus))
+                    .child(
+                        div()
+                            .min_w(px(40.0))
+                            .text_center()
+                            .text_size(px(13.0))
+                            .child(text!(value)),
+                    )
+                    .child(press(more, IconName::Add)),
             )
-            .child(press(more, IconName::Add))
             .into_any_element()
     }
 
@@ -361,10 +386,12 @@ impl Render for Practice {
             ),
         );
         let mut marks = div()
+            .key_context("Input mode=range")
             .flex()
             .items_center()
             .gap(px(6.0))
             .child(self.mark_button(Mark::From, from, cx))
+            .child(div().w(px(12.)).h(px(1.)).bg(tokens.ink_muted.opacity(0.55)))
             .child(self.mark_button(Mark::To, to, cx));
         if from.is_some() {
             marks = marks.child(
@@ -379,20 +406,12 @@ impl Render for Practice {
                     })),
             );
         }
-        let timed = self
-            .ui
-            .engine
-            .slices()
-            .lyrics
-            .borrow()
-            .doc
-            .as_ref()
-            .is_some_and(|doc| doc.sync != au_contracts::lyrics::SyncLevel::None);
         let row = div()
             .flex()
             .flex_wrap()
             .items_center()
-            .gap_x(px(18.0))
+            .justify_center()
+            .gap_x(px(16.0))
             .gap_y(px(8.0))
             .child(marks)
             .child(speed)
@@ -402,25 +421,13 @@ impl Render for Practice {
             .id("practice-bar")
             .test_support()
             .w_full()
-            .px(px(16.0))
-            .py(px(12.0))
-            .rounded(px(16.0))
-            .bg(tokens.pressable(0.07))
+            .p(px(10.))
+            .rounded(px(16.))
+            .bg(tokens.surface_raised)
+            .border_1()
+            .border_color(tokens.ink.opacity(0.10))
             .text_color(tokens.ink)
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
             .child(row)
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .text_color(tokens.ink_muted)
-                    .child(text!(if timed {
-                        t!("practice.help")
-                    } else {
-                        t!("practice.help-plain")
-                    })),
-            )
     }
 }
 

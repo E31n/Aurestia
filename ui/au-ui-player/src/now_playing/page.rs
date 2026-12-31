@@ -368,9 +368,7 @@ impl Page<'_> {
             lyrics.track == Some(self.track.id) && lyrics.state == au_contracts::lyrics::LyricsState::Instrumental
         };
         let body: AnyElement = match &self.slot {
-            Some(view) if self.phone || panel == Panel::Visualizer => {
-                div().size_full().pt(px(52.)).child(view.clone()).into_any_element()
-            }
+            Some(view) if self.phone => div().size_full().pt(px(52.)).child(view.clone()).into_any_element(),
             Some(view) => div()
                 .size_full()
                 .min_h_0()

@@ -1770,6 +1770,7 @@ fn render_picture(
     au_ui_player::now_playing::register(&mut reg);
     reg.view(RouteKind::Queue, slot_page);
     reg.view(RouteKind::Lyrics, slot_page);
+    au_ui_player::visualizer::register(&mut reg);
     reg.install(cx);
     Registry::open(route(RouteKind::Player), &ui, window, cx)
 }
@@ -1778,6 +1779,24 @@ const PHONE: Size<Pixels> = Size {
     width: px(420.0),
     height: px(800.0),
 };
+
+#[test]
+fn embedded_visualizer_in_player() {
+    shot(
+        "now_playing/visualizer-panel",
+        DESKTOP,
+        ThemeMode::Dark,
+        |window, cx| {
+            render_picture(
+                "visualizer",
+                Some(PlayStatus::Paused),
+                album_theme(ThemeMode::Dark, true),
+                window,
+                cx,
+            )
+        },
+    );
+}
 
 #[test]
 fn audio_info_after_clicking_the_format() {
