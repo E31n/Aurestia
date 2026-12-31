@@ -4,8 +4,8 @@ use au_contracts::engine::{Intent, LibraryIntent, PlayStatus, PlaybackIntent, Pl
 use au_contracts::ids::TrackId;
 use au_contracts::model::Trim;
 use au_ui_kit::controls::{
-    ButtonVariants as _, Disableable as _, PopupMenu, RangeHandle, RangeMarks, Sizable as _, button, menu_item,
-    range_marks,
+    ButtonVariants as _, Disableable as _, IconSized as _, PopupMenu, RangeHandle, RangeMarks, Sizable as _, button,
+    icon_button, menu_item, range_marks,
 };
 use au_ui_kit::{IconName, t};
 use gpui_kit::{
@@ -18,6 +18,7 @@ use super::layout::SeekStyle;
 use super::page::Page;
 
 const MIN_MS: u32 = 5_000;
+const PREVIEW_MS: u32 = 2_000;
 
 #[derive(Clone, Copy)]
 pub(super) struct Trimming {
@@ -74,24 +75,34 @@ impl Trimming {
         }
     }
 
-    fn listen_range(self, saved: Trim) -> Option<(u32, u32)> {
+    fn listen_range(self, which: RangeHandle, saved: Trim) -> Option<(u32, u32)> {
         // The decoder still enforces the saved cut until the next load.
-        let saved_end = saved.end_ms.unwrap_or(self.duration);
-        let end = self.to_ms.min(saved_end);
-        let mut start = self.from_ms.max(saved.start_ms);
-        if self.to_ms != saved_end {
-            start = start.max(end.saturating_sub(3_000));
-        }
         // Give Pause a frame to reach the decoder before it advances to the next song.
-        let stop = if end == saved_end { end.saturating_sub(50) } else { end };
-        (start < stop).then_some((start, stop))
+        let limit = saved
+            .end_ms
+            .unwrap_or(self.duration)
+            .min(self.duration)
+            .saturating_sub(50);
+        if self.from_ms.max(saved.start_ms) >= self.to_ms.min(limit) {
+            return None;
+        }
+        let mark = match which {
+            RangeHandle::Start => self.from_ms,
+            RangeHandle::End => self.to_ms,
+        };
+        // Shift the whole window inward at either edge of the playable audio.
+        let start = mark
+            .saturating_sub(PREVIEW_MS / 2)
+            .min(limit.saturating_sub(PREVIEW_MS))
+            .max(saved.start_ms);
+        Some((start, start.saturating_add(PREVIEW_MS).min(limit)))
     }
 }
 
 #[derive(Clone, Copy)]
 enum Action {
     Here(RangeHandle),
-    Listen,
+    Listen(RangeHandle),
     Whole,
     Cancel,
     Save,
@@ -151,8 +162,8 @@ impl NowPlaying {
                 let ms = self.playhead.at(&slice, self.ui.engine.mono_ms());
                 edit.set(which, ms);
             }
-            Action::Listen => {
-                if let Some((ms, stop_ms)) = edit.listen_range(track.trim) {
+            Action::Listen(which) => {
+                if let Some((ms, stop_ms)) = edit.listen_range(which, track.trim) {
                     let play = slice.play;
                     let sequence = self.ui.engine.next_seek_sequence();
                     edit.preview = Some(Preview {
@@ -186,7 +197,7 @@ impl NowPlaying {
         cx.notify();
     }
 
-    /// The next page tick also wakes at the cut, even between whole seconds.
+    /// The next page tick also wakes at the preview end, even between whole seconds.
     pub(super) fn preview_end(&mut self, slice: &PlaybackSlice, position: u32) -> Option<u32> {
         let edit = self.trimming.as_mut()?;
         if slice.track.as_ref().map(|song| song.id) != Some(edit.track) || edit.duration != slice.duration_ms {
@@ -310,6 +321,37 @@ impl Page<'_> {
                 let _ = weak.update(cx, |view, cx| view.trim_action(action, cx));
             })
         };
+        // Wrap each play button together with the marker it previews.
+        let marker = |which| {
+            let (here, label, listen, hint) = match which {
+                RangeHandle::Start => (
+                    "trim-start-here",
+                    t!("now_playing.trim-start-here"),
+                    "trim-listen-start",
+                    t!("now_playing.trim-listen-start"),
+                ),
+                RangeHandle::End => (
+                    "trim-end-here",
+                    t!("now_playing.trim-end-here"),
+                    "trim-listen-end",
+                    t!("now_playing.trim-listen-end"),
+                ),
+            };
+            let weak = self.weak.clone();
+            div()
+                .flex()
+                .flex_shrink_0()
+                .items_center()
+                .child(control(here, label, Action::Here(which)))
+                .child(
+                    icon_button(listen, IconName::Play, hint)
+                        .sized(px(28.), px(15.))
+                        .disabled(edit.listen_range(which, self.track.trim).is_none())
+                        .on_click(move |_, _, cx| {
+                            let _ = weak.update(cx, |view, cx| view.trim_action(Action::Listen(which), cx));
+                        }),
+                )
+        };
         let mut row = div()
             .id("now-playing-trim-row")
             .test_support()
@@ -319,20 +361,8 @@ impl Page<'_> {
             .justify_center()
             .items_center()
             .gap(px(4.0))
-            .child(control(
-                "trim-start-here",
-                t!("now_playing.trim-start-here"),
-                Action::Here(RangeHandle::Start),
-            ))
-            .child(control(
-                "trim-end-here",
-                t!("now_playing.trim-end-here"),
-                Action::Here(RangeHandle::End),
-            ))
-            .child(
-                control("trim-listen", t!("now_playing.trim-listen"), Action::Listen)
-                    .disabled(edit.listen_range(self.track.trim).is_none()),
-            );
+            .child(marker(RangeHandle::Start))
+            .child(marker(RangeHandle::End));
         if edit.selection() != Trim::default() {
             row = row.child(control("trim-whole", t!("now_playing.trim-whole"), Action::Whole));
         }

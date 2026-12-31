@@ -271,38 +271,44 @@ fn existing_trim_is_dimmed_and_both_resets_save_the_whole_song(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
-fn listen_waits_for_the_seek_then_pauses_between_seconds(cx: &mut TestAppContext) {
+fn trim_preview(cx: &mut TestAppContext) {
     let mut slice = playback(Trim::default());
     let (engine, _, view) = open(cx, slice.clone());
     edit(view);
-    click(view, "trim-end-here");
-    slice.status = PlayStatus::Playing;
-    slice.position_ms = 60_000;
+    click(view, "trim-start-here");
+    slice.position_ms = 70_350;
     engine.set_playback(slice.clone());
     frame(view);
-    click(view, "trim-listen");
-    assert_eq!(
-        engine.intents(),
-        [
-            Intent::Playback(PlaybackIntent::SeekTo {
-                ms: 39_350,
-                play: 4,
-                sequence: 1
-            }),
+    click(view, "trim-end-here");
+
+    let mut expected = Vec::new();
+    for (id, ms, sequence) in [("trim-listen-start", 41_350, 1), ("trim-listen-end", 69_350, 2)] {
+        // An old position past the preview window must not pause an unacknowledged seek.
+        slice.status = PlayStatus::Playing;
+        slice.position_ms = 90_000;
+        engine.set_playback(slice.clone());
+        frame(view);
+        click(view, id);
+        expected.extend([
+            Intent::Playback(PlaybackIntent::SeekTo { ms, play: 4, sequence }),
             Intent::Playback(PlaybackIntent::Play),
-        ]
-    );
-    slice.seek_sequence = 1;
-    slice.position_ms = 42_000;
-    engine.set_playback(slice);
-    frame(view);
-    assert_eq!(engine.intents().len(), 2);
-    engine.set_mono_ms(350);
-    view.executor().advance_clock(Duration::from_millis(350));
-    frame(view);
-    frame(view);
-    assert_eq!(engine.intents().len(), 3);
-    assert_eq!(engine.intents().last(), Some(&Intent::Playback(PlaybackIntent::Pause)));
+        ]);
+        assert_eq!(engine.intents(), expected);
+        slice.seek_sequence = sequence;
+        slice.position_ms = ms;
+        engine.set_playback(slice.clone());
+        frame(view);
+        engine.set_mono_ms(slice.at_mono_ms + 1_999);
+        view.executor().advance_clock(Duration::from_millis(1_999));
+        frame(view);
+        assert_eq!(engine.intents(), expected);
+        slice.at_mono_ms += 2_000;
+        engine.set_mono_ms(slice.at_mono_ms);
+        view.executor().advance_clock(Duration::from_millis(1));
+        frame(view);
+        expected.push(Intent::Playback(PlaybackIntent::Pause));
+        assert_eq!(engine.intents(), expected);
+    }
 }
 
 #[gpui_kit::test]
@@ -310,12 +316,12 @@ fn listen_uses_the_new_start_and_a_bar_press_still_seeks(cx: &mut TestAppContext
     let (engine, _, view) = open(cx, playback(Trim::default()));
     edit(view);
     click(view, "trim-start-here");
-    click(view, "trim-listen");
+    click(view, "trim-listen-start");
     assert_eq!(
         engine.intents(),
         [
             Intent::Playback(PlaybackIntent::SeekTo {
-                ms: 42_350,
+                ms: 41_350,
                 play: 4,
                 sequence: 1
             }),
@@ -340,28 +346,68 @@ fn listen_stays_inside_the_loaded_cut_and_cancel_drops_the_pause(cx: &mut TestAp
     let (engine, _, view) = open(cx, slice.clone());
     edit(view);
     click(view, "trim-whole");
-    click(view, "trim-listen");
+    click(view, "trim-listen-start");
+    click(view, "trim-listen-end");
     assert_eq!(
         engine.intents(),
         [
             Intent::Playback(PlaybackIntent::SeekTo {
-                ms: 87_000,
+                ms: 15_000,
                 play: 4,
                 sequence: 1
             }),
             Intent::Playback(PlaybackIntent::Play),
+            Intent::Playback(PlaybackIntent::SeekTo {
+                ms: 87_950,
+                play: 4,
+                sequence: 2
+            }),
+            Intent::Playback(PlaybackIntent::Play),
         ]
     );
-    slice.seek_sequence = 1;
+    slice.seek_sequence = 2;
     slice.status = PlayStatus::Playing;
-    slice.position_ms = 87_000;
+    slice.position_ms = 87_950;
     engine.set_playback(slice);
     frame(view);
     click(view, "trim-cancel");
     engine.set_mono_ms(3_000);
     view.executor().advance_clock(Duration::from_secs(3));
     frame(view);
-    assert_eq!(engine.intents().len(), 2);
+    assert_eq!(engine.intents().len(), 4);
+}
+
+#[gpui_kit::test]
+fn compact_trim_keeps_each_preview_with_its_marker(cx: &mut TestAppContext) {
+    let (_, _, view) = open(cx, playback(Trim::default()));
+    edit(view);
+    click(view, "trim-start-here");
+    view.simulate_resize(gpui_kit::size(px(320.), px(560.)));
+    frame(view);
+    frame(view);
+    let tree = nodes(view);
+    let row = bounds_of(view, "now-playing-trim-row");
+    for (here, listen, label) in [
+        (
+            "trim-start-here",
+            "trim-listen-start",
+            "Listen to two seconds around the start",
+        ),
+        (
+            "trim-end-here",
+            "trim-listen-end",
+            "Listen to two seconds around the end",
+        ),
+    ] {
+        let marker = bounds_of(view, here);
+        let preview = bounds_of(view, listen);
+        assert!((marker.center().y - preview.center().y).abs() <= px(1.));
+        assert!(marker.left() >= row.left() && preview.left() >= marker.right() && preview.right() <= row.right());
+        assert!(
+            tree.iter()
+                .any(|node| node["role"] == "Button" && node["label"] == label)
+        );
+    }
 }
 
 #[gpui_kit::test]
