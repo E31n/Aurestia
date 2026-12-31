@@ -22,10 +22,10 @@ const HALO_SAMPLES: usize = (HALO_LAYERS - 1) * HALO_LAG + 1;
 const HALO_RATE: f32 = 60.0;
 const WAVE_DELAY: usize = 6;
 const WAVE_STEP: f32 = 0.035;
-const CURVE_ATTACK_IN_TAU: f32 = 0.028;
-const CURVE_ATTACK_OUT_TAU: f32 = 0.032;
-const CURVE_RELEASE_IN_TAU: f32 = 0.09;
-const CURVE_RELEASE_OUT_TAU: f32 = 0.11;
+const CURVE_ATTACK_IN_TAU: f32 = 0.014;
+const CURVE_ATTACK_OUT_TAU: f32 = 0.021;
+const CURVE_RELEASE_IN_TAU: f32 = 0.070;
+const CURVE_RELEASE_OUT_TAU: f32 = 0.080;
 const CURVE_ATTACK_IN_REDUCED_TAU: f32 = 0.45;
 const CURVE_ATTACK_OUT_REDUCED_TAU: f32 = 0.55;
 const CURVE_RELEASE_IN_REDUCED_TAU: f32 = 0.65;
@@ -86,7 +86,7 @@ fn radial_release(seconds: f32) -> f32 {
     CURVE[i] + (CURVE[i + 1] - CURVE[i]) * tick.fract()
 }
 const BAR_V0: f32 = 0.35;
-const BAR_GRAVITY: f32 = 4.2;
+const BAR_GRAVITY: f32 = 10.0;
 const PEAK_V0: f32 = 0.12;
 const PEAK_GRAVITY: f32 = 2.6;
 const BEAT_FALL: f32 = 0.35;
@@ -313,7 +313,7 @@ impl DisplayFrame {
         let dt = seconds.clamp(0.0, 1.0);
         let previous_radial = self.radial;
         let step = dt.min(0.1);
-        let attack = 1.0 - (-dt / if reduced { 0.65 } else { 0.025 }).exp();
+        let attack = 1.0 - (-dt / if reduced { 0.65 } else { 0.017 }).exp();
         let release = dt / if reduced { 1.0 } else { 0.46 };
         let mut moving = false;
         let filter = |attack, release| Envelope::new(dt, attack, release);
@@ -911,7 +911,7 @@ pub(super) fn example() -> &'static DisplayFrame {
     &EXAMPLE
 }
 
-pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App) -> Option<&'a DisplayFrame> {
+pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App, fast: bool) -> Option<&'a DisplayFrame> {
     if !window.is_visible() {
         sleep(window, cx);
         return None;
@@ -933,7 +933,11 @@ pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App) -> Option<&'a Di
         });
     }
     if cx.global::<Shared>().animate {
-        crate::motion::playback_frame(window, cx);
+        if fast {
+            crate::motion::spectrum_frame(window, cx);
+        } else {
+            crate::motion::playback_frame(window, cx);
+        }
     } else {
         sleep(window, cx);
     }

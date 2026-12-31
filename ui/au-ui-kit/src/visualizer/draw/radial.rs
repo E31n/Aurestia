@@ -35,6 +35,22 @@ fn contour(bands: &[f32], soft: usize, out: &mut [f32; POINTS]) {
 }
 
 impl Plot<'_> {
+    // Fade along each ray, not across the bounding box of the entire disc.
+    // The alpha falloff remains visible when both stops use the same hue.
+    fn ray_fill(&self, radians: f32, end: usize) -> gpui_kit::Background {
+        let angle = if self.look.flip {
+            180. - radians.to_degrees()
+        } else {
+            radians.to_degrees()
+        };
+        gpui_kit::linear_gradient(
+            angle.rem_euclid(360.),
+            gpui_kit::linear_color_stop(self.colors[0], 0.),
+            gpui_kit::linear_color_stop(self.colors[end].opacity(0.18), 1.),
+        )
+        .into()
+    }
+
     /// The radius of the hole, and how long a ray may be of what it is by itself, so that it stays inside.
     fn hole(&self, side: f32) -> (f32, f32) {
         let hole = f32::from(self.look.hole) / 100.0;
@@ -135,13 +151,19 @@ impl Plot<'_> {
             body.line_to(ray(k + wide, r));
             body.line_to(ray(k + wide, inner));
             body.close();
+            if self.look.fade {
+                let blade = std::mem::replace(&mut body, PathBuilder::fill());
+                paint(window, blade, self.ray_fill((k + 0.5) * step + self.spin, 1));
+            }
             let tip = (inner + side * fits * (0.042 + peak * reach)).max(r + side * 0.012);
             rim.move_to(ray(k - wide * 0.7, tip));
             rim.line_to(ray(k + wide * 0.7, tip));
         }
 
-        let [first, middle, last] = self.colors;
-        paint(window, body, self.body(first, middle));
+        let [first, _, last] = self.colors;
+        if !self.look.fade {
+            paint(window, body, first);
+        }
         if self.look.tips {
             paint(window, rim, last);
         }
@@ -179,20 +201,30 @@ impl Plot<'_> {
         let width = (pitch * self.share(0.52)).clamp(0.65, 6.0).min(room * 0.25);
         let base = inner + width * 0.5 + (side * 0.012).min(8.0);
         let reach = (side * 0.5 - base - width * 0.6 - 0.5).max(0.0);
-        let mut spokes = PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
-            line_width: width,
-            line_cap: LineCap::Round,
-            ..Default::default()
-        }));
+        let stroke = || {
+            PathBuilder::default().with_style(PathStyle::Stroke(StrokeOptions {
+                line_width: width,
+                line_cap: LineCap::Round,
+                ..Default::default()
+            }))
+        };
+        let mut spokes = stroke();
         for i in (0..n * DETAIL).step_by(2) {
             let level = (levels[i] + levels[(i + n * DETAIL - 1) % (n * DETAIL)]) * 0.5;
             let rise = (0.045 + 0.955 * self.length() * level.powf(0.7)).min(1.0);
             // Half a sample left puts the seam between two rounded spokes.
-            let ray = (TAU * (i + 1) as f32 / (n * DETAIL) as f32 + self.spin).sin_cos();
+            let angle = TAU * (i + 1) as f32 / (n * DETAIL) as f32 + self.spin;
+            let ray = angle.sin_cos();
             spokes.move_to(self.radial_point(ray, base));
             spokes.line_to(self.radial_point(ray, base + reach * rise));
+            if self.look.fade {
+                let spoke = std::mem::replace(&mut spokes, stroke());
+                paint(window, spoke, self.ray_fill(angle, 2));
+            }
         }
-        paint(window, spokes, self.body(self.colors[0], self.colors[2]));
+        if !self.look.fade {
+            paint(window, spokes, self.colors[0]);
+        }
     }
 
     pub(super) fn halo(&self, window: &mut Window) {

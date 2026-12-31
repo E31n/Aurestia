@@ -28,11 +28,11 @@ document! {
         /// Splits the bars into blocks.
         pub segments: bool = false,
         /// The marks above the bars and dots, and the outline of the ring.
-        pub tips: bool = true,
+        pub tips: bool = false,
         /// 50 to 400.
         pub tip_size: u16 = 100,
         /// The fainter second layer.
-        pub echo: bool = true,
+        pub echo: bool = false,
         /// The hole of the ring and the burst: 40 to 160.
         pub hole: u16 = 100,
         /// Hangs from the top.

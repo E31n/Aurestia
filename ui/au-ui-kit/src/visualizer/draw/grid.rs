@@ -126,7 +126,8 @@ impl Plot<'_> {
                 } else {
                     core
                 };
-                let color = idle.blend(tint.opacity(amount)).opacity(0.14 + amount * 0.86);
+                let fade = if self.look.fade { 1.0 - 0.65 * t } else { 1.0 };
+                let color = idle.blend(tint.opacity(amount)).opacity(0.14 + amount * 0.86 * fade);
                 let offset = j as f32 * dy;
                 for y in [self.h * 0.5 - offset, self.h * 0.5 + offset]
                     .into_iter()
@@ -171,7 +172,8 @@ impl Plot<'_> {
                         low
                     };
                     let intensity = (lit + 1.0 - j as f32).clamp(0.0, 1.0);
-                    (tint.opacity(0.10 + 0.90 * intensity), dy * 0.70)
+                    let fade = if self.look.fade { 1.0 - 0.65 * t } else { 1.0 };
+                    (tint.opacity(0.10 + 0.90 * intensity * fade), dy * 0.70)
                 };
                 let cell = self.rect(x, y - h * 0.5, width, h);
                 window.paint_quad(fill(cell, color).corner_radii(px(h.min(width) * 0.25)));

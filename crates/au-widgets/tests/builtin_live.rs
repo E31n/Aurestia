@@ -436,12 +436,12 @@ fn clock_and_spectrum_settings() {
             .expect("a spectrum")
     };
     assert!(look(json!({})).is_usual());
-    let own = look(json!({"thickness":60,"tips":false,"segments":true,"tipSize":9_000}));
+    let own = look(json!({"thickness":60,"tips":true,"segments":true,"tipSize":9_000}));
     assert_eq!(
         (own.thickness, own.tips, own.segments, own.tip_size),
-        (60, false, true, 400)
+        (60, true, true, 400)
     );
-    assert!(own.echo && own.length == 100, "the rest stays as it was");
+    assert!(!own.echo && own.length == 100, "the rest stays as it was");
 }
 
 #[test]

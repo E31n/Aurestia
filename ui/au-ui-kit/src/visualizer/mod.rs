@@ -16,7 +16,7 @@ pub fn register(_: &mut Registry) {}
 
 /// Sample before measuring the cover. Paint will reuse the same frame.
 pub fn art_bass(window: &mut Window, cx: &mut App) -> f32 {
-    signal::current(window, cx).map_or(0.0, |f| f.art_bass)
+    signal::current(window, cx, false).map_or(0.0, |f| f.art_bass)
 }
 
 pub(crate) fn turn(cx: &App) -> f32 {
@@ -249,15 +249,32 @@ pub trait Style: 'static {
 /// Fill the parent. Pass the skin's three colours, or None to follow the current album palette.
 /// The host shares its UiCx once, as for covers and the backdrop.
 pub fn spectrum(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>) -> AnyElement {
-    plot(style, bars, sensitivity, colors, false)
+    plot(style, bars, sensitivity, colors, false, false)
+}
+
+/// Give fast-changing traces their own display cadence, leaving small widgets,
+/// thumbnails and the slower circular styles on the economical playback clock.
+pub fn stage_spectrum(style: Looked, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>) -> AnyElement {
+    let fast = matches!(
+        style.kind,
+        Kind::Bars | Kind::Mirror | Kind::Line | Kind::Fill | Kind::Wave
+    );
+    plot(style, bars, sensitivity, colors, false, fast)
 }
 
 /// Only the chooser uses a static example when no sound is playing. The stage always shows the tap.
 pub fn preview(style: Looked, sensitivity: f32, playing: bool) -> AnyElement {
-    plot(style, 12, sensitivity, None, !playing)
+    plot(style, 12, sensitivity, None, !playing, false)
 }
 
-fn plot(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>, example: bool) -> AnyElement {
+fn plot(
+    style: impl Style,
+    bars: u8,
+    sensitivity: f32,
+    colors: Option<[Hsla; 3]>,
+    example: bool,
+    fast: bool,
+) -> AnyElement {
     canvas(
         |_, _, _| (),
         move |bounds, (), window, cx| {
@@ -278,7 +295,7 @@ fn plot(style: impl Style, bars: u8, sensitivity: f32, colors: Option<[Hsla; 3]>
             let frame = if example {
                 Some(signal::example())
             } else {
-                signal::current(window, cx)
+                signal::current(window, cx, fast)
             };
             if let Some(frame) = frame {
                 window.with_content_mask(Some(ContentMask { bounds }), |window| {

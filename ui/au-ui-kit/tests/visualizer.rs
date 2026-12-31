@@ -226,6 +226,27 @@ fn ridges_retain_the_previous_spectrum_behind_the_live_edge() {
 }
 
 #[test]
+fn fade_is_visible_without_a_colour_gradient() {
+    let frame = Arc::new(fixture());
+    let defaults = SpectrumLook::default();
+    assert!(!defaults.echo && !defaults.tips);
+    for kind in Kind::ALL.into_iter().filter(|kind| kind.parts().contains(&Part::Fade)) {
+        let render = |fade| {
+            let look = SpectrumLook {
+                fade,
+                ..SpectrumLook::default()
+            };
+            let frame = frame.clone();
+            draw(size(px(320.), px(200.)), ThemeMode::Dark, move |_, cx| {
+                cx.new(|_| Set(kind.with(look).gradient(false), frame)).into()
+            })
+            .expect("draw a single-colour spectrum")
+        };
+        assert!(render(true) != render(false), "{kind:?}");
+    }
+}
+
+#[test]
 fn every_offered_part_changes_the_picture() {
     let frame = Arc::new(fixture());
     let drawn = |kind: Kind, look: SpectrumLook| {
@@ -241,8 +262,8 @@ fn every_offered_part_changes_the_picture() {
         (Part::Length, |look| look.length = 40),
         (Part::Rounding, |look| look.rounding = 100),
         (Part::Segments, |look| look.segments = true),
-        (Part::Tips, |look| look.tips = false),
-        (Part::Echo, |look| look.echo = false),
+        (Part::Tips, |look| look.tips = true),
+        (Part::Echo, |look| look.echo = true),
         (Part::Hole, |look| look.hole = 60),
         (Part::Flip, |look| look.flip = true),
         (Part::Centred, |look| look.centred = true),
@@ -332,6 +353,47 @@ fn paint(view: &mut VisualTestContext) -> usize {
         window.draw(cx).clear(cx);
         requested
     })
+}
+
+#[gpui_kit::test]
+fn live_bars_promote_the_pending_widget_tick_without_a_second_clock(cx: &mut TestAppContext) {
+    struct Stage;
+    impl Render for Stage {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(spectrum(Kind::Ring, 16, 1., None))
+                .child(div().absolute().inset_0().child(au_ui_kit::visualizer::stage_spectrum(
+                    Kind::Bars.with(SpectrumLook::default()),
+                    32,
+                    1.,
+                    None,
+                )))
+        }
+    }
+    let engine = FakeEngine::new();
+    engine.set_playback(playback(PlayStatus::Playing));
+    engine.set_tap(Some(Arc::new(Tap::default())));
+    cx.update(|cx| {
+        au_ui_kit::init(cx);
+        UiCx {
+            engine: engine.clone(),
+            nav: Nav::new(home(), cx),
+        }
+        .share(cx);
+    });
+    let (_, view) = cx.add_window_view(|window, cx| {
+        let stage = cx.new(|_| Stage);
+        Root::new(stage, window, cx)
+    });
+    view.run_until_parked();
+    engine.set_mono_ms(67);
+    paint(view);
+    view.update(|window, cx| {
+        engine.set_mono_ms(83);
+        assert_eq!(window.simulate_next_frame(cx), 1);
+        assert_eq!(window.simulate_next_frame(cx), 0);
+    });
 }
 
 #[gpui_kit::test]
