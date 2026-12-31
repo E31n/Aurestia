@@ -67,7 +67,7 @@ class LiveTest {
         assertEquals(0f, analyser.read(22_000_000).max(), .001f)
     }
 
-    @Test fun bars_ring_wave() {
+    @Test fun every_style_draws_when_paused() {
         val core = FakeCore()
         ui.setContent {
             AurestiaTheme(core.theme.value) {
@@ -78,6 +78,31 @@ class LiveTest {
             }
         }
         SpectrumStyle.entries.forEach { ui.onNodeWithTag(it.name).assertIsDisplayed() }
+    }
+
+    @Test fun ring_and_halo_center_the_cover_on_the_shorter_axis() {
+        val core = FakeCore()
+        val styles = listOf(SpectrumStyle.Ring, SpectrumStyle.Halo)
+        ui.setContent {
+            AurestiaTheme(core.theme.value) {
+                Column {
+                    for (style in styles) {
+                        val size = if (style == SpectrumStyle.Ring) Modifier.size(200.dp, 100.dp) else Modifier.size(100.dp, 200.dp)
+                        Spectrum(false, SpectrumSettings(style), size.testTag(style.name)) { cover ->
+                            Box(cover.testTag("cover-${style.name}"))
+                        }
+                    }
+                }
+            }
+        }
+        for (style in styles) {
+            val stage = ui.onNodeWithTag(style.name).fetchSemanticsNode().boundsInRoot
+            val cover = ui.onNodeWithTag("cover-${style.name}").fetchSemanticsNode().boundsInRoot
+            assertEquals(stage.center.x, cover.center.x, 1f)
+            assertEquals(stage.center.y, cover.center.y, 1f)
+            assertEquals(cover.width, cover.height, 1f)
+            assertEquals(min(stage.width, stage.height) * SpectrumSettings(style).ringDiameterFraction(), cover.width, 1f)
+        }
     }
 
     @Test fun spectrum_reads_each_frame_only_while_playing_and_resumed() {

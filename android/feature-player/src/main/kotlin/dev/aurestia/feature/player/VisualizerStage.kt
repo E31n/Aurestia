@@ -48,17 +48,15 @@ internal fun VisualizerStage(
                 }
             }
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)
             .clickable(role = Role.Button, onClickLabel = action) { core.control(PlaybackIntent.Toggle) }
             .drawWithCache {
                 val glow = Brush.radialGradient(listOf(c.viz1.copy(alpha = .33f), Color.Transparent),
                     radius = size.minDimension.coerceAtLeast(1f) * .62f)
                 onDrawBehind { drawRect(glow) }
             }, contentAlignment = Alignment.Center) {
-            Spectrum(playing, settings, Modifier.fillMaxSize())
-            if (settings.style == SpectrumStyle.Ring) {
-                val diameter = minOf(maxWidth, maxHeight) * settings.ringDiameterFraction() * .96f
-                Cover(core, track.cover, Modifier.size(diameter).clip(CircleShape), px = 768)
+            Spectrum(playing, settings, Modifier.fillMaxSize()) { cover ->
+                Cover(core, track.cover, cover.clip(CircleShape), px = 768)
             }
             if (!pause) {
                 AppIcon("play", action, Modifier.size(56.dp).background(c.surface.copy(alpha = .85f), CircleShape)
@@ -66,14 +64,9 @@ internal fun VisualizerStage(
             }
         }
         if (immersive) {
-            val style = when (settings.style) {
-                SpectrumStyle.Ring -> R.string.visualizer_ring
-                SpectrumStyle.Bars -> R.string.visualizer_bars
-                SpectrumStyle.Wave -> R.string.visualizer_wave
-            }
             TextButton({ configuring = true }) {
                 AppIcon("soundwave", modifier = Modifier.size(19.dp))
-                Text(stringResource(style), Modifier.padding(horizontal = 9.dp), style = Tokens.type.labelLarge)
+                Text(stringResource(settings.style.label), Modifier.padding(horizontal = 9.dp), style = Tokens.type.labelLarge)
                 AppIcon("alt-arrow-down", modifier = Modifier.size(17.dp))
             }
         }

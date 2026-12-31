@@ -1,18 +1,14 @@
 package dev.aurestia.live
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.lerp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -20,7 +16,7 @@ import dev.aurestia.bridge.SpectrumLook
 import dev.aurestia.design.Tokens
 import kotlin.math.*
 
-enum class SpectrumStyle { Bars, Ring, Wave }
+enum class SpectrumStyle(val circular: Boolean = false) { Bars, Ring(true), Wave, Halo(true) }
 
 data class SpectrumSettings(
     val style: SpectrumStyle = SpectrumStyle.Bars,
@@ -64,13 +60,17 @@ fun SpectrumFrames(playing: Boolean, samples: SpectrumSource? = LocalSpectrum.cu
     }
 }
 
-internal class SpectrumFrame(size: Int) {
+internal class SpectrumFrame(size: Int, style: SpectrumStyle = SpectrumStyle.Bars) {
     val bins = FloatArray(size)
     val peaks = FloatArray(size)
+    val trail = if (style == SpectrumStyle.Halo) SpectrumTrail(size) else null
+    val wave = if (style == SpectrumStyle.Wave) SpectrumWave() else null
+    var bass = 0f
+        private set
 
     fun update(input: FloatArray, settings: SpectrumSettings, seconds: Float) {
-        val attack = 1f - exp(-seconds / .022f)
-        val release = 1f - exp(-seconds / .095f)
+        val attack = 1f - exp(-seconds / (if (settings.style.circular) .014f else .022f))
+        val release = 1f - exp(-seconds / (if (settings.style.circular) .075f else .095f))
         val centred = settings.look.centred
         val bands = if (centred) (bins.size + 1) / 2 else bins.size
         for (i in bins.indices) {
@@ -83,90 +83,53 @@ internal class SpectrumFrame(size: Int) {
             bins[i] += (target - bins[i]) * if (target > bins[i]) attack else release
             peaks[i] = max(bins[i], peaks[i] - seconds * .72f)
         }
+        val low = (bins.size / 6).coerceAtLeast(1)
+        var sum = 0f
+        for (i in 0 until low) sum += bins[if (centred) (bins.lastIndex / 2 - i) else i]
+        bass = sum / low
+        trail?.advance(bins, seconds)
+        wave?.update(bins, seconds)
     }
 }
 
 @Composable
-fun Spectrum(playing: Boolean, settings: SpectrumSettings, modifier: Modifier = Modifier,
-             samples: SpectrumSource? = LocalSpectrum.current) {
+fun Spectrum(
+    playing: Boolean,
+    settings: SpectrumSettings,
+    modifier: Modifier = Modifier,
+    samples: SpectrumSource? = LocalSpectrum.current,
+    cover: (@Composable (Modifier) -> Unit)? = null,
+) {
     val reduced = Tokens.reduceMotion
-    val c = Tokens.colors
-    val colors = remember(c, settings) {
-        Array(settings.bars.coerceIn(8, 192)) { i ->
-            val t = i * 2f / (settings.bars - 1).coerceAtLeast(1)
-            if (!settings.look.fade) c.viz1 else if (t < 1f) lerp(c.viz1, c.viz2, t) else lerp(c.viz2, c.viz3, t - 1)
-        }
+    val colors = Tokens.colors
+    val count = settings.bars.coerceIn(8, 192)
+    val frame = remember(count, settings.style, playing, reduced, samples) {
+        mutableStateOf(SpectrumFrame(count, settings.style), neverEqualPolicy())
     }
-    val frame = remember(colors.size, playing, reduced) {
-        mutableStateOf(SpectrumFrame(colors.size), neverEqualPolicy())
-    }
-    val path = remember { Path() }
     SpectrumFrames(playing, samples) { input, seconds ->
         frame.value = frame.value.apply { update(input, settings, seconds) }
     }
-    // Only this drawing layer observes frame changes, even inside a complex Lobby tile.
-    Canvas(modifier.graphicsLayer()) {
-        val current = frame.value
-        val bins = current.bins
-        val peaks = current.peaks
-        val look = settings.look
-        val step = size.width / bins.size
-        val thick = (step * .62f * look.thickness / 100).coerceAtLeast(1f)
-        val cap = if (look.rounding > 0) StrokeCap.Round else StrokeCap.Butt
-        val gain = look.length / 100f
-        scale(1f, if (look.flip) -1f else 1f) {
-            when (settings.style) {
-                SpectrumStyle.Bars -> for (i in bins.indices) {
-                    val x = (i + .5f) * step
-                    val base = size.height * .92f
-                    val height = min(base, max(thick, bins[i] * gain * base))
-                    if (look.segments) {
-                        var y = 0f
-                        while (y < height) {
-                            drawLine(colors[i], Offset(x, base - y), Offset(x, base - min(height, y + thick)), thick, cap)
-                            y += thick * 1.6f
-                        }
-                    } else drawRoundRect(colors[i], Offset(x - thick / 2, base - height), Size(thick, height),
-                        cornerRadius = CornerRadius(thick * look.rounding.coerceIn(0, 100) / 200f))
-                    if (look.tips) drawCircle(colors[i], thick * .42f * look.tipSize / 100,
-                        Offset(x, base - min(base, peaks[i] * gain * base) - thick))
-                }
-                SpectrumStyle.Ring -> {
-                    val radius = size.minDimension * .48f
-                    val inner = size.minDimension * settings.ringDiameterFraction() / 2
-                    val length = (radius - inner) * gain
-                    if (look.echo) path.reset()
-                    for (i in bins.indices) {
-                        val a = 2 * PI * i / bins.size
-                        val axis = Offset(cos(a).toFloat(), sin(a).toFloat())
-                        val tip = min(radius, inner + max(thick, bins[i] * length))
-                        drawLine(colors[i], center + axis * inner, center + axis * tip, thick, cap)
-                        if (look.echo) {
-                            val envelope = center + axis * min(radius, inner + (radius - inner) * .18f + peaks[i] * length)
-                            if (i == 0) path.moveTo(envelope.x, envelope.y) else path.lineTo(envelope.x, envelope.y)
-                        }
-                        if (look.tips) drawCircle(colors[i], thick * .4f * look.tipSize / 100,
-                            center + axis * min(radius, inner + peaks[i] * length + thick * 2))
-                    }
-                    if (look.echo) {
-                        path.close()
-                        drawPath(path, c.viz1.copy(alpha = .68f), style = Stroke(max(1f, thick * .20f)))
-                        scale(.96f) {
-                            drawPath(path, c.viz2.copy(alpha = .40f), style = Stroke(max(1f, thick * .15f)))
-                        }
-                    }
-                }
-                SpectrumStyle.Wave -> for (layer in 0..(if (look.echo) 2 else 0)) {
-                    path.reset()
-                    path.moveTo(0f, center.y)
-                    for (i in bins.indices) {
-                        val y = center.y + sin(i * .36f + layer) * bins[i] * gain * center.y * (1f - layer * .18f)
-                        path.lineTo(i * size.width / bins.lastIndex, y)
-                    }
-                    val color: Color = when (layer) { 0 -> c.viz1; 1 -> c.viz2; else -> c.viz3 }
-                    drawPath(path, color, style = Stroke(thick * .6f, cap = StrokeCap.Round))
+    // Read the frame only in draw/layer callbacks. The cover never needs to recompose on a beat.
+    val drawing = Modifier.graphicsLayer().drawWithCache {
+        val painter = SpectrumPainter(settings, colors, count, size)
+        onDrawBehind {
+            if (size.minDimension > 0f) {
+                scale(1f, if (settings.look.flip) -1f else 1f) {
+                    painter.draw(this, frame.value)
                 }
             }
         }
+    }
+    if (settings.style.circular && cover != null) {
+        BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            Spacer(Modifier.matchParentSize().then(drawing))
+            val diameter = minOf(maxWidth, maxHeight) * settings.ringDiameterFraction()
+            cover(Modifier.size(diameter).graphicsLayer {
+                scaleX = settings.coverScale(frame.value.bass)
+                scaleY = scaleX
+            })
+        }
+    } else {
+        Spacer(modifier.then(drawing))
     }
 }
