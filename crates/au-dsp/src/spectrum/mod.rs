@@ -48,6 +48,7 @@ pub struct Frame {
 /// Turns whatever mono samples arrived since the last display frame into bars, a waveform, a level and a beat.
 pub struct Analyzer {
     bands: Vec<analysis::BarBand>,
+    display_weights: Option<Vec<f32>>,
     low_band: (usize, usize),
     ring: Vec<f32>,
     write: usize,
@@ -95,6 +96,7 @@ impl Analyzer {
         let mag_bass = vec![0.0; output_bass.len()];
         Self {
             bands,
+            display_weights: None,
             low_band,
             ring: vec![0.0; RING_LEN],
             write: 0,
@@ -129,24 +131,61 @@ impl Analyzer {
         }
     }
 
+    /// One full-resolution transform for the player. The UI already applies its
+    /// own release curve, so deliver instantaneous levels with some headroom.
+    /// Other DSP clients keep the original logarithmic analysis and envelope.
+    pub fn for_display(sample_rate: u32, bars: usize) -> Self {
+        let mut analyzer = Self::new(sample_rate, bars);
+        let bin_hz = sample_rate.max(1) as f32 / BASS_LEN as f32;
+        let first = ((LOW_HZ / bin_hz).round() as usize).clamp(1, BASS_LEN / 2);
+        let end = ((HIGH_HZ / bin_hz).ceil() as usize).clamp(first + 1, BASS_LEN / 2 + 1);
+        let count = bars.min(end - first);
+        // Reserve one FFT bin per bar before distributing the remaining bins
+        // logarithmically. Low notes used to repeat across several neighbours.
+        let extra = (end - first - count) as f32;
+        let mut start = first;
+        let mut weights = Vec::with_capacity(count);
+        analyzer.bands.truncate(count);
+        analyzer.frame.bars.truncate(count);
+        analyzer.raw_bars.truncate(count);
+        for (i, band) in analyzer.bands.iter_mut().enumerate() {
+            let t = (i + 1) as f32 / count as f32;
+            let stop = first + i + 1 + (extra * (4.5 * t).exp_m1() / 4.5_f32.exp_m1()).round() as usize;
+            *band = analysis::BarBand {
+                bass: true,
+                start,
+                end: stop,
+            };
+            // A gentle tilt keeps the kick from setting the gain for the
+            // entire spectrum. Stop boosting above the presence range.
+            let hz = (start + stop - 1) as f32 * 0.5 * bin_hz;
+            weights.push((hz.min(4000.0) / 1000.0).sqrt());
+            start = stop;
+        }
+        analyzer.display_weights = Some(weights);
+        analyzer
+    }
+
     /// Feeds the samples that arrived since the previous call and returns the updated frame.
     pub fn frame(&mut self, samples: &[f32], dt: f32) -> &Frame {
         let dt = if dt.is_finite() && dt > 0.0 { dt } else { 0.0 };
         self.append(samples);
 
-        let _ = fill_window(
-            &self.ring,
-            self.write,
-            self.filled,
-            &self.hann_main,
-            &mut self.input_main,
-        );
-        if self
-            .fft_main
-            .process_with_scratch(&mut self.input_main, &mut self.output_main, &mut self.scratch_main)
-            .is_err()
-        {
-            self.output_main.fill(Complex::new(0.0, 0.0));
+        if self.display_weights.is_none() {
+            let _ = fill_window(
+                &self.ring,
+                self.write,
+                self.filled,
+                &self.hann_main,
+                &mut self.input_main,
+            );
+            if self
+                .fft_main
+                .process_with_scratch(&mut self.input_main, &mut self.output_main, &mut self.scratch_main)
+                .is_err()
+            {
+                self.output_main.fill(Complex::new(0.0, 0.0));
+            }
         }
         let bass_stats = fill_window(
             &self.ring,
@@ -163,9 +202,11 @@ impl Analyzer {
             self.output_bass.fill(Complex::new(0.0, 0.0));
         }
 
-        let main_scale = 4.0 / MAIN_LEN as f32;
-        for (magnitude, value) in self.mag_main.iter_mut().zip(&self.output_main) {
-            *magnitude = value.norm() * main_scale;
+        if self.display_weights.is_none() {
+            let main_scale = 4.0 / MAIN_LEN as f32;
+            for (magnitude, value) in self.mag_main.iter_mut().zip(&self.output_main) {
+                *magnitude = value.norm() * main_scale;
+            }
         }
         let bass_scale = 4.0 / BASS_LEN as f32;
         for (magnitude, value) in self.mag_bass.iter_mut().zip(&self.output_bass) {
@@ -173,11 +214,12 @@ impl Analyzer {
         }
 
         let mut max_mag = 0.0_f32;
-        for (raw, band) in self.raw_bars.iter_mut().zip(&self.bands) {
+        for (i, (raw, band)) in self.raw_bars.iter_mut().zip(&self.bands).enumerate() {
             let spectrum = if band.bass { &self.mag_bass } else { &self.mag_main };
             let peak = spectrum
                 .get(band.start..band.end)
                 .map_or(0.0, |bins| bins.iter().fold(0.0_f32, |peak, &value| peak.max(value)));
+            let peak = self.display_weights.as_ref().map_or(peak, |weights| peak * weights[i]);
             *raw = peak;
             if peak > max_mag {
                 max_mag = peak;
@@ -192,6 +234,10 @@ impl Analyzer {
         let attack = if dt > 0.0 { 1.0 - (-dt / ATTACK_TAU).exp() } else { 0.0 };
         let fall_step = dt / FALL_TIME;
         for (value, &raw) in self.frame.bars.iter_mut().zip(&self.raw_bars) {
+            if self.display_weights.is_some() {
+                *value = 0.85 * (raw / self.bar_ref.max(1e-6)).clamp(0.0, 1.0).powf(0.8);
+                continue;
+            }
             let target = if self.bar_ref > 0.0 {
                 (raw / self.bar_ref).clamp(0.0, 1.0).powf(BAR_GAMMA)
             } else {

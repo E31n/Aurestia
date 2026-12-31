@@ -1,13 +1,76 @@
 //! How things move: springs only, and at once when the user wants less motion.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::f32::consts::TAU;
+use std::rc::{Rc, Weak};
 use std::time::Duration;
 
 use au_contracts::engine::{SettingKey, SettingsSlice};
 use gpui_kit::base::motion::{self, Spring, TransitionId};
 use gpui_kit::component::{MotionTokens, Theme};
-use gpui_kit::{App, Global, SpringAnimation, SpringConfig, SpringTarget, Window};
+use gpui_kit::{AnyWindowHandle, App, EntityId, Global, SpringAnimation, SpringConfig, SpringTarget, Window};
+
+type Pending = RefCell<Vec<EntityId>>;
+
+#[derive(Default)]
+struct PlaybackFrames(Vec<(AnyWindowHandle, Weak<Pending>)>);
+impl Global for PlaybackFrames {}
+
+/// Continuous playback decoration shares one clock per window. A display
+/// callback can run without dirtying a view: skip the draw and presentation
+/// between ticks. Input, layout and finite transitions still draw immediately.
+pub fn playback_frame(window: &Window, cx: &mut App) {
+    if !window.is_visible() {
+        return;
+    }
+    let Some(ui) = crate::UiCx::shared(cx) else {
+        window.request_animation_frame();
+        return;
+    };
+    let now = ui.engine.mono_ms();
+    let handle = window.window_handle();
+    let id = window.current_view();
+    let frames = &mut cx.default_global::<PlaybackFrames>().0;
+    frames.retain(|(_, weak)| weak.strong_count() != 0);
+    if let Some(views) = frames
+        .iter()
+        .find(|(key, _)| *key == handle)
+        .and_then(|(_, weak)| weak.upgrade())
+    {
+        let mut views = views.borrow_mut();
+        if !views.contains(&id) {
+            views.push(id);
+        }
+        return;
+    }
+    let views = Rc::new(RefCell::new(vec![id]));
+    frames.push((handle, Rc::downgrade(&views)));
+    let fps = if Category::Visualizer.enabled(cx) { 30 } else { 15 };
+    // Round the deadline to the common beat and allow for display jitter.
+    let due = ((now + 4) * fps / 1000 + 1) * 1000 / fps;
+    playback_tick(window, views, due);
+}
+
+fn playback_tick(window: &Window, views: Rc<Pending>, due: u64) {
+    let viewport = window.visual_viewport_bounds();
+    window.on_next_frame(move |window, cx| {
+        if !window.is_visible() {
+            return;
+        }
+        // A viewport change needs one immediate paint to drop offscreen
+        // clients. Otherwise this request could outlive the visible content.
+        if viewport == window.visual_viewport_bounds()
+            && crate::UiCx::shared(cx).is_some_and(|ui| ui.engine.mono_ms() + 3 < due)
+        {
+            playback_tick(window, views, due);
+            return;
+        }
+        for view in views.borrow_mut().drain(..) {
+            cx.notify(view);
+        }
+    });
+}
 
 /// Independently saved effects. Keep the storage names stable across releases.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

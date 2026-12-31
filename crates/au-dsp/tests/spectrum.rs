@@ -181,6 +181,24 @@ fn assert_in_range(frame: &Frame) {
 }
 
 #[test]
+fn display_does_not_repeat_a_bass_peak_or_hold_it_after_the_hit() {
+    let mut display = Analyzer::for_display(RATE, 128);
+    let mut last_peak = None;
+    for hz in [60.0, 440.0, 5000.0] {
+        let samples = sine(hz, 0.45, 0.1);
+        let bars = &display.frame(&samples, 0.1).bars;
+        let peak = hottest(bars);
+        assert!(last_peak.is_none_or(|prev| peak > prev));
+        last_peak = Some(peak);
+        let loud = bars.iter().filter(|&&value| value >= bars[peak] * 0.7).count();
+        assert!(loud <= 3, "{hz} Hz fills {loud} adjacent bands");
+        assert!(bars[peak] > 0.3);
+        let silent = display.frame(&[0.0; 4096], 0.033);
+        assert!(silent.bars.iter().all(|&value| value == 0.0));
+    }
+}
+
+#[test]
 fn tone_lights_the_right_bar() {
     for frequency in [60.0_f32, 440.0, 5_000.0] {
         let mut analyzer = Analyzer::new(RATE, BARS);

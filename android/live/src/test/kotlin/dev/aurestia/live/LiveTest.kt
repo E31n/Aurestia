@@ -56,6 +56,15 @@ class LiveTest {
         ui.onNodeWithText(text).assertIsDisplayed()
     }
 
+    @Test fun low_tone_does_not_fill_several_display_bands() {
+        val analyser = Analyser()
+        val tone = FloatArray(1024) { sin(2 * PI * it / 512).toFloat() }
+        analyser.accept(tone, tone.size, 48000)
+        val bins = analyser.read(0)
+        assertTrue(bins.max() > .8f)
+        assertTrue(bins.count { it > .7f } <= 3)
+    }
+
     @Test fun analyser_measures_real_samples() {
         val analyser = Analyser()
         val tone = FloatArray(1024) { sin(2 * PI * it / 32).toFloat() }

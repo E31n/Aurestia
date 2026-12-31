@@ -11,6 +11,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Bass notes occupy fewer adjacent visualizer bands on desktop and Android. The desktop analyzer uses one high-resolution transform and lets the display handle decay, so Ring and Halo recede between hits.
 - Packaged licence notices now include Android module credits, including the sympHH visualizer adaptations.
 - Android and GPUI visualizers offer five cover palettes, a drifting blurred backdrop and optional rotation that speeds up with the music. Ring follows a mirrored curve and Halo wraps the cover in six filled layers at 50 ms intervals. Both stay aligned with the artwork and fall back after a beat at the same speed across display refresh rates.
 - Android’s Wave layers three traces and segmented Bars hold peaks for half a second. GPUI adds rounded Spokes, beat ripples in Dots and overlapping Ridges.

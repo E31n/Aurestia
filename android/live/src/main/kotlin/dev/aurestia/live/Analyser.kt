@@ -63,9 +63,14 @@ class Analyser {
             return levels
         }
         if (hz != lastRate) {
+            // A logarithmic grid alone repeats the first few FFT bins across
+            // dozens of bars. Reserve a distinct bin for every visible band.
+            val first = (40.0 * n / hz).roundToInt().coerceIn(1, n / 2 - levels.size)
+            val end = (18000.0 * n / hz).roundToInt().coerceIn(first + levels.size, n / 2)
+            val extra = end - first - levels.size
             for (i in indices.indices) {
-                val frequency = 40.0 * (min(18000.0, hz / 2.0) / 40.0).pow(i.toDouble() / levels.size)
-                indices[i] = (frequency * n / hz).roundToInt().coerceIn(1, n / 2 - 1)
+                val t = i.toDouble() / levels.size
+                indices[i] = first + i + (extra * expm1(4.5 * t) / expm1(4.5)).roundToInt()
             }
             lastRate = hz
         }
@@ -98,7 +103,7 @@ class Analyser {
         }
         for (i in levels.indices) {
             var peak = 0f
-            for (k in indices[i] until max(indices[i] + 1, indices[i + 1])) {
+            for (k in indices[i] until indices[i + 1]) {
                 peak = max(peak, re[k] * re[k] + im[k] * im[k])
             }
             levels[i] = (1f + log10(max(peak / (n * n / 16f), 1e-7f)) / 7f).coerceIn(0f, 1f)

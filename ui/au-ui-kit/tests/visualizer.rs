@@ -335,6 +335,26 @@ fn paint(view: &mut VisualTestContext) -> usize {
 }
 
 #[gpui_kit::test]
+fn playback_decorations_share_one_frame_and_skip_intermediate_redraws(cx: &mut TestAppContext) {
+    let (engine, view) = open(cx, Some(Arc::new(Tap::default())));
+    engine.set_mono_ms(50);
+    paint(view);
+    engine.set_mono_ms(67);
+    paint(view);
+    // Simulate within one update: the test platform automatically repaints
+    // notified views between updates. No new draw should be scheduled until
+    // an actual paint requests it again.
+    view.update(|window, cx| {
+        engine.set_mono_ms(83);
+        assert_eq!(window.simulate_next_frame(cx), 1);
+        engine.set_mono_ms(100);
+        assert_eq!(window.simulate_next_frame(cx), 1);
+        engine.set_mono_ms(116);
+        assert_eq!(window.simulate_next_frame(cx), 0);
+    });
+}
+
+#[gpui_kit::test]
 fn many_share_one_analysis(cx: &mut TestAppContext) {
     let tap = Arc::new(Tap::default());
     let (engine, view) = open(cx, Some(tap.clone()));

@@ -3,7 +3,7 @@
 
 use au_contracts::engine::{EngineApi, PlayStatus};
 use au_dsp::spectrum::{Analyzer, Frame};
-use gpui_kit::{App, EntityId, Global, Subscription, Task, Window};
+use gpui_kit::{App, Global, Subscription, Task, Window};
 
 use super::wave;
 use crate::UiCx;
@@ -740,7 +740,6 @@ struct Shared {
     next_sample: u64,
     fresh: bool,
     animate: bool,
-    requested: Vec<EntityId>,
 }
 
 impl Default for Shared {
@@ -759,7 +758,6 @@ impl Default for Shared {
             next_sample: 0,
             fresh: false,
             animate: false,
-            requested: Vec::new(),
         }
     }
 }
@@ -810,7 +808,7 @@ impl Shared {
             if live && self.samples[..n].iter().any(|s| s.is_finite() && s.abs() > 0.00003) {
                 if self.rate != info.sample_rate_hz {
                     self.rate = info.sample_rate_hz;
-                    self.analyzer = Some(Analyzer::new(self.rate, BINS));
+                    self.analyzer = Some(Analyzer::for_display(self.rate, BINS));
                 }
                 self.samples[n..].fill(0.0);
                 if n < SAMPLES {
@@ -931,18 +929,11 @@ pub(super) fn current<'a>(window: &mut Window, cx: &'a mut App) -> Option<&'a Di
         }
         shared.fresh = true;
         cx.defer(|cx| {
-            let shared = cx.global_mut::<Shared>();
-            shared.fresh = false;
-            shared.requested.clear();
+            cx.global_mut::<Shared>().fresh = false;
         });
     }
-    let shared = cx.global_mut::<Shared>();
-    if shared.animate {
-        let view = window.current_view();
-        if !shared.requested.contains(&view) {
-            window.request_animation_frame();
-            shared.requested.push(view);
-        }
+    if cx.global::<Shared>().animate {
+        crate::motion::playback_frame(window, cx);
     } else {
         sleep(window, cx);
     }
