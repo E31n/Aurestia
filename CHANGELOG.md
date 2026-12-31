@@ -45,6 +45,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Regression tests cover rapid seeks and skips, output loss during network recovery, suspended playback, crash recovery with duplicate songs and Navidrome artwork privacy.
 - Android now uses the same Songs and Visualiser labels across Library, Search and the player.
 - The desktop sidebar remembers expanded labels. Narrow players move extra controls to More, playback text scales with the interface, and the visualizer avoids repeating artwork and song details above the bar.
 - Upcoming lyrics and annotations keep their contrast on both platforms. Desktop users can browse lines without seeking. Android pauses automatic following during assistive scrolling and offers search when lyrics are missing.

@@ -482,6 +482,33 @@ fn crash_loses_at_most_five_seconds() {
 }
 
 #[test]
+fn crash_after_skip_and_seek_restores_the_right_occurrence() {
+    let world = World::new(3);
+    world.ready();
+    world.play([1, 2, 1, 3]);
+    world.wait(6_000);
+    for _ in 0..2 {
+        world.engine.dispatch(Intent::Playback(PlaybackIntent::Next));
+    }
+    world.rest();
+    world.seek(73_000);
+    assert_eq!(world.now().status, PlayStatus::Loading);
+    assert_eq!(world.queue().current.as_ref().unwrap().ordinal, 2);
+
+    // Drop the engine before the skip delay expires or another periodic save runs.
+    let world = world.crash();
+    world.ready();
+    world.rest();
+    let queue = world.queue();
+    let current = queue.current.as_ref().unwrap();
+    assert_eq!((current.ordinal, current.track), (2, TrackId(1)));
+    assert_eq!(queue.next[0].track, TrackId(3));
+    assert_eq!((world.now().status, world.position()), (PlayStatus::Playing, 73_000));
+    world.wait(1_000);
+    assert_eq!(world.position(), 74_000);
+}
+
+#[test]
 fn missing_track_is_skipped() {
     let rt = FakeRuntime::new();
     let db = open_db(&rt);

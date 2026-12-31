@@ -977,6 +977,40 @@ async fn discord_prefers_public_msr_art_even_after_a_search_miss() {
 }
 
 #[tokio::test]
+async fn discord_navidrome_uses_public_art_without_exposing_the_server_cover() {
+    let kit = Kit::new(vec![]).await;
+    let engine = kit.build(&[
+        (SettingKey::CoversOnline, Value::Bool(false)),
+        (SettingKey::DiscordPresence, Value::Bool(true)),
+    ]);
+    let source = kit.add_source();
+    kit.rt
+        .block_on(kit.db.write("Navidrome fixture", move |tx| {
+            tx.execute("UPDATE sources SET kind = 'subsonic' WHERE id = ?1", [source.0])?;
+            Ok(())
+        }))
+        .unwrap();
+    let (track, key) = kit.seed_with_cover(
+        source,
+        "nd-track",
+        "Song",
+        "Artist",
+        Some("Album"),
+        None,
+        Some("nd-cover-id"),
+    );
+    let cx = engine.cx(Part::Covers);
+    let lookup = || au_engine::handlers::covers::playing_cover_url(&cx, track);
+    assert_eq!(drive(&kit, lookup()).await, None);
+    let public = "https://art.example.org/album.png";
+    kit.rt
+        .block_on(MediaRepo::new(kit.db.clone()).save_found_cover(&key, public, kit.rt.unix_ms()))
+        .unwrap();
+    assert_eq!(drive(&kit, lookup()).await.as_deref(), Some(public));
+    assert!(seen(&kit).is_empty());
+}
+
+#[tokio::test]
 async fn discord_cover_uses_cache_and_keeps_local_cover() {
     let kit = Kit::new(vec![Route::new("/caa", picture(500)).kind("image/png")]).await;
     let engine = kit.build(&[

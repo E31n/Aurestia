@@ -8,6 +8,7 @@ mod queue;
 mod radio;
 mod random;
 mod shelf;
+mod stress;
 mod time;
 mod trouble;
 mod world;
