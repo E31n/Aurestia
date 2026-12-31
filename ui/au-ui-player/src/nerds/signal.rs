@@ -38,18 +38,25 @@ pub(super) struct Signal {
     pub stages: Vec<Stage>,
     pub changes: Vec<String>,
     pub metered: bool,
+    pub source_rate: Option<u32>,
+    pub device_rate: Option<u32>,
+    pub block_ms: Option<f64>,
+    pub cast: bool,
 }
 
 impl Signal {
     pub fn read(ui: &UiCx, slice: &PlaybackSlice, track: &Track) -> Self {
         let facts = Facts::of(slice, track, slice.position_at(ui.engine.mono_ms()));
-        let cast = slice.output.as_ref().is_some_and(is_cast);
-        // The tap belongs to the local renderer. Its last block can outlive a pause or an output switch.
-        let local = (!cast).then(|| ui.engine.tap()).flatten();
-        let stream = local
-            .as_ref()
-            .and_then(|tap| tap.output_stream())
-            .filter(|s| slice.output.as_ref().is_some_and(|out| out.key == s.device_key));
+        // Local virtual endpoints can also be named AirPlay or Chromecast.
+        // A matching host stream is stronger evidence than a name heuristic.
+        let local = ui.engine.tap();
+        let stream = local.as_ref().and_then(|tap| tap.output_stream()).filter(|s| {
+            slice
+                .output
+                .as_ref()
+                .is_some_and(|out| !out.key.starts_with("cast:") && out.key == s.device_key)
+        });
+        let cast = stream.is_none() && slice.output.as_ref().is_some_and(is_cast);
         let tap = if slice.status == PlayStatus::Playing && !cast {
             local
         } else {
@@ -65,6 +72,17 @@ impl Signal {
             stages: vec![decoder(&facts, slice.format.is_some())],
             changes: Vec::new(),
             metered: levels.is_some(),
+            source_rate: facts.format.and_then(|fmt| fmt.sample_rate_hz).filter(|hz| *hz > 0),
+            device_rate: stream
+                .as_ref()
+                .map(|s| s.sample_rate_hz)
+                .filter(|hz| *hz > 0)
+                .or(render_rate),
+            block_ms: stream
+                .as_ref()
+                .filter(|s| s.sample_rate_hz > 0 && s.callback_frames > 0)
+                .map(|s| s.callback_frames as f64 * 1000. / f64::from(s.sample_rate_hz)),
+            cast,
         };
         if !cast {
             // The source is converted to the renderer's clock before the stereo DSP chain.
@@ -317,7 +335,7 @@ fn output(slice: &PlaybackSlice, cast: bool, stream: Option<&au_contracts::audio
         t!("audio_info.output"),
         kind,
     );
-    if !out.name.trim().is_empty() && out.name != stage.value {
+    if !out.name.trim().is_empty() && (out.name != stage.value || stream.is_some()) {
         stage.note(out.name.clone());
     }
     if let Some(stream) = stream.filter(|s| !cast && s.device_key == out.key && s.sample_rate_hz > 0) {

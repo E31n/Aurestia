@@ -1,4 +1,13 @@
 # Stages in the order audio passes through the local player.
+studio = Audio information
+details = Details
+overview = Overview
+destination = Output signal
+studio-output = What reaches your speakers
+studio-cast = Sent to your receiver
+studio-source = Source recording
+studio-block = { $ms } ms
+
 decoder = Decoder
 source = Source
 unknown = Not reported

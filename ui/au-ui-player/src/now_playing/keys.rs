@@ -51,6 +51,10 @@ pub(super) fn handle(
         "escape" => {
             let closed = view
                 .update(cx, |view, cx| {
+                    if view.audio_open {
+                        view.toggle_audio(cx);
+                        return true;
+                    }
                     if view.cancel_trim(cx) {
                         return true;
                     }

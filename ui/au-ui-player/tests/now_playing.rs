@@ -1054,6 +1054,7 @@ fn audio_information_exposes_each_row_to_accessibility(cx: &mut TestAppContext) 
     engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
     let (_, view) = open(cx, engine, true, |_| {});
     support::choose_more(view, "Audio information");
+    view.update(|window, cx| window.click("audio-info-toggle", cx));
     let dialog = tree_nodes(view);
     for name in [
         "Decoder",
@@ -1084,6 +1085,18 @@ fn audio_information_exposes_each_row_to_accessibility(cx: &mut TestAppContext) 
 struct MusicTap;
 
 impl PcmTap for MusicTap {
+    fn output_stream(&self) -> Option<au_contracts::audio::OutputStreamInfo> {
+        Some(au_contracts::audio::OutputStreamInfo {
+            device_key: "speakers".to_owned(),
+            api: "WASAPI",
+            sample_rate_hz: 48_000,
+            channels: 2,
+            sample_bits: 32,
+            floating_point: true,
+            callback_frames: 480,
+        })
+    }
+
     fn latest(&self, _: &mut [f32]) -> TapInfo {
         TapInfo {
             sample_rate_hz: 48_000,
@@ -1105,7 +1118,11 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
     track.versions[0].gain.track_db = Some(-7.0);
     let mut playback = slice_with(Some(track));
     playback.status = PlayStatus::Playing;
-    playback.output.as_mut().expect("speakers").sample_rate_hz = Some(48_000);
+    let endpoint = playback.output.as_mut().expect("speakers");
+    endpoint.sample_rate_hz = Some(48_000);
+    // A locally opened AirPlay endpoint may have a Cast kind from its name.
+    endpoint.kind = OutputKind::Cast;
+    endpoint.name = "AirPlay".into();
     playback.buffered.push(Span {
         start_ms: 60_000,
         end_ms: 64_500,
@@ -1121,7 +1138,14 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
     let (_, view) = open(cx, engine.clone(), true, |_| {});
     assert!(!present(view, "now-playing-nerds"));
     view.update(|window, cx| window.click("now-playing-audio-info", cx));
+    let overview = tree_nodes(view);
+    assert!(labelled(&overview, "96  →  48 kHz"));
+    assert!(labelled(&overview, "10.0 ms"));
+    view.update(|window, cx| window.click("audio-info-toggle", cx));
     let live = tree_nodes(view);
+    assert!(present(view, "audio-inspector"));
+    assert!(present(view, "now-playing-play-slot"));
+    assert!(!view.update(|window, cx| window.has_active_dialog(cx)));
     for value in [
         "Buffered ahead",
         "2.5 s",
@@ -1138,6 +1162,9 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
         "One adjusted band",
         "Mono mix",
         "Changed by Aurestia",
+        "WASAPI",
+        "32-bit float · 48 kHz · Stereo",
+        "480 frames · 10.0 ms",
         "Resampler · ReplayGain · Equalizer · Channel mix · Limiter · Volume",
     ] {
         assert!(labelled(&live, value), "missing {value}");
@@ -1163,11 +1190,16 @@ fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppCon
     });
     frame(view);
     frame(view);
+    let panel = bounds_of(view, "audio-inspector");
+    assert!(panel.left() >= px(0.) && panel.right() <= px(360.));
+    assert!(panel.top() >= px(0.) && panel.bottom() <= px(400.));
+    assert!(present(view, "now-playing-play-slot"));
     let path = bounds_of(view, "audio-info-path");
     assert!(path.left() >= px(0.) && path.right() <= px(360.));
-    assert!(path.size.height > px(400.), "the dialog must let its body scroll");
+    assert!(path.size.height > px(400.), "the panel must let its body scroll");
     view.simulate_keystrokes("escape");
     frame(view);
+    assert!(!present(view, "audio-inspector"));
     assert!(!view.update(|window, cx| window.has_active_dialog(cx)));
 }
 
@@ -1181,12 +1213,14 @@ fn audio_information_does_not_impute_local_processing_to_cast(cx: &mut TestAppCo
     playback.transcoded = true;
     let device = playback.output.as_mut().expect("output");
     device.kind = OutputKind::Cast;
+    device.key = "cast:living-room".into();
     device.name = "Living room".into();
     device.sample_rate_hz = None;
     engine.set_tap(Some(Arc::new(MusicTap)));
     engine.set_playback(playback);
     let (_, view) = open(cx, engine, true, |_| {});
     view.update(|window, cx| window.click("now-playing-audio-info", cx));
+    view.update(|window, cx| window.click("audio-info-toggle", cx));
     let nodes = tree_nodes(view);
     for name in ["Not reported", "Cast", "Living room"] {
         assert!(labelled(&nodes, name), "missing {name}");
@@ -1646,6 +1680,60 @@ const PHONE: Size<Pixels> = Size {
     width: px(420.0),
     height: px(800.0),
 };
+
+#[test]
+fn audio_info_after_clicking_the_format() {
+    for (name, size) in [
+        (
+            "now_playing/audio-info",
+            Size {
+                width: px(1160.),
+                height: px(900.),
+            },
+        ),
+        (
+            "now_playing/audio-info-compact",
+            Size {
+                width: px(360.),
+                height: px(540.),
+            },
+        ),
+    ] {
+        au_ui_kit::testing::shot_after(
+            name,
+            size,
+            ThemeMode::Dark,
+            |window, cx| {
+                let engine = FakeEngine::new();
+                prepare(&engine);
+                let mut playing = slice_with(Some(covered_track("Morning Rain")));
+                playing.status = PlayStatus::Playing;
+                playing.output.as_mut().expect("local device").sample_rate_hz = Some(48_000);
+                engine.set_playback(playing);
+                engine.set_tap(Some(Arc::new(MusicTap)));
+                let shape = (0..400)
+                    .map(|i| {
+                        let x = i as f32;
+                        (28. + (x * 0.17).sin().abs() * 105. + (x * 0.94).cos().abs() * 108.) as u8
+                    })
+                    .collect();
+                engine.answer(Query::Waveform { track: TrackId(7) }, QueryResult::Waveform(shape));
+                set_theme(&album_theme(ThemeMode::Dark, true), cx);
+                backdrop::set_image(CoverId(41), cover_image(), cx);
+                let ui = UiCx {
+                    engine,
+                    nav: Nav::new(route(RouteKind::Player), cx),
+                };
+                ui.share(cx);
+                let mut registry = Registry::default();
+                au_ui_player::now_playing::register(&mut registry);
+                registry.install(cx);
+                Registry::open(route(RouteKind::Player), &ui, window, cx)
+            },
+            |window, cx| window.click("now-playing-audio-info", cx),
+        );
+    }
+}
 
 #[test]
 fn pictures_of_the_calm_player() {

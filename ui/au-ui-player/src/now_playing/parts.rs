@@ -201,7 +201,7 @@ impl Page<'_> {
             .text_size(px(12.0))
             .font_features(tabular())
             .child(text!(value.clone()));
-        let ui = self.ui.clone();
+        let player = self.weak.clone();
         Button::new("now-playing-audio-info")
             .ghost()
             .small()
@@ -209,8 +209,16 @@ impl Page<'_> {
             .h(px(30.0))
             .px(px(10.0))
             .rounded(px(999.0))
-            .bg(self.tokens.pressable(0.08))
-            .text_color(self.tokens.ink_muted)
+            .bg(if self.audio_open {
+                self.tokens.accent_soft
+            } else {
+                self.tokens.pressable(0.08)
+            })
+            .text_color(if self.audio_open {
+                self.tokens.accent_soft_ink
+            } else {
+                self.tokens.ink_muted
+            })
             .accessibility_label(label)
             .tooltip(value)
             .child(if advanced {
@@ -219,7 +227,9 @@ impl Page<'_> {
                 caption.into_any_element()
             })
             .child(Icon::new(IconName::InfoCircle).with_size(px(15.0)))
-            .on_click(move |_, window, cx| nerds::open(ui.clone(), window, cx))
+            .on_click(move |_, _, cx| {
+                let _ = player.update(cx, |view, cx| view.toggle_audio(cx));
+            })
             .into_any_element()
     }
 
@@ -306,7 +316,11 @@ impl Page<'_> {
                 .bg(self.tokens.ink_subtle.opacity(0.35))
                 .into_any_element()
         } else {
-            let look = match self.config.seek_look {
+            let look = match if self.audio_open {
+                SeekStyle::Waveform
+            } else {
+                self.config.seek_look
+            } {
                 SeekStyle::Waveform => self.waveform.clone().map_or(SeekLook::Line, SeekLook::Waveform),
                 SeekStyle::Wave => SeekLook::Wave,
                 SeekStyle::Line => SeekLook::Line,
@@ -372,7 +386,13 @@ impl Page<'_> {
         } else {
             (IconName::Play, t!("now_playing.play"))
         };
-        let play_size = if self.phone || self.split { 64.0 } else { 68.0 };
+        let play_size = if self.audio_open {
+            44.0
+        } else if self.phone || self.split {
+            64.0
+        } else {
+            68.0
+        };
 
         let shuffle_on = self.shuffle != ShuffleMode::Off;
         let shuffle_engine = self.ui.engine.clone();
@@ -454,11 +474,11 @@ impl Page<'_> {
             .items_center()
             .justify_between()
             .gap(px(2.0))
-            .child(div().id("now-playing-shuffle-slot").test_support().child(shuffle))
+            .children((!self.audio_open).then(|| div().id("now-playing-shuffle-slot").test_support().child(shuffle)))
             .child(div().id("now-playing-previous-slot").test_support().child(previous))
             .child(div().id("now-playing-play-slot").test_support().child(play))
             .child(div().id("now-playing-next-slot").test_support().child(next))
-            .child(div().id("now-playing-repeat-slot").test_support().child(repeat))
+            .children((!self.audio_open).then(|| div().id("now-playing-repeat-slot").test_support().child(repeat)))
             .into_any_element()
     }
 
@@ -593,7 +613,7 @@ impl Page<'_> {
         let trim_menu = self.trim_menu();
         let weak_bookmark = self.weak.clone();
         let weak_customise = self.weak.clone();
-        let audio_ui = self.ui.clone();
+        let audio_player = self.weak.clone();
         let album_id = self.track.album.as_ref().map(|album| album.id.0);
         let nav_album = self.ui.nav.clone();
         let nav_viz = self.ui.nav.clone();
@@ -659,11 +679,13 @@ impl Page<'_> {
                                 },
                             ))
                             .separator();
-                        let ui = audio_ui.clone();
+                        let info = audio_player.clone();
                         menu = menu.item(menu_item(
                             t!("now_playing.audio-info"),
                             IconName::InfoCircle,
-                            move |window, cx| nerds::open(ui.clone(), window, cx),
+                            move |_, cx| {
+                                let _ = info.update(cx, |view, cx| view.toggle_audio(cx));
+                            },
                         ));
                         let weak_customise = weak_customise.clone();
                         menu = menu.item(menu_item(

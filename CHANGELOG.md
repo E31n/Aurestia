@@ -6,7 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
-- The format button in Now Playing opens live Audio Info, even with extended stats hidden. Follow sample-rate conversion, loudness, EQ and volume to the output device. Local desktop playback also shows the negotiated audio API, sample format, channel count, player dither and most recent output block size.
+- Click the format beneath the song title to open Studio inside Now Playing. Seek through the waveform and compare source and output rates while listening. Details shows the decoder, processing, volume, device, negotiated format and latest audio block size when available.
 - Windows Setup now ships as a per-user MSI with a Start menu shortcut. The WinGet manifests use its version-specific product code and checksum. The portable player and relay remain separate ZIPs.
 - AUR and WinGet have separate workflows for published stable releases and manual runs. Each verifies the selected release and prepares a preview until its own publishing credentials are configured.
 

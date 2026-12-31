@@ -41,6 +41,8 @@ pub(super) struct Page<'a> {
     pub(super) config: &'a Config,
     pub(super) slot: Option<AnyView>,
     pub(super) split: bool,
+    pub(super) audio_open: bool,
+    pub(super) audio_details: bool,
     panel_left: f32,
     pub(super) slide: f32,
     pub(super) alpha: f32,
@@ -72,7 +74,14 @@ impl Render for NowPlaying {
         let size = self.area.unwrap_or(viewport);
         let width = f32::from(size.width);
         let height = f32::from(size.height);
-        let panel = self.config.panel;
+        if slice.track.is_none() {
+            self.audio_open = false;
+        }
+        let panel = if self.audio_open {
+            Panel::None
+        } else {
+            self.config.panel
+        };
         let split = panel != Panel::None;
         // The compact layout already stacks the cover above controls. Preserve the side
         // panel on wide screens when a listener explicitly asks for lyrics or the queue.
@@ -80,7 +89,8 @@ impl Render for NowPlaying {
             || f32::from(viewport.width) < 720.0
             || width < if split { 648.0 } else { 500.0 };
         let stage = !(phone && split) && slice.track.is_some();
-        let show_seek = stage && (self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
+        let show_seek =
+            stage && (self.audio_open || self.trimming.is_some() || !self.config.hidden.contains(&Hidden::Seek));
         let show_quality = stage && self.config.show_quality && !self.config.hidden.contains(&Hidden::Nerds);
         let seekable = show_seek && slice.duration_ms > 0 && slice.status != PlayStatus::Loading;
         self.cancel_stale_drag(&slice, seekable, cx);
@@ -93,7 +103,7 @@ impl Render for NowPlaying {
         let track_id = slice.track.as_ref().map(|track| track.id).filter(|_| seekable);
         self.sync_bookmarks(track_id, cx);
         self.sync_waveform(
-            (seekable && self.config.seek_look == SeekStyle::Waveform).then_some(&slice),
+            (seekable && (self.audio_open || self.config.seek_look == SeekStyle::Waveform)).then_some(&slice),
             cx,
         );
         let Some(track) = slice.track.as_ref() else {
@@ -148,6 +158,8 @@ impl Render for NowPlaying {
             config: &self.config,
             slot,
             split,
+            audio_open: self.audio_open,
+            audio_details: self.audio_details,
             panel_left,
             slide,
             alpha: 1.0 - 0.55 * slide * slide,
@@ -182,7 +194,52 @@ impl Page<'_> {
             root = root.child(veil());
         }
 
-        let content = if self.phone {
+        let content = if self.audio_open {
+            let weak = self.weak.clone();
+            let close = icon_button(
+                "now-playing-panel-close",
+                IconName::Close,
+                t!("now_playing.close-panel"),
+            )
+            .sized(px(34.), px(17.))
+            .rounded_full()
+            .text_color(self.tokens.ink_muted)
+            .on_click(move |_, _, cx| {
+                let _ = weak.update(cx, |view, cx| view.toggle_audio(cx));
+            });
+            let player = self.weak.clone();
+            let label = if self.audio_details {
+                t!("audio_info.overview")
+            } else {
+                t!("audio_info.details")
+            };
+            let switch = button("audio-info-toggle", label)
+                .ghost()
+                .small()
+                .rounded(px(16.))
+                .text_color(self.tokens.accent)
+                .bg(self.tokens.accent.opacity(0.10))
+                .on_click(move |_, _, cx| {
+                    let _ = player.update(cx, |view, cx| {
+                        view.audio_details = !view.audio_details;
+                        cx.notify();
+                    });
+                });
+            crate::nerds::panel(
+                &self.ui,
+                self.slice,
+                self.track,
+                &self.tokens,
+                (self.width, self.height),
+                crate::nerds::StudioControls {
+                    close: close.into_any_element(),
+                    expanded: self.audio_details,
+                    switch: switch.into_any_element(),
+                    transport: self.transport(),
+                    seek: self.seek_block(),
+                },
+            )
+        } else if self.phone {
             if self.split {
                 div()
                     .relative()
