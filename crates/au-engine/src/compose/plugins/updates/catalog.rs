@@ -314,6 +314,7 @@ mod tests {
     use serde_json::json;
     use std::io::{Cursor, Write};
 
+    #[expect(clippy::unwrap_used, reason = "invalid in-memory fixtures must fail the test")]
     fn fixture() -> (CatalogPlugin, Vec<u8>, github::Release) {
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         for (name, content) in [
@@ -367,7 +368,7 @@ mod tests {
         let (entry, bytes, release) = fixture();
         let mut doc = json!({"schemaVersion":1,"version":"1.2.0","plugins":[entry]});
         let catalog = parse("team/radio".into(), &serde_json::to_vec(&doc).unwrap(), &release).unwrap();
-        assert_eq!(catalog.plugins, [entry.clone()]);
+        assert_eq!(catalog.plugins.as_slice(), std::slice::from_ref(&entry));
         let (manifest, main, _) = verified_files(&entry, &bytes).unwrap();
         let temp = tempfile::tempdir().unwrap();
         let host = Plugins::new(

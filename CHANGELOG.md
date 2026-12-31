@@ -50,6 +50,7 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
+- Workspace checks now cover visualizer and plugin fixtures under strict linting, with smaller Linux test builds to leave room for the browser target.
 - Linux CI installs the desktop font, Wayland and compiler dependencies used by release builds so the native checks can compile.
 - The workflow check now requires both package jobs to depend on their stable-release guard.
 - Reopening the trim editor now checks the decoder’s active cut even after you save different markers. Sleep timers also follow the loaded end until the song reloads.

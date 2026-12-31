@@ -99,13 +99,15 @@ async fn load(main: &str) -> Result<Kit, String> {
         transport: Some(Arc::new(web)),
         ..NetConfig::default()
     };
-    let data = tempfile::tempdir().expect("a folder");
+    let data = tempfile::tempdir().map_err(|error| error.to_string())?;
     let secrets = Arc::new(KeyringSecrets::with_keychain(
         Arc::new(MemoryKeychain::default()),
         data.path(),
     ));
-    let listener = TcpListener::bind("127.0.0.1:0").await.expect("a port");
-    let port = listener.local_addr().expect("an address").port();
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(|error| error.to_string())?;
+    let port = listener.local_addr().map_err(|error| error.to_string())?.port();
     let world = World {
         id: "radio".into(),
         me: json!({ "id": "radio", "name": "Radio", "version": "1", "settings": { "key": "secret" }, "address": "http://127.0.0.1:1" }),
@@ -133,6 +135,7 @@ async fn load(main: &str) -> Result<Kit, String> {
 }
 
 impl Kit {
+    #[expect(clippy::expect_used, reason = "the local test server must return a response")]
     async fn send(&self, method: au_net::http::Method, path: &str, token: &str, body: &str) -> NetResponse {
         let url = format!("http://127.0.0.1:{}{path}", self.port)
             .parse()
@@ -257,7 +260,7 @@ impl Door {
             scope
                 .spawn(|| au_script::Host::ask(self, &ask))
                 .join()
-                .expect("an answer")
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
         })
     }
 }

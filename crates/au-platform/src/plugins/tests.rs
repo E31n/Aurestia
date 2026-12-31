@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 
+#[expect(clippy::expect_used, reason = "a test plugin needs both files and directories")]
 fn plugin(folder: &Path, name: &str, text: &str) {
     fs::create_dir_all(folder.join(name)).expect("a folder");
     fs::write(folder.join(name).join(FILE), text).expect("a file");

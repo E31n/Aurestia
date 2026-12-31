@@ -48,7 +48,6 @@ impl Plot<'_> {
             gpui_kit::linear_color_stop(self.colors[0], 0.),
             gpui_kit::linear_color_stop(self.colors[end].opacity(0.18), 1.),
         )
-        .into()
     }
 
     /// The radius of the hole, and how long a ray may be of what it is by itself, so that it stays inside.

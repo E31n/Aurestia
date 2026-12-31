@@ -592,79 +592,6 @@ impl DisplayFrame {
     }
 }
 
-#[cfg(test)]
-mod halo_tests {
-    use super::*;
-
-    #[test]
-    fn a_bass_hit_falls_at_the_same_rate_on_every_display() {
-        let high = Frame {
-            bars: vec![1.0; BINS],
-            ..Frame::default()
-        };
-        let low = Frame::default();
-        for hz in [30, 60, 90, 120] {
-            let mut frame = DisplayFrame::default();
-            let dt = 1.0 / hz as f32;
-            for _ in 0..hz {
-                frame.advance(Some(&high), dt, false);
-            }
-            for _ in 0..hz / 10 {
-                frame.advance(Some(&low), dt, false);
-            }
-            // 100 ms is 60% of the way between samples 6 and 7 of the
-            // 66 Hz reference curve, the same interpolation used by Android.
-            assert!(
-                (frame.radial[0] - 0.6643281).abs() < 0.0001,
-                "{hz} Hz: {}",
-                frame.radial[0]
-            );
-            assert!((frame.art_bass - frame.radial[0]).abs() < 0.0001);
-        }
-    }
-
-    #[test]
-    fn the_stage_turns_with_energy_and_freezes_on_pause_or_reduced_motion() {
-        for level in [0.0, 0.5, 1.0] {
-            let mut frame = DisplayFrame::default();
-            let sound = Frame {
-                bars: vec![level; BINS],
-                ..Frame::default()
-            };
-            for _ in 0..120 {
-                frame.advance(Some(&sound), 1.0 / 60.0, false);
-            }
-            let angle = frame.rotation;
-            assert!((angle - 2.0 * (0.08 + 0.25 * level)).abs() < 0.01, "rotation {angle}");
-            frame.advance(None, 0.05, false);
-            frame.advance(Some(&sound), 0.05, true);
-            assert_eq!(frame.rotation, angle);
-        }
-    }
-
-    #[test]
-    fn six_filled_layers_at_fifty_millisecond_intervals() {
-        for hz in [30, 60, 90, 120] {
-            let mut frame = DisplayFrame::default();
-            for tick in 1..=hz {
-                let previous = frame.radial;
-                frame.radial.fill(tick as f32 / hz as f32);
-                frame.record_halo(&previous, 1.0 / hz as f32, false);
-            }
-            for (layer, expected) in [1.0, 0.95, 0.9, 0.85, 0.8, 0.75].into_iter().enumerate() {
-                let actual = frame.halo_layer(layer)[0];
-                assert!((actual - expected).abs() < 0.0001, "{hz} Hz, layer {layer}: {actual}");
-            }
-            let before = frame.radial;
-            frame.radial.fill(0.3);
-            frame.record_halo(&before, 0.025, true);
-            for layer in 0..HALO_LAYERS {
-                assert_eq!(frame.halo_layer(layer), frame.radial);
-            }
-        }
-    }
-}
-
 fn clamp01(value: f32) -> f32 {
     if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 }
 }
@@ -942,4 +869,77 @@ pub(super) fn current<'a>(
         sleep(window, cx);
     }
     Some(&cx.global::<Shared>().display)
+}
+
+#[cfg(test)]
+mod halo_tests {
+    use super::*;
+
+    #[test]
+    fn a_bass_hit_falls_at_the_same_rate_on_every_display() {
+        let high = Frame {
+            bars: vec![1.0; BINS],
+            ..Frame::default()
+        };
+        let low = Frame::default();
+        for hz in [30, 60, 90, 120] {
+            let mut frame = DisplayFrame::default();
+            let dt = 1.0 / hz as f32;
+            for _ in 0..hz {
+                frame.advance(Some(&high), dt, false);
+            }
+            for _ in 0..hz / 10 {
+                frame.advance(Some(&low), dt, false);
+            }
+            // 100 ms is 60% of the way between samples 6 and 7 of the
+            // 66 Hz reference curve, the same interpolation used by Android.
+            assert!(
+                (frame.radial[0] - 0.6643281).abs() < 0.0001,
+                "{hz} Hz: {}",
+                frame.radial[0]
+            );
+            assert!((frame.art_bass - frame.radial[0]).abs() < 0.0001);
+        }
+    }
+
+    #[test]
+    fn the_stage_turns_with_energy_and_freezes_on_pause_or_reduced_motion() {
+        for level in [0.0, 0.5, 1.0] {
+            let mut frame = DisplayFrame::default();
+            let sound = Frame {
+                bars: vec![level; BINS],
+                ..Frame::default()
+            };
+            for _ in 0..120 {
+                frame.advance(Some(&sound), 1.0 / 60.0, false);
+            }
+            let angle = frame.rotation;
+            assert!((angle - 2.0 * (0.08 + 0.25 * level)).abs() < 0.01, "rotation {angle}");
+            frame.advance(None, 0.05, false);
+            frame.advance(Some(&sound), 0.05, true);
+            assert_eq!(frame.rotation, angle);
+        }
+    }
+
+    #[test]
+    fn six_filled_layers_at_fifty_millisecond_intervals() {
+        for hz in [30, 60, 90, 120] {
+            let mut frame = DisplayFrame::default();
+            for tick in 1..=hz {
+                let previous = frame.radial;
+                frame.radial.fill(tick as f32 / hz as f32);
+                frame.record_halo(&previous, 1.0 / hz as f32, false);
+            }
+            for (layer, expected) in [1.0, 0.95, 0.9, 0.85, 0.8, 0.75].into_iter().enumerate() {
+                let actual = frame.halo_layer(layer)[0];
+                assert!((actual - expected).abs() < 0.0001, "{hz} Hz, layer {layer}: {actual}");
+            }
+            let before = frame.radial;
+            frame.radial.fill(0.3);
+            frame.record_halo(&before, 0.025, true);
+            for layer in 0..HALO_LAYERS {
+                assert_eq!(frame.halo_layer(layer), frame.radial);
+            }
+        }
+    }
 }
