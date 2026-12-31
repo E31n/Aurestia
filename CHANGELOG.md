@@ -50,6 +50,7 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
+- A trim preview is unavailable until the song reloads if the new marker falls outside the saved cut. The control explains why.
 - The sleep menu updates its countdown while open and accounts for playback speed when timing the end of a song or queue. It flags unknown durations instead of guessing.
 - Restoring preferences now keeps the active output’s playback quality and updates the saved Wi-Fi and metered defaults independently.
 - The trim editor offers a two-second preview at each marker. Previews wait for seeking to finish and stay inside the currently playable audio.

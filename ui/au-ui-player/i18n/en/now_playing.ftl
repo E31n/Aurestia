@@ -17,6 +17,7 @@ trim-start-here = Start here
 trim-end-here = End here
 trim-listen-start = Listen to two seconds around the start
 trim-listen-end = Listen to two seconds around the end
+trim-outside-cut = This marker is outside the loaded audio. Save and reopen the song to preview it.
 trim-whole = Whole song
 trim-cancel = Cancel
 trim-save = Save

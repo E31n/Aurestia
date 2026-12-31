@@ -345,7 +345,6 @@ fn listen_stays_inside_the_loaded_cut_and_cancel_drops_the_pause(cx: &mut TestAp
     });
     let (engine, _, view) = open(cx, slice.clone());
     edit(view);
-    click(view, "trim-whole");
     click(view, "trim-listen-start");
     click(view, "trim-listen-end");
     assert_eq!(
@@ -375,6 +374,38 @@ fn listen_stays_inside_the_loaded_cut_and_cancel_drops_the_pause(cx: &mut TestAp
     view.executor().advance_clock(Duration::from_secs(3));
     frame(view);
     assert_eq!(engine.intents().len(), 4);
+}
+
+#[gpui_kit::test]
+fn extending_the_cut_does_not_preview_the_old_markers(cx: &mut TestAppContext) {
+    let (engine, _, view) = open(
+        cx,
+        playback(Trim {
+            start_ms: 15_000,
+            end_ms: Some(90_000),
+        }),
+    );
+    edit(view);
+    click(view, "trim-whole");
+    let unavailable = |view: &mut VisualTestContext| {
+        nodes(view)
+            .iter()
+            .filter(|node| {
+                node["label"]
+                    .as_str()
+                    .is_some_and(|label| label.starts_with("This marker is outside"))
+            })
+            .count()
+    };
+    assert_eq!(unavailable(view), 2);
+    for id in ["trim-listen-start", "trim-listen-end"] {
+        let center = bounds_of(view, id).center();
+        view.simulate_click(center, Modifiers::none());
+        frame(view);
+    }
+    assert!(engine.intents().is_empty());
+    click(view, "trim-start-here");
+    assert_eq!(unavailable(view), 1);
 }
 
 #[gpui_kit::test]

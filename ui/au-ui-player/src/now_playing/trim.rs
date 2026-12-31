@@ -78,11 +78,8 @@ impl Trimming {
     fn listen_range(self, which: RangeHandle, saved: Trim) -> Option<(u32, u32)> {
         // The decoder still enforces the saved cut until the next load.
         // Give Pause a frame to reach the decoder before it advances to the next song.
-        let limit = saved
-            .end_ms
-            .unwrap_or(self.duration)
-            .min(self.duration)
-            .saturating_sub(50);
+        let loaded_end = saved.end_ms.unwrap_or(self.duration).min(self.duration);
+        let limit = loaded_end.saturating_sub(50);
         if self.from_ms.max(saved.start_ms) >= self.to_ms.min(limit) {
             return None;
         }
@@ -90,6 +87,9 @@ impl Trimming {
             RangeHandle::Start => self.from_ms,
             RangeHandle::End => self.to_ms,
         };
+        if !(saved.start_ms..=loaded_end).contains(&mark) {
+            return None;
+        }
         // Shift the whole window inward at either edge of the playable audio.
         let start = mark
             .saturating_sub(PREVIEW_MS / 2)
@@ -337,6 +337,12 @@ impl Page<'_> {
                     t!("now_playing.trim-listen-end"),
                 ),
             };
+            let available = edit.listen_range(which, self.track.trim).is_some();
+            let hint = if available {
+                hint
+            } else {
+                t!("now_playing.trim-outside-cut")
+            };
             let weak = self.weak.clone();
             div()
                 .flex()
@@ -346,7 +352,7 @@ impl Page<'_> {
                 .child(
                     icon_button(listen, IconName::Play, hint)
                         .sized(px(28.), px(15.))
-                        .disabled(edit.listen_range(which, self.track.trim).is_none())
+                        .disabled(!available)
                         .on_click(move |_, _, cx| {
                             let _ = weak.update(cx, |view, cx| view.trim_action(Action::Listen(which), cx));
                         }),
