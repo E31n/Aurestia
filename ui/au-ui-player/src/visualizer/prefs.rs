@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use au_contracts::engine::{EngineApi, Intent, SettingKey, SettingsIntent, SettingsSlice};
 use au_contracts::widget::SpectrumLook;
+use au_ui_kit::backdrop::ColorStyle;
 use au_ui_kit::visualizer::Kind;
 use au_ui_kit::{GRADIENT_SETTING, UiCx};
 use serde::{Deserialize, Serialize};
@@ -98,6 +99,7 @@ pub(super) struct Prefs {
     pub(super) info: bool,
     pub(super) lyrics: bool,
     pub(super) blurred_background: bool,
+    pub(super) color_style: ColorStyle,
     pub(super) watermark: bool,
     pub(super) keep_playback: bool,
     sensitivity: Sensitivity,
@@ -109,16 +111,19 @@ pub(super) struct Prefs {
 
 impl Prefs {
     pub(super) fn setup(&self, style: Kind) -> Setup {
-        self.setups.get(style.name()).cloned().unwrap_or_else(|| self.usual())
+        self.setups
+            .get(style.name())
+            .cloned()
+            .unwrap_or_else(|| self.usual(style))
     }
 
-    fn usual(&self) -> Setup {
+    fn usual(&self, style: Kind) -> Setup {
         Setup {
             bars: self.density.bars(),
             gain: self.sensitivity.percent(),
             look: SpectrumLook::default(),
             rotate: false,
-            art_gap: DEFAULT_ART_GAP,
+            art_gap: if style == Kind::Halo { 0 } else { DEFAULT_ART_GAP },
         }
     }
 
@@ -147,7 +152,7 @@ impl Prefs {
     }
 
     fn store(&mut self, style: Kind, setup: Option<Setup>) {
-        match setup.filter(|setup| *setup != self.usual()) {
+        match setup.filter(|setup| *setup != self.usual(style)) {
             Some(setup) => self.setups.insert(style.name().to_owned(), setup),
             None => self.setups.remove(style.name()),
         };
@@ -161,6 +166,7 @@ impl Default for Prefs {
             info: true,
             lyrics: true,
             blurred_background: true,
+            color_style: ColorStyle::Tonal,
             watermark: true,
             keep_playback: false,
             sensitivity: Sensitivity::default(),

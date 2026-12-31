@@ -12,6 +12,12 @@ pub(super) const BINS: usize = 128;
 const SAMPLES: usize = 4096;
 const BASS_BINS: usize = 16;
 const PULSES: usize = 3;
+// sympHH spaces the six outlines three samples apart at 60 Hz. Sample by time,
+// independent of the refresh rate, and share the trail across all canvases.
+pub(super) const HALO_LAYERS: usize = 6;
+const HALO_LAG: usize = 3;
+const HALO_SAMPLES: usize = (HALO_LAYERS - 1) * HALO_LAG + 1;
+const HALO_RATE: f32 = 60.0;
 const WAVE_DELAY: usize = 6;
 const WAVE_STEP: f32 = 0.035;
 const CURVE_ATTACK_IN_TAU: f32 = 0.028;
@@ -81,6 +87,11 @@ pub struct DisplayFrame {
     history: [[f32; ROWS]; COLUMNS],
     head: usize,
     history_elapsed: f32,
+    history_period: f32,
+    history_number: usize,
+    halo: [[f32; BINS]; HALO_SAMPLES],
+    halo_head: usize,
+    halo_fraction: f32,
     pub(super) rotation: f32,
     pub(super) history_gain: f32,
     beat: f32,
@@ -109,6 +120,11 @@ impl Default for DisplayFrame {
             history: [[0.0; ROWS]; COLUMNS],
             head: 0,
             history_elapsed: 0.0,
+            history_period: 0.05,
+            history_number: 0,
+            halo: [[0.0; BINS]; HALO_SAMPLES],
+            halo_head: 0,
+            halo_fraction: 0.0,
             rotation: 0.0,
             history_gain: 0.0,
             beat: 0.0,
@@ -170,6 +186,41 @@ impl DisplayFrame {
         &self.history[(self.head + index % COLUMNS) % COLUMNS]
     }
 
+    pub(super) fn ridge_time(&self) -> (usize, f32) {
+        (self.history_number, self.history_elapsed / self.history_period)
+    }
+
+    pub(super) fn halo_layer(&self, layer: usize) -> [f32; BINS] {
+        if layer == 0 {
+            return self.curve;
+        }
+        let start = (self.halo_head + HALO_SAMPLES - layer * HALO_LAG) % HALO_SAMPLES;
+        let a = &self.halo[start];
+        let b = &self.halo[(start + 1) % HALO_SAMPLES];
+        std::array::from_fn(|i| a[i] + (b[i] - a[i]) * self.halo_fraction)
+    }
+
+    fn record_halo(&mut self, before: &[f32; BINS], dt: f32, reduced: bool) {
+        if reduced {
+            // No expanding motion or backlog to replay when motion is re-enabled.
+            self.halo.fill(self.curve);
+            self.halo_fraction = 0.0;
+            return;
+        }
+        // Interpolate between display frames in both directions: sample the
+        // trail at 60 Hz, then sample that trail at the display's actual rate.
+        let ticks = (dt * HALO_RATE).min(HALO_SAMPLES as f32);
+        let mut offset = 1.0 - self.halo_fraction;
+        self.halo_fraction += ticks;
+        while self.halo_fraction >= 1.0 {
+            self.halo_fraction -= 1.0;
+            self.halo_head = (self.halo_head + 1) % HALO_SAMPLES;
+            let part = (offset / ticks).min(1.0);
+            self.halo[self.halo_head] = std::array::from_fn(|i| before[i] + (self.curve[i] - before[i]) * part);
+            offset += 1.0;
+        }
+    }
+
     /// Advance by seconds, returning whether there is still a tail to paint if playback stops.
     pub fn advance(&mut self, sound: Option<&Frame>, seconds: f32, reduced: bool) -> bool {
         self.advance_with_wave(sound, None, seconds, reduced)
@@ -183,6 +234,7 @@ impl DisplayFrame {
         reduced: bool,
     ) -> bool {
         let dt = seconds.clamp(0.0, 1.0);
+        let previous_curve = self.curve;
         let attack = 1.0 - (-dt / if reduced { 0.65 } else { 0.025 }).exp();
         let release = dt / if reduced { 1.0 } else { 0.46 };
         let mut moving = false;
@@ -309,6 +361,8 @@ impl DisplayFrame {
             moving |= any_echo;
         }
 
+        self.record_halo(&previous_curve, dt, reduced);
+
         // Beat envelope and expanding burst rings.
         let raw_beat = sound.map_or(0.0, |f| clamp01(f.beat));
         let beat_edge = sound.is_some() && raw_beat > self.prev_beat + 0.05;
@@ -394,21 +448,53 @@ impl DisplayFrame {
             }
             self.history_elapsed += dt;
             let period = if reduced { 0.32 } else { 0.05 };
+            self.history_period = period;
             if self.history_elapsed >= period || self.history_gain == 0.0 {
                 self.history_elapsed %= period;
                 for (row, value) in self.history[self.head].iter_mut().enumerate() {
                     *value = band(&self.bars, row, ROWS);
                 }
                 self.head = (self.head + 1) % COLUMNS;
+                self.history_number = self.history_number.wrapping_add(1);
             }
             self.history_gain = (self.history_gain + attack).min(1.0);
         } else if self.history_gain > 0.0 {
             self.history_gain = (self.history_gain - release).max(0.0);
             if self.history_gain == 0.0 {
                 self.history.fill([0.0; ROWS]);
+                self.halo.fill([0.0; BINS]);
+                self.halo_fraction = 0.0;
+                self.history_elapsed = 0.0;
             }
         }
         moving || self.history_gain > 0.0
+    }
+}
+
+#[cfg(test)]
+mod halo_tests {
+    use super::*;
+
+    #[test]
+    fn six_filled_layers_at_fifty_millisecond_intervals() {
+        for hz in [30, 60, 90, 120] {
+            let mut frame = DisplayFrame::default();
+            for tick in 1..=hz {
+                let previous = frame.curve;
+                frame.curve.fill(tick as f32 / hz as f32);
+                frame.record_halo(&previous, 1.0 / hz as f32, false);
+            }
+            for (layer, expected) in [1.0, 0.95, 0.9, 0.85, 0.8, 0.75].into_iter().enumerate() {
+                let actual = frame.halo_layer(layer)[0];
+                assert!((actual - expected).abs() < 0.0001, "{hz} Hz, layer {layer}: {actual}");
+            }
+            let before = frame.curve;
+            frame.curve.fill(0.3);
+            frame.record_halo(&before, 0.025, true);
+            for layer in 0..HALO_LAYERS {
+                assert_eq!(frame.halo_layer(layer), frame.curve);
+            }
+        }
     }
 }
 

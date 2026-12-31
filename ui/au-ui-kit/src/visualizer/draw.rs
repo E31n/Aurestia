@@ -2,6 +2,7 @@
 
 mod grid;
 mod radial;
+mod ridges;
 
 use std::f32::consts::PI;
 
@@ -12,7 +13,7 @@ use gpui_kit::{
 };
 
 use super::curve::{smooth_open, trace_open, trace_spectrum};
-use super::signal::{COLUMNS, ROWS, band, smooth_band};
+use super::signal::{band, smooth_band};
 use super::{DisplayFrame, Kind, Looked, Style};
 
 struct Plot<'a> {
@@ -25,6 +26,7 @@ struct Plot<'a> {
     colors: [Hsla; 3],
     look: SpectrumLook,
     spin: f32,
+    front: Hsla,
 }
 
 impl Style for Kind {
@@ -66,6 +68,15 @@ impl Style for Looked {
                 1.0
             },
             colors: self.palette(colors, frame.rotation),
+            front: self.album.map_or_else(
+                || {
+                    let mut front = colors[0];
+                    front.s *= 0.24;
+                    front.l = if front.l > 0.5 { 0.92 } else { 0.12 };
+                    front
+                },
+                |c| c[3],
+            ),
             look: self.look.clone().clamped(),
             spin: if self.rotate { frame.rotation } else { 0.0 },
         };
@@ -129,6 +140,15 @@ impl Plot<'_> {
             // The corner that is at the top left in the end.
             origin: self.at(x, if self.look.flip { y + h } else { y }),
             size: size(px(w), px(h)),
+        }
+    }
+
+    fn tint(&self, t: f32) -> Hsla {
+        let [first, middle, last] = self.colors;
+        if t <= 0.5 {
+            crate::theme::mix(first, middle, t * 2.0)
+        } else {
+            crate::theme::mix(middle, last, t * 2.0 - 1.0)
         }
     }
 
@@ -258,29 +278,48 @@ impl Plot<'_> {
         }
     }
 
+    // Adapted from sympHH's beat-driven field. See NOTICE.md.
     fn dots(&self, window: &mut Window) {
         let count = self.count.min(56);
         let step = self.w / count as f32;
-        let diameter = (self.share(0.65) * step).min(self.h * 0.1 * self.share(1.0).max(1.0));
-        let length = self.length();
+        let rows = ((self.h / step) as usize).clamp(3, 35);
+        let half = (rows - 1) / 2;
+        let pitch = step.min(self.h / (2 * half + 1) as f32);
+        let size = pitch * self.share(0.84);
+        let waves = self.frame.pulses();
+        let ripple = self.look.echo && waves.iter().any(|&p| p > 0.0);
         for i in 0..count {
-            let height = self.column(self.frame.bars(), i, count);
-            let peak = self.column(self.frame.peaks(), i, count);
             let x = (i as f32 + 0.5) * step;
-            let y = |reach: f32, level: f32, d: f32| (self.h * (0.8 - reach * length * level)).max(d * 0.5);
-            let d = diameter * (0.6 + height * 0.4);
-            let tint = self.colors[0].blend(self.colors[1].opacity(height));
-            let tip = (d * 0.42 * self.tip_size()).min(step);
-            let shown = [
-                Some((y(0.62, height, d), d, tint)),
-                self.look
-                    .echo
-                    .then(|| (y(0.38, height, d), d * 0.55, self.colors[1].opacity(0.48))),
-                self.look.tips.then(|| (y(0.69, peak, tip), tip, self.colors[2])),
-            ];
-            for (cy, width, color) in shown.into_iter().flatten() {
-                let r = width * 0.5;
-                window.paint_quad(fill(self.rect(x - r, cy - r, width, width), color).corner_radii(px(r)));
+            let ink = self.tint(x / self.w);
+            let scaled = |values: &[f32]| (self.column(values, i, count) * self.length()).min(1.0) * half as f32;
+            let level = scaled(self.frame.bars());
+            let peak = scaled(self.frame.peaks()).round() as usize;
+            for row in 0..=2 * half {
+                let offset = row.abs_diff(half);
+                let y = self.h * 0.5 + (row as f32 - half as f32) * pitch;
+                let lit = (level * 1.15 - offset as f32 + 0.28).clamp(0.0, 1.0);
+                let mut wave: f32 = 0.0;
+                if ripple && lit < 1.0 {
+                    let dist = (x - self.w * 0.5).hypot(y - self.h * 0.5);
+                    for &age in waves.iter().filter(|&&p| p > 0.0) {
+                        let near = 1.0 - (dist - age * self.w * 0.62).abs() / (2.4 * pitch);
+                        wave = wave.max(near * (1.0 - age) * (1.0 - lit));
+                    }
+                }
+                let mark = self.look.tips && row < half && offset == peak;
+                let (diameter, color) = if mark {
+                    (size * (0.65 * self.tip_size()).min(1.0), self.colors[2])
+                } else {
+                    let alpha = if row > half {
+                        if self.look.echo { 0.66 } else { 0.16 }
+                    } else {
+                        1.0
+                    };
+                    let strength = (0.13 + 0.87 * lit + 0.60 * wave) * alpha;
+                    (size * (0.23 + 0.77 * lit + 0.3 * wave), ink.opacity(strength))
+                };
+                let r = diameter * 0.5;
+                window.paint_quad(fill(self.rect(x - r, y - r, diameter, diameter), color).corner_radii(px(r)));
             }
         }
     }
@@ -414,40 +453,5 @@ impl Plot<'_> {
         let mut line = PathBuilder::stroke(stroke);
         trace_spectrum(&mut line, &pts[..count], false);
         paint(window, line, gradient(first, middle));
-    }
-
-    fn ridges(&self, window: &mut Window) {
-        // Read the spectrogram back to front. The nearest ridge follows the
-        // live envelope between the less frequent history updates.
-        let lines = ((self.h / 7.0) as usize).clamp(4, COLUMNS);
-        let mut points = [point(px(0.0), px(0.0)); ROWS];
-        let stroke = self.stroke((self.h * 0.002).clamp(1.1, 2.4));
-        let [far, mid, near] = self.colors;
-        for line in 0..lines {
-            let depth = line as f32 / (lines - 1) as f32;
-            let column = self.frame.column(line * (COLUMNS - 1) / (lines - 1));
-            let baseline = self.h * (0.26 + 0.68 * depth);
-            let width = self.w * (0.72 + depth * 0.18);
-            for (i, slot) in points.iter_mut().enumerate() {
-                let t = i as f32 / (ROWS - 1) as f32;
-                let level = if line + 1 == lines {
-                    self.smooth_level(self.frame.curve(), i, ROWS)
-                } else {
-                    (column[i] * self.frame.history_gain * self.gain).min(1.0)
-                };
-                let taper = (PI * t).sin().powi(2);
-                let lift = 0.16 * self.h * self.length() * taper * level;
-                *slot = self.at(self.w * 0.5 + (t - 0.5) * width, baseline - lift);
-            }
-            let mut ridge = PathBuilder::stroke(stroke);
-            trace_open(&mut ridge, &points, true);
-            let tint = if depth < 0.5 {
-                far.blend(mid.opacity(depth * 2.0))
-            } else {
-                mid.blend(near.opacity(depth * 2.0 - 1.0))
-            };
-            let alpha = if self.look.fade { 0.24 + 0.76 * depth } else { 1.0 };
-            paint(window, ridge, tint.opacity(alpha));
-        }
     }
 }

@@ -11,7 +11,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
-- Android’s visualizer offers five colour styles and an optional blurred album backdrop. Halo wraps the cover in six filled layers, Ring follows a mirrored curve, Wave layers three traces, and Bars has a segmented level meter with peak markers.
+- Android and GPUI visualizers offer five cover palettes and a blurred album background. Halo wraps the artwork in six filled layers that follow the music, and Ring follows a mirrored curve. Android adds a three-trace Wave and segmented Bars with peak markers. GPUI adds rounded Spokes, beat ripples in Dots and overlapping Ridges.
 - Android’s music Lobby shows recent albums and tracks above a compact player. The artwork Lobby and its shortcut editor remain available. Library, artist, album, playlist, search and download screens now put artwork and playback actions together.
 - Android’s Now Playing screen opens audio details from the format line and switches between playback, synchronized lyrics, the queue and a live visualizer. Practice loops, saved passages, speed and pitch controls are available from Lyrics.
 - Android Mixes highlights the daily selection, listening stats chart time by period, and the equalizer supports direct band adjustments and remembers the curve when bypassed.

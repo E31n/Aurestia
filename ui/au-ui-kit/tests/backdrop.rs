@@ -301,6 +301,38 @@ fn matched_theme() -> ThemeSlice {
     }
 }
 
+struct Stage(bool);
+
+impl Render for Stage {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().relative().size_full().child(veil().detailed().monochrome(self.0))
+    }
+}
+
+#[test]
+fn visualizer_light_preserves_cover_colours_and_can_desaturate_in_place() {
+    for mono in [false, true] {
+        let image = draw(size(px(384.), px(216.)), ThemeMode::Dark, move |_, cx| {
+            let album = hard_halves(128, [248, 20, 20, 255], [15, 35, 255, 255]);
+            backdrop::set_image(CoverId(9), album, cx);
+            cx.new(|_| Stage(mono)).into()
+        })
+        .expect("draw visualizer cover");
+        let left = image.get_pixel(36, 108).0;
+        let right = image.get_pixel(348, 108).0;
+        if mono {
+            assert!(left[0].abs_diff(left[2]) <= 1 && right[0].abs_diff(right[2]) <= 1);
+        } else {
+            assert!(left[0] > left[2] && right[2] > right[0]);
+        }
+        assert!(
+            image
+                .pixels()
+                .all(|p| backdrop::relative_luminance([p[0] as f32, p[1] as f32, p[2] as f32]) < 0.067)
+        );
+    }
+}
+
 #[test]
 fn sheet_shows_what_is_behind_it() {
     let cover = hard_halves(256, [255, 20, 20, 255], [20, 20, 255, 255]);

@@ -9,6 +9,7 @@ use gpui_kit::{App, Global, Hsla, RenderImage, Task, Window};
 use image::RgbaImage;
 
 use super::process::{BOX_RADIUS, process_with_radius};
+use super::{ColorStyle, stage};
 use crate::registry::UiCx;
 use crate::theme;
 
@@ -26,6 +27,7 @@ struct Store {
     blur: Option<u8>,
     image: Option<Arc<RenderImage>>,
     detailed: Option<Arc<RenderImage>>,
+    swatches: Option<stage::Swatches>,
     for_key: Option<Key>,
     failed_play: Option<(u64, bool)>,
     blurs: u64,
@@ -53,17 +55,44 @@ pub fn current(cx: &App) -> Option<Arc<RenderImage>> {
 }
 
 pub(super) fn detailed(cx: &App) -> Option<Arc<RenderImage>> {
-    cx.try_global::<Store>()
-        .and_then(|store| store.detailed.as_ref().or(store.image.as_ref()).cloned())
+    cx.try_global::<Store>().and_then(|store| store.detailed.clone())
 }
 
-fn replace(store: &mut Store, images: (RenderImage, Option<RenderImage>)) {
+/// Three visualizer accents and the neutral front of Halo. All five choices
+/// are prepared from the decoded cover, never inside the audio callback.
+pub fn visualizer_colors(style: ColorStyle, cx: &App) -> [Hsla; 4] {
+    use au_theme::palette::BRAND_SEED;
+    use std::sync::LazyLock;
+    static DARK: LazyLock<stage::Swatches> = LazyLock::new(|| stage::swatches(BRAND_SEED, true));
+    static LIGHT: LazyLock<stage::Swatches> = LazyLock::new(|| stage::swatches(BRAND_SEED, false));
+    let colors = cx
+        .try_global::<Store>()
+        .and_then(|s| s.swatches.as_ref())
+        .unwrap_or_else(|| {
+            if theme::goal(cx).background.l < 0.5 {
+                &DARK
+            } else {
+                &LIGHT
+            }
+        });
+    let index = ColorStyle::ALL.iter().position(|&choice| choice == style).unwrap_or(0);
+    colors[index]
+}
+
+struct Images {
+    regular: RenderImage,
+    detailed: Option<RenderImage>,
+    swatches: stage::Swatches,
+}
+
+fn replace(store: &mut Store, images: Images) {
+    store.swatches = Some(images.swatches);
     store.failed_play = None;
     store.blurs += 1;
-    if let Some(old) = store.image.replace(Arc::new(images.0)) {
+    if let Some(old) = store.image.replace(Arc::new(images.regular)) {
         store.retired.push(old);
     }
-    if let Some(old) = std::mem::replace(&mut store.detailed, images.1.map(Arc::new)) {
+    if let Some(old) = std::mem::replace(&mut store.detailed, images.detailed.map(Arc::new)) {
         store.retired.push(old);
     }
 }
@@ -137,6 +166,7 @@ pub fn sync(window: &mut Window, cx: &mut App) {
     store._task = None;
 
     let Some(key) = next_key else {
+        store.swatches = None;
         if let Some(old) = store.detailed.take() {
             store.retired.push(old);
         }
@@ -203,6 +233,7 @@ pub fn sync(window: &mut Window, cx: &mut App) {
                 replace(store, images);
             } else {
                 store.failed_play = Some(play);
+                store.swatches = None;
                 store.retired.extend(store.image.take());
                 store.retired.extend(store.detailed.take());
             }
@@ -218,6 +249,7 @@ pub fn release(window: &mut Window, cx: &mut App) {
     let store = cx.default_global::<Store>();
     store._task = None;
     store.for_key = None;
+    store.swatches = None;
     store.failed_play = None;
     store.retired.extend(store.image.take());
     store.retired.extend(store.detailed.take());
@@ -255,7 +287,7 @@ fn hsla_to_rgba(colour: Hsla) -> Rgba {
     Rgba((byte(c.r) << 24) | (byte(c.g) << 16) | (byte(c.b) << 8) | byte(c.a))
 }
 
-fn decode_and_blur(bytes: &[u8], key: Key) -> Option<(RenderImage, Option<RenderImage>)> {
+fn decode_and_blur(bytes: &[u8], key: Key) -> Option<Images> {
     let decoded = image::load_from_memory(bytes).ok()?;
     Some(render_pair(&decoded.into_rgba8(), key))
 }
@@ -265,13 +297,22 @@ fn radii(percent: u8) -> (usize, usize) {
     (scale(BOX_RADIUS), scale(6))
 }
 
-fn render_pair(image: &RgbaImage, key: Key) -> (RenderImage, Option<RenderImage>) {
+fn render_pair(image: &RgbaImage, key: Key) -> Images {
     let (regular, detailed) = radii(key.blur);
-    let process = |radius| process_with_radius(image, key.ink_muted, key.veil, key.is_dark, radius);
-    let standard = to_render_image(process(regular));
-    // When both radii coincide the views can share one texture.
-    let detail = (regular != detailed).then(|| to_render_image(process(detailed)));
-    (standard, detail)
+    let standard = to_render_image(process_with_radius(
+        image,
+        key.ink_muted,
+        key.veil,
+        key.is_dark,
+        regular,
+    ));
+    // Keep the original image and its contrast veil when the blur slider is at zero.
+    let detail = (key.blur > 0).then(|| to_render_image(stage::album_light(image, key.is_dark, detailed.max(1))));
+    Images {
+        regular: standard,
+        detailed: detail,
+        swatches: stage::from_cover(image, key.is_dark),
+    }
 }
 
 fn to_render_image(mut rgba: RgbaImage) -> RenderImage {

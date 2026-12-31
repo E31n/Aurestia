@@ -8,7 +8,7 @@ For formal license texts and redistribution notices, see [LICENSE](LICENSE), [NO
 
 ## Project references & design inspiration
 
-- **[sympHH (`symphh-rs/symphh-player`)](https://github.com/symphh-rs/symphh-player)** (GPL-3.0) — Reference music player for language, design, and feature ideas across lyrics lookup, Japanese readings and selectable dictionaries, artist pictures, cover caching, and visualizer controls.
+- **[sympHH (`symphh-rs/symphh-player`)](https://github.com/symphh-rs/symphh-player)** (GPL-3.0) — Reference music player for language, design, and feature ideas across lyrics lookup, Japanese readings and selectable dictionaries, artist pictures, and cover caching. The Android and GPUI visualizers adapt its drawing, colour and blurred artwork techniques. See the [visualizer credits](ui/au-ui-kit/src/visualizer/NOTICE.md) and [Android credits](android/live/NOTICE.md).
 - **Arknights** (**Hypergryph** / **Yostar**) — Inspiration for the home screen composition, character placement, themed lobby presets and status tiles.
 - **[Lens (`@lens_the_martyr`)](https://www.youtube.com/@lens_the_martyr)** — YouTube channel whose custom Arknights UI themes, lobby concepts, and graphic design breakdowns inspired Aurestia's lobby skins and visual craft.
 - **[Kando](https://github.com/kando-menu/kando-menu.github.io)** by **Simon Schneegans** — Our landing site and wiki draw heavily from Kando's calm editorial layout. The bokeh backdrops, painted splash overlays, and luminance image mask (recolored to `#9FA0FF`) are adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and the falling petal and scroll-reveal components under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).

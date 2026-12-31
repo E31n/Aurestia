@@ -718,6 +718,32 @@ fn fullscreen_info_moves_to_top_left_with_scrim(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn palette_switch_keeps_style_and_background_preferences(cx: &mut TestAppContext) {
+    let (engine, view) = open_with(cx, Some("halo"), FakeEngine::new());
+    view.simulate_keystrokes("o");
+    draw(view);
+    for name in ["tonal", "vibrant", "expressive", "faithful", "mono"] {
+        assert!(shown(view, name), "missing palette {name}");
+    }
+    view.update(|window, cx| window.click("expressive", cx));
+    draw(view);
+    let saved = engine
+        .intents()
+        .into_iter()
+        .rev()
+        .find_map(|intent| match intent {
+            Intent::Settings(SettingsIntent::Set { key, value }) if key == SettingKey::Ui("visualizer".into()) => {
+                Some(value)
+            }
+            _ => None,
+        })
+        .expect("saved palette");
+    assert_eq!(saved["style"], "halo");
+    assert_eq!(saved["colorStyle"], "expressive");
+    assert_eq!(saved["blurredBackground"], true);
+}
+
+#[gpui_kit::test]
 fn blurred_background_option_persists_and_survives_reset(cx: &mut TestAppContext) {
     let (engine, view) = open_with(cx, None, FakeEngine::new());
     assert!(shown(view, "visualizer-backdrop"));

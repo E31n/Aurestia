@@ -4,7 +4,7 @@ use std::sync::{Arc, Weak};
 
 use au_contracts::ids::CoverId;
 use au_ui_kit::Tokens;
-use au_ui_kit::backdrop::{self, veil};
+use au_ui_kit::backdrop::{self, ColorStyle, veil};
 use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Category, Preset, Reveal};
 use au_ui_kit::visualizer::{Kind, spectrum};
@@ -35,7 +35,6 @@ impl Scene {
     }
 
     fn backdrop(&mut self, window: &mut Window, cx: &mut App) -> f32 {
-        backdrop::sync(window, cx);
         if let Some(image) = backdrop::current(cx) {
             let current = Arc::downgrade(&image);
             if !self.backdrop.ptr_eq(&current) {
@@ -71,12 +70,13 @@ impl Visualizer {
         .inset_0()
     }
 
-    fn painting(&self, style: Kind, motion: bool) -> impl IntoElement + use<> {
+    fn painting(&self, style: Kind, motion: bool, cx: &App) -> impl IntoElement + use<> {
         let setup = self.prefs.setup(style);
         let hole = f32::from(setup.look.hole) / 100.0;
         let mut picture = div().relative().size_full().child(spectrum(
             style
                 .with(setup.look)
+                .album(backdrop::visualizer_colors(self.prefs.color_style, cx))
                 .gradient(self.gradient)
                 .rotate(setup.rotate && motion),
             setup.bars,
@@ -86,6 +86,7 @@ impl Visualizer {
         if style.around_art() {
             let playback = self.ui.engine.slices().playback.borrow();
             picture = picture.child(center_art(
+                style,
                 playback.track.as_ref().and_then(|t| t.cover),
                 hole,
                 setup.art_gap,
@@ -122,6 +123,8 @@ impl Render for Visualizer {
             .occlude()
             .on_mouse_move(cx.listener(|view, _, window, cx| view.reveal(window, cx)))
             .on_any_mouse_down(cx.listener(|view, _, window, cx| view.reveal(window, cx)));
+        // The chooser and the traces use this album even with a plain background.
+        backdrop::sync(window, cx);
         if self.prefs.blurred_background {
             let album = self.scene.backdrop(window, cx);
             stage = stage.child(
@@ -131,7 +134,12 @@ impl Render for Visualizer {
                     .absolute()
                     .inset_0()
                     .opacity(1.0 - 0.62 * album)
-                    .child(veil().detailed().rounded(radius)),
+                    .child(
+                        veil()
+                            .detailed()
+                            .monochrome(self.prefs.color_style == ColorStyle::Mono)
+                            .rounded(radius),
+                    ),
             );
         }
 
@@ -172,7 +180,7 @@ impl Render for Visualizer {
                     .absolute()
                     .inset_0()
                     .opacity(previous)
-                    .child(self.painting(style, motion)),
+                    .child(self.painting(style, motion, cx)),
             );
         } else {
             self.scene.previous = None;
@@ -182,7 +190,7 @@ impl Render for Visualizer {
                 .absolute()
                 .inset_0()
                 .opacity(1.0 - previous)
-                .child(self.painting(self.style, motion)),
+                .child(self.painting(self.style, motion, cx)),
         );
         if info.is_some() {
             stage = stage.child(overlay::top_scrim(&tokens, radius));
@@ -343,7 +351,7 @@ impl Render for Visualizer {
 
 /// The page can be much narrower than the window. Fit the round disc inside the ring and keep the chosen gap
 /// between the disc edge and the inner start of the bars at every bass level.
-fn center_art(id: Option<CoverId>, hole: f32, art_gap: u16) -> impl IntoElement {
+fn center_art(style: Kind, id: Option<CoverId>, hole: f32, art_gap: u16) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
             let bass = if !Category::Visualizer.enabled(cx) {
@@ -351,8 +359,9 @@ fn center_art(id: Option<CoverId>, hole: f32, art_gap: u16) -> impl IntoElement 
             } else {
                 au_ui_kit::visualizer::bass(cx)
             };
-            let bar_r = bounds.size.width.min(bounds.size.height) * (0.24 + bass * 0.03) * hole;
-            let share = 0.96 - 0.40 * (f32::from(art_gap.min(100)) / 100.0);
+            let bar_r = bounds.size.width.min(bounds.size.height) * style.art_radius(hole, bass);
+            let snug = if style == Kind::Halo { 1.0 } else { 0.96 };
+            let share = snug - 0.40 * (f32::from(art_gap.min(100)) / 100.0);
             let side = bar_r * 2.0 * share;
             let center = bounds.center();
             let origin = point(center.x - side * 0.5, center.y - side * 0.5);

@@ -91,6 +91,13 @@ fn each_style_with_a_fixed_frame() {
             .expect("draw the visualiser");
             assert_eq!(picture.dimensions(), (width, height));
             let background = picture.get_pixel(0, 0);
+            if style == Kind::Halo {
+                assert_ne!(
+                    picture.get_pixel(width / 2, height / 2),
+                    background,
+                    "Halo must be filled behind the cover"
+                );
+            }
             let ink = picture.pixels().filter(|pixel| *pixel != background).count();
             assert!(ink > (width * height / 1000) as usize, "{style:?} is empty");
             assert!(
@@ -165,6 +172,36 @@ fn new_styles_react_to_the_same_audio_in_a_small_tile() {
         assert!(
             render(active.clone()) != render(rest.clone()),
             "{kind:?} ignored the frame"
+        );
+    }
+}
+
+#[test]
+fn dots_send_a_pulse_across_the_grid_only_when_motion_and_echo_are_enabled() {
+    let render = |beat, reduced, echo| {
+        let mut frame = DisplayFrame::default();
+        frame.advance(
+            Some(&Frame {
+                beat,
+                ..Frame::default()
+            }),
+            0.016,
+            reduced,
+        );
+        frame.advance(Some(&Frame::default()), 0.16, reduced);
+        let style = Kind::Dots.with(SpectrumLook {
+            echo,
+            ..SpectrumLook::default()
+        });
+        draw(size(px(320.0), px(180.0)), ThemeMode::Dark, move |_, cx| {
+            cx.new(|_| Set(style, Arc::new(frame))).into()
+        })
+        .expect("render dots")
+    };
+    for (reduced, echo) in [(false, true), (true, true), (false, false)] {
+        assert_eq!(
+            render(0.0, reduced, echo) != render(1.0, reduced, echo),
+            echo && !reduced
         );
     }
 }

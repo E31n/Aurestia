@@ -1,11 +1,13 @@
 //! What can be changed about a style. It lies over a corner, so that the picture shows every change at once.
 
+use au_ui_kit::backdrop::{ColorStyle, visualizer_colors};
 use au_ui_kit::controls::{
     ButtonVariants as _, Disableable as _, SliderEvent, SliderState, button, icon_button, segmented, slider,
     slider_state, switch,
 };
 use au_ui_kit::visualizer::{Kind, Part};
 use au_ui_kit::{IconName, Tokens, t};
+use gpui_kit::component::button::Button;
 use gpui_kit::component::{h_flex, scroll::ScrollableElement as _, v_flex};
 use gpui_kit::{
     AnyElement, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement as _, ParentElement as _,
@@ -231,6 +233,66 @@ impl Visualizer {
         Some(h_flex().w_full().h(px(34.0)).child(switch).into_any_element())
     }
 
+    fn palettes(&self, cx: &Context<Self>) -> impl gpui_kit::IntoElement + use<> {
+        let tokens = Tokens::get(cx);
+        let chosen = self.prefs.color_style;
+        let mut choices = h_flex().w_full().gap_1();
+        let mut current = SharedString::default();
+        for style in ColorStyle::ALL {
+            let (id, label) = match style {
+                ColorStyle::Tonal => ("tonal", t!("visualizer.tonal")),
+                ColorStyle::Vibrant => ("vibrant", t!("visualizer.vibrant")),
+                ColorStyle::Expressive => ("expressive", t!("visualizer.expressive")),
+                ColorStyle::Faithful => ("faithful", t!("visualizer.faithful")),
+                ColorStyle::Mono => ("mono", t!("visualizer.mono")),
+            };
+            if style == chosen {
+                current = label.clone();
+            }
+            let [a, b, c, _] = visualizer_colors(style, cx);
+            let sample = h_flex()
+                .w_full()
+                .h(px(16.))
+                .rounded(px(6.))
+                .overflow_hidden()
+                .children([a, b, c].map(|color| div().flex_1().h_full().bg(color)));
+            let choice = Button::new(("visualizer-palette", style as usize))
+                .ghost()
+                .accessibility_label(label.clone())
+                .tooltip(label)
+                .toggled(style == chosen)
+                .aria_selected(style == chosen)
+                .w_full()
+                .h(px(34.))
+                .px(px(5.))
+                .rounded(px(10.))
+                .border_1()
+                .border_color(if style == chosen { tokens.ink } else { tokens.border })
+                .child(sample)
+                .on_click(cx.listener(move |view, _, _, cx| {
+                    if view.prefs.color_style != style {
+                        view.prefs.color_style = style;
+                        view.save();
+                        cx.notify();
+                    }
+                }));
+            choices = choices.child(div().id(id).test_support().flex_1().min_w_0().child(choice));
+        }
+        v_flex()
+            .w_full()
+            .flex_shrink_0()
+            .gap_1()
+            .py_1()
+            .child(
+                h_flex()
+                    .w_full()
+                    .justify_between()
+                    .child(text!(t!("visualizer.palette")))
+                    .child(div().text_color(tokens.ink_muted).child(text!(current))),
+            )
+            .child(choices)
+    }
+
     pub(super) fn options_panel(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let options = self.options.as_ref()?;
         let tokens = *Tokens::get(cx);
@@ -254,7 +316,7 @@ impl Visualizer {
                 });
             }
         });
-        let mut rows = v_flex().w_full().flex_shrink_0().child(
+        let mut rows = v_flex().w_full().flex_shrink_0().child(self.palettes(cx)).child(
             h_flex()
                 .w_full()
                 .flex_wrap()

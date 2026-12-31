@@ -69,6 +69,21 @@ impl Kind {
         matches!(self, Self::Ring | Self::Burst | Self::Spokes | Self::Halo)
     }
 
+    /// Radius as a share of the shorter side. The cover and the live drawing
+    /// must use exactly the same bass pulse, even at the widest hole setting.
+    pub fn art_radius(self, hole: f32, bass: f32) -> f32 {
+        if self == Self::Halo {
+            let base = if hole > 1.0 {
+                0.29 + (hole - 1.0) * (0.118 / 0.6)
+            } else {
+                0.29 * hole
+            };
+            (base * (1.0 + 0.12 * bass)).clamp(0.10, 0.44)
+        } else {
+            (0.24 + 0.03 * bass) * hole
+        }
+    }
+
     pub fn named(name: &str) -> Option<Self> {
         Self::ALL
             .into_iter()
@@ -148,6 +163,7 @@ impl Kind {
             look,
             rotate: false,
             gradient: None,
+            album: None,
         }
     }
 }
@@ -160,6 +176,7 @@ pub struct Looked {
     rotate: bool,
     // Unset for widgets, which keep the palette supplied by their own skin.
     gradient: Option<bool>,
+    album: Option<[Hsla; 4]>,
 }
 
 impl Looked {
@@ -175,7 +192,14 @@ impl Looked {
         self
     }
 
+    /// Give the full stage and the chooser the same album-derived ink.
+    pub fn album(mut self, colors: [Hsla; 4]) -> Self {
+        self.album = Some(colors);
+        self
+    }
+
     fn palette(&self, colors: [Hsla; 3], rotation: f32) -> [Hsla; 3] {
+        let colors = self.album.map_or(colors, |[a, b, c, _]| [a, b, c]);
         match self.gradient {
             None => colors,
             Some(false) => [colors[0]; 3],

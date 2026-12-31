@@ -1,5 +1,7 @@
 //! Colours of a cover.
 
+pub mod visualizer;
+
 use std::collections::BTreeMap;
 
 use au_contracts::theme::Rgba;

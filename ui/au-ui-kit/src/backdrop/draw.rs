@@ -22,6 +22,7 @@ pub enum FrostLevel {
 #[derive(IntoElement)]
 pub struct Veil {
     detailed: bool,
+    monochrome: bool,
     radius: Corners<Pixels>,
 }
 
@@ -29,14 +30,21 @@ pub struct Veil {
 pub fn veil() -> Veil {
     Veil {
         detailed: false,
+        monochrome: false,
         radius: Corners::default(),
     }
 }
 
 impl Veil {
-    /// Retain more of the album composition on the visualizer stage.
+    /// Use the visualizer's softly warped cover instead of the window's aligned sheet.
     pub fn detailed(mut self) -> Self {
         self.detailed = true;
+        self
+    }
+
+    /// Desaturate only this stage, without invalidating the shared image.
+    pub fn monochrome(mut self, enabled: bool) -> Self {
+        self.monochrome = enabled;
         self
     }
 
@@ -53,16 +61,22 @@ impl RenderOnce for Veil {
             |_, _, _| (),
             move |bounds, (), window, cx| {
                 let tokens = *Tokens::get(cx);
-                let cover = if self.detailed {
-                    store::detailed(cx)
-                } else {
-                    store::current(cx)
-                };
-                let Some(image) = cover else {
-                    paint_fill(bounds, radius, tokens.background, window);
+                if bounds.size.width <= px(0.) || bounds.size.height <= px(0.) {
                     return;
-                };
-                paint_aligned_slice(bounds, radius, image, tokens.veil, window);
+                }
+                if self.detailed
+                    && let Some(image) = store::detailed(cx)
+                {
+                    // The visualizer light is already shaded. Fit the entire
+                    // cover to this stage, even when it is in a side panel.
+                    if let Err(error) = window.paint_image(bounds, bounds, radius, image, 0, self.monochrome) {
+                        tracing::debug!(%error, "could not paint the visualizer background");
+                    }
+                } else if let Some(image) = store::current(cx) {
+                    paint_aligned_slice(bounds, radius, image, tokens.veil, self.monochrome, window);
+                } else {
+                    paint_fill(bounds, radius, tokens.background, window);
+                }
             },
         )
         .absolute()
@@ -114,7 +128,7 @@ impl RenderOnce for Frosted {
                     FrostLevel::Sheet => tokens.sheet,
                     FrostLevel::Strong => tokens.sheet_strong,
                 };
-                paint_aligned_slice(bounds, radius, image, tint, window);
+                paint_aligned_slice(bounds, radius, image, tint, false, window);
             },
         )
         .absolute()
@@ -127,6 +141,7 @@ fn paint_aligned_slice(
     radius: Corners<Pixels>,
     image: std::sync::Arc<gpui_kit::RenderImage>,
     tint: Hsla,
+    monochrome: bool,
     window: &mut Window,
 ) {
     if bounds.size.width <= px(0.0) || bounds.size.height <= px(0.0) {
@@ -137,7 +152,7 @@ fn paint_aligned_slice(
         size: window.viewport_size(),
     };
     let image_bounds = ObjectFit::Cover.get_bounds(viewport, image.size(0));
-    if let Err(error) = window.paint_image(bounds, image_bounds, radius, image, 0, false) {
+    if let Err(error) = window.paint_image(bounds, image_bounds, radius, image, 0, monochrome) {
         tracing::debug!(%error, "the backdrop slice could not be painted");
     }
     paint_fill(bounds, radius, tint, window);
