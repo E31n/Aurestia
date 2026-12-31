@@ -2,9 +2,9 @@
 
 [Downloads](https://github.com/E31n/Aurestia/releases) · [First steps](FEATURES.md) · [Screenshots](SCREENSHOTS.md)
 
-Open **Assets** on the [v0.1.0 stable release page](https://github.com/E31n/Aurestia/releases/tag/v0.1.0) to see which packages are available. If your platform is missing, [build from source](#building-from-source) or check [earlier releases](https://github.com/E31n/Aurestia/releases). GitHub’s source archives require a separate build.
+Open **Assets** on the [v0.1.1 stable release page](https://github.com/E31n/Aurestia/releases/tag/v0.1.1) to see which packages are available. If your platform is missing, [build from source](#building-from-source) or check [earlier releases](https://github.com/E31n/Aurestia/releases). GitHub’s source archives require a separate build.
 
-[What’s new in v0.1.0](releases/v0.1.0.md) · [Install plugins on desktop or Android](FEATURES.md#browse-plugins)
+[What’s new in v0.1.1](releases/v0.1.1.md) · [Install plugins on desktop or Android](FEATURES.md#browse-plugins)
 
 **Back up your profile before upgrading from v0.0.2 or earlier.** The v0.0.3 migration changed the library database for playlist artwork. Keep your backup if you plan to go back.
 

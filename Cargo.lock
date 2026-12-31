@@ -781,7 +781,7 @@ dependencies = [
 
 [[package]]
 name = "au-analysis"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-audio",
  "au-contracts",
@@ -798,7 +798,7 @@ dependencies = [
 
 [[package]]
 name = "au-audio"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-dsp",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "au-bridge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "au-cast"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -857,7 +857,7 @@ dependencies = [
 
 [[package]]
 name = "au-connect"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "au-contracts"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bitflags 2.13.2",
  "rmp-serde",
@@ -897,7 +897,7 @@ dependencies = [
 
 [[package]]
 name = "au-dsp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "biquad",
@@ -908,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "au-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-analysis",
  "au-audio",
@@ -950,7 +950,7 @@ dependencies = [
 
 [[package]]
 name = "au-ffi"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-dsp",
@@ -970,7 +970,7 @@ dependencies = [
 
 [[package]]
 name = "au-home"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -986,7 +986,7 @@ dependencies = [
 
 [[package]]
 name = "au-library"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-dsp",
@@ -1008,7 +1008,7 @@ dependencies = [
 
 [[package]]
 name = "au-lyrics"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -1028,7 +1028,7 @@ dependencies = [
 
 [[package]]
 name = "au-meta"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -1042,7 +1042,7 @@ dependencies = [
 
 [[package]]
 name = "au-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-store",
@@ -1069,7 +1069,7 @@ dependencies = [
 
 [[package]]
 name = "au-platform"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -1097,7 +1097,7 @@ dependencies = [
 
 [[package]]
 name = "au-provider-http"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -1111,7 +1111,7 @@ dependencies = [
 
 [[package]]
 name = "au-provider-jellyfin"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -1127,7 +1127,7 @@ dependencies = [
 
 [[package]]
 name = "au-provider-local"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-meta",
@@ -1148,7 +1148,7 @@ dependencies = [
 
 [[package]]
 name = "au-provider-subsonic"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -1165,7 +1165,7 @@ dependencies = [
 
 [[package]]
 name = "au-queue"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "fastrand",
@@ -1174,14 +1174,14 @@ dependencies = [
 
 [[package]]
 name = "au-script"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "wasmtime",
 ]
 
 [[package]]
 name = "au-scrobble"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -1197,7 +1197,7 @@ dependencies = [
 
 [[package]]
 name = "au-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -1223,7 +1223,7 @@ dependencies = [
 
 [[package]]
 name = "au-testkit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "fastrand",
@@ -1234,7 +1234,7 @@ dependencies = [
 
 [[package]]
 name = "au-theme"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "image",
@@ -1247,7 +1247,7 @@ dependencies = [
 
 [[package]]
 name = "au-ui-a11y"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -1261,7 +1261,7 @@ dependencies = [
 
 [[package]]
 name = "au-ui-home"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-home",
@@ -1284,7 +1284,7 @@ dependencies = [
 
 [[package]]
 name = "au-ui-kit"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-dsp",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "au-ui-library"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -1322,7 +1322,7 @@ dependencies = [
 
 [[package]]
 name = "au-ui-player"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-dsp",
@@ -1339,7 +1339,7 @@ dependencies = [
 
 [[package]]
 name = "au-ui-shell"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-testkit",
@@ -1355,7 +1355,7 @@ dependencies = [
 
 [[package]]
 name = "au-widgets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -1409,7 +1409,7 @@ dependencies = [
 
 [[package]]
 name = "aurestia-ctl"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-platform",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "aurestia-desktop"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-audio",
  "au-contracts",
@@ -1452,7 +1452,7 @@ dependencies = [
 
 [[package]]
 name = "aurestia-relay"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-contracts",
  "au-net",
@@ -1476,7 +1476,7 @@ dependencies = [
 
 [[package]]
 name = "aurestia-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "au-audio",
  "au-bridge",

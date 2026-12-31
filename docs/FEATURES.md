@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [Install](INSTALL.md) · [Screenshots](SCREENSHOTS.md) · [Architecture](ARCHITECTURE.md)
 
-This guide follows the desktop interface in [v0.1.0 stable](releases/v0.1.0.md). Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
+This guide follows the desktop interface in [v0.1.1 stable](releases/v0.1.1.md). Android has its own Compose screens and Media3 playback. Browser storage, filesystem access and audio controls depend on the browser. A feature in the shared engine does not guarantee the same controls on all three clients.
 
 ## Desktop controls
 
@@ -40,7 +40,7 @@ A source owns its files and remote IDs. Temporarily disable it when you want to 
 
 **Songs** exposes sortable columns for title, artist, album, duration, date added, plays, rating and likes. Browse folders if you already organize your files by directory. Album artist grouping keeps a compilation together even when the track artists differ. When the library groups several recordings together, the version sheet lets you inspect their sources before choosing a copy.
 
-Press **Ctrl+K** to search or jump to a page. Use the song context menu for queue and playlist actions. For a new playlist, choose a destination first. Check the source next to an existing playlist before editing it.
+Press **Ctrl+F** to find music, **Ctrl+K** to open commands or **Ctrl+/** to edit shortcuts. Use the song context menu for queue and playlist actions. For a new playlist, choose a destination first. Check the source next to an existing playlist before editing it.
 
 ### Music access on Android
 
@@ -179,4 +179,4 @@ Wi-Fi and metered streaming quality are independent of download quality. Whether
 
 ## Scope of the first release
 
-The desktop build is the reference for this guide. The command-line controller, casting, remote handoff and synchronized rooms are not advertised as working end-to-end in this version. Native media integration, device output choices, offline storage and background playback vary by client. See the [release notes](releases/v0.1.0.md) for upgrade instructions.
+The desktop build is the reference for this guide. The command-line controller, casting, remote handoff and synchronized rooms are not advertised as working end-to-end in this version. Native media integration, device output choices, offline storage and background playback vary by client. See the [release notes](releases/v0.1.1.md) for upgrade instructions.

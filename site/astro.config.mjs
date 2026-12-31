@@ -61,6 +61,7 @@ export default defineConfig({
         {
           label: 'Project & Releases',
           items: [
+            { label: 'v0.1.1 stable', slug: 'docs/release-v0-1-1' },
             { label: 'v0.1.0 stable', slug: 'docs/release-v0-1-0' },
             { label: 'v0.0.4 alpha', slug: 'docs/release-v0-0-4' },
             { label: 'Release Notes v0.0.3', slug: 'docs/release-v0-0-3' },

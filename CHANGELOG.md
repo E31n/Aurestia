@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
+See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upgrade instructions.
+
 ### Added
 
 - Floating places the playback bar inside the frame. Lyrics and Visualizer artwork continues behind the bar while text and controls stay clear of it. Classic remains the default. The bar no longer applies a cover tint and includes Visualizer by default. Appearance starts with Single colour.

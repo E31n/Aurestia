@@ -6,7 +6,7 @@
 
 **One library for your files and music servers. A home screen you can build yourself.**
 
-[![Version 0.1.0 stable](https://img.shields.io/badge/stable-0.1.0-318477?style=flat-square)](docs/releases/v0.1.0.md)
+[![Version 0.1.1 stable](https://img.shields.io/badge/stable-0.1.1-318477?style=flat-square)](docs/releases/v0.1.1.md)
 [![Platforms](https://img.shields.io/badge/desktop-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-46516a?style=flat-square)](docs/INSTALL.md)
 [![Clients](https://img.shields.io/badge/clients-Android%20%C2%B7%20Web-356e7e?style=flat-square)](docs/INSTALL.md#android)
 [![GPL](https://img.shields.io/badge/license-GPL--3.0--only-694e80?style=flat-square)](LICENSE)
@@ -20,7 +20,7 @@
 
 Aurestia is a music player for **Windows, Linux, macOS, Android and the web**. Open a local file, connect Navidrome or Jellyfin, or browse them together. No Aurestia account is required.
 
-[**v0.1.0**](docs/releases/v0.1.0.md) is the first stable release after v0.0.4 alpha. Check [GitHub release assets](https://github.com/E31n/Aurestia/releases/tag/v0.1.0) for available packages. If your copy is the [first alpha](docs/releases/v0.0.1.md), install stable manually. The old files and About screen also say 0.1.0.
+[**v0.1.1**](docs/releases/v0.1.1.md) brings a lighter Lobby, a redesigned Android player and new keyboard controls. [Download a package](https://github.com/E31n/Aurestia/releases/tag/v0.1.1) for your platform. If your copy is the [first alpha](docs/releases/v0.0.1.md), install stable manually. The old files and About screen also say 0.1.0.
 
 On desktop, switch between a custom lobby, a lyric sheet and a fullscreen visualizer without losing your place. The [platform guide](docs/FEATURES.md#scope-of-the-first-release) explains where the clients differ.
 
@@ -189,7 +189,7 @@ ListenBrainz and Last.fm scrobbling are separate opt-ins. **Offline only** disab
 
 See [Contributing](CONTRIBUTING.md) for local setup and pull requests. Report sensitive issues through the [security policy](SECURITY.md).
 
-The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.1.0 release notes](docs/releases/v0.1.0.md) for packaging details.
+The shared engine is Rust. Desktop and web use GPUI, while Android uses Jetpack Compose and Media3. Start with the [architecture map](docs/ARCHITECTURE.md), [build environment](tools/README.md) and [release instructions](docs/RELEASING.md). See the [0.1.1 release notes](docs/releases/v0.1.1.md) for packaging details.
 
 On Windows, run these in the same PowerShell session with Visual Studio C++ tools and Rust installed.
 
