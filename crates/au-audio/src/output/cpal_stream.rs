@@ -1,7 +1,7 @@
 //! Opening cpal output streams and writing samples into them.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 
 use au_contracts::error::{CoreError, ErrorCode};
 use cpal::traits::{DeviceTrait, HostTrait};
@@ -22,6 +22,9 @@ pub(crate) struct OpenedStream {
     pub(crate) ring: Arc<Ring>,
     pub(crate) info: StreamInfo,
     pub(crate) key: String,
+    pub(crate) api: &'static str,
+    pub(crate) format: SampleFormat,
+    pub(crate) callback_frames: Arc<AtomicUsize>,
 }
 
 pub(crate) fn open_output_stream(
@@ -59,6 +62,7 @@ pub(crate) fn open_output_stream(
         fault: Arc::clone(fault),
         rate,
         channels,
+        callback_frames: Arc::new(AtomicUsize::new(0)),
     };
     let stream = build_output_stream(&device, config.config(), sample_format, &context)?;
     Ok(OpenedStream {
@@ -66,6 +70,9 @@ pub(crate) fn open_output_stream(
         ring: context.ring,
         info,
         key,
+        api: host.id().name(),
+        format: sample_format,
+        callback_frames: context.callback_frames,
     })
 }
 
@@ -94,6 +101,7 @@ struct StreamContext {
     fault: Arc<AtomicU8>,
     rate: u32,
     channels: usize,
+    callback_frames: Arc<AtomicUsize>,
 }
 
 fn build_output_stream(
@@ -135,6 +143,7 @@ where
     let fault = Arc::clone(&context.fault);
     let stats = Arc::clone(&context.stats);
     let (rate, channels) = (context.rate, context.channels);
+    let frames = context.callback_frames.clone();
     device
         .build_output_stream::<T, _, _>(
             config,
@@ -144,6 +153,7 @@ where
                 let time = info.timestamp();
                 let latency =
                     time.playback.duration_since(time.callback).as_micros() as u64 * u64::from(rate) / 1_000_000;
+                frames.store(data.len() / channels, Ordering::Relaxed);
                 stats.set_delay_frames(latency as usize + data.len() / channels / 2);
                 consumer.fill(&ring, data);
             },

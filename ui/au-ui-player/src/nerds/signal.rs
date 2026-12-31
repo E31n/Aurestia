@@ -45,8 +45,13 @@ impl Signal {
         let facts = Facts::of(slice, track, slice.position_at(ui.engine.mono_ms()));
         let cast = slice.output.as_ref().is_some_and(is_cast);
         // The tap belongs to the local renderer. Its last block can outlive a pause or an output switch.
+        let local = (!cast).then(|| ui.engine.tap()).flatten();
+        let stream = local
+            .as_ref()
+            .and_then(|tap| tap.output_stream())
+            .filter(|s| slice.output.as_ref().is_some_and(|out| out.key == s.device_key));
         let tap = if slice.status == PlayStatus::Playing && !cast {
-            ui.engine.tap()
+            local
         } else {
             None
         };
@@ -87,7 +92,7 @@ impl Signal {
             path.processing(slice, tags, levels, render_rate);
             path.volume(&slice.dsp);
         }
-        path.stages.push(output(slice, cast));
+        path.stages.push(output(slice, cast, stream.as_ref()));
         path
     }
 
@@ -292,7 +297,7 @@ fn decoder(facts: &Facts, playback_format: bool) -> Stage {
     stage
 }
 
-fn output(slice: &PlaybackSlice, cast: bool) -> Stage {
+fn output(slice: &PlaybackSlice, cast: bool, stream: Option<&au_contracts::audio::OutputStreamInfo>) -> Stage {
     let Some(out) = &slice.output else {
         return Stage::new(IconName::Speaker, t!("audio_info.output"), t!("audio_info.unknown"));
     };
@@ -315,7 +320,42 @@ fn output(slice: &PlaybackSlice, cast: bool) -> Stage {
     if !out.name.trim().is_empty() && out.name != stage.value {
         stage.note(out.name.clone());
     }
-    if let Some(hz) = out.sample_rate_hz.filter(|hz| *hz > 0) {
+    if let Some(stream) = stream.filter(|s| !cast && s.device_key == out.key && s.sample_rate_hz > 0) {
+        stage.value = stream.api.into();
+        let format = if stream.floating_point {
+            t!("audio_info.float", bits = stream.sample_bits.to_string())
+        } else {
+            t!("audio_info.integer", bits = stream.sample_bits.to_string())
+        };
+        let channels = match stream.channels {
+            1 => t!("now_playing.audio-mono"),
+            2 => t!("audio_info.stereo"),
+            n => t!("audio_info.channels", count = n as u32),
+        };
+        stage.row(
+            t!("audio_info.stream-format"),
+            format!("{format} · {} · {channels}", rate(stream.sample_rate_hz)).into(),
+        );
+        if stream.callback_frames != 0 {
+            let ms = stream.callback_frames as f64 * 1000.0 / f64::from(stream.sample_rate_hz);
+            stage.row(
+                t!("audio_info.callback"),
+                t!(
+                    "audio_info.frames",
+                    frames = stream.callback_frames.to_string(),
+                    ms = format!("{ms:.1}")
+                ),
+            );
+        }
+        stage.row(
+            t!("audio_info.dither"),
+            if stream.floating_point {
+                t!("audio_info.unneeded")
+            } else {
+                t!("sound.off")
+            },
+        );
+    } else if let Some(hz) = out.sample_rate_hz.filter(|hz| *hz > 0) {
         stage.row(t!("audio_info.device-rate"), rate(hz).into());
     }
     if cast {
@@ -343,6 +383,47 @@ fn gain_db(linear: f32) -> SharedString {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn negotiated_format_is_only_shown_for_the_matching_local_device() {
+        let output_device = au_contracts::audio::OutputDevice {
+            key: "test".into(),
+            name: "Test".into(),
+            kind: OutputKind::Speakers,
+            is_default: true,
+            sample_rate_hz: Some(44100),
+        };
+        let slice = PlaybackSlice {
+            output: Some(output_device),
+            ..PlaybackSlice::default()
+        };
+        let mut stream = au_contracts::audio::OutputStreamInfo {
+            device_key: "test".into(),
+            api: "WASAPI",
+            sample_rate_hz: 48000,
+            channels: 2,
+            sample_bits: 32,
+            floating_point: true,
+            callback_frames: 480,
+        };
+        let stage = output(&slice, false, Some(&stream));
+        assert_eq!(stage.value, "WASAPI");
+        assert!(
+            stage
+                .rows
+                .iter()
+                .any(|(_, v)| v.contains("32-bit float") && v.contains("48 kHz"))
+        );
+        assert!(
+            stage
+                .rows
+                .iter()
+                .any(|(_, v)| v.contains("480 frames") && v.contains("10.0 ms"))
+        );
+        assert_ne!(output(&slice, true, Some(&stream)).value, "WASAPI");
+        stream.device_key = "unplugged".into();
+        assert_ne!(output(&slice, false, Some(&stream)).value, "WASAPI");
+    }
 
     #[test]
     fn meters_use_amplitude_and_hide_negative_zero() {

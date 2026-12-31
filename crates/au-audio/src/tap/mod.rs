@@ -8,6 +8,7 @@ use au_contracts::audio::{PcmTap, TapInfo};
 const CAPACITY: usize = 1 << 18;
 
 pub(crate) struct Tap {
+    stream: Option<crate::output::StreamProbe>,
     samples: Box<[AtomicU32]>,
     version: AtomicUsize,
     rate: AtomicU32,
@@ -18,8 +19,9 @@ pub(crate) struct Tap {
 }
 
 impl Tap {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(stream: Option<crate::output::StreamProbe>) -> Self {
         Self {
+            stream,
             samples: (0..CAPACITY).map(|_| AtomicU32::new(0)).collect(),
             version: AtomicUsize::new(0),
             rate: AtomicU32::new(0),
@@ -53,6 +55,10 @@ impl Tap {
 }
 
 impl PcmTap for Tap {
+    fn output_stream(&self) -> Option<au_contracts::audio::OutputStreamInfo> {
+        self.stream.as_ref()?()
+    }
+
     fn levels(&self) -> Option<(f32, f32)> {
         let gain = f32::from_bits(self.gain.load(Ordering::Acquire));
         let limiter = f32::from_bits(self.limiter.load(Ordering::Relaxed));

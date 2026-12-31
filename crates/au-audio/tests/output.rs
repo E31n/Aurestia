@@ -394,12 +394,21 @@ fn real_output_opens_when_present() {
         eprintln!("no output device found; skipping real-device check");
         return;
     }
+    let probe = sink.stream_probe().expect("native stream monitor");
+    assert!(probe().is_none());
     let info = sink.start(level(0.0)).expect("open an available output device");
     assert!(info.sample_rate_hz > 0);
     assert!(info.channels > 0);
     let playing = sink.device().expect("a playing sink names its device");
     assert!(devices.iter().any(|device| device.key == playing && device.is_default));
+    let stream = probe().expect("negotiated output");
+    assert_eq!(stream.sample_rate_hz, info.sample_rate_hz);
+    assert_eq!(stream.channels, info.channels);
+    assert_eq!(stream.device_key, playing);
+    assert!(!stream.api.is_empty());
+    assert!(stream.sample_bits > 0);
     rt.advance_ms(20);
     sink.stop();
+    assert!(probe().is_none());
     assert_eq!(sink.device(), None);
 }

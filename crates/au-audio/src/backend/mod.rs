@@ -62,7 +62,7 @@ impl RustAudio {
         gate: Box<dyn LengthNode>,
         stretch: Box<dyn LengthNode>,
     ) -> Arc<dyn AudioBackend> {
-        let tap = Arc::new(Tap::new());
+        let tap = Arc::new(Tap::new(sink.stream_probe()));
         let sounds = ShortSounds::new(rt.clone(), open.clone());
         let pipeline = Pipeline::new(tap.clone(), sounds.mixer(), gate, stretch);
         let (send, commands) = mpsc::unbounded_channel();

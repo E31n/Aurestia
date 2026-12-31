@@ -68,7 +68,14 @@ pub type Render = Box<dyn FnMut(Ask<'_>) -> Place + Send>;
 #[cfg(target_family = "wasm")]
 pub type Render = Box<dyn FnMut(Ask<'_>) -> Place>;
 
+/// Reads the current host format only when the info panel needs it.
+pub type StreamProbe = Box<dyn Fn() -> Option<au_contracts::audio::OutputStreamInfo> + Send + Sync>;
+
 pub trait Sink: MaybeSend {
+    fn stream_probe(&self) -> Option<StreamProbe> {
+        None
+    }
+
     /// The devices it can play on.
     fn devices(&self) -> Vec<OutputDevice>;
 

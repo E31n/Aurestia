@@ -192,10 +192,29 @@ pub struct AmbientLayer {
     pub volume: f32,
 }
 
+/// Active local output as negotiated with the host. Read on demand by Audio Info.
+/// This is the client stream, not a claim about the hardware's internal format.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutputStreamInfo {
+    pub device_key: String,
+    pub api: &'static str,
+    pub sample_rate_hz: u32,
+    pub channels: usize,
+    pub sample_bits: u32,
+    pub floating_point: bool,
+    /// Length of the latest host callback, not total playback latency.
+    pub callback_frames: usize,
+}
+
 /// The newest samples in mono, for visualisers.
 pub trait PcmTap: MaybeSend + MaybeSync {
     /// Never waits.
     fn latest(&self, out: &mut [f32]) -> TapInfo;
+
+    /// Local device details if available. No stream query runs on the audio thread.
+    fn output_stream(&self) -> Option<OutputStreamInfo> {
+        None
+    }
 
     /// Linear ReplayGain and limiter multipliers at the end of the latest rendered music block.
     /// Backends without metering omit the reading.

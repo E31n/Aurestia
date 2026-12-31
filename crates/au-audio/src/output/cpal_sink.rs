@@ -1,13 +1,13 @@
 //! The desktop output sink, backed by cpal.
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use au_contracts::audio::OutputDevice;
+use au_contracts::audio::{OutputDevice, OutputStreamInfo};
 use au_contracts::error::CoreError;
 use au_contracts::rt::{Runtime, TaskHandle};
 use cpal::traits::StreamTrait;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
 
 use super::consumer::AtomicStats;
 use super::cpal_stream::{FAULT_LOST, FAULT_ROUTE, OpenedStream, open_output_stream};
@@ -22,7 +22,7 @@ pub struct CpalSink {
     rt: Arc<dyn Runtime>,
     wish: Wish,
     stats: Arc<AtomicStats>,
-    plays_on: PlaysOn,
+    plays_on: watch::Sender<PlaysOn>,
     active: Option<TaskHandle>,
 }
 
@@ -34,15 +34,36 @@ struct Wish {
 
 /// The key of the device that plays now. Every `start` gets its own.
 #[derive(Clone, Default)]
-struct PlaysOn(Arc<Mutex<Option<String>>>);
+struct PlaysOn(Arc<Mutex<Option<ActiveOutput>>>);
+
+struct ActiveOutput {
+    stream: OutputStreamInfo,
+    callback_frames: Arc<AtomicUsize>,
+}
 
 impl PlaysOn {
-    fn get(&self) -> Option<String> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    fn get(&self) -> Option<OutputStreamInfo> {
+        let current = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let active = current.as_ref()?;
+        let mut info = active.stream.clone();
+        info.callback_frames = active.callback_frames.load(Ordering::Relaxed);
+        Some(info)
     }
 
-    fn set(&self, key: Option<String>) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = key;
+    fn set(&self, opened: Option<&OpenedStream>) {
+        let active = opened.map(|s| ActiveOutput {
+            stream: OutputStreamInfo {
+                device_key: s.key.clone(),
+                api: s.api,
+                sample_rate_hz: s.info.sample_rate_hz,
+                channels: s.info.channels,
+                sample_bits: s.format.bits_per_sample(),
+                floating_point: s.format.is_float(),
+                callback_frames: 0,
+            },
+            callback_frames: s.callback_frames.clone(),
+        });
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = active;
     }
 }
 
@@ -52,7 +73,7 @@ impl CpalSink {
             rt,
             wish: Wish::default(),
             stats: Arc::default(),
-            plays_on: PlaysOn::default(),
+            plays_on: watch::Sender::new(PlaysOn::default()),
             active: None,
         }
     }
@@ -63,6 +84,11 @@ impl CpalSink {
 }
 
 impl Sink for CpalSink {
+    fn stream_probe(&self) -> Option<super::StreamProbe> {
+        let state = self.plays_on.subscribe();
+        Some(Box::new(move || state.borrow().get()))
+    }
+
     fn devices(&self) -> Vec<OutputDevice> {
         devices::devices()
     }
@@ -72,7 +98,7 @@ impl Sink for CpalSink {
     }
 
     fn device(&self) -> Option<String> {
-        self.plays_on.get()
+        self.plays_on.borrow().get().map(|s| s.device_key)
     }
 
     fn prefer(&mut self, device: Option<String>, sample_rate_hz: Option<u32>) {
@@ -85,14 +111,14 @@ impl Sink for CpalSink {
         let fault = Arc::new(AtomicU8::new(0));
         let opened = self.wish.open(&stats, &fault)?;
         let info = opened.info;
-        self.plays_on.set(Some(opened.key.clone()));
+        self.plays_on.borrow().set(Some(&opened));
         let supervisor = Supervisor {
             rt: Arc::clone(&self.rt),
             wish: self.wish.clone(),
             producer: Producer::new(render, info, Arc::clone(&opened.ring), Arc::clone(&stats)),
             stats: Arc::clone(&stats),
             fault,
-            plays_on: self.plays_on.clone(),
+            plays_on: self.plays_on.borrow().clone(),
         };
         self.stats = stats;
         self.active = Some(self.rt.spawn("au-audio-output", Box::pin(supervisor.run(opened))));
@@ -101,7 +127,9 @@ impl Sink for CpalSink {
 
     fn stop(&mut self) {
         self.active = None;
-        self.plays_on = PlaysOn::default();
+        // The old supervisor may finish after stop. It can only update its
+        // own route, never the probe for a later stream.
+        self.plays_on.send_replace(PlaysOn::default());
     }
 }
 
@@ -170,7 +198,7 @@ impl Supervisor {
         devices::next_device(&devices::devices(), key, self.wish.device.as_deref())?;
         let opened = self.wish.open(&self.stats, &self.fault).ok()?;
         self.producer.reconfigure(Arc::clone(&opened.ring), opened.info);
-        self.plays_on.set(Some(opened.key.clone()));
+        self.plays_on.set(Some(&opened));
         #[cfg(not(windows))]
         {
             if opened.key != key {
