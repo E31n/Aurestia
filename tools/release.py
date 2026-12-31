@@ -149,6 +149,8 @@ def collect_notices():
     for tree in ("apps", "crates", "ui"):
         for path in (ROOT / tree).glob("*/src/**/NOTICE.md"):
             add(path)
+    for path in (ROOT / "android").glob("*/NOTICE.md"):
+        add(path)
     for folder in ("assets", "ui/au-ui-kit", "android/design/src/main/assets"):
         for path in (ROOT / folder).rglob("*"):
             if path.is_file() and (path.name in ("SOURCES.md", "OFL.txt") or "LICENSE" in path.name):

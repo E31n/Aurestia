@@ -166,6 +166,8 @@ class Notices(unittest.TestCase):
             release.web_notices(root)
             web = (root / "notices.txt").read_bytes().decode()
             for name in ("LICENSE", "NOTICE.md", "notices/dependencies.txt",
+                         "notices/android/live/NOTICE.md", "notices/android/feature-player/NOTICE.md",
+                         "notices/ui/au-ui-kit/src/visualizer/NOTICE.md",
                          "notices/vendor/symphonia-codec-aac/NOTICE.md",
                          "notices/vendor/symphonia-codec-aac/LICENSE", "notices/QuickJS-LICENSE.txt"):
                 self.assertEqual(files[name], (root / name).read_bytes().decode())
