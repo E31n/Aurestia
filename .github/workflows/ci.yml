@@ -28,7 +28,7 @@ jobs:
       - name: Install desktop audio and windowing libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers
+          sudo apt-get install -y libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers libwayland-dev libfontconfig1-dev libclang-dev clang llvm
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
