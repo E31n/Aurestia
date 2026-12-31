@@ -54,6 +54,33 @@ Tests: `powershell -NoProfile -File tools/tests/enter.test.ps1`. They take about
 | `cargo build --profile dist -p aurestia-desktop --features full` | What people install |
 | `cargo build --profile web -p aurestia-web --target wasm32-unknown-unknown` | The browser app |
 
+### Library and playback benchmarks
+
+Run these on an idle machine. The release tests seed 50,000 synthetic tracks in memory, verify ordering and search results, and enforce time limits. The scroll test issues 60 page requests for each of two sort orders. The search test reports first lookup and index load times separately from 200 warm lookups.
+
+```powershell
+& ./tools/enter.ps1
+cargo test --locked --release -p au-store --test library --test search -- budget --nocapture --test-threads=1
+cargo test --locked -p au-engine --test playback --test session -- stress:: crash_after_skip
+```
+
+| Operation | Release limit |
+|---|---|
+| Import | Under 20 s |
+| First and middle pages | Under 10 ms and 20 ms respectively for every sort |
+| Scrolling | 95th percentile under 20 ms for each sort |
+| Warm search | 95th percentile under 16 ms |
+
+To compare Windows builds, use the same local test file, output device, display scale and window size. Let playback settle first. Run the sampler separately during ordinary playback, visible Halo playback and minimized playback, changing the scenario and output file name each time.
+
+```powershell
+$player = Get-Process -Name aurestia-desktop
+./tools/measure-player.ps1 -ProcessId $player.Id -Scenario halo -Seconds 30 |
+    Export-Csv "$env:TEMP/aurestia-halo.csv" -NoTypeInformation
+```
+
+CPU is normalized to total logical processor capacity. GPU is the busiest engine for that process in each sample. Working set, private committed memory and GPU memory are separate measures and overlap. Do not add them. Missing GPU counters produce blank cells. Compare repeated runs on the same machine before attributing a change to the build.
+
 ### Compare allocators on Windows and Linux
 
 Run from the repository root on an idle machine with the normal native build tools and Python 3.

@@ -10,7 +10,10 @@ use au_store::search::SearchRepo;
 use au_testkit::FakeRuntime;
 use rusqlite::{OptionalExtension, Transaction};
 use tokio::sync::OnceCell;
-use web_time::Instant;
+use web_time::{Duration, Instant};
+
+#[path = "support/budget.rs"]
+mod budget;
 
 async fn open_memory() -> Db {
     let runtime: Arc<dyn Runtime> = FakeRuntime::new();
@@ -36,16 +39,18 @@ struct Fixture {
 async fn fixture() -> &'static Fixture {
     static FIXTURE: OnceCell<Fixture> = OnceCell::const_new();
     FIXTURE
-        .get_or_init(|| async { build_fixture(generated_tracks()).await })
+        .get_or_init(|| async {
+            let repo = seeded_repo(generated_tracks()).await;
+            repo.warm().await.unwrap();
+            Fixture { repo }
+        })
         .await
 }
 
-async fn build_fixture(generated: i64) -> Fixture {
+async fn seeded_repo(generated: i64) -> SearchRepo {
     let db = open_memory().await;
     seed(&db, generated).await;
-    let repo = SearchRepo::new(db);
-    repo.warm().await.unwrap();
-    Fixture { repo }
+    SearchRepo::new(db)
 }
 
 async fn seed(db: &Db, generated: i64) {
@@ -422,7 +427,22 @@ pub async fn odd_input_is_safe() {
 
 #[cfg_attr(not(target_family = "wasm"), tokio::test)]
 pub async fn meets_budget() {
-    let fixture = build_fixture(generated_tracks()).await;
+    let count = budget::generated_count();
+    let repo = seeded_repo(count as i64).await;
+    let last = format!("Generated Track {:05}", count - 1);
+    let start = Instant::now();
+    let cold = repo.search(&last, 20).await.unwrap();
+    let cold_time = start.elapsed();
+    assert_eq!(cold.tracks.first().map(|t| &t.title), Some(&last));
+    let start = Instant::now();
+    repo.warm().await.unwrap();
+    eprintln!(
+        "search generated={count} cold_last={cold_time:?} warm_index={:?}",
+        start.elapsed()
+    );
+    let warm = repo.search(&last, 20).await.unwrap();
+    assert_eq!(warm.tracks.first().map(|t| &t.title), Some(&last));
+
     let base = [
         "one",
         "generated",
@@ -442,28 +462,34 @@ pub async fn meets_budget() {
         "zzzznotfound",
         "a",
     ];
-    let queries: Vec<&str> = (0..200).map(|index| base[index % base.len()]).collect();
-    if cfg!(debug_assertions) {
-        for &query in &queries {
-            fixture.repo.search(query, 20).await.unwrap();
-        }
-        return;
-    }
-    let mut times = Vec::with_capacity(queries.len());
-    for query in queries {
+    let mut times = Vec::with_capacity(200);
+    for query in base.into_iter().cycle().take(200) {
         let started = Instant::now();
-        let hits = fixture.repo.search(query, 20).await.unwrap();
-        times.push((started.elapsed().as_secs_f64() * 1_000.0, query));
-        std::hint::black_box(&hits);
+        let hits = repo.search(query, 20).await.unwrap();
+        times.push((started.elapsed(), query));
+        assert!(hits.tracks.len() <= 20, "too many tracks for {query}");
+        match query {
+            "generated track" => assert_eq!(hits.tracks.len(), 20),
+            "radiohaed" => assert_eq!(hits.artists.first().map(|a| a.name.as_str()), Some("Radiohead")),
+            "kakeru yoa" => assert_eq!(hits.tracks.first().map(|t| t.title.as_str()), Some("夜に駆ける")),
+            "zephyr lantern" => assert_eq!(hits.lyrics.len(), 1),
+            _ => {}
+        }
     }
     for query in base {
-        let of_query = times.iter().filter(|(_, other)| *other == query).map(|(ms, _)| *ms);
-        println!("{query}: worst {:.2} ms", of_query.fold(0.0, f64::max));
+        let worst = times
+            .iter()
+            .filter(|(_, other)| *other == query)
+            .map(|t| t.0)
+            .max()
+            .unwrap();
+        eprintln!("{query}: worst {worst:?}");
     }
-    times.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let p95 = times[times.len() * 95 / 100].0;
-    println!("search p95 {p95:.2} ms");
-    assert!(p95 < 16.0, "search p95 {p95:.2} ms is over 16 ms");
+    let p95 = budget::report("warm search", &mut times);
+    assert!(
+        cfg!(debug_assertions) || p95 < Duration::from_millis(16),
+        "search p95={p95:?}"
+    );
 }
 
 #[cfg_attr(not(target_family = "wasm"), tokio::test)]

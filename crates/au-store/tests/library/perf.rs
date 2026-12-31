@@ -5,11 +5,15 @@ use std::collections::BTreeSet;
 use au_contracts::engine::{AlbumFilter, AlbumSort, TrackFilter, TrackSort, TrackSortKey};
 use au_contracts::library::{KeyedAlbum, KeyedName, KeyedTrack};
 use au_store::db::Db;
+use au_store::library::LibraryRepo;
 use rusqlite::params_from_iter;
 use rusqlite::types::Value;
 use web_time::{Duration, Instant};
 
 use super::harness;
+
+#[path = "../support/budget.rs"]
+mod budget;
 
 fn keyed_from_remote(remote: au_contracts::provider::RemoteTrack) -> KeyedTrack {
     let artists: Vec<KeyedName> = remote
@@ -132,59 +136,94 @@ pub async fn paging_is_stable() {
 }
 
 pub async fn pages_meet_the_budget() {
-    let count = if cfg!(debug_assertions) { 5_000 } else { 50_000 };
+    let count = budget::generated_count();
     let (db, repo) = harness::open().await;
     let source = harness::add_source(&db, "Generated", "local").await;
     let tracks = generated(count);
     let start = Instant::now();
     let stats = repo.upsert(source, tracks).await.unwrap();
     let import_time = start.elapsed();
+    eprintln!("library generated={count} seed=7 import={import_time:?}");
     assert_eq!(stats.new_tracks as usize, count);
     assert_eq!(stats.new_versions as usize, count);
     vary_state(&db).await;
-    if cfg!(debug_assertions) {
-        for by in SORTS {
-            let page = repo
-                .tracks(TrackFilter::All, TrackSort { by, descending: false }, 0, 200)
-                .await
-                .unwrap();
-            assert_eq!(page.total as usize, count);
-        }
-        return;
-    }
     assert!(
-        import_time < Duration::from_millis(20_000),
+        cfg!(debug_assertions) || import_time < Duration::from_secs(20),
         "importing {} tracks took {:?}",
         count,
         import_time
     );
+    let mut first = Vec::new();
+    let mut middle = Vec::new();
     for by in SORTS {
         for descending in [false, true] {
-            let start = Instant::now();
-            let first = repo
-                .tracks(TrackFilter::All, TrackSort { by, descending }, 0, 200)
-                .await
-                .unwrap();
-            let elapsed = start.elapsed();
-            assert_eq!(first.items.len(), 200);
-            assert!(
-                elapsed < Duration::from_millis(10),
-                "first page for {by:?} desc={descending} took {:?}",
-                elapsed
-            );
-            let start = Instant::now();
-            let middle = repo
-                .tracks(TrackFilter::All, TrackSort { by, descending }, 25_000, 200)
-                .await
-                .unwrap();
-            let elapsed = start.elapsed();
-            assert_eq!(middle.items.len(), 200);
-            assert!(
-                elapsed < Duration::from_millis(20),
-                "page at row 25 000 for {by:?} desc={descending} took {:?}",
-                elapsed
-            );
+            let sort = TrackSort { by, descending };
+            for (offset, limit_ms, times) in [(0, 10, &mut first), (count as u32 / 2, 20, &mut middle)] {
+                let start = Instant::now();
+                let page = repo.tracks(TrackFilter::All, sort, offset, 200).await.unwrap();
+                let elapsed = start.elapsed();
+                times.push((elapsed, sort));
+                assert_eq!(page.total as usize, count);
+                assert_eq!(page.items.len(), 200);
+                assert!(
+                    cfg!(debug_assertions) || elapsed < Duration::from_millis(limit_ms),
+                    "page at {offset} for {sort:?} took {elapsed:?}"
+                );
+            }
         }
+    }
+    budget::report("first page", &mut first);
+    budget::report("middle page", &mut middle);
+    scroll(&db, &repo, count).await;
+}
+
+async fn scroll(db: &Db, repo: &LibraryRepo, count: usize) {
+    const PAGE: usize = 200;
+    let pages = count / PAGE;
+    for (sort, sql) in [
+        (TrackSort::default(), "SELECT id FROM tracks ORDER BY sort_title, id"),
+        (
+            TrackSort {
+                by: TrackSortKey::Rating,
+                descending: true,
+            },
+            "SELECT track_id FROM track_state ORDER BY rating DESC, track_id DESC",
+        ),
+    ] {
+        // A single ID column is enough to verify every boundary, including tied and absent ratings.
+        let expected = db
+            .read(move |conn| {
+                let mut stmt = conn.prepare(sql)?;
+                stmt.query_map([], |row| row.get::<_, i64>(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .await
+            .unwrap();
+        assert_eq!(expected.len(), count);
+        let mut times = Vec::new();
+        // Cross the rated/unrated boundary, jump to the middle and end, then revisit
+        // pages that fell out of the UI's five-page cache on each forward pass.
+        for first in [0, pages / 4 - 5, pages / 2 - 5, pages - 10] {
+            for index in (first..first + 10).chain((first..first + 5).rev()) {
+                let offset = index * PAGE;
+                let start = Instant::now();
+                let page = repo
+                    .tracks(TrackFilter::All, sort, offset as u32, PAGE as u32)
+                    .await
+                    .unwrap();
+                times.push((start.elapsed(), offset));
+                assert_eq!(page.offset as usize, offset);
+                assert_eq!(page.total as usize, count);
+                let ids: Vec<_> = page.items.iter().map(|track| track.id.0).collect();
+                assert_eq!(ids, expected[offset..offset + PAGE], "{sort:?} offset={offset}");
+            }
+        }
+        // Apply the existing middle-page budget to sustained scrolling, including deep offsets.
+        let p95 = budget::report(&format!("scroll {sort:?}"), &mut times);
+        assert!(
+            cfg!(debug_assertions) || p95 < Duration::from_millis(20),
+            "{sort:?} scroll p95={p95:?}"
+        );
     }
 }
 
