@@ -15,9 +15,11 @@ pub const MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
 pub const MAX_LOG_FILES: usize = 5;
 
 const ACTIVE_LOG: &str = "aurestia.log";
-const MAX_PENDING: usize = 1024 * 1024;
+const MAX_PENDING: usize = MAX_LOG_BYTES as usize;
 
 /// Writes log lines into rotating files under one folder. Clones share the same files.
+/// Flush publishes complete lines. A partial line stays together for redaction
+/// until its newline or the final writer is dropped.
 #[derive(Clone)]
 pub struct LogWriter {
     inner: Arc<Mutex<LogState>>,
@@ -29,6 +31,7 @@ struct LogState {
     current: Option<File>,
     size: u64,
     pending: Vec<u8>,
+    skipping_line: bool,
 }
 
 impl LogWriter {
@@ -46,15 +49,14 @@ impl LogWriter {
             .open(&active)
             .map_err(|err| log_error(&err))?;
         let size = current.metadata().map_err(|err| log_error(&err))?.len();
-        let mut state = LogState {
+        // A full file rotates on the next write, which tries again if another program holds the file.
+        let state = LogState {
             dir: logs_dir.to_path_buf(),
             current: Some(current),
             size,
             pending: Vec::new(),
+            skipping_line: false,
         };
-        if state.size >= MAX_LOG_BYTES {
-            state.rotate().map_err(|err| log_error(&err))?;
-        }
         Ok(Self {
             inner: Arc::new(Mutex::new(state)),
             home,
@@ -65,14 +67,30 @@ impl LogWriter {
 impl Write for LogWriter {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         let mut state = lock_state(&self.inner);
-        state.pending.extend_from_slice(buf);
-        self.drain_lines(&mut state)?;
+        for part in buf.split_inclusive(|&b| b == b'\n') {
+            let complete = part.ends_with(b"\n");
+            if state.skipping_line {
+                state.skipping_line = !complete;
+                continue;
+            }
+            // Never split a value across two independent redaction passes.
+            if part.len() - usize::from(complete) > MAX_PENDING - state.pending.len() {
+                state.pending.clear();
+                state.skipping_line = !complete;
+                state.append(b"[oversized log line omitted]\n")?;
+                continue;
+            }
+            state.pending.extend_from_slice(part);
+            if complete {
+                self.drain_pending(&mut state)?;
+            }
+        }
+        state.flush()?;
         Ok(buf.len())
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
         let mut state = lock_state(&self.inner);
-        self.drain_pending(&mut state)?;
         state.flush()
     }
 }
@@ -88,19 +106,6 @@ impl Drop for LogWriter {
 }
 
 impl LogWriter {
-    fn drain_lines(&self, state: &mut LogState) -> std::io::Result<()> {
-        while let Some(position) = state.pending.iter().position(|&byte| byte == b'\n') {
-            let line: Vec<u8> = state.pending.drain(..=position).collect();
-            let text = String::from_utf8_lossy(&line);
-            let redacted = redact(&text, self.home.as_deref());
-            state.append(redacted.as_bytes())?;
-        }
-        if state.pending.len() > MAX_PENDING {
-            self.drain_pending(state)?;
-        }
-        state.flush()
-    }
-
     fn drain_pending(&self, state: &mut LogState) -> std::io::Result<()> {
         if state.pending.is_empty() {
             return Ok(());
@@ -125,7 +130,11 @@ impl LogState {
                 .current
                 .as_mut()
                 .ok_or_else(|| std::io::Error::other("the log file is not open"))?;
-            file.write_all(&bytes[offset..offset + take])?;
+            if let Err(err) = file.write_all(&bytes[offset..offset + take]) {
+                // Part of it may have been written. Count that too, or the file outgrows its limit.
+                self.size = file.metadata().map_or(self.size, |info| info.len());
+                return Err(err);
+            }
             self.size += take as u64;
             offset += take;
         }
@@ -139,24 +148,24 @@ impl LogState {
         }
     }
 
+    /// Can stop at any step and be called again: a retry never pushes out another archive.
     fn rotate(&mut self) -> std::io::Result<()> {
         if let Some(mut file) = self.current.take() {
             file.flush()?;
             drop(file);
         }
-        for index in (1..MAX_LOG_FILES - 1).rev() {
-            let from = archive_path(&self.dir, index);
-            let to = archive_path(&self.dir, index + 1);
-            if from.exists() {
-                remove_if_exists(&to)?;
-                std::fs::rename(&from, &to)?;
-            }
-        }
-        let first = archive_path(&self.dir, 1);
-        remove_if_exists(&first)?;
         let active = self.dir.join(ACTIVE_LOG);
         if active.exists() {
-            std::fs::rename(&active, &first)?;
+            // Move archives only up to the first free number. An attempt that failed leaves one.
+            let oldest = MAX_LOG_FILES - 1;
+            let free = (1..=oldest)
+                .find(|&index| !archive_path(&self.dir, index).exists())
+                .unwrap_or(oldest);
+            remove_if_exists(&archive_path(&self.dir, free))?;
+            for index in (1..free).rev() {
+                std::fs::rename(archive_path(&self.dir, index), archive_path(&self.dir, index + 1))?;
+            }
+            std::fs::rename(&active, archive_path(&self.dir, 1))?;
         }
         let file = OpenOptions::new().create(true).append(true).open(&active)?;
         self.current = Some(file);
@@ -215,11 +224,17 @@ fn home_variants(home: &Path) -> Vec<String> {
     if trimmed.is_empty() || trimmed == "/" || trimmed == "\\" {
         return Vec::new();
     }
+    let forward = trimmed.replace('\\', "/");
+    let backward = trimmed.replace('/', "\\");
     let mut variants = Vec::new();
     for variant in [
         trimmed.to_owned(),
-        trimmed.replace('\\', "/"),
-        trimmed.replace('/', "\\"),
+        // As in a file address.
+        forward.replace(' ', "%20"),
+        forward,
+        // As `{:?}` and JSON write it.
+        backward.replace('\\', "\\\\"),
+        backward,
     ] {
         if !variant.is_empty() && !variants.contains(&variant) {
             variants.push(variant);
@@ -284,8 +299,7 @@ fn redact_secrets(text: &str) -> String {
                 word_end += 1;
             }
             let word = &text[index..word_end];
-            if is_sensitive(word)
-                && let Some(value) = find_secret_value(bytes, word, word_end)
+            if let Some(value) = sensitive_span(bytes, word, word_end)
                 && value.end > value.start
             {
                 out.push_str(&text[copied..value.start]);
@@ -313,11 +327,38 @@ fn redact_secrets(text: &str) -> String {
     out
 }
 
+fn sensitive_span(bytes: &[u8], word: &str, end: usize) -> Option<SecretValue> {
+    if is_sensitive(word) {
+        return find_secret_value(bytes, word, end);
+    }
+    let tail = &bytes[end..];
+    if word.eq_ignore_ascii_case("bearer") && matches!(tail.first(), Some(b' ' | b'\t')) {
+        let start = end + tail.iter().take_while(|&&b| matches!(b, b' ' | b'\t')).count();
+        let len = bytes[start..]
+            .iter()
+            .take_while(|&&b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'~' | b'+' | b'/' | b'='))
+            .count();
+        return Some(SecretValue {
+            start,
+            end: start + len,
+        });
+    }
+    if let Some(rest) = tail.strip_prefix(b"://") {
+        let authority = rest
+            .split(|b| b.is_ascii_whitespace() || matches!(b, b'/' | b'?' | b'#'))
+            .next()?;
+        let start = end + 3;
+        let at = authority.iter().rposition(|&b| b == b'@')?;
+        return Some(SecretValue { start, end: start + at });
+    }
+    None
+}
+
 fn find_secret_value(bytes: &[u8], word: &str, word_end: usize) -> Option<SecretValue> {
     let lower_word = word.to_ascii_lowercase();
     let mut cursor = word_end;
-    if cursor < bytes.len() && matches!(bytes[cursor], b'"' | b'\'') {
-        cursor += 1;
+    if let Some((_, escapes)) = quote_at(bytes, cursor) {
+        cursor += escapes + 1;
     }
     while cursor < bytes.len() && matches!(bytes[cursor], b' ' | b'\t') {
         cursor += 1;
@@ -329,27 +370,19 @@ fn find_secret_value(bytes: &[u8], word: &str, word_end: usize) -> Option<Secret
     while cursor < bytes.len() && matches!(bytes[cursor], b' ' | b'\t') {
         cursor += 1;
     }
+    // `{:?}` of an optional value.
+    if bytes[cursor..].starts_with(b"Some(") {
+        cursor += b"Some(".len();
+    }
     if cursor >= bytes.len() {
         return None;
     }
 
-    if matches!(bytes[cursor], b'"' | b'\'') {
-        let quote = bytes[cursor];
-        let start = cursor + 1;
-        let mut end = start;
-        while end < bytes.len() {
-            if bytes[end] == b'\\' {
-                end = end.saturating_add(2);
-                continue;
-            }
-            if bytes[end] == quote || matches!(bytes[end], b'\r' | b'\n') {
-                break;
-            }
-            end += 1;
-        }
+    if let Some((quote, escapes)) = quote_at(bytes, cursor) {
+        let start = cursor + escapes + 1;
         return Some(SecretValue {
             start,
-            end: end.min(bytes.len()),
+            end: quoted_end(bytes, start, quote, escapes),
         });
     }
 
@@ -360,6 +393,14 @@ fn find_secret_value(bytes: &[u8], word: &str, word_end: usize) -> Option<Secret
     let mut end = start;
     while end < bytes.len() {
         let byte = bytes[end];
+        // `Digest username="…", response="…"`: a quoted part belongs to the header.
+        if long_value && matches!(byte, b'"' | b'\'') && end > start && bytes[end - 1] == b'=' {
+            end = quoted_end(bytes, end + 1, byte, 0);
+            if bytes.get(end) == Some(&byte) {
+                end += 1;
+            }
+            continue;
+        }
         let stop = if long_value {
             matches!(byte, b'\r' | b'\n' | b'"' | b'\'')
         } else {
@@ -376,6 +417,31 @@ fn find_secret_value(bytes: &[u8], word: &str, word_end: usize) -> Option<Secret
     Some(SecretValue { start, end })
 }
 
+/// The quote here and the backslashes before it, as in JSON that was logged as a string: `\"token\"`.
+fn quote_at(bytes: &[u8], at: usize) -> Option<(u8, usize)> {
+    let rest = &bytes[at..];
+    let escapes = rest.iter().take_while(|&&byte| byte == b'\\').count();
+    match rest.get(escapes) {
+        Some(&quote @ (b'"' | b'\'')) => Some((quote, escapes)),
+        _ => None,
+    }
+}
+
+/// Where a quoted value ends: before the closing quote, which has as many backslashes as the opening one, or at the
+/// end of the line. Escaped quotes inside the value have more.
+fn quoted_end(bytes: &[u8], start: usize, quote: u8, escapes: usize) -> usize {
+    let mut run = 0usize;
+    for (at, &byte) in bytes.iter().enumerate().skip(start) {
+        match byte {
+            b'\\' => run += 1,
+            b'\r' | b'\n' => return at,
+            _ if byte == quote && run % (2 * (escapes + 1)) == escapes => return at - escapes,
+            _ => run = 0,
+        }
+    }
+    bytes.len()
+}
+
 fn is_ident_start(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_'
 }
@@ -388,30 +454,31 @@ fn is_sensitive(word: &str) -> bool {
     if word.len() > 64 {
         return false;
     }
-    let lower = word.to_ascii_lowercase();
-    if matches!(
-        lower.as_str(),
-        "pwd" | "auth" | "pass" | "passwd" | "password" | "secret" | "token" | "session" | "sessionid"
-    ) {
-        return true;
-    }
-    [
-        "token",
-        "password",
-        "passwd",
-        "secret",
-        "api_key",
-        "api-key",
-        "apikey",
-        "auth",
-        "authorization",
-        "cookie",
-        "session",
-        "session_id",
-    ]
-    .iter()
-    .copied()
-    .any(|suffix| lower.ends_with(suffix))
+    // `api_key`, `api-key` and `apiKey` are the same name.
+    let mut name = word.to_ascii_lowercase();
+    name.retain(|ch| !matches!(ch, '_' | '-'));
+    matches!(name.as_str(), "pwd" | "pass")
+        || [
+            "token",
+            "password",
+            "passwd",
+            "passphrase",
+            "secret",
+            "credential",
+            "credentials",
+            "apikey",
+            "accesskey",
+            "privatekey",
+            "secretkey",
+            "sessionkey",
+            "auth",
+            "authorization",
+            "cookie",
+            "session",
+            "sessionid",
+        ]
+        .iter()
+        .any(|suffix| name.ends_with(suffix))
 }
 
 fn is_header_key(word: &str) -> bool {

@@ -27,25 +27,84 @@ impl Write for Lines {
 }
 
 pub fn init(rt: &dyn Runtime, directory: &Path, level: Level) {
-    let Ok(mut file) = LogWriter::new(directory) else {
+    let Ok(file) = LogWriter::new(directory) else {
         return;
     };
-    let (send, mut receive) = mpsc::channel::<Vec<u8>>(512);
+    let (send, receive) = mpsc::channel::<Vec<u8>>(512);
     let lines = Lines(send);
     let _ = tracing_subscriber::fmt()
         .with_max_level(level)
         .with_ansi(false)
         .with_writer(move || lines.clone())
         .try_init();
-    rt.spawn(
-        "desktop logs",
-        Box::pin(async move {
-            while let Some(bytes) = receive.recv().await {
-                if file.write_all(&bytes).is_err() {
-                    break;
-                }
+    rt.spawn("desktop logs", Box::pin(save(receive, file))).detach();
+}
+
+async fn save(mut lines: mpsc::Receiver<Vec<u8>>, mut file: impl Write) {
+    while let Some(bytes) = lines.recv().await {
+        // A full disk or a file that is briefly locked costs this line, not the rest of the session.
+        let _ = file.write_all(&bytes);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+
+    /// Fails once, then keeps what it gets.
+    struct Flaky {
+        failed: bool,
+        kept: Arc<Mutex<Vec<u8>>>,
+    }
+
+    impl Write for Flaky {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if !self.failed {
+                self.failed = true;
+                return Err(io::ErrorKind::StorageFull.into());
             }
-        }),
-    )
-    .detach();
+            self.kept.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_failed_write_does_not_end_the_log() {
+        let (send, receive) = mpsc::channel(4);
+        for line in ["lost\n", "second\n", "third\n"] {
+            send.try_send(line.as_bytes().to_vec()).unwrap();
+        }
+        drop(send);
+        let kept = Arc::new(Mutex::new(Vec::new()));
+        let file = Flaky {
+            failed: false,
+            kept: kept.clone(),
+        };
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(save(receive, file));
+        assert_eq!(*kept.lock().unwrap(), b"second\nthird\n");
+    }
+
+    #[test]
+    fn events_with_paths_are_left_out() {
+        let (send, mut receive) = mpsc::channel(4);
+        let mut lines = Lines(send);
+        for line in [
+            "opened /srv/music/song.flac\n",
+            "opened D:\\Music\\song.flac\n",
+            "ready\n",
+        ] {
+            lines.write_all(line.as_bytes()).unwrap();
+        }
+        assert_eq!(receive.try_recv().unwrap(), b"ready\n");
+        assert!(receive.try_recv().is_err());
+    }
 }
