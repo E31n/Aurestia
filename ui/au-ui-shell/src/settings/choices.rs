@@ -229,6 +229,7 @@ fn choices_control(
         .children(labels.into_iter().map(|text| Tab::new().label(text).disabled(disabled)));
     div()
         .id(id)
+        .key_context("AuTabs")
         .min_w_0()
         .max_w_full()
         .flex()

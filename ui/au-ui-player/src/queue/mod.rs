@@ -21,7 +21,8 @@ use au_ui_kit::controls::{ContextMenuExt as _, empty_state};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    ParentElement, Render, ScrollStrategy, Styled, Task, UniformListScrollHandle, Window, div, px, uniform_list,
+    ParentElement, Render, Role, ScrollStrategy, StatefulInteractiveElement, Styled, Task, UniformListScrollHandle,
+    Window, div, px, uniform_list,
 };
 
 const ROW_HEIGHT: f32 = 56.0;
@@ -44,7 +45,7 @@ pub struct QueueView {
     rows: Vec<rows::Row>,
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
-    selected: Option<u32>,
+    selected: Option<rows::Selection>,
     menu_target: Option<song_actions::SongActions>,
     optimistic: Option<Optimistic>,
     clear: Option<PendingClear>,
@@ -361,6 +362,9 @@ impl Render for QueueView {
         };
         let mut area = div()
             .id("queue-list-area")
+            .key_context("AuTabs")
+            .role(Role::List)
+            .aria_label(t!("queue.title"))
             .flex_1()
             .min_h_0()
             .mx(px(8.0))
@@ -381,7 +385,7 @@ impl Render for QueueView {
                         if !window.last_input_was_keyboard() {
                             return None;
                         }
-                        let selected = view.selected?;
+                        let selected = view.selected?.ordinal;
                         view.rows.iter().find_map(|row| match row {
                             rows::Row::Item { item, current, .. } if item.ordinal == selected => {
                                 Some(view.song_actions(item, *current))
@@ -391,7 +395,7 @@ impl Render for QueueView {
                     })
                 });
                 match target {
-                    Ok(Some(actions)) => actions.menu(menu, window, &owner),
+                    Ok(Some(actions)) => actions.menu(menu, window, &owner, cx),
                     _ => menu,
                 }
             })

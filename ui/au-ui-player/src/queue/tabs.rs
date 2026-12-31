@@ -6,8 +6,8 @@ use au_ui_kit::controls::{ButtonVariants, Selectable, Sizable, button, icon_butt
 use au_ui_kit::{IconName, Tokens, cover, t};
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role, ScrollStrategy,
-    StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px, text, uniform_list,
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
+    ScrollStrategy, StatefulInteractiveElement, Styled, TestSupportExt, Window, div, px, text, uniform_list,
 };
 
 use super::groups::Tab;
@@ -31,6 +31,7 @@ impl QueueView {
         ] {
             let active = self.tab == tab;
             let control = button(("queue-view-button", tab as usize), label)
+                .key_context("AuTabs")
                 .ghost()
                 .small()
                 .w_full()
@@ -38,6 +39,15 @@ impl QueueView {
                 .rounded(px(9.0))
                 .selected(active)
                 .aria_selected(active)
+                .on_key_down(cx.listener(move |view, event: &KeyDownEvent, window, cx| {
+                    if !event.keystroke.modifiers.modified()
+                        && let Some(target) = adjacent_tab(tab, &event.keystroke.key)
+                    {
+                        view.select_tab(target, window, cx);
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }
+                }))
                 .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
                     view.select_tab(tab, window, cx);
                 }));
@@ -218,7 +228,10 @@ impl QueueView {
             self.ui.nav.go(route, cx);
         } else {
             let first = group.positions[0];
-            self.selected = Some(group.first_ordinal);
+            self.selected = Some(super::rows::Selection {
+                ordinal: group.first_ordinal,
+                index: first,
+            });
             self.pending_scroll = self.rows.iter().position(|row| row.item_index() == Some(first));
             self.select_tab(Tab::Tracks, window, cx);
         }
@@ -231,12 +244,7 @@ impl QueueView {
     }
 
     pub(super) fn tab_key(&mut self, key: &str, held: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if matches!(key, "left" | "right") {
-            let tab = match (self.tab, key) {
-                (Tab::Tracks, "right") | (Tab::Artists, "left") => Tab::Albums,
-                (Tab::Albums, "right") | (Tab::Tracks, "left") => Tab::Artists,
-                _ => Tab::Tracks,
-            };
+        if let Some(tab) = adjacent_tab(self.tab, key) {
             self.select_tab(tab, window, cx);
             return true;
         }
@@ -271,5 +279,14 @@ impl QueueView {
             _ => return false,
         }
         true
+    }
+}
+
+fn adjacent_tab(from: Tab, key: &str) -> Option<Tab> {
+    match (from, key) {
+        (Tab::Tracks, "right") | (Tab::Artists, "left") => Some(Tab::Albums),
+        (Tab::Albums, "right") | (Tab::Tracks, "left") => Some(Tab::Artists),
+        (Tab::Artists, "right") | (Tab::Albums, "left") => Some(Tab::Tracks),
+        _ => None,
     }
 }

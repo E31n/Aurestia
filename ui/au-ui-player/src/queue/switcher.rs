@@ -7,7 +7,7 @@ use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Role,
     StatefulInteractiveElement, Styled, TestSupportExt, div, px, text,
 };
 
@@ -75,7 +75,7 @@ impl QueueView {
                 .flex_wrap()
                 .items_center()
                 .gap_2();
-            for summary in &slice.queues {
+            for (index, summary) in slice.queues.iter().enumerate() {
                 let key = summary.id.0.max(0) as usize;
                 let icon = IconName::from_name(&summary.icon).unwrap_or(IconName::Playlist);
                 let song = summary
@@ -126,13 +126,38 @@ impl QueueView {
                             ),
                     );
                 let id = summary.id;
+                let previous = index.checked_sub(1).map(|i| slice.queues[i].id);
+                let next = slice.queues.get(index + 1).map(|queue| queue.id);
                 let tab = Button::new(("queue-tab-button", key))
+                    .key_context("AuTabs")
                     .ghost()
                     .w(px(220.0))
                     .h(px(52.0))
                     .accessibility_label(label)
                     .selected(is_viewed)
                     .aria_selected(is_viewed)
+                    .on_key_down(cx.listener(move |view, event: &KeyDownEvent, window, cx| {
+                        if event.keystroke.modifiers.modified() {
+                            return;
+                        }
+                        match event.keystroke.key.as_str() {
+                            "left" | "up" => {
+                                if let Some(target) = previous {
+                                    window.focus_prev(cx);
+                                    view.look_at(target, cx);
+                                }
+                            }
+                            "right" | "down" => {
+                                if let Some(target) = next {
+                                    window.focus_next(cx);
+                                    view.look_at(target, cx);
+                                }
+                            }
+                            _ => return,
+                        }
+                        window.prevent_default();
+                        cx.stop_propagation();
+                    }))
                     .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.look_at(id, cx)))
                     .child(content);
                 tabs = tabs.child(div().id(("queue-tab", key)).test_support().flex().child(tab));
@@ -200,6 +225,7 @@ impl QueueView {
         let enabled = slices.settings.borrow().autoplay();
         let count = slices.library.borrow().tracks;
         h_flex()
+            .key_context("AuButton")
             .w_full()
             .flex_wrap()
             .items_center()
@@ -281,8 +307,8 @@ impl QueueView {
                 .child(text!(id = "queue-loading", t!("queue.loading")));
         }
         if active && self.tab == super::Tab::Tracks {
-            footer = footer.on_drop(cx.listener(|view, drag: &DragEntry, _, cx| {
-                view.drop_entry(drag, None, cx);
+            footer = footer.on_drop(cx.listener(|view, drag: &DragEntry, window, cx| {
+                view.drop_entry(drag, None, window, cx);
             }));
         }
         footer.test_support().into_any_element()

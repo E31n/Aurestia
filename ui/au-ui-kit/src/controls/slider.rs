@@ -168,6 +168,7 @@ impl RenderOnce for Slider {
         );
         let root = div()
             .id(("au-slider", self.state.entity_id()))
+            .key_context("Input mode=range")
             .relative()
             .w_full()
             .opacity(opacity.clamp(0.0, 1.0));

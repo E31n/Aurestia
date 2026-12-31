@@ -459,6 +459,12 @@ fn text_fields_win(cx: &mut TestAppContext) {
     keys(cx, "escape");
     assert!(cx.update(|window, _| before.is_focused(window)));
     assert!(playback(&engine).is_empty());
+    // Escape restored keyboard focus to a button. Space belongs to that
+    // control until focus returns to the page.
+    keys(cx, "space");
+    assert!(playback(&engine).is_empty());
+    cx.update(|window, cx| window.blur(cx));
+    draw(cx);
     keys(cx, "j k space left right m");
     assert_eq!(
         playback(&engine),

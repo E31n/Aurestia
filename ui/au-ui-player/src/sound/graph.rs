@@ -224,6 +224,7 @@ impl Sound {
         let value = readout(band);
         let target = div()
             .id(("sound-band", i))
+            .key_context("Input mode=range EqBand")
             .test_support()
             .absolute()
             .left(px(-22.0))
@@ -276,7 +277,12 @@ impl Sound {
             }))
             .on_key_down(cx.listener(move |view, event: &KeyDownEvent, window, cx| {
                 let stroke = &event.keystroke;
-                if view.key(i, &stroke.key, stroke.modifiers.shift, cx) {
+                let modifiers = stroke.modifiers;
+                if !modifiers.control
+                    && !modifiers.alt
+                    && !modifiers.platform
+                    && view.key(i, &stroke.key, modifiers.shift, cx)
+                {
                     window.prevent_default();
                     cx.stop_propagation();
                 }

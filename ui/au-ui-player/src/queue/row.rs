@@ -14,7 +14,7 @@ use gpui_kit::{
     text,
 };
 
-use super::rows::Row;
+use super::rows::{Row, Selection};
 use super::{QueueView, ROW_HEIGHT, format_time, tabular};
 
 #[derive(Clone, Debug)]
@@ -89,16 +89,23 @@ impl QueueView {
                         .child(skeleton(px(96.0), px(8.0))),
                 )
                 .into_any_element(),
-            Row::Item { item, current, .. } => self.item_row(&item, current, tokens, cx),
+            Row::Item { item, index, current } => self.item_row(&item, index, current, tokens, cx),
         }
     }
 
-    fn item_row(&self, item: &Arc<QueueItem>, current: bool, tokens: &Tokens, cx: &mut Context<Self>) -> AnyElement {
+    fn item_row(
+        &self,
+        item: &Arc<QueueItem>,
+        index: u32,
+        current: bool,
+        tokens: &Tokens,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let viewed = self.viewed;
         let active = viewed == self.slice.active;
         let ordinal = item.ordinal;
         let actions = self.song_actions(item, current);
-        let selected = self.selected == Some(ordinal);
+        let selected = self.selected.is_some_and(|selection| selection.ordinal == ordinal);
         let title = if item.title.trim().is_empty() {
             t!("queue.untitled").to_string()
         } else {
@@ -132,7 +139,7 @@ impl QueueView {
             row = row.bg(tokens.accent_soft_fill());
         }
         if selected {
-            row = row.bg(tokens.selection);
+            row = row.bg(tokens.selection).aria_active_descendant();
         }
         if current {
             row = row.child(
@@ -189,7 +196,7 @@ impl QueueView {
                 gpui_kit::MouseButton::Right,
                 cx.listener(move |view, _, window, cx| {
                     view.menu_target = Some(actions);
-                    view.selected = Some(ordinal);
+                    view.selected = Some(Selection { ordinal, index });
                     window.focus(&view.focus, cx);
                     cx.notify();
                 }),
@@ -202,7 +209,7 @@ impl QueueView {
                     if view.viewed != viewed || view.slice.revision != revision || view.tab != super::Tab::Tracks {
                         return;
                     }
-                    view.selected = Some(ordinal);
+                    view.selected = Some(Selection { ordinal, index });
                     window.focus(&view.focus, cx);
                     view.jump_to(ordinal);
                     cx.notify();
@@ -219,8 +226,8 @@ impl QueueView {
                         cx.new(move |_| DragPreview { title })
                     },
                 )
-                .on_drop(cx.listener(move |view, drag: &DragEntry, _, cx| {
-                    view.drop_entry(drag, Some(ordinal), cx);
+                .on_drop(cx.listener(move |view, drag: &DragEntry, window, cx| {
+                    view.drop_entry(drag, Some(ordinal), window, cx);
                 }));
         }
         let row = row.test_support();
@@ -232,14 +239,32 @@ impl QueueView {
         }
     }
 
-    pub(super) fn drop_entry(&mut self, drag: &DragEntry, before: Option<u32>, cx: &mut Context<Self>) {
-        if drag.queue != self.viewed
+    pub(super) fn drop_entry(
+        &mut self,
+        drag: &DragEntry,
+        before: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.move_entry(drag.queue, drag.revision, drag.ordinal, before, window, cx);
+    }
+
+    pub(super) fn move_entry(
+        &mut self,
+        queue: QueueId,
+        revision: u64,
+        ordinal: u32,
+        before: Option<u32>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if queue != self.viewed
             || self.viewed != self.slice.active
             || self.tab != super::Tab::Tracks
             || self.clear.is_some()
-            || drag.revision != self.slice.revision
-            || !self.is_current_revision(drag.queue, drag.revision)
-            || before == Some(drag.ordinal)
+            || revision != self.slice.revision
+            || !self.is_current_revision(queue, revision)
+            || before == Some(ordinal)
         {
             return;
         }
@@ -254,7 +279,7 @@ impl QueueView {
             .collect();
         let Some(source) = slots
             .iter()
-            .position(|slot| slot.as_ref().is_some_and(|item| item.ordinal == drag.ordinal))
+            .position(|slot| slot.as_ref().is_some_and(|item| item.ordinal == ordinal))
         else {
             return;
         };
@@ -289,12 +314,22 @@ impl QueueView {
                 current_index,
             });
             self.rebuild_rows();
+            self.selected = Some(Selection {
+                ordinal,
+                index: insert_at as u32,
+            });
+            window.focus(&self.focus, cx);
+            if let Some(row) = self
+                .rows
+                .iter()
+                .position(|row| row.item_index() == Some(insert_at as u32))
+            {
+                self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
+            }
         }
-        self.ui.engine.dispatch(Intent::Queue(QueueIntent::Move {
-            queue: drag.queue,
-            ordinal: drag.ordinal,
-            before,
-        }));
+        self.ui
+            .engine
+            .dispatch(Intent::Queue(QueueIntent::Move { queue, ordinal, before }));
         cx.notify();
     }
 
@@ -314,12 +349,18 @@ impl QueueView {
         match key {
             "up" | "down" => {
                 let mut songs = self.rows.iter().enumerate().filter_map(|(row, entry)| match entry {
-                    Row::Item { item, .. } => Some((row, item.ordinal)),
+                    Row::Item { item, index, .. } => Some((
+                        row,
+                        Selection {
+                            ordinal: item.ordinal,
+                            index: *index,
+                        },
+                    )),
                     _ => None,
                 });
                 let current = self
                     .selected
-                    .and_then(|selected| songs.clone().find(|&(_, id)| id == selected));
+                    .and_then(|selected| songs.clone().find(|&(_, song)| song.ordinal == selected.ordinal));
                 let next = match (key, current) {
                     ("up", Some((at, _))) => songs.rfind(|&(row, _)| row < at),
                     ("down", Some((at, _))) => songs.find(|&(row, _)| row > at),
@@ -334,8 +375,13 @@ impl QueueView {
                 cx.notify();
             }
             "enter" | "space" if !event.is_held => {
-                if let Some(ordinal) = self.selected {
-                    self.jump_to(ordinal);
+                if let Some(selection) = self.selected
+                    && self
+                        .rows
+                        .iter()
+                        .any(|row| matches!(row, Row::Item { item, .. } if item.ordinal == selection.ordinal))
+                {
+                    self.jump_to(selection.ordinal);
                 }
                 window.prevent_default();
                 cx.stop_propagation();

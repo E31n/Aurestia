@@ -98,30 +98,17 @@ pub(crate) fn handle(
     cx: &mut App,
 ) -> bool {
     let stroke = &event.keystroke;
-    if matches!(event.input_preference, InputPreference::CharacterInput) || stroke.is_modifier_key() {
-        return false;
-    }
-    let modifiers = stroke.modifiers;
-    if !modifiers.modified()
-        && matches!(
-            stroke.key.as_str(),
-            "left" | "right" | "up" | "down" | "home" | "end" | "enter"
-        )
-        && event.context_stack.iter().any(|context| context.contains("CoverGrid"))
+    if matches!(event.input_preference, InputPreference::CharacterInput)
+        || stroke.is_modifier_key()
+        || au_ui_kit::player_keys::control_owns_key(event)
     {
         return false;
     }
+    let modifiers = stroke.modifiers;
     let key = bindings::chord(stroke, cx);
-    // Sliders own movement keys, but are not text fields. A slider which
-    // keeps focus after a drag must not swallow playback or panel commands.
     let input = window.has_focused_input(cx)
         || event.context_stack.iter().any(|context| {
-            context.contains("Input")
-                && (!context.get("mode").is_some_and(|mode| mode.as_str() == "range")
-                    || matches!(
-                        stroke.key.as_str(),
-                        "left" | "right" | "up" | "down" | "home" | "end" | "pageup" | "pagedown"
-                    ))
+            context.contains("Input") && !context.get("mode").is_some_and(|mode| mode.as_str() == "range")
         });
     if input && !modifiers.control && !modifiers.platform && !modifiers.alt {
         return false;

@@ -36,6 +36,7 @@ impl IconSized for Button {
 pub fn icon_button(id: impl Into<ElementId>, icon: IconName, label: impl Into<SharedString>) -> Button {
     let label = label.into();
     Button::new(id)
+        .key_context("AuButton")
         .ghost()
         .icon(Icon::new(icon))
         .sized(px(32.0), px(18.0))
@@ -45,7 +46,7 @@ pub fn icon_button(id: impl Into<ElementId>, icon: IconName, label: impl Into<Sh
 
 /// With words. `.primary()` is for the one thing this place is about.
 pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
-    Button::new(id).label(label)
+    Button::new(id).key_context("AuButton").label(label)
 }
 
 /// Downloads and Settings share the same confirmation and protected-file semantics.
@@ -344,8 +345,7 @@ impl RenderOnce for Chip {
             .0
             .clamp(0.0, 1.0);
         let tokens = Tokens::get(cx);
-        let mut button = Button::new(self.id)
-            .label(self.label)
+        let mut button = button(self.id, self.label)
             .small()
             .outline()
             .rounded(px(999.0))

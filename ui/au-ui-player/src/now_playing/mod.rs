@@ -51,7 +51,7 @@ impl NowPlaying {
         cx.new(|cx| {
             let weak = cx.weak_entity();
             let listener = cx.intercept_keystrokes(move |event, window, cx| {
-                if !au_ui_kit::player_keys::in_popup(event) {
+                if !au_ui_kit::player_keys::in_popup(event) && !au_ui_kit::player_keys::control_owns_key(event) {
                     keys::handle(&weak, &event.keystroke, handle, window, cx);
                 }
             });

@@ -63,6 +63,30 @@ impl Row {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Selection {
+    pub ordinal: u32,
+    pub index: u32,
+}
+
+impl Selection {
+    // A revision evicts the page before its replacement arrives. Keep the
+    // ordinal through that gap, but never select a replacement at this index.
+    pub(super) fn reconcile(self, rows: &[Row]) -> Option<Self> {
+        let mut loading = false;
+        for row in rows {
+            match row {
+                Row::Item { index, item, .. } if item.ordinal == self.ordinal => {
+                    return Some(Self { index: *index, ..self });
+                }
+                Row::Skeleton { index } if *index == self.index => loading = true,
+                _ => {}
+            }
+        }
+        loading.then_some(self)
+    }
+}
+
 struct Anchor {
     ordinal: Option<u32>,
     index: u32,
@@ -221,16 +245,7 @@ impl QueueView {
     }
 
     pub(super) fn sanitize_selection(&mut self) {
-        let Some(selected) = self.selected else {
-            return;
-        };
-        let exists = self
-            .rows
-            .iter()
-            .any(|row| matches!(row, Row::Item { item, .. } if item.ordinal == selected));
-        if !exists {
-            self.selected = None;
-        }
+        self.selected = self.selected.and_then(|selection| selection.reconcile(&self.rows));
     }
 
     pub(super) fn visible_rows(&mut self, range: Range<usize>, cx: &mut Context<Self>) {

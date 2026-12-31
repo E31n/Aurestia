@@ -73,7 +73,7 @@ impl Sound {
             .on_mouse_up(MouseButton::Left, cx.listener(|view, _, _, cx| view.stop_comparing(cx)))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|view, _, _, cx| view.stop_comparing(cx)))
             .on_key_down(cx.listener(|view, event: &KeyDownEvent, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                if !event.keystroke.modifiers.modified() && matches!(event.keystroke.key.as_str(), "enter" | "space") {
                     view.begin_comparing(cx);
                     window.prevent_default();
                     cx.stop_propagation();
@@ -159,7 +159,7 @@ impl Sound {
                 cx,
             ))
             .children((self.crossfade_ms > 0).then(|| {
-                h_flex().w_full().min_h(px(44.0)).child(
+                h_flex().key_context("AuButton").w_full().min_h(px(44.0)).child(
                     switch(
                         "sound-crossfade-on-skip",
                         t!("sound.crossfade-on-skip"),
@@ -172,7 +172,7 @@ impl Sound {
                 )
             }))
             .child(
-                h_flex().w_full().min_h(px(44.0)).child(
+                h_flex().key_context("AuButton").w_full().min_h(px(44.0)).child(
                     switch(
                         "sound-fade-on-pause",
                         t!("sound.fade-on-pause"),
@@ -210,7 +210,7 @@ impl Sound {
                 cx,
             ))
             .child(
-                h_flex().w_full().min_h(px(44.0)).child(
+                h_flex().key_context("AuButton").w_full().min_h(px(44.0)).child(
                     switch(
                         "sound-skip-silence",
                         t!("sound.skip-silence"),
@@ -222,7 +222,7 @@ impl Sound {
                     })),
                 ),
             )
-            .child(h_flex().w_full().min_h(px(44.0)).child(
+            .child(h_flex().key_context("AuButton").w_full().min_h(px(44.0)).child(
                 switch("sound-mono", t!("sound.mono"), self.previous.mono).on_change(cx.listener(
                     |view, on: &bool, _, cx| {
                         view.previous.mono = *on;
@@ -250,6 +250,7 @@ impl Render for Sound {
         ));
         let mut tools = h_flex()
             .id("sound-presets")
+            .key_context("AuButton")
             .test_support()
             .w_full()
             .flex_wrap()

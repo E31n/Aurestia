@@ -166,6 +166,7 @@ impl RenderOnce for SeekBar {
         let rtl = LayoutDirection::global(cx).is_rtl();
         let mut root = div()
             .id(("au-seek", id))
+            .key_context("Input mode=range")
             .relative()
             .w_full()
             .on_hover(move |_, _, cx| cx.notify(view))
