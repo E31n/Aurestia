@@ -11,9 +11,6 @@ use crate::handlers::playback::message::{Effect, Question};
 use crate::handlers::queue::item;
 use crate::spine::Publishers;
 
-/// `QueueSlice::next` holds no more.
-const MOST_NEXT: usize = 50;
-
 impl Player {
     /// The version check belongs here, at the point the queue changes. While the database
     /// was writing, the backend might already have moved to a different occurrence.
@@ -132,22 +129,33 @@ impl Player {
         slice.after_current_ms = self
             .entries
             .behind()
-            .map(|(_, entry)| u64::from(entry.duration_ms))
-            .sum();
+            .try_fold(0_u64, |total, (_, entry)| {
+                // Queue entries keep raw lengths for playback. Apply cached trims only to the total.
+                let duration = entry.duration_ms;
+                let trim = self.songs.get(entry.track).map(|song| song.trim).unwrap_or_default();
+                let end = trim.end_ms.unwrap_or(duration).min(duration);
+                let length = end.saturating_sub(trim.start_ms);
+                (length > 0).then_some(total + u64::from(length))
+            })
+            .unwrap_or(0);
         slice.shuffle = self.entries.shuffle();
         slice.repeat = self.entries.repeat();
         slice.revision = self.entries.revision();
     }
 
     fn next_items(&self) -> Vec<QueueItem> {
-        let next = self.entries.behind().take(MOST_NEXT);
+        let next = self.entries.behind().take(QueueSlice::NEXT_LIMIT);
         next.map(|(ordinal, entry)| item(ordinal, entry, self.songs.get(entry.track)))
             .collect()
     }
 
     fn on_screen(&self) -> BTreeSet<TrackId> {
         let current = self.entries.current().map(|(_, entry)| entry.track);
-        let next = self.entries.behind().take(MOST_NEXT).map(|(_, entry)| entry.track);
+        let next = self
+            .entries
+            .behind()
+            .take(QueueSlice::NEXT_LIMIT)
+            .map(|(_, entry)| entry.track);
         current.into_iter().chain(next).collect()
     }
 

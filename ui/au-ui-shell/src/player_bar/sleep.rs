@@ -118,9 +118,9 @@ fn remaining(play: &PlaybackSlice, queue: &QueueSlice, now: u64) -> Option<(u64,
             if sleep.mode == SleepMode::EndOfQueue {
                 let item = queue.current.as_ref()?;
                 let count = queue.count.checked_sub(queue.place?)?.checked_sub(1)?;
-                // The aggregate includes unseen entries, but cannot tell us if any have unknown length.
+                // A nonempty tail with an unknown duration has no aggregate, even beyond the preview.
                 if play.track.as_ref().is_some_and(|track| track.id != item.track)
-                    || count as usize != queue.next.len()
+                    || (count as usize).min(QueueSlice::NEXT_LIMIT) != queue.next.len()
                     || queue.next.iter().any(|item| item.duration_ms == 0)
                     || (count > 0 && queue.after_current_ms == 0)
                 {
@@ -176,10 +176,8 @@ mod tests {
         assert_eq!(remaining(&play, &queue, 750), None);
     }
 
-    #[test]
-    fn queue_time_requires_known_lengths_for_every_remaining_song() {
-        let mut play = playback(SleepMode::EndOfQueue);
-        let item = |id| QueueItem {
+    fn item(id: u32) -> QueueItem {
+        QueueItem {
             ordinal: id,
             track: TrackId(i64::from(id)),
             title: String::new(),
@@ -187,7 +185,28 @@ mod tests {
             cover: None,
             duration_ms: 90_000,
             origin: Default::default(),
+        }
+    }
+
+    #[test]
+    fn queue_time_uses_the_complete_total_beyond_the_preview() {
+        let play = playback(SleepMode::EndOfQueue);
+        let mut queue = QueueSlice {
+            count: 52,
+            current: Some(item(0)),
+            place: Some(0),
+            next: (1..=50).map(item).collect(),
+            after_current_ms: 51 * 90_000,
+            ..QueueSlice::default()
         };
+        assert_eq!(remaining(&play, &queue, 0), Some((3_080_000, Some(1_000))));
+        queue.after_current_ms = 0;
+        assert_eq!(remaining(&play, &queue, 0), None);
+    }
+
+    #[test]
+    fn queue_time_requires_known_lengths_for_every_remaining_song() {
+        let mut play = playback(SleepMode::EndOfQueue);
         let mut queue = QueueSlice {
             count: 3,
             current: Some(item(1)),

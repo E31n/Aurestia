@@ -103,12 +103,18 @@ pub struct QueueSlice {
     pub place: Option<u32>,
     /// At most 50.
     pub next: Vec<QueueItem>,
-    /// All entries after `current`, also beyond `next`: each once, trimmed, at normal speed.
+    /// All entries after `current`, including those beyond `next`, at normal speed with known trims.
+    /// Zero if no entries remain or any remaining duration is unknown.
     pub after_current_ms: u64,
     pub shuffle: ShuffleMode,
     pub repeat: RepeatMode,
     /// Goes up when entries come, go or move, not when the next song starts.
     pub revision: u64,
+}
+
+impl QueueSlice {
+    /// Maximum number of upcoming entries in `next`.
+    pub const NEXT_LIMIT: usize = 50;
 }
 
 impl Default for QueueSlice {

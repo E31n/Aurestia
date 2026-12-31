@@ -59,6 +59,7 @@ fn a_measured_preload_updates_every_queue_occurrence_without_moving_it() {
     let world = World::new();
     world.shelf.edit(2, |track| track.duration_ms = 0);
     world.play([1, 2, 2]);
+    assert_eq!(world.queue().after_current_ms, 0);
     let revision = world.queue().revision;
     world.hear(AudioEvent::Loaded {
         token: world.next_token(),
@@ -75,6 +76,30 @@ fn a_measured_preload_updates_every_queue_occurrence_without_moving_it() {
     assert_eq!(world.now().duration_ms, 215_000);
     assert_eq!(world.queue().current.as_ref().unwrap().duration_ms, 215_000);
     assert_eq!(world.queue().after_current_ms, 215_000);
+}
+
+#[test]
+fn an_unknown_length_beyond_the_preview_suppresses_the_whole_total() {
+    let world = World::of(52);
+    world.shelf.edit(52, |track| track.duration_ms = 0);
+    world.play(1..=52);
+    let queue = world.queue();
+    assert_eq!(queue.next.len(), 50);
+    assert!(queue.next.iter().all(|item| item.duration_ms == LENGTH_MS));
+    assert_eq!(queue.after_current_ms, 0);
+}
+
+#[test]
+fn queue_time_applies_known_trims_once_per_occurrence_even_beyond_the_preview() {
+    let world = World::of(51);
+    world.shelf.edit(2, |track| {
+        track.trim.start_ms = 10_000;
+        track.trim.end_ms = Some(160_000);
+    });
+    world.play((1..=51).chain([2]));
+    let queue = world.queue();
+    assert_eq!(queue.next[0].duration_ms, LENGTH_MS);
+    assert_eq!(queue.after_current_ms, 49 * u64::from(LENGTH_MS) + 2 * 150_000);
 }
 
 #[test]
