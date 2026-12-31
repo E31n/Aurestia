@@ -7,7 +7,7 @@ mod support;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use au_contracts::audio::{OutputDevice, OutputKind, PcmTap, Span};
+use au_contracts::audio::{EqCurve, OutputDevice, OutputKind, PcmTap, Span, TapInfo};
 use au_contracts::engine::{
     Bookmark, CoverData, EngineApi, Intent, LibraryIntent, Notice, PlayStatus, PlaybackIntent, PlaybackSlice, Query,
     QueryResult, SettingKey, SettingsIntent, SettingsSlice, Slices, ThemeSlice, UiRequest,
@@ -425,6 +425,7 @@ fn player_is_simple(cx: &mut TestAppContext) {
     let shown = tree_nodes(view);
     for name in [
         "Like",
+        "Audio information",
         "Shuffle",
         "Previous song",
         "Play",
@@ -1054,11 +1055,152 @@ fn audio_information_exposes_each_row_to_accessibility(cx: &mut TestAppContext) 
     let (_, view) = open(cx, engine, true, |_| {});
     support::choose_more(view, "Audio information");
     let dialog = tree_nodes(view);
-    for name in ["Recording", "Channels", "Output device", "ReplayGain", "Sound settings"] {
+    for name in [
+        "Decoder",
+        "FLAC",
+        "24 bit · 96 kHz · 2\u{2009}914 kbps · Stereo",
+        "Source",
+        "Local",
+        "Sound settings",
+        "Loudness leveling",
+        "Automatic gain",
+        "Equalizer",
+        "Volume",
+        "80%",
+        "Target gain",
+        "-5.8 dB",
+        "Output",
+        "Speakers",
+        "Device rate",
+        "96 kHz",
+    ] {
         assert!(labelled(&dialog, name), "missing audio information row {name}");
     }
-    assert!(labelled(&dialog, "2"));
-    assert!(labelled(&dialog, "Speakers · 96 kHz"));
+    for missing in ["32-bit float", "Limiter gain", "Rubato FFT", "Changed by Aurestia"] {
+        assert!(!labelled(&dialog, missing), "no live {missing} while paused");
+    }
+}
+
+struct MusicTap;
+
+impl PcmTap for MusicTap {
+    fn latest(&self, _: &mut [f32]) -> TapInfo {
+        TapInfo {
+            sample_rate_hz: 48_000,
+            written: 0,
+            playing: true,
+        }
+    }
+
+    fn levels(&self) -> Option<(f32, f32)> {
+        Some((0.5, 0.25))
+    }
+}
+
+#[gpui_kit::test]
+fn audio_information_follows_playback_without_advanced_stats(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    let mut track = covered_track("Morning Rain");
+    track.versions[0].gain.track_db = Some(-7.0);
+    let mut playback = slice_with(Some(track));
+    playback.status = PlayStatus::Playing;
+    playback.output.as_mut().expect("speakers").sample_rate_hz = Some(48_000);
+    playback.buffered.push(Span {
+        start_ms: 60_000,
+        end_ms: 64_500,
+    });
+    let mut eq = EqCurve::flat();
+    eq.bands[0].gain_db = 3.;
+    eq.bands[1].gain_db = -3.;
+    eq.bands[1].on = false;
+    playback.dsp.eq = Some(eq);
+    playback.dsp.mono = true;
+    engine.set_tap(Some(Arc::new(MusicTap)));
+    engine.set_playback(playback.clone());
+    let (_, view) = open(cx, engine.clone(), true, |_| {});
+    assert!(!present(view, "now-playing-nerds"));
+    view.update(|window, cx| window.click("now-playing-audio-info", cx));
+    let live = tree_nodes(view);
+    for value in [
+        "Buffered ahead",
+        "2.5 s",
+        "96 kHz → 48 kHz",
+        "Rubato FFT",
+        "Processing",
+        "32-bit float",
+        "Track tag",
+        "-7.0 dB",
+        "ReplayGain",
+        "-6.0 dB",
+        "Limiter gain",
+        "-12.0 dB",
+        "One adjusted band",
+        "Mono mix",
+        "Changed by Aurestia",
+        "Resampler · ReplayGain · Equalizer · Channel mix · Limiter · Volume",
+    ] {
+        assert!(labelled(&live, value), "missing {value}");
+    }
+
+    playback.play += 1;
+    playback.format = format(Codec::Opus, None, Some(48_000), Some(160));
+    playback.transcoded = true;
+    playback.dsp.muted = true;
+    playback.dsp.eq = Some(EqCurve::flat());
+    playback.buffered.clear();
+    engine.set_playback(playback);
+    let next = tree_nodes(view);
+    for value in ["Opus", "Original sample rate", "Muted", "−∞ dB", "Flat"] {
+        assert!(labelled(&next, value), "missing {value}");
+    }
+    for stale in ["FLAC", "Rubato FFT", "Track tag", "Buffered ahead", "One adjusted band"] {
+        assert!(!labelled(&next, stale), "stale {stale}");
+    }
+    view.simulate_resize(Size {
+        width: px(360.),
+        height: px(400.),
+    });
+    frame(view);
+    frame(view);
+    let path = bounds_of(view, "audio-info-path");
+    assert!(path.left() >= px(0.) && path.right() <= px(360.));
+    assert!(path.size.height > px(400.), "the dialog must let its body scroll");
+    view.simulate_keystrokes("escape");
+    frame(view);
+    assert!(!view.update(|window, cx| window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn audio_information_does_not_impute_local_processing_to_cast(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    prepare(&engine);
+    let mut playback = slice_with(Some(covered_track("Morning Rain")));
+    playback.status = PlayStatus::Playing;
+    playback.format = None;
+    playback.transcoded = true;
+    let device = playback.output.as_mut().expect("output");
+    device.kind = OutputKind::Cast;
+    device.name = "Living room".into();
+    device.sample_rate_hz = None;
+    engine.set_tap(Some(Arc::new(MusicTap)));
+    engine.set_playback(playback);
+    let (_, view) = open(cx, engine, true, |_| {});
+    view.update(|window, cx| window.click("now-playing-audio-info", cx));
+    let nodes = tree_nodes(view);
+    for name in ["Not reported", "Cast", "Living room"] {
+        assert!(labelled(&nodes, name), "missing {name}");
+    }
+    for name in [
+        "FLAC",
+        "Processing",
+        "Device rate",
+        "Limiter gain",
+        "Resampler",
+        "Target gain",
+    ] {
+        assert!(!labelled(&nodes, name), "unexpected {name}");
+    }
 }
 
 #[gpui_kit::test]
