@@ -1,4 +1,4 @@
-//! The calm Now Playing page: cover and simple controls, with Lyrics or Queue opening in a frosted panel beside it.
+//! The Now Playing page with a frosted panel for Lyrics, Queue or Visualiser.
 
 use std::sync::Arc;
 
@@ -77,7 +77,7 @@ impl Render for NowPlaying {
         let panel = self.config.panel;
         let split = panel != Panel::None;
         // The compact layout already stacks the cover above controls. Preserve the side
-        // panel on wide screens when a listener explicitly asks for lyrics or the queue.
+        // panel on wide screens when a listener explicitly opens one.
         let phone = (!split && self.config.stacked)
             || f32::from(viewport.width) < 720.0
             || width < if split { 648.0 } else { 500.0 };
@@ -347,13 +347,28 @@ impl Page<'_> {
             let _ = weak_close.update(cx, |view, cx| view.set_panel(Panel::None, cx));
         });
 
-        // Embedded views own their heading and actions. Both reserve the final 48 px for Close.
+        // On narrow screens the panel replaces the stage, including its row of panel toggles.
+        let header = if self.phone {
+            div()
+                .absolute()
+                .top(px(7.))
+                .left(px(12.))
+                .right(px(12.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(self.panel_buttons())
+                .child(close)
+        } else {
+            // Embedded Lyrics and Queue reserve the final 48 px of their heading for Close.
+            div().absolute().top(px(12.)).right(px(12.)).child(close)
+        };
         let compact = panel == Panel::Lyrics && {
             let lyrics = self.ui.engine.slices().lyrics.borrow();
             lyrics.track == Some(self.track.id) && lyrics.state == au_contracts::lyrics::LyricsState::Instrumental
         };
         let body: AnyElement = match &self.slot {
-            Some(view) if panel == Panel::Visualizer => {
+            Some(view) if self.phone || panel == Panel::Visualizer => {
                 div().size_full().pt(px(52.)).child(view.clone()).into_any_element()
             }
             Some(view) => div()
@@ -388,7 +403,7 @@ impl Page<'_> {
             .overflow_hidden()
             .child(frosted(FrostLevel::Strong).rounded(PANEL_RADIUS))
             .child(body)
-            .child(div().absolute().top(px(12.0)).right(px(12.0)).child(close));
+            .child(header);
         if compact {
             surface = surface.max_w(px(480.0)).max_h(px(320.0));
         }

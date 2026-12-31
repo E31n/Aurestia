@@ -57,6 +57,7 @@ fn register_pages(reg: &mut Registry) {
         RouteKind::Player,
         RouteKind::Queue,
         RouteKind::Lyrics,
+        RouteKind::Visualizer,
         RouteKind::Tracks,
         RouteKind::Albums,
         RouteKind::Playlists,
@@ -112,6 +113,7 @@ fn settings_with_bar(value: Value) -> SettingsSlice {
 
 struct Session {
     engine: Arc<FakeEngine>,
+    ui: UiCx,
 }
 
 fn open(cx: &mut TestAppContext, setup: impl FnOnce(&FakeEngine)) -> (Session, &mut VisualTestContext) {
@@ -138,7 +140,7 @@ fn open(cx: &mut TestAppContext, setup: impl FnOnce(&FakeEngine)) -> (Session, &
     });
     vcx.simulate_resize(DESKTOP);
     frame(vcx);
-    (Session { engine }, vcx)
+    (Session { engine, ui }, vcx)
 }
 
 fn frame(cx: &mut VisualTestContext) {
@@ -214,6 +216,65 @@ fn choosing_a_style_is_kept(cx: &mut TestAppContext) {
     });
     let value = saved.expect("expected SettingsIntent::Set for ui.player-bar");
     assert_eq!(value["style"], "line");
+    assert!(value["buttons"].as_array().unwrap().contains(&json!("visualizer")));
+}
+
+#[gpui_kit::test]
+fn visualizer_opens_its_page_and_returns_on_desktop_and_phone(cx: &mut TestAppContext) {
+    let (session, cx) = open(cx, |engine| engine.set_playback(paused_slice()));
+    for width in [1280., 900., 320.] {
+        cx.simulate_resize(Size {
+            width: px(width),
+            height: px(800.),
+        });
+        frame(cx);
+        let visualizer = bounds_of(cx, "shell-visualizer-slot");
+        assert!(visualizer.right() <= px(width));
+        assert!(visualizer.left() >= bounds_of(cx, "shell-next-slot").right());
+        for kind in [RouteKind::Visualizer, RouteKind::Tracks] {
+            cx.simulate_click(visualizer.center(), Modifiers::none());
+            frame(cx);
+            assert_eq!(cx.update(|_, cx| session.ui.nav.current(cx)), route(kind));
+            let nodes = tree_nodes(cx);
+            let button = nodes
+                .iter()
+                .find(|node| node["aria"]["role"] == "Button" && node["aria"]["label"] == "Visualiser")
+                .expect("visualizer button");
+            assert_eq!(
+                button["aria"]["toggled"],
+                if kind == RouteKind::Visualizer { "True" } else { "False" }
+            );
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn visualizer_is_in_more_when_the_side_is_full(cx: &mut TestAppContext) {
+    let (session, cx) = open(cx, |engine| {
+        engine.set_playback(paused_slice());
+        engine.set_settings(settings_with_bar(
+            json!({ "buttons": ["volume", "queue", "visualizer"] }),
+        ));
+    });
+    cx.simulate_resize(Size {
+        width: px(760.),
+        height: px(800.),
+    });
+    frame(cx);
+    assert!(present(cx, "shell-volume-slot"));
+    assert!(present(cx, "shell-queue-slot"));
+    assert!(!present(cx, "shell-visualizer-slot"));
+    let more = center_of(cx, "shell-more-slot");
+    cx.simulate_click(more, Modifiers::none());
+    frame(cx);
+    assert!(tree_nodes(cx).iter().any(|node| node["aria"]["label"] == "Visualiser"));
+    // The only overflow action precedes the style and visibility choices.
+    cx.update(|window, cx| window.click(0_usize, cx));
+    frame(cx);
+    assert_eq!(
+        cx.update(|_, cx| session.ui.nav.current(cx)),
+        route(RouteKind::Visualizer)
+    );
 }
 
 #[gpui_kit::test]
@@ -232,6 +293,7 @@ fn hidden_buttons_are_gone(cx: &mut TestAppContext) {
     assert!(!present(cx, "shell-volume-slot"));
     assert!(!present(cx, "shell-output-slot"));
     assert!(!present(cx, "shell-lyrics-slot"));
+    assert!(!present(cx, "shell-visualizer-slot"));
     assert!(!present(cx, "shell-speed-slot"));
     assert!(!present(cx, "shell-sleep-slot"));
     assert!(!present(cx, "shell-mini-slot"));

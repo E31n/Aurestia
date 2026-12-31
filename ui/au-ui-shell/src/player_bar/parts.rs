@@ -699,30 +699,52 @@ fn populate_output_menu(menu: PopupMenu, ui: &UiCx) -> PopupMenu {
         }))
 }
 
-pub(super) fn queue_button(view: &BarView<'_>) -> AnyElement {
-    let ui = view.ui.clone();
-    slot(
-        "shell-queue-slot",
-        icon_button("shell-queue", IconName::Playlist, t!("shell.queue"))
-            .toggled(view.page == RouteKind::Queue)
-            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
-            .on_click(move |_, _, cx| {
-                nav::toggle(&ui, RouteKind::Queue, cx);
-            }),
-    )
+pub(super) struct PageAction {
+    kind: RouteKind,
+    icon: IconName,
+    label: &'static str,
+    id: &'static str,
+    slot: &'static str,
 }
 
-pub(super) fn lyrics_button(view: &BarView<'_>) -> AnyElement {
-    let ui = view.ui.clone();
-    slot(
-        "shell-lyrics-slot",
-        icon_button("shell-lyrics", IconName::ChatSquareQuote, t!("shell.lyrics"))
-            .toggled(view.page == RouteKind::Lyrics)
-            .sized(px(super::layout::EXTRA_BUTTON), px(18.0))
-            .on_click(move |_, _, cx| {
-                nav::toggle(&ui, RouteKind::Lyrics, cx);
-            }),
-    )
+impl PageAction {
+    pub(super) const QUEUE: Self = Self {
+        kind: RouteKind::Queue,
+        icon: IconName::Playlist,
+        label: "shell.queue",
+        id: "shell-queue",
+        slot: "shell-queue-slot",
+    };
+    pub(super) const LYRICS: Self = Self {
+        kind: RouteKind::Lyrics,
+        icon: IconName::ChatSquareQuote,
+        label: "shell.lyrics",
+        id: "shell-lyrics",
+        slot: "shell-lyrics-slot",
+    };
+    pub(super) const VISUALIZER: Self = Self {
+        kind: RouteKind::Visualizer,
+        icon: IconName::Soundwave,
+        label: "shell.page-visualizer",
+        id: "shell-visualizer",
+        slot: "shell-visualizer-slot",
+    };
+
+    pub(super) fn button(self, view: &BarView<'_>) -> AnyElement {
+        let ui = view.ui.clone();
+        slot(
+            self.slot,
+            icon_toggle(self.id, self.icon, t!(self.label), view.page == self.kind)
+                .with_size(px(super::layout::EXTRA_BUTTON))
+                .on_click(move |_, _, cx| nav::toggle(&ui, self.kind, cx)),
+        )
+    }
+
+    fn overflow(self, menu: PopupMenu, ui: &UiCx, cx: &App) -> PopupMenu {
+        let active = ui.nav.current(cx).kind == self.kind;
+        let ui = ui.clone();
+        menu.item(menu_item(t!(self.label), self.icon, move |_, cx| nav::toggle(&ui, self.kind, cx)).checked(active))
+    }
 }
 
 pub(super) fn speed_button(view: &BarView<'_>) -> AnyElement {
@@ -963,22 +985,9 @@ fn add_overflow_item(
                 move |sub, window, _| populate_output_menu(popup_menu(sub, window), &ui),
             )
         }
-        BarButton::Queue => {
-            let ui = snapshot.ui.clone();
-            menu.item(menu_item(t!("shell.queue"), IconName::Playlist, move |_, cx| {
-                nav::toggle(&ui, RouteKind::Queue, cx);
-            }))
-        }
-        BarButton::Lyrics => {
-            let ui = snapshot.ui.clone();
-            menu.item(menu_item(
-                t!("shell.lyrics"),
-                IconName::ChatSquareQuote,
-                move |_, cx| {
-                    nav::toggle(&ui, RouteKind::Lyrics, cx);
-                },
-            ))
-        }
+        BarButton::Queue => PageAction::QUEUE.overflow(menu, &snapshot.ui, cx),
+        BarButton::Lyrics => PageAction::LYRICS.overflow(menu, &snapshot.ui, cx),
+        BarButton::Visualizer => PageAction::VISUALIZER.overflow(menu, &snapshot.ui, cx),
         BarButton::Speed => {
             let speed = snapshot.speed;
             let engine = snapshot.ui.engine.clone();

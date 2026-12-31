@@ -78,13 +78,14 @@ pub(super) enum BarButton {
     Output,
     Queue,
     Lyrics,
+    Visualizer,
     Speed,
     Sleep,
     Mini,
 }
 
 impl BarButton {
-    pub(super) const ALL: [Self; 10] = [
+    pub(super) const ALL: [Self; 11] = [
         Self::Shuffle,
         Self::Repeat,
         Self::Like,
@@ -92,12 +93,13 @@ impl BarButton {
         Self::Output,
         Self::Queue,
         Self::Lyrics,
+        Self::Visualizer,
         Self::Speed,
         Self::Sleep,
         Self::Mini,
     ];
 
-    pub(super) const DEFAULT: [Self; 7] = [
+    pub(super) const DEFAULT: [Self; 8] = [
         Self::Shuffle,
         Self::Repeat,
         Self::Like,
@@ -105,13 +107,15 @@ impl BarButton {
         Self::Output,
         Self::Queue,
         Self::Lyrics,
+        Self::Visualizer,
     ];
 
-    pub(super) const EXTRAS: [Self; 7] = [
+    pub(super) const EXTRAS: [Self; 8] = [
         Self::Volume,
         Self::Output,
         Self::Queue,
         Self::Lyrics,
+        Self::Visualizer,
         Self::Speed,
         Self::Sleep,
         Self::Mini,
@@ -126,6 +130,7 @@ impl BarButton {
             "output" => Some(Self::Output),
             "queue" => Some(Self::Queue),
             "lyrics" => Some(Self::Lyrics),
+            "visualizer" => Some(Self::Visualizer),
             "speed" => Some(Self::Speed),
             "sleep" => Some(Self::Sleep),
             "mini" => Some(Self::Mini),
@@ -142,6 +147,7 @@ impl BarButton {
             Self::Output => "bar.output",
             Self::Queue => "bar.queue",
             Self::Lyrics => "bar.lyrics",
+            Self::Visualizer => "bar.visualizer",
             Self::Speed => "bar.speed",
             Self::Sleep => "bar.sleep",
             Self::Mini => "bar.mini",
@@ -173,7 +179,7 @@ impl Default for BarLayout {
         Self {
             style: BarStyle::Classic,
             floating: false,
-            tint: true,
+            tint: false,
             remaining: false,
             buttons: BarButton::DEFAULT.to_vec(),
         }
@@ -199,7 +205,7 @@ impl BarLayout {
             .and_then(BarStyle::from_key)
             .unwrap_or_default();
         let floating = object.get("floating").and_then(Value::as_bool).unwrap_or(false);
-        let tint = object.get("tint").and_then(Value::as_bool).unwrap_or(true);
+        let tint = object.get("tint").and_then(Value::as_bool).unwrap_or_default();
         let remaining = object.get("remaining").and_then(Value::as_bool).unwrap_or(false);
         let buttons = match object.get("buttons").and_then(Value::as_array) {
             Some(items) => {
@@ -271,7 +277,7 @@ mod tests {
         let repaired = BarLayout::from_value(&wrong);
         assert_eq!(repaired.style, BarStyle::Classic);
         assert!(!repaired.floating);
-        assert!(repaired.tint);
+        assert!(!repaired.tint);
         assert!(!repaired.remaining);
         assert_eq!(repaired.buttons, vec![BarButton::Like, BarButton::Mini]);
 
@@ -281,14 +287,14 @@ mod tests {
         let custom = BarLayout {
             style: BarStyle::Compact,
             floating: true,
-            tint: false,
+            tint: true,
             remaining: true,
             buttons: BarButton::ALL.to_vec(),
         };
         let encoded = custom.to_value().expect("bar layout serializes");
         assert_eq!(encoded["style"], "compact");
         assert_eq!(encoded["floating"], true);
-        assert_eq!(encoded["tint"], false);
+        assert_eq!(encoded["tint"], true);
         assert_eq!(encoded["remaining"], true);
         let decoded = BarLayout::from_value(&encoded);
         assert_eq!(decoded, custom);

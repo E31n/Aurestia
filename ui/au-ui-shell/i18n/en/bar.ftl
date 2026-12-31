@@ -20,6 +20,7 @@ unmute = Unmute
 output = Output device
 queue = Queue
 lyrics = Lyrics
+visualizer = Visualiser button
 speed = Speed
 sleep = Sleep timer
 sleep-left = { $minutes } min left

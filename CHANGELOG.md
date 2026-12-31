@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
+- Now Playing opens the visualizer beside the controls. The playback bar opens its dedicated page. Lyrics, queue and visualizer controls stay available when switching panels.
 - The mini player remembers the last style you opened. Desktop settings distinguishes the selected style from an open window.
 - Lyrics timing opens below its toolbar button with delay and speed sliders, fine adjustments and a reset for the current lyrics. Menus without blur use an opaque surface.
 - Sources groups local folders and servers in one list with status, track counts and expandable library controls. Escape returns from each step of setup.

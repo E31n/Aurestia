@@ -566,73 +566,6 @@ impl Page<'_> {
                     .child(slider(&self.volume, t!("now_playing.volume")).dimmed(self.slice.dsp.muted)),
             );
 
-        let lyrics_active = self.config.panel == Panel::Lyrics;
-        let weak_lyrics = self.weak.clone();
-        let mut lyrics_btn = icon_button(
-            "now-playing-lyrics-toggle",
-            IconName::ChatSquareQuote,
-            t!("now_playing.lyrics"),
-        )
-        .sized(px(38.0), px(20.0))
-        .rounded(px(999.0))
-        .text_color(if lyrics_active {
-            self.tokens.accent_soft_ink
-        } else {
-            self.tokens.ink_muted
-        })
-        .on_click(move |_, _, cx| {
-            let _ = weak_lyrics.update(cx, |view, cx| view.toggle_panel(Panel::Lyrics, cx));
-        });
-        if lyrics_active {
-            lyrics_btn = lyrics_btn.bg(self.tokens.accent_soft_fill());
-        }
-
-        let queue_active = self.config.panel == Panel::Queue;
-        let weak_queue = self.weak.clone();
-        let mut queue_btn = icon_button("now-playing-queue-toggle", IconName::Playlist, t!("now_playing.queue"))
-            .sized(px(38.0), px(20.0))
-            .rounded(px(999.0))
-            .text_color(if queue_active {
-                self.tokens.accent_soft_ink
-            } else {
-                self.tokens.ink_muted
-            })
-            .on_click(move |_, _, cx| {
-                let _ = weak_queue.update(cx, |view, cx| view.toggle_panel(Panel::Queue, cx));
-            });
-        if queue_active {
-            queue_btn = queue_btn.bg(self.tokens.accent_soft_fill());
-        }
-
-        let mut actions = div().flex().items_center().gap(px(4.0)).flex_shrink_0();
-        if self.config.show_visualiser {
-            let viz_nav = self.ui.nav.clone();
-            actions = actions.child(
-                icon_button(
-                    "now-playing-visualiser",
-                    IconName::Soundwave,
-                    t!("now_playing.open-visualiser"),
-                )
-                .sized(px(38.0), px(20.0))
-                .rounded(px(999.0))
-                .text_color(self.tokens.ink_muted)
-                .on_click(move |_, _, cx| {
-                    viz_nav.go(
-                        Route {
-                            kind: RouteKind::Visualizer,
-                            id: None,
-                            text: None,
-                        },
-                        cx,
-                    );
-                }),
-            );
-        }
-        actions = actions
-            .child(div().id("now-playing-lyrics-slot").test_support().child(lyrics_btn))
-            .child(div().id("now-playing-queue-slot").test_support().child(queue_btn))
-            .child(self.more_button());
-
         div()
             .w_full()
             .flex_shrink_0()
@@ -642,8 +575,44 @@ impl Page<'_> {
             .gap(px(8.0))
             .flex_wrap()
             .child(volume_group)
-            .child(actions)
+            .child(self.panel_buttons().child(self.more_button()))
             .into_any_element()
+    }
+
+    pub(super) fn panel_buttons(&self) -> gpui_kit::Div {
+        let toggle = |id: &'static str, icon, panel: Panel| {
+            let active = self.config.panel == panel;
+            let weak = self.weak.clone();
+            let button = icon_button(id, icon, t!(panel.title_key()))
+                .sized(px(38.0), px(20.0))
+                .rounded(px(999.0))
+                .toggled(active)
+                .on_click(move |_, _, cx| {
+                    let _ = weak.update(cx, |view, cx| view.toggle_panel(panel, cx));
+                });
+            if active {
+                button
+                    .text_color(self.tokens.accent_soft_ink)
+                    .bg(self.tokens.accent_soft_fill())
+            } else {
+                button.text_color(self.tokens.ink_muted)
+            }
+        };
+        let mut actions = div().flex().items_center().gap(px(4.0)).flex_shrink_0();
+        if self.config.show_visualiser {
+            actions = actions.child(toggle("now-playing-visualiser", IconName::Soundwave, Panel::Visualizer));
+        }
+        actions
+            .child(div().id("now-playing-lyrics-slot").test_support().child(toggle(
+                "now-playing-lyrics-toggle",
+                IconName::ChatSquareQuote,
+                Panel::Lyrics,
+            )))
+            .child(div().id("now-playing-queue-slot").test_support().child(toggle(
+                "now-playing-queue-toggle",
+                IconName::Playlist,
+                Panel::Queue,
+            )))
     }
 
     fn more_button(&self) -> AnyElement {
@@ -654,6 +623,7 @@ impl Page<'_> {
         let album_id = self.track.album.as_ref().map(|album| album.id.0);
         let nav_album = self.ui.nav.clone();
         let nav_viz = self.ui.nav.clone();
+        let visualizer_active = self.config.panel == Panel::Visualizer;
         div()
             .id("now-playing-more-slot")
             .test_support()
@@ -692,13 +662,12 @@ impl Page<'_> {
                             ));
                         }
                         let weak_panel = weak_customise.clone();
-                        menu = menu.item(menu_item(
-                            t!("now_playing.visualiser-panel"),
-                            IconName::Soundwave,
-                            move |_, cx| {
+                        menu = menu.item(
+                            menu_item(t!("now_playing.visualiser-panel"), IconName::Soundwave, move |_, cx| {
                                 let _ = weak_panel.update(cx, |view, cx| view.toggle_panel(Panel::Visualizer, cx));
-                            },
-                        ));
+                            })
+                            .checked(visualizer_active),
+                        );
                         let nav_viz = nav_viz.clone();
                         menu = menu
                             .item(menu_item(

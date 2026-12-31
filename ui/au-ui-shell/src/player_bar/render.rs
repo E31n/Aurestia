@@ -13,9 +13,9 @@ use gpui_kit::{
 
 use super::layout::{BarButton, BarLayout, BarStyle};
 use super::parts::{
-    BarView, MenuSnapshot, build_bar_menu, classic_seek, cover_art, edge_seek, elapsed_time, like_button,
-    lyrics_button, mini_button, more_button, next_button, output_button, play_button, previous_button, queue_button,
-    repeat_button, right_time, shuffle_button, sleep_button, speed_button, track_meta, volume_control,
+    BarView, MenuSnapshot, PageAction, build_bar_menu, classic_seek, cover_art, edge_seek, elapsed_time, like_button,
+    mini_button, more_button, next_button, output_button, play_button, previous_button, repeat_button, right_time,
+    shuffle_button, sleep_button, speed_button, track_meta, volume_control,
 };
 use super::state::PlayerBar;
 
@@ -88,11 +88,12 @@ impl Render for PlayerBar {
 
         let style = self.layout.style;
         let inner_w = width - 32.0;
-        let centre_w = if roomy {
-            (inner_w - 568.0).clamp(304.0, 560.0)
-        } else {
-            (inner_w - 424.0).clamp(304.0, 560.0)
-        };
+        // Keep the transport centred and send extras to More once the centre reaches its minimum.
+        let mut side_target = if roomy { 284. } else { 212. };
+        if self.layout.shows(BarButton::Visualizer) {
+            side_target += BarButton::Visualizer.extra_width();
+        }
+        let centre_w = (inner_w - 2. * side_target).clamp(304.0, 560.0);
         let side_w = ((inner_w - centre_w) * 0.5).max(0.0);
         let (shown_extras, overflow_extras) = partition_extras(&self.layout, roomy, side_w);
         let menu_snapshot = MenuSnapshot::from_view(&view, overflow_extras);
@@ -289,21 +290,23 @@ fn render_phone(
     cx: &mut Context<PlayerBar>,
 ) -> AnyElement {
     let menu_snapshot = MenuSnapshot::from_view(view, Vec::new());
+    let mut transport = div()
+        .flex()
+        .flex_shrink_0()
+        .items_center()
+        .gap(px(6.))
+        .child(previous_button(view, 40.0))
+        .child(play_button(view, 40.0, window, cx))
+        .child(next_button(view, 40.0));
+    if view.layout.shows(BarButton::Visualizer) {
+        transport = transport.child(PageAction::VISUALIZER.button(view));
+    }
     let top = div()
         .flex()
         .items_center()
         .gap_2()
         .child(song_group(view, true, false, window, cx))
-        .child(
-            div()
-                .flex()
-                .flex_shrink_0()
-                .items_center()
-                .gap(px(6.))
-                .child(previous_button(view, 40.0))
-                .child(play_button(view, 40.0, window, cx))
-                .child(next_button(view, 40.0)),
-        );
+        .child(transport);
     let seek_group = div()
         .flex()
         .flex_1()
@@ -394,7 +397,7 @@ fn partition_extras(layout: &BarLayout, roomy: bool, side_w: f32) -> (Vec<BarBut
         if !layout.shows(button) {
             continue;
         }
-        let allowed_narrow = roomy || matches!(button, BarButton::Volume | BarButton::Queue);
+        let allowed_narrow = roomy || matches!(button, BarButton::Volume | BarButton::Queue | BarButton::Visualizer);
         let needed = button.extra_width();
         if allowed_narrow && used + needed <= budget + 0.5 {
             used += needed;
@@ -410,8 +413,9 @@ fn extra_element(view: &BarView<'_>, button: BarButton) -> AnyElement {
     match button {
         BarButton::Volume => volume_control(view),
         BarButton::Output => output_button(view),
-        BarButton::Queue => queue_button(view),
-        BarButton::Lyrics => lyrics_button(view),
+        BarButton::Queue => PageAction::QUEUE.button(view),
+        BarButton::Lyrics => PageAction::LYRICS.button(view),
+        BarButton::Visualizer => PageAction::VISUALIZER.button(view),
         BarButton::Speed => speed_button(view),
         BarButton::Sleep => sleep_button(view),
         BarButton::Mini => mini_button(view),

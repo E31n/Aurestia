@@ -432,6 +432,7 @@ fn player_is_simple(cx: &mut TestAppContext) {
         "Next song",
         "Repeat",
         "Mute",
+        "Visualiser panel",
         "Lyrics",
         "Queue",
         "More",
@@ -481,6 +482,53 @@ fn instrumental_panel_is_compact_and_keeps_the_actions_in_one_row(cx: &mut TestA
     view.update(|window, cx| window.click("now-playing-panel-close", cx));
     frame(view);
     assert!(!present(view, "now-playing-lyrics"));
+}
+
+#[gpui_kit::test]
+fn panel_buttons_switch_in_place_even_when_the_cover_is_hidden(cx: &mut TestAppContext) {
+    let engine = FakeEngine::new();
+    engine.set_playback(slice_with(Some(covered_track("Morning Rain"))));
+    prepare(&engine);
+    let (ui, view) = open(cx, engine, true, |reg| {
+        au_ui_player::visualizer::register(reg);
+        reg.view(RouteKind::Lyrics, slot_page);
+        reg.view(RouteKind::Queue, slot_page);
+    });
+    let select = |view: &mut VisualTestContext, id: &'static str, active: &str| {
+        view.update(|window, cx| window.click(id, cx));
+        frame(view);
+        assert_eq!(view.update(|_, cx| ui.nav.current(cx).kind), RouteKind::Player);
+        let nodes = tree_nodes(view);
+        for (label, panel) in [
+            ("Visualiser panel", "now-playing-visualizer-panel"),
+            ("Lyrics", "now-playing-lyrics"),
+            ("Queue", "now-playing-queue"),
+        ] {
+            let toggle = button(&nodes, label).unwrap_or_else(|| panic!("missing {label} toggle"));
+            assert_eq!(
+                toggle["aria"]["toggled"],
+                if active == label { "True" } else { "False" }
+            );
+            assert_eq!(present(view, panel), active == label);
+        }
+    };
+
+    select(view, "now-playing-visualiser", "Visualiser panel");
+    assert!(present(view, "visualizer-picture"));
+    assert!(bounds_of(view, "now-playing-cover").right() <= bounds_of(view, "now-playing-visualizer-panel").left());
+    view.simulate_resize(Size {
+        width: px(320.),
+        height: px(700.),
+    });
+    frame(view);
+    frame(view);
+    assert!(!present(view, "now-playing-cover"));
+    assert!(bounds_of(view, "now-playing-queue-toggle").right() <= bounds_of(view, "now-playing-panel-close").left());
+    select(view, "now-playing-lyrics-toggle", "Lyrics");
+    select(view, "now-playing-queue-toggle", "Queue");
+    select(view, "now-playing-visualiser", "Visualiser panel");
+    select(view, "now-playing-visualiser", "");
+    assert!(present(view, "now-playing-cover"));
 }
 
 #[gpui_kit::test]
