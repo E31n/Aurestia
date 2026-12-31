@@ -156,6 +156,10 @@ impl Visualizer {
         let mut setup = before.clone();
         change(&mut setup);
         if setup != before {
+            // Crossfade discrete changes. Sliders already follow the pointer directly.
+            if done && !self.unsaved {
+                self.scene.switch(self.style, before);
+            }
             self.prefs.set_up(self.style, Some(setup));
             self.unsaved = true;
             cx.notify();
@@ -339,6 +343,7 @@ impl Visualizer {
                                 .ghost()
                                 .disabled(self.prefs.is_usual(self.style))
                                 .on_click(cx.listener(|view, _, _, cx| {
+                                    view.scene.switch(view.style, view.prefs.setup(view.style));
                                     view.prefs.set_up(view.style, None);
                                     view.save();
                                     cx.notify();

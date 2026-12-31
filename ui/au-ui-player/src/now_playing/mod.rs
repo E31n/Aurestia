@@ -51,7 +51,9 @@ impl NowPlaying {
         cx.new(|cx| {
             let weak = cx.weak_entity();
             let listener = cx.intercept_keystrokes(move |event, window, cx| {
-                keys::handle(&weak, &event.keystroke, handle, window, cx);
+                if !au_ui_kit::player_keys::in_popup(event, cx) {
+                    keys::handle(&weak, &event.keystroke, handle, window, cx);
+                }
             });
             let history = cx.observe(ui.nav.history(), |view: &mut Self, _, cx| {
                 view.cancel_trim(cx);

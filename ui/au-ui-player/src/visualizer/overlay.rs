@@ -120,7 +120,14 @@ impl Details {
         })
     }
 
-    pub fn draw(&self, tokens: &Tokens, layout: &super::layout::Layout, travel: f32, show_art: bool) -> AnyElement {
+    pub fn draw(
+        &self,
+        tokens: &Tokens,
+        layout: &super::layout::Layout,
+        travel: f32,
+        show_art: bool,
+        embedded: bool,
+    ) -> AnyElement {
         let scale = layout.scale;
         let margin = px(14.0 + 20.0 * scale);
         let side = px(56.0 + 42.0 * scale);
@@ -191,7 +198,7 @@ impl Details {
             .absolute()
             .top(px(12.0 + 12.0 * scale + 7.0 * travel))
             .left(margin)
-            .right(margin)
+            .right(if embedded { px(56.) } else { margin })
             .flex()
             .items_start()
             .gap(px(14.0))

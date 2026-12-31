@@ -160,7 +160,7 @@ impl Visualizer {
                 return;
             }
             if window.default_prevented()
-                || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
+                || au_ui_kit::player_keys::in_popup(event, cx)
                 || window.has_focused_input(cx)
                 || window.has_active_dialog(cx)
                 || window.has_active_sheet(cx)
@@ -181,6 +181,7 @@ impl Visualizer {
                                 | Action::NextStyle
                                 | Action::PreviousStyle
                                 | Action::ChooseStyle
+                                | Action::OverlayLyrics
                                 | Action::Options
                                 | Action::Information
                         )
@@ -217,7 +218,7 @@ impl Visualizer {
                         Some(Action::PreviousStyle) => view.step(false, window, cx),
                         Some(Action::NextStyle) => view.step(true, window, cx),
                         Some(Action::Information) => view.toggle_info(window, cx),
-                        Some(Action::ToggleLyrics) => view.toggle_lyrics(window, cx),
+                        Some(Action::OverlayLyrics) => view.toggle_lyrics(window, cx),
                         _ => return false,
                     },
                 }
@@ -414,7 +415,7 @@ impl Visualizer {
             window.focus(&self.chooser_button, cx);
         }
         if kind != self.style {
-            self.scene.switch(self.style);
+            self.scene.switch(self.style, self.prefs.setup(self.style));
         }
         self.style = kind;
         self.prefs.style = self.style.name().to_owned();

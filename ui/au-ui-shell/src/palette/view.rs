@@ -2,8 +2,8 @@
 
 use std::ops::Range;
 
-use au_ui_kit::controls::{ButtonVariants as _, IconSized as _, Sizable as _, field, icon_button};
-use au_ui_kit::{IconName, Registry, Tokens, t};
+use au_ui_kit::controls::{ButtonVariants as _, Sizable as _, field};
+use au_ui_kit::{Registry, Tokens, t};
 use gpui_kit::component::Icon;
 use gpui_kit::component::button::Button;
 use gpui_kit::{
@@ -19,12 +19,10 @@ const HEIGHT: f32 = 44.0;
 impl Render for Palette {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tokens = *Tokens::get(cx);
-        let label = if self.help {
-            t!("palette.help")
-        } else {
-            t!("palette.title")
-        };
-        let input = field(&self.input, label).id("palette-input").quiet().w_full();
+        let input = field(&self.input, t!("palette.title"))
+            .id("palette-input")
+            .quiet()
+            .w_full();
         let mut content = div()
             .id("palette-sheet")
             .flex()
@@ -46,11 +44,7 @@ impl Render for Palette {
             .h(px(height));
             content = content.child(list);
         }
-        let status = if let Some(message) = &self.conflict {
-            Some(message.clone())
-        } else if self.recording.is_some() {
-            Some(t!("palette.record"))
-        } else if self.failed {
+        let status = if self.failed {
             Some(t!("palette.failed"))
         } else if self.rows.is_empty() {
             Some(if self.pending.is_some() {
@@ -58,17 +52,11 @@ impl Render for Palette {
             } else {
                 t!("palette.empty")
             })
-        } else if self.help {
-            Some(t!("palette.change"))
         } else {
             None
         };
         if let Some(status) = status {
-            let color = if self.conflict.is_some() || self.failed {
-                tokens.danger
-            } else {
-                tokens.ink_muted
-            };
+            let color = if self.failed { tokens.danger } else { tokens.ink_muted };
             content = content.child(
                 div()
                     .px_2()
@@ -90,7 +78,7 @@ impl Palette {
                 let row = self.rows.get(index)?;
                 Some(match row {
                     Row::Heading(group) => {
-                        let title = if self.help { t!("palette.help") } else { group.title() };
+                        let title = group.title();
                         div()
                             .h(px(HEIGHT))
                             .flex()
@@ -132,13 +120,9 @@ impl Palette {
                     .text_color(if selected { color } else { tokens.ink })
                     .child(text!(id = ("palette-title", index), item.title.clone())),
             );
-        let mut reset = None;
         let mut label = item.title.clone();
         if let Action::Command(id) = item.action {
-            let mut keys = self.bindings.label(id, Registry::get(cx));
-            if self.help && keys.is_empty() {
-                keys = t!("palette.none").to_string();
-            }
+            let keys = self.bindings.label(id, Registry::get(cx));
             if !keys.is_empty() {
                 label = t!(
                     "palette.with-keys",
@@ -151,14 +135,6 @@ impl Palette {
                         .text_size(px(12.0))
                         .text_color(color)
                         .child(text!(id = ("palette-keys", index), keys)),
-                );
-            }
-            if self.help && self.bindings.changed(id) {
-                let label = t!("palette.reset", command = item.title.to_string());
-                reset = Some(
-                    icon_button(("palette-reset", index), IconName::UndoLeftRound, label)
-                        .sized(px(32.0), px(16.0))
-                        .on_click(cx.listener(move |view, _: &ClickEvent, _, cx| view.rebind(id, None, cx))),
                 );
             }
         }
@@ -182,7 +158,6 @@ impl Palette {
             .w_full()
             .h(px(HEIGHT))
             .child(button)
-            .children(reset)
             .into_any_element()
     }
 }

@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::{Registry, UiCx, follow, t, top_field};
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable as _, Modifiers, Subscription, Task,
@@ -104,7 +105,12 @@ impl SearchView {
             let keys_input = input_focus;
             let keys_results = results_focus.clone();
             let keys = cx.intercept_keystrokes(move |event, window, cx| {
-                if window.window_handle() != handle {
+                if window.window_handle() != handle
+                    || window.default_prevented()
+                    || window.has_active_dialog(cx)
+                    || window.has_active_sheet(cx)
+                    || au_ui_kit::player_keys::in_popup(event, cx)
+                {
                     return;
                 }
                 let here = keys_input.is_focused(window) || keys_results.is_focused(window);

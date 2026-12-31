@@ -1,15 +1,17 @@
 //! Window shortcuts. The registry, the palette and Settings use the same effective keys.
 
 mod bindings;
+pub(crate) mod recorder;
 
 use au_contracts::engine::{Intent, PlaybackIntent};
 use au_contracts::nav::RouteKind;
+use au_ui_kit::player_keys::{Action, BINDINGS};
 use au_ui_kit::{Command, Registry, UiCx};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, InputPreference, KeystrokeEvent, Window};
 
-use crate::{nav, palette};
-pub(crate) use bindings::{Bindings, HELP, PALETTE, shortcuts};
+use crate::{nav, palette, settings};
+pub(crate) use bindings::{Bindings, HELP, PALETTE, Preset, Shortcut, shortcuts};
 
 pub fn register(reg: &mut Registry) {
     let command =
@@ -109,25 +111,49 @@ pub(crate) fn handle(
     {
         return false;
     }
-    if !modifiers.control
-        && !modifiers.platform
-        && !modifiers.alt
-        && (event.context_stack.iter().any(|context| context.contains("Input")) || window.has_focused_input(cx))
-    {
+    let key = bindings::chord(stroke, cx);
+    // Sliders own movement keys, but are not text fields. A slider which
+    // keeps focus after a drag must not swallow playback or panel commands.
+    let input = window.has_focused_input(cx)
+        || event.context_stack.iter().any(|context| {
+            context.contains("Input")
+                && (!context.get("mode").is_some_and(|mode| mode.as_str() == "range")
+                    || matches!(
+                        stroke.key.as_str(),
+                        "left" | "right" | "up" | "down" | "home" | "end" | "pageup" | "pagedown"
+                    ))
+        });
+    if input && !modifiers.control && !modifiers.platform && !modifiers.alt {
         return false;
     }
 
-    let key = bindings::chord(stroke, cx);
     let bindings = Bindings::load(ui);
     let registry = Registry::get(cx);
     let id = shortcuts(registry)
         .find(|entry| bindings.keys(*entry).any(|bound| bound == key))
         .map(|entry| entry.id);
     match id {
-        Some(PALETTE) => palette::open(ui, recent.clone(), false, window, cx),
-        Some(HELP) => palette::open(ui, recent.clone(), true, window, cx),
-        Some(id) if au_ui_kit::player_keys::BINDINGS.iter().any(|binding| binding.id == id) => return false,
-        Some(id) => return Registry::run(id, None, ui, cx).is_ok(),
+        Some(PALETTE) => palette::open(ui, recent.clone(), window, cx),
+        Some(HELP) => settings::shortcuts::open(ui, window, cx),
+        Some("search") if ui.nav.current(cx).kind == RouteKind::Search && key == "ctrl-f" => return false,
+        Some(id) => {
+            let Some(binding) = BINDINGS.iter().find(|binding| binding.id == id) else {
+                return Registry::run(id, None, ui, cx).is_ok();
+            };
+            let current = ui.nav.current(cx).kind;
+            if input || current == RouteKind::Player {
+                return false;
+            }
+            let target = match binding.action {
+                Action::ToggleLyrics => RouteKind::Lyrics,
+                Action::ToggleQueue => RouteKind::Queue,
+                Action::ToggleVisualizer => RouteKind::Visualizer,
+                _ => return false,
+            };
+            if current != target {
+                ui.nav.go(nav::route(target), cx);
+            }
+        }
         // A shell embedded with only a page registry still has its original transport key.
         None if key == "space" && !registry.commands().iter().any(|command| command.id == "play-pause") => {
             ui.engine.dispatch(Intent::Playback(PlaybackIntent::Toggle));

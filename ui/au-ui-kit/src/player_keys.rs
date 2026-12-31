@@ -1,7 +1,16 @@
-//! Page-specific keys are editable alongside global commands, but run only
-//! in a player that owns the corresponding panel.
+//! Player keys share the shortcut editor. The shell also uses the three panel
+//! toggles to navigate to standalone pages outside Now Playing.
 use crate::UiCx;
-use gpui_kit::{App, Keystroke};
+use gpui_kit::{App, Keystroke, KeystrokeEvent};
+
+/// Popovers retained by another window or a cached page don't own this event.
+pub fn in_popup(event: &KeystrokeEvent, cx: &App) -> bool {
+    event.context_stack.iter().any(|context| {
+        context.contains("PopupMenu")
+            || context.contains("PopoverContent")
+            || (context.contains("Select") && gpui_kit::base::GlobalState::is_in_deferred_context(cx))
+    })
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -11,6 +20,8 @@ pub enum Action {
     Visualizer,
     ToggleLyrics,
     ToggleQueue,
+    ToggleVisualizer,
+    OverlayLyrics,
     Bookmark,
     PreviousStyle,
     NextStyle,
@@ -45,6 +56,8 @@ pub const BINDINGS: &[Binding] = &[
     binding!(Visualizer, "visualizer", "4"),
     binding!(ToggleLyrics, "toggle-lyrics", "l"),
     binding!(ToggleQueue, "toggle-queue", "q"),
+    binding!(ToggleVisualizer, "toggle-visualizer", "v"),
+    binding!(OverlayLyrics, "overlay-lyrics", "y"),
     binding!(Bookmark, "bookmark", "b"),
     binding!(PreviousStyle, "previous-style", "["),
     binding!(NextStyle, "next-style", "]"),

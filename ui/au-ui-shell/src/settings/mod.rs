@@ -30,7 +30,7 @@ mod login;
 mod pages;
 mod plugins;
 mod privacy;
-mod shortcuts;
+pub(crate) mod shortcuts;
 pub mod updates;
 mod view;
 

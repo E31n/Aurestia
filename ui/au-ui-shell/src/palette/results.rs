@@ -140,14 +140,8 @@ pub(super) struct Filter<'a> {
 }
 
 impl<'a> Filter<'a> {
-    pub fn new(input: &'a str, help: bool) -> Self {
+    pub fn new(input: &'a str) -> Self {
         let input = input.trim();
-        if help {
-            return Self {
-                group: Some(Group::Commands),
-                text: input,
-            };
-        }
         let group = match input.chars().next() {
             Some('>') => Group::Commands,
             Some(':') => Group::Settings,
@@ -220,14 +214,14 @@ pub(super) struct Catalog {
 }
 
 impl Catalog {
-    pub fn new(ui: &UiCx, help: bool, cx: &App) -> Self {
+    pub fn new(ui: &UiCx, cx: &App) -> Self {
         let reg = Registry::get(cx);
         let commands = keymap::shortcuts(reg)
             .filter(|entry| {
-                help || (entry.id != keymap::PALETTE
+                entry.id != keymap::PALETTE
                     && !au_ui_kit::player_keys::BINDINGS
                         .iter()
-                        .any(|binding| binding.id == entry.id))
+                        .any(|binding| binding.id == entry.id)
             })
             .map(|entry| Item {
                 title: t!(entry.title),
@@ -235,27 +229,25 @@ impl Catalog {
             })
             .collect();
         let mut groups = vec![(Group::Commands, commands)];
-        if !help {
-            let mut settings = Vec::new();
-            for page in reg.pages() {
-                settings.push(Item::setting(page.title, page.id));
-                settings.extend(page.rows.iter().map(|row| Item::setting(row.label, row.label)));
-            }
-            groups.push((Group::Settings, settings));
-            let presets = ui
-                .engine
-                .slices()
-                .home
-                .borrow()
-                .presets
-                .iter()
-                .map(|preset| Item {
-                    title: preset.name.clone().into(),
-                    action: Action::Preset(preset.id),
-                })
-                .collect();
-            groups.push((Group::Presets, presets));
+        let mut settings = Vec::new();
+        for page in reg.pages() {
+            settings.push(Item::setting(page.title, page.id));
+            settings.extend(page.rows.iter().map(|row| Item::setting(row.label, row.label)));
         }
+        groups.push((Group::Settings, settings));
+        let presets = ui
+            .engine
+            .slices()
+            .home
+            .borrow()
+            .presets
+            .iter()
+            .map(|preset| Item {
+                title: preset.name.clone().into(),
+                action: Action::Preset(preset.id),
+            })
+            .collect();
+        groups.push((Group::Presets, presets));
         Self {
             groups,
             matcher: Matcher::new(Config::DEFAULT),

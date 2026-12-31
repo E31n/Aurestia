@@ -7,7 +7,7 @@ use au_ui_kit::Tokens;
 use au_ui_kit::backdrop::{self, ColorStyle, veil};
 use au_ui_kit::cover::cover;
 use au_ui_kit::motion::{Category, Preset, Reveal};
-use au_ui_kit::visualizer::{Kind, spectrum};
+use au_ui_kit::visualizer::{Kind, stage_spectrum};
 use gpui_kit::{
     App, Context, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, Render, RenderImage, Size,
     Styled as _, TestSupportExt as _, Window, anchored, canvas, deferred, div, point, px, size,
@@ -21,7 +21,7 @@ pub(super) struct Scene {
     measured: Option<Size<Pixels>>,
     pub song: Reveal,
     style: Reveal,
-    previous: Option<Kind>,
+    previous: Option<(Kind, super::prefs::Setup)>,
     backdrop: Weak<RenderImage>,
     album: Reveal,
     panel: Reveal,
@@ -29,8 +29,8 @@ pub(super) struct Scene {
 }
 
 impl Scene {
-    pub fn switch(&mut self, style: Kind) {
-        self.previous = Some(style);
+    pub fn switch(&mut self, style: Kind, setup: super::prefs::Setup) {
+        self.previous = Some((style, setup));
         self.style.advance();
     }
 
@@ -70,11 +70,10 @@ impl Visualizer {
         .inset_0()
     }
 
-    fn painting(&self, style: Kind, motion: bool, cx: &App) -> impl IntoElement + use<> {
-        let setup = self.prefs.setup(style);
+    fn painting(&self, style: Kind, setup: super::prefs::Setup, motion: bool, cx: &App) -> impl IntoElement + use<> {
         let hole = f32::from(setup.look.hole.clamp(40, 160)) / 100.0;
         let gap = setup.gap(style);
-        let mut picture = div().relative().size_full().child(spectrum(
+        let mut picture = div().relative().size_full().child(stage_spectrum(
             style.with(setup.look).appearance(cx).rotate(setup.rotate && motion),
             setup.bars,
             f32::from(setup.gain) / 100.0,
@@ -158,18 +157,22 @@ impl Render for Visualizer {
             .scene
             .song
             .remaining("visualizer-song", Preset::Smooth, motion, window, cx);
-        let info = self
-            .details
-            .as_ref()
-            .filter(|_| self.prefs.info)
-            .map(|details| details.draw(&tokens, &layout, song, !self.style.around_art()));
+        let info = self.details.as_ref().filter(|_| self.prefs.info).map(|details| {
+            details.draw(
+                &tokens,
+                &layout,
+                song,
+                !self.style.around_art(),
+                self.mode == Mode::Embedded && !full,
+            )
+        });
         let previous = self
             .scene
             .style
             .remaining("visualizer-style", Preset::Snappy, motion, window, cx);
         let mut picture = div().relative().size_full();
         if previous > 0.005
-            && let Some(style) = self.scene.previous
+            && let Some((style, setup)) = self.scene.previous.clone()
         {
             picture = picture.child(
                 div()
@@ -177,18 +180,17 @@ impl Render for Visualizer {
                     .absolute()
                     .inset_0()
                     .opacity(previous)
-                    .child(self.painting(style, motion, cx)),
+                    .child(self.painting(style, setup, motion, cx)),
             );
         } else {
             self.scene.previous = None;
         }
-        picture = picture.child(
-            div()
-                .absolute()
-                .inset_0()
-                .opacity(1.0 - previous)
-                .child(self.painting(self.style, motion, cx)),
-        );
+        picture = picture.child(div().absolute().inset_0().opacity(1.0 - previous).child(self.painting(
+            self.style,
+            self.prefs.setup(self.style),
+            motion,
+            cx,
+        )));
         if info.is_some() {
             stage = stage.child(overlay::top_scrim(&tokens, radius));
         }

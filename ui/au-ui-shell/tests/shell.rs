@@ -1011,6 +1011,39 @@ fn grid_arrows_navigate_without_seeking(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn lobby_space_survives_unrelated_popovers_and_shortcut_dialogs(cx: &mut TestAppContext) {
+    let mut reg = Registry::default();
+    register_pages(&mut reg);
+    au_ui_shell::register(&mut reg);
+    let (session, cx) = open(cx, reg, route(RouteKind::Home), |engine| {
+        engine.set_playback(paused_slice())
+    });
+    let retained = cx.update(|_, cx| gpui_kit::base::GlobalState::register_deferred_popover(cx));
+    cx.simulate_keystrokes("space");
+    frame(cx);
+    drop(retained);
+    assert_eq!(
+        action_intents(&session.engine),
+        vec![Intent::Playback(PlaybackIntent::Toggle)]
+    );
+    cx.simulate_keystrokes("ctrl-/");
+    frame(cx);
+    assert!(present(cx, "shortcut-vim"));
+    assert!(present(cx, "shortcut-normal"));
+    cx.simulate_keystrokes("space");
+    frame(cx);
+    assert_eq!(action_intents(&session.engine).len(), 1, "search field owns Space");
+    cx.simulate_keystrokes("escape");
+    frame(cx);
+    cx.simulate_keystrokes("space");
+    frame(cx);
+    assert_eq!(
+        action_intents(&session.engine),
+        vec![Intent::Playback(PlaybackIntent::Toggle); 2]
+    );
+}
+
+#[gpui_kit::test]
 fn space_toggles_playback_unless_typing(cx: &mut TestAppContext) {
     let mut reg = Registry::default();
     reg.view(RouteKind::Tracks, typing_page);
@@ -1622,6 +1655,15 @@ fn volume_arrow_does_not_seek_the_song(cx: &mut TestAppContext) {
             assert!(
                 matches!(action_intents(&session.engine).as_slice(), [Intent::Playback(PlaybackIntent::SetVolume { value })] if *value > 0.8)
             );
+            cx.simulate_keystrokes("space");
+            frame(cx);
+            assert_eq!(
+                action_intents(&session.engine).last(),
+                Some(&Intent::Playback(PlaybackIntent::Toggle))
+            );
+            cx.simulate_keystrokes("v");
+            frame(cx);
+            assert_eq!(current(&session, cx).kind, RouteKind::Visualizer);
             return;
         }
     }

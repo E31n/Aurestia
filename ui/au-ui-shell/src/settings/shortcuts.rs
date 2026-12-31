@@ -3,22 +3,48 @@
 use std::time::Duration;
 
 use au_contracts::nav::Route;
-use au_ui_kit::controls::{ButtonVariants as _, button, field, field_state, icon_button};
+use au_ui_kit::controls::{ButtonVariants as _, Selectable as _, button, field, field_state, icon_button};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t, type_size};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::{
-    AnyView, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
-    IntoElement, Keystroke, ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Task, Window, div, px, text,
+    AnyView, App, AppContext as _, Context, Div, Entity, Focusable as _, FontWeight, InteractiveElement as _,
+    IntoElement, Keystroke, ParentElement as _, Render, Role, SharedString, Styled as _, Subscription, Task, Window,
+    div, px, text,
 };
+use gpui_kit::{StatefulInteractiveElement as _, TestSupportExt as _};
 
-use crate::keymap::{Bindings, shortcuts};
-use crate::palette;
+use crate::keymap::recorder::{self, feedback};
+use crate::keymap::{Bindings, Preset, Shortcut, shortcuts};
+
+const PRESET: &str = "shortcut-preset";
+
+pub(crate) fn open(ui: &UiCx, window: &mut Window, cx: &mut App) {
+    let editor = editor(ui.clone(), true, window, cx);
+    let focus = editor.read(cx).input.focus_handle(cx);
+    window.open_dialog(cx, move |dialog, window, cx| {
+        let tokens = *Tokens::get(cx);
+        dialog
+            .centered()
+            .w((window.viewport_size().width - px(32.)).clamp(px(280.), px(780.)))
+            .entrance(DialogEntrance::None)
+            .bg(tokens.surface)
+            .border_color(tokens.border)
+            .text_color(tokens.ink)
+            .title(t!("palette.help"))
+            .child(editor.clone())
+    });
+    focus.focus(window, cx);
+}
 
 pub(super) fn view(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> AnyView {
+    editor(ui, false, window, cx).into()
+}
+
+fn editor(ui: UiCx, panel: bool, window: &mut Window, cx: &mut App) -> Entity<ShortcutsView> {
     let input = field_state(t!("settings.shortcuts.filter"), window, cx);
     cx.new(|cx: &mut Context<ShortcutsView>| {
         cx.subscribe(&input, |view, _, event: &InputEvent, cx| {
@@ -37,7 +63,33 @@ pub(super) fn view(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> Any
                 view.notice = None;
             }
         });
+        let keys = panel.then(|| {
+            let handle = window.window_handle();
+            let focus = input.focus_handle(cx);
+            let weak = cx.weak_entity();
+            cx.intercept_keystrokes(move |event, window, cx| {
+                let key = &event.keystroke;
+                if window.window_handle() != handle || !focus.is_focused(window) || key.modifiers.modified() {
+                    return;
+                }
+                match key.key.as_str() {
+                    "escape" => window.close_dialog(cx),
+                    "enter" => {
+                        let _ = weak.update(cx, |view, cx| {
+                            if let Some((entry, title, _)) = view.matches(cx).into_iter().next() {
+                                record(entry.id, title, window, cx);
+                            }
+                        });
+                    }
+                    _ => return,
+                }
+                window.prevent_default();
+                cx.stop_propagation();
+            })
+        });
         ShortcutsView {
+            _keys: keys,
+            panel,
             bindings: Bindings::load(&ui),
             ui,
             input,
@@ -45,10 +97,11 @@ pub(super) fn view(_: Route, ui: UiCx, window: &mut Window, cx: &mut App) -> Any
             notice: None,
         }
     })
-    .into()
 }
 
 struct ShortcutsView {
+    panel: bool,
+    _keys: Option<Subscription>,
     ui: UiCx,
     input: Entity<InputState>,
     bindings: Bindings,
@@ -60,6 +113,7 @@ enum Change<'a> {
     Record(&'a Keystroke),
     Clear,
     Reset,
+    Preset(Preset),
 }
 
 impl ShortcutsView {
@@ -71,6 +125,13 @@ impl ShortcutsView {
         cx: &mut Context<Self>,
     ) -> Result<(), SharedString> {
         let result = match change {
+            Change::Preset(preset) => {
+                if preset == self.bindings.preset {
+                    return Ok(());
+                }
+                self.bindings.set_preset(preset, &self.ui);
+                Ok(())
+            }
             Change::Record(key) => self.bindings.edit(id, Some(key), &self.ui, cx),
             Change::Clear => self.bindings.clear(id, &self.ui, cx),
             Change::Reset => self.bindings.edit(id, None, &self.ui, cx),
@@ -105,11 +166,32 @@ impl ShortcutsView {
     }
 
     fn toolbar(&self, cx: &Context<Self>) -> Div {
-        let ui = self.ui.clone();
-        let palette =
-            button("settings-edit-shortcuts", t!("settings.shortcuts.palette")).on_click(move |_, window, cx| {
-                palette::open(&ui, palette::Recent::default(), true, window, cx);
-            });
+        let tokens = *Tokens::get(cx);
+        let mut presets = div()
+            .id("shortcut-presets")
+            .role(Role::Group)
+            .aria_label(t!("settings.shortcuts.preset"))
+            .flex()
+            .items_center()
+            .gap_1()
+            .rounded(px(10.))
+            .p_1()
+            .bg(tokens.pressable(0.06));
+        for (id, label, preset) in [
+            ("shortcut-normal", t!("settings.shortcuts.normal"), Preset::Normal),
+            ("shortcut-vim", t!("settings.shortcuts.vim"), Preset::Vim),
+        ] {
+            let active = self.bindings.preset == preset;
+            presets = presets.child(
+                button(id, label.clone())
+                    .ghost()
+                    .selected(active)
+                    .aria_selected(active)
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        let _ = view.change(PRESET, &label, Change::Preset(preset), cx);
+                    })),
+            );
+        }
         let mut search = div().flex().flex_1().min_w(px(180.)).items_center().child(
             div().flex_1().min_w_0().child(
                 field(&self.input, t!("settings.shortcuts.filter"))
@@ -127,14 +209,38 @@ impl ShortcutsView {
                 ),
             );
         }
-        div()
+        let mut bar = div()
             .flex()
             .flex_wrap()
             .gap_2()
             .items_center()
-            .pb_3()
             .child(search)
-            .child(palette)
+            .child(presets);
+        if !self.panel {
+            let ui = self.ui.clone();
+            bar = bar.child(
+                button("settings-edit-shortcuts", t!("settings.shortcuts.panel"))
+                    .on_click(move |_, window, cx| open(&ui, window, cx)),
+            );
+        }
+        bar
+    }
+
+    fn matches(&self, cx: &App) -> Vec<(Shortcut, SharedString, Vec<String>)> {
+        let query = self.input.read(cx).value().trim().to_lowercase();
+        let mut rows = Vec::new();
+        for command in shortcuts(Registry::get(cx)) {
+            let title = t!(command.title);
+            let labels = self.bindings.labels(command).collect::<Vec<_>>();
+            if query.is_empty()
+                || title.to_lowercase().contains(&query)
+                || labels.iter().any(|key| key.to_lowercase().contains(&query))
+            {
+                rows.push((command, title, labels));
+            }
+        }
+        rows.sort_by_key(|(command, _, _)| command.group);
+        rows
     }
 
     fn row(
@@ -222,136 +328,85 @@ impl ShortcutsView {
 }
 
 impl Render for ShortcutsView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let query = self.input.read(cx).value().trim().to_lowercase();
-        let mut list = div().flex().flex_col().w_full().child(self.toolbar(cx));
-        let mut notice = self.notice.as_ref().map(|(id, result)| {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tokens = *Tokens::get(cx);
+        let mut body = div().flex().flex_col().w_full().gap_2().child(self.toolbar(cx));
+        if self.panel || self.bindings.preset == Preset::Vim {
+            let hint = match self.bindings.preset {
+                Preset::Normal => t!("settings.shortcuts.hint"),
+                Preset::Vim => t!("settings.shortcuts.vim-hint"),
+            };
+            body = body.child(
+                div()
+                    .text_size(type_size(13.))
+                    .text_color(tokens.ink_muted)
+                    .child(text!(hint)),
+            );
+        }
+        if let Some((id, result)) = &self.notice {
             let message = match result {
+                Ok(title) if *id == PRESET && self.pending.is_some() => {
+                    t!("settings.shortcuts.saving-preset", name = title.to_string())
+                }
+                Ok(title) if *id == PRESET => t!("settings.shortcuts.applied", name = title.to_string()),
                 Ok(title) if self.pending.is_some() => t!("settings.shortcuts.saving", name = title.to_string()),
                 Ok(title) => t!("settings.shortcuts.updated", name = title.to_string()),
                 Err(message) => message.clone(),
             };
-            (*id, feedback(message, result.is_err(), cx))
-        });
-        let mut empty = true;
-        for (index, command) in shortcuts(Registry::get(cx)).enumerate() {
-            let title = t!(command.title);
-            let labels = self.bindings.labels(command).collect::<Vec<_>>();
-            if !query.is_empty()
-                && !title.to_lowercase().contains(&query)
-                && !labels.iter().any(|key| key.to_lowercase().contains(&query))
-            {
-                continue;
+            body = body.child(feedback(message, result.is_err(), cx));
+        }
+        let mut list = div().flex().flex_col().w_full();
+        let mut group = None;
+        for (index, (command, title, labels)) in self.matches(cx).into_iter().enumerate() {
+            if group != Some(command.group) {
+                group = Some(command.group);
+                list = list.child(
+                    div()
+                        .pt_3()
+                        .pb_2()
+                        .text_size(type_size(13.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tokens.accent_soft_ink)
+                        .child(text!(id = ("shortcut-section", index), command.group.title())),
+                );
             }
-            empty = false;
             list = list.child(self.row(index, command.id, title, labels, cx));
-            if let Some((_, status)) = notice.take_if(|(id, _)| *id == command.id) {
-                list = list.child(status);
-            }
         }
-        // An edit can remove the row from a key search.
-        if let Some((_, status)) = notice {
-            list = list.child(status);
+        if group.is_none() {
+            let empty = t!("settings.shortcuts.empty");
+            list = list.child(
+                div()
+                    .id("shortcut-empty")
+                    .role(Role::Status)
+                    .aria_label(empty.clone())
+                    .py_3()
+                    .text_color(tokens.ink_muted)
+                    .child(text!(empty)),
+            );
         }
-        if empty {
-            list = list.child(text!(t!("settings.shortcuts.empty")));
+        if self.panel {
+            let height = (window.viewport_size().height - px(240.)).clamp(px(96.), px(510.));
+            body.child(
+                div()
+                    .id("shortcuts-panel")
+                    .test_support()
+                    .w_full()
+                    .h(height)
+                    .pr_3()
+                    .overflow_y_scrollbar()
+                    .child(list),
+            )
+        } else {
+            body.child(list)
         }
-        list
     }
 }
 
-fn feedback(message: SharedString, error: bool, cx: &App) -> impl IntoElement + use<> {
-    let tokens = *Tokens::get(cx);
-    div()
-        .id("shortcut-status")
-        .role(if error { Role::Alert } else { Role::Status })
-        .aria_label(message.clone())
-        .pb_2()
-        .text_size(type_size(13.))
-        .text_color(if error { tokens.danger } else { tokens.ink_muted })
-        .child(text!(message))
-}
-
-// The shell yields to Root dialogs. Scope capture to this focus handle too, so
-// Tab can still reach the close button and an exiting dialog never steals keys.
 fn record(id: &'static str, title: SharedString, window: &mut Window, cx: &mut Context<ShortcutsView>) {
     let editor = cx.weak_entity();
-    let dialog_title = t!("mini.edit", name = title.to_string());
-    let handle = window.window_handle();
-    let focus = cx.focus_handle().tab_stop(true);
-    let recorder = cx.new(|cx: &mut Context<Recorder>| {
-        let weak = cx.weak_entity();
-        let target = focus.clone();
-        let keys = cx.intercept_keystrokes(move |event, window, cx| {
-            if window.window_handle() != handle || !target.is_focused(window) {
-                return;
-            }
-            let key = &event.keystroke;
-            if key.key == "tab" && !key.modifiers.control && !key.modifiers.alt && !key.modifiers.platform {
-                return;
-            }
-            window.prevent_default();
-            cx.stop_propagation();
-            if key.key == "escape" && !key.modifiers.modified() {
-                window.close_dialog(cx);
-            } else if !key.is_modifier_key() && !key.key.is_empty() {
-                match editor.update(cx, |view, cx| view.change(id, &title, Change::Record(key), cx)) {
-                    Ok(Err(message)) => {
-                        let _ = weak.update(cx, |view, cx| {
-                            view.error = Some(message);
-                            cx.notify();
-                        });
-                    }
-                    _ => window.close_dialog(cx),
-                }
-            }
-        });
-        Recorder {
-            focus: focus.clone(),
-            error: None,
-            _keys: keys,
-        }
+    recorder::open(t!("mini.edit", name = title.to_string()), window, cx, move |key, cx| {
+        editor
+            .update(cx, |view, cx| view.change(id, &title, Change::Record(key), cx))
+            .unwrap_or(Ok(()))
     });
-    window.open_dialog(cx, move |dialog, _, cx| {
-        let tokens = *Tokens::get(cx);
-        dialog
-            .centered()
-            .w(px(420.))
-            .entrance(DialogEntrance::None)
-            .bg(tokens.surface)
-            .border_color(tokens.border)
-            .title(dialog_title.clone())
-            .child(recorder.clone())
-    });
-    focus.focus(window, cx);
-}
-
-struct Recorder {
-    focus: FocusHandle,
-    error: Option<SharedString>,
-    _keys: Subscription,
-}
-
-impl Render for Recorder {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tokens = *Tokens::get(cx);
-        let prompt = t!("settings.shortcuts.record");
-        div()
-            .id("shortcut-capture")
-            .track_focus(&self.focus)
-            .role(Role::Group)
-            .aria_label(prompt.clone())
-            .flex()
-            .flex_col()
-            .gap_2()
-            .rounded(px(8.))
-            .border_2()
-            .border_color(tokens.border)
-            .focus(|style| style.border_color(tokens.focus))
-            .bg(tokens.pressable(0.06))
-            .text_color(tokens.ink)
-            .p_3()
-            .child(text!(prompt))
-            .children(self.error.clone().map(|message| feedback(message, true, cx)))
-    }
 }

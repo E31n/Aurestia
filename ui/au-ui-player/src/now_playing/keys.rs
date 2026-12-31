@@ -15,7 +15,6 @@ pub(super) fn handle(
 ) {
     if window.window_handle() != window_handle
         || window.default_prevented()
-        || gpui_kit::base::GlobalState::is_in_deferred_context(cx)
         || window.has_focused_input(cx)
         || window.has_active_dialog(cx)
         || window.has_active_sheet(cx)
@@ -25,12 +24,26 @@ pub(super) fn handle(
     use au_ui_kit::player_keys::{self, Action};
     let Some(player) = view.upgrade() else { return };
     let state = player.read(cx);
-    if state.ui.nav.current(cx).kind != au_contracts::nav::RouteKind::Player
-        || state.slots.visualizer_handles_key(&stroke.key, window, cx)
-    {
+    if state.ui.nav.current(cx).kind != au_contracts::nav::RouteKind::Player {
         return;
     }
     let action = player_keys::action(&state.ui, stroke, cx);
+    if state.slots.visualizer_handles_key(&stroke.key, window, cx)
+        && !matches!(
+            action,
+            Some(
+                Action::Main
+                    | Action::Lyrics
+                    | Action::Queue
+                    | Action::Visualizer
+                    | Action::ToggleLyrics
+                    | Action::ToggleQueue
+                    | Action::ToggleVisualizer
+            )
+        )
+    {
+        return;
+    }
     let handled = player.update(cx, |view, cx| {
         if stroke.key == "escape" && !stroke.modifiers.modified() {
             if view.audio_open {
@@ -51,6 +64,7 @@ pub(super) fn handle(
             Some(Action::Visualizer) => view.set_panel(Panel::Visualizer, cx),
             Some(Action::ToggleLyrics) => view.toggle_panel(Panel::Lyrics, cx),
             Some(Action::ToggleQueue) => view.toggle_panel(Panel::Queue, cx),
+            Some(Action::ToggleVisualizer) => view.toggle_panel(Panel::Visualizer, cx),
             Some(Action::Bookmark) => return view.add_bookmark(cx),
             _ => return false,
         }

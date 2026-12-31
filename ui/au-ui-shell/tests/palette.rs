@@ -21,6 +21,7 @@ use au_ui_shell::window::Shell;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{Root, WindowExt as _};
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Focusable as _, Keystroke, ParentElement as _, TestAppContext, VisualTestContext};
 use serde_json::json;
 
@@ -43,7 +44,7 @@ fn open(cx: &mut TestAppContext) -> (Arc<FakeEngine>, Nav, &mut VisualTestContex
             id: "test-stop",
             title: "shell.nav-library",
             section: "test",
-            keys: &["ctrl-b", "ctrl-y"],
+            keys: &["ctrl-g", "ctrl-y"],
             widgets: None,
             run: |ui, _| ui.engine.dispatch(Intent::Playback(PlaybackIntent::Stop)),
         });
@@ -303,12 +304,115 @@ fn help_lists_all_shortcuts(cx: &mut TestAppContext) {
         let shown = draw(cx);
         assert!(shown.contains(&title), "{title} is in shortcut help");
         if title == "Library" {
-            assert!(shown.contains("Ctrl+B") && shown.contains("Ctrl+Y"));
+            assert!(shown.contains("Ctrl+G") && shown.contains("Ctrl+Y"));
         }
         keys(cx, "escape");
     }
     keys(cx, "ctrl-y");
     assert_eq!(playback(&engine), vec![PlaybackIntent::Stop]);
+}
+
+#[gpui_kit::test]
+fn both_entry_points_open_the_shortcut_editor(cx: &mut TestAppContext) {
+    let (engine, nav, cx) = open(cx);
+    let hint = "Your custom keys take priority in both presets";
+    assert!(keys(cx, "ctrl-/").contains(hint));
+    cx.simulate_input("lqv");
+    assert!(draw(cx).contains("No matching shortcuts"));
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Home);
+    keys(cx, "escape");
+    let commands = search(cx, ">keyboard shortcuts");
+    assert!(commands.contains("Keyboard shortcuts") && !commands.contains(hint));
+    let panel = keys(cx, "enter");
+    assert!(panel.contains(hint) && panel.contains("Normal") && panel.contains("Vim"));
+    keys(cx, "escape");
+    assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+    assert!(engine.asked().iter().all(|q| !matches!(q, Query::Search { .. })));
+}
+
+#[gpui_kit::test]
+fn vim_and_normal_switch_defaults_without_replacing_custom_keys(cx: &mut TestAppContext) {
+    let (engine, nav, cx) = open(cx);
+    let preset = SettingKey::Ui("shortcuts.preset".into());
+    let mut settings = SettingsSlice::default();
+    Arc::make_mut(&mut settings.values).insert(
+        SettingKey::Ui("shortcuts".into()),
+        json!({"mute": "k", "player.toggle-lyrics": ""}),
+    );
+    engine.set_settings(settings.clone());
+    keys(cx, "ctrl-/");
+    cx.update(|window, cx| window.click("shortcut-vim", cx));
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Set {
+            key: preset.clone(),
+            value: json!("vim"),
+        }))
+    );
+    Arc::make_mut(&mut settings.values).insert(preset.clone(), json!("vim"));
+    engine.set_settings(settings.clone());
+    cx.run_until_parked();
+    assert!(draw(cx).contains("Vim preset applied"));
+    keys(cx, "escape");
+    keys(cx, "n shift-n j k l");
+    assert!(matches!(
+        playback(&engine).as_slice(),
+        [
+            PlaybackIntent::Next,
+            PlaybackIntent::Previous,
+            PlaybackIntent::SetVolume { .. },
+            PlaybackIntent::SetMuted { on: true }
+        ]
+    ));
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Home);
+    keys(cx, "/");
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Search);
+    keys(cx, "ctrl-/");
+    cx.simulate_input("command palette");
+    assert!(keys(cx, "enter n").contains("Already used by"));
+    keys(cx, "escape");
+    cx.update(|window, cx| window.click("shortcut-normal", cx));
+    assert_eq!(
+        engine.intents().last(),
+        Some(&Intent::Settings(SettingsIntent::Reset { key: preset.clone() }))
+    );
+    Arc::make_mut(&mut settings.values).remove(&preset);
+    engine.set_settings(settings);
+    cx.run_until_parked();
+    keys(cx, "escape");
+    keys(cx, "j l");
+    assert_eq!(playback(&engine).last(), Some(&PlaybackIntent::Next));
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Search);
+    assert!(edits(&engine).is_empty());
+}
+
+#[gpui_kit::test]
+fn outside_now_playing_panel_keys_follow_the_effective_map(cx: &mut TestAppContext) {
+    let (engine, nav, cx) = open(cx);
+    for (stroke, target) in [
+        ("l", RouteKind::Lyrics),
+        ("q", RouteKind::Queue),
+        ("v", RouteKind::Visualizer),
+        ("l", RouteKind::Lyrics),
+    ] {
+        keys(cx, stroke);
+        assert_eq!(cx.update(|_, cx| nav.current(cx).kind), target);
+    }
+    engine.set_settings(SettingsSlice {
+        values: Arc::new(
+            [(
+                SettingKey::Ui("shortcuts".into()),
+                json!({"player.toggle-lyrics": "z", "player.toggle-queue": "", "mute": "v"}),
+            )]
+            .into(),
+        ),
+        ..SettingsSlice::default()
+    });
+    keys(cx, "ctrl-l l q v 1 2 3 4");
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Home);
+    assert_eq!(playback(&engine), vec![PlaybackIntent::SetMuted { on: true }]);
+    keys(cx, "z");
+    assert_eq!(cx.update(|_, cx| nav.current(cx).kind), RouteKind::Lyrics);
 }
 
 #[gpui_kit::test]

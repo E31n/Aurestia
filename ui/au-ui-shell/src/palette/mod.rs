@@ -1,4 +1,4 @@
-//! The command palette and shortcut editor share a single searchable list.
+//! Command palette for actions, settings and library results.
 
 mod results;
 mod view;
@@ -20,18 +20,13 @@ use results::{Action, Catalog, Filter, Row};
 
 pub fn register(_: &mut Registry) {}
 
-pub(crate) fn open(ui: &UiCx, recent: Recent, help: bool, window: &mut Window, cx: &mut App) {
-    let placeholder = if help {
-        t!("palette.filter")
-    } else {
-        t!("palette.placeholder")
-    };
-    let input = field_state(placeholder, window, cx);
+pub(crate) fn open(ui: &UiCx, recent: Recent, window: &mut Window, cx: &mut App) {
+    let input = field_state(t!("palette.placeholder"), window, cx);
     let focus = input.focus_handle(cx);
     let handle = window.window_handle();
     let palette = cx.new(|cx: &mut Context<Palette>| {
-        let mut catalog = Catalog::new(ui, help, cx);
-        let rows = catalog.local(Filter::new("", help), &recent);
+        let mut catalog = Catalog::new(ui, cx);
+        let rows = catalog.local(Filter::new(""), &recent);
         let selected = rows.iter().position(|row| row.item().is_some());
         let changes = cx.subscribe(&input, |view, input, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -62,10 +57,7 @@ pub(crate) fn open(ui: &UiCx, recent: Recent, help: bool, window: &mut Window, c
             generation: 0,
             pending: None,
             failed: false,
-            help,
             bindings: Bindings::load(ui),
-            recording: None,
-            conflict: None,
             _changes: changes,
             _keys: keys,
         }
@@ -98,10 +90,7 @@ struct Palette {
     generation: u64,
     pending: Option<Task<()>>,
     failed: bool,
-    help: bool,
     bindings: Bindings,
-    recording: Option<&'static str>,
-    conflict: Option<SharedString>,
     _changes: Subscription,
     _keys: Subscription,
 }
@@ -111,9 +100,7 @@ impl Palette {
         self.generation = self.generation.wrapping_add(1);
         self.pending = None;
         self.failed = false;
-        self.recording = None;
-        self.conflict = None;
-        let filter = Filter::new(&value, self.help);
+        let filter = Filter::new(&value);
         self.rows = self.catalog.local(filter, &self.recent);
         self.selected = self.rows.iter().position(|row| row.item().is_some());
         self.scroll.scroll_to_item_strict(0, ScrollStrategy::Top);
@@ -130,7 +117,7 @@ impl Palette {
                     view.pending = None;
                     match answer {
                         Ok(QueryResult::Search(hits)) => {
-                            Filter::new(&value, false).append(&mut view.rows, hits);
+                            Filter::new(&value).append(&mut view.rows, hits);
                             if view.selected.is_none() {
                                 view.selected = view.rows.iter().position(|row| row.item().is_some());
                             }
@@ -149,12 +136,6 @@ impl Palette {
         let modifiers = stroke.modifiers;
         if key == "escape" && !modifiers.modified() {
             window.close_dialog(cx);
-            return true;
-        }
-        if let Some(id) = self.recording {
-            if !stroke.is_modifier_key() && !key.is_empty() {
-                self.rebind(id, Some(stroke), cx);
-            }
             return true;
         }
         let edge = modifiers.control && modifiers.number_of_modifiers() == 1 && matches!(key, "home" | "end");
@@ -201,26 +182,11 @@ impl Palette {
         let Some(item) = self.rows.get(index).and_then(Row::item).cloned() else {
             return;
         };
-        if self.help {
-            if let Action::Command(id) = item.action {
-                self.recording = Some(id);
-                self.conflict = None;
-                self.select(Some(index), cx);
-                self.input.focus_handle(cx).focus(window, cx);
-            }
-            return;
-        }
         window.close_dialog(cx);
         self.recent.remember(item.clone());
         match item.action {
-            Action::Command(HELP) => open(&self.ui, self.recent.clone(), true, window, cx),
+            Action::Command(HELP) => crate::settings::shortcuts::open(&self.ui, window, cx),
             action => action.run(&self.ui, cx),
         }
-    }
-
-    fn rebind(&mut self, id: &'static str, stroke: Option<&Keystroke>, cx: &mut Context<Self>) {
-        self.conflict = self.bindings.edit(id, stroke, &self.ui, cx).err();
-        self.recording = self.conflict.as_ref().map(|_| id);
-        cx.notify();
     }
 }

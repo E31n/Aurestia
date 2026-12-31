@@ -420,7 +420,7 @@ fn now_playing_keeps_the_visualizer_in_its_panel_in_a_fullscreen_window(cx: &mut
             if left || right {
                 assert!(!left || quad.corner_radii.bottom_left.0 >= 19. * scale);
                 assert!(!right || quad.corner_radii.bottom_right.0 >= 19. * scale);
-                saw_stage |= (quad.bounds.top().0 / scale - panel.top().as_f32() - 52.).abs() <= 1.;
+                saw_stage |= (quad.bounds.top().0 / scale - panel.top().as_f32()).abs() <= 1.;
             }
         }
         assert!(saw_stage, "the embedded stage paints the panel's lower corners");
@@ -603,7 +603,7 @@ fn a_style_is_set_up_in_the_panel(cx: &mut TestAppContext) {
     assert!(saved(&engine).is_none(), "looking writes nothing");
     view.update(|window, cx| window.click("visualizer-tips", cx));
     draw(view);
-    assert_eq!(saved(&engine).expect("saved")["bars"]["look"], json!({ "tips": false }));
+    assert_eq!(saved(&engine).expect("saved")["bars"]["look"], json!({ "tips": true }));
 
     view.simulate_keystrokes("right");
     draw(view);
@@ -637,11 +637,11 @@ fn overlays_toggle_and_stay_in_fullscreen(cx: &mut TestAppContext) {
     draw(view);
     assert!(shown(view, "visualizer-info"));
 
-    view.simulate_keystrokes("l");
+    view.simulate_keystrokes("y");
     draw(view);
     assert!(shown(view, "visualizer-info"));
     assert!(!shown(view, "visualizer-lyric"));
-    view.simulate_keystrokes("l");
+    view.simulate_keystrokes("y");
     draw(view);
     assert!(shown(view, "visualizer-lyric"));
 

@@ -10,7 +10,7 @@ use gpui_kit::{
     TestSupportExt as _, div, hsla, point, px, text,
 };
 
-use super::{Mode, Visualizer};
+use super::Visualizer;
 
 impl Visualizer {
     pub(super) fn controls(&self, full: bool, compact: bool, height: f32, cx: &Context<Self>) -> AnyElement {
@@ -37,11 +37,7 @@ impl Visualizer {
         let next = hint(Action::NextStyle, t!("visualizer.panel-next"));
         let info = hint(Action::Information, t!("visualizer.panel-info"));
         let options = hint(Action::Options, t!("visualizer.panel-options"));
-        let lyrics = if self.mode == Mode::Embedded && !full {
-            t!("visualizer.panel-lyrics")
-        } else {
-            hint(Action::ToggleLyrics, t!("visualizer.panel-lyrics"))
-        };
+        let lyrics = hint(Action::OverlayLyrics, t!("visualizer.panel-lyrics"));
         let (icon, action) = if full {
             (IconName::QuitFullScreen, t!("visualizer.leave"))
         } else {

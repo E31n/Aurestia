@@ -112,7 +112,9 @@ fn settings_filters_effective_keys_and_edits_without_losing_other_shortcuts(cx: 
         assert!(updated.contains("Shortcut updated") && updated.contains(label));
     }
     click(cx, "settings-edit-shortcuts");
-    assert!(screen(cx).contains("Select a command to change its shortcut"));
+    let panel = screen(cx);
+    assert!(panel.contains("Your custom keys take priority in both presets"));
+    assert!(panel.contains("Normal") && panel.contains("Vim"));
 }
 
 #[gpui_kit::test]

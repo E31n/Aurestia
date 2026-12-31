@@ -46,7 +46,12 @@ pub(super) fn restore_key(window: &Window, cx: &mut Context<Stage>) -> Subscript
     let page = cx.weak_entity();
     cx.intercept_keystrokes(move |event, window, cx| {
         // The palette keeps Home mounted. Its dialog owns the keys, including Escape.
-        if window.window_handle() != handle || window.has_active_dialog(cx) {
+        if window.window_handle() != handle
+            || window.default_prevented()
+            || window.has_active_dialog(cx)
+            || window.has_active_sheet(cx)
+            || au_ui_kit::player_keys::in_popup(event, cx)
+        {
             return;
         }
         let focused_input = targets_input(event) || window.has_focused_input(cx);

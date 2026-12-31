@@ -308,7 +308,7 @@ impl Render for Part {
                     });
             }
             body = body.on_key_down(cx.listener(|part, event: &KeyDownEvent, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                if !window.default_prevented() && matches!(event.keystroke.key.as_str(), "enter" | "space") {
                     part.press(event.keystroke.modifiers.shift);
                     cx.stop_propagation();
                     window.prevent_default();
