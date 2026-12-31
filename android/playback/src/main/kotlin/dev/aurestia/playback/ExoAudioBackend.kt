@@ -428,8 +428,8 @@ class ExoAudioBackend(
             AudioDeviceInfo.TYPE_HDMI -> OutputKind.Hdmi
             else -> OutputKind.Unknown
         }
-        OutputDevice(key(device), device.productName.toString(), kind, defaults.any { it.samePort(device) },
-            device.sampleRates?.firstOrNull())
+        // A device lists supported rates. Only a negotiated stream can tell us the active one.
+        OutputDevice(key(device), device.productName.toString(), kind, defaults.any { it.samePort(device) }, null)
     }.distinctBy { it.key }
 
     private fun AudioDeviceInfo.samePort(other: AudioDeviceInfo) = id == other.id && type == other.type

@@ -163,7 +163,8 @@ for path in sorted(src.rglob("*.rs")):
     text = re.sub(r"//[^\n]*", "", path.read_text(encoding="utf8"))
     for match in re.finditer(r"(?m)^([ ]*)pub (struct|enum) (\w+)(?:: Default)? \{", text):
         indent, kind, name = match.groups()
-        if name in ("Slices", "SettingKey"):
+        # OutputStreamInfo describes the local desktop audio backend and has no wire representation.
+        if name in ("Slices", "SettingKey", "OutputStreamInfo"):
             continue
         attrs = text[:match.start()].split("}")[-1]
         body = text[match.end():].split("\n" + indent + "}", 1)[0]

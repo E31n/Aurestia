@@ -18,7 +18,7 @@
 {"children":[{"kind":"space"}],"color":"accent","kind":"ring","size":1.5,"track":"accent","value":{"kind":"fixed","value":9.5},"width":2.5},
 {"color":"accent","kind":"chart","style":"line","values":[3.5]},
 {"kind":"stars","track":5,"value":4},
-{"bars":6,"color":"accent","kind":"spectrum","look":{"thickness":60,"tips":false},"style":"style"},
+{"bars":6,"color":"accent","kind":"spectrum","look":{"thickness":60,"tips":true},"style":"style"},
 {"bars":6,"color":"accent","kind":"spectrum","style":"style"},
 {"color":"accent","kind":"lyric","lines":7,"translation":true},
 {"icon":"icon","kind":"button","look":"filled","text":"text"},
@@ -53,7 +53,7 @@
 {"kind":"space"}
 ],
 "SpectrumLook": [
-{"centred":true,"echo":false,"fade":false,"flip":true,"hole":80,"length":120,"rounding":50,"segments":true,"thickness":60,"tipSize":200,"tips":false},
+{"centred":true,"echo":true,"fade":false,"flip":true,"hole":80,"length":120,"rounding":50,"segments":true,"thickness":60,"tipSize":200,"tips":true},
 {}
 ],
 "TextValue": [

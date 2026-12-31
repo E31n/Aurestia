@@ -117,6 +117,7 @@ class PlaybackTest {
             main.idle()
             val route = backend.outputs().single { it.isDefault }
             assertEquals(OutputKind.Bluetooth, route.kind)
+            assertNull("Route capabilities do not identify the active stream rate", route.sampleRateHz)
             backend.player.play()
             manager.removeOutputDevice(hdmi, true)
             main.idle()
