@@ -9,6 +9,8 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+# The desktop installer caps both the ZIP and its expanded contents.
+LIMIT = 96 * 1024**2
 MODELS = (
     "char_1037_amiya3@sale#13",
     "char_4087_ines@boc#8",
@@ -25,11 +27,22 @@ DICTIONARY = (
 )
 
 
+def read_source(file, remaining):
+    size = file.stat().st_size
+    if size > remaining:
+        raise ValueError("pack contents too large")
+    with file.open("rb") as source:
+        data = source.read(size + 1)
+    if len(data) != size:
+        raise ValueError("pack input changed size while reading")
+    return data
+
+
 def model_files(root, model):
     meta = (root / model).resolve(strict=True)
     if not meta.is_relative_to(root.resolve()) or meta.name != "model.json":
         raise ValueError("invalid model path")
-    data = json.loads(meta.read_bytes())
+    data = json.loads(read_source(meta, LIMIT))
     if data["skeleton"]["file"] != "skeleton.skel" or data["atlas"]["file"] != "skeleton.atlas":
         raise ValueError("invalid skeleton or atlas")
     files = [meta, meta.parent / "skeleton.skel", meta.parent / "skeleton.atlas"]
@@ -52,17 +65,20 @@ def pack(out, files):
         path = Path(temp) / "content.zip"
         with zipfile.ZipFile(path, "w") as archive:
             seen = set()
-            total = 0
+            remaining = LIMIT
             for file in sorted(files):
                 if file.is_symlink() or file.name.lower() in seen:
                     raise ValueError("linked or duplicate file")
                 seen.add(file.name.lower())
-                total += file.stat().st_size
-                if total > 96 * 1024**2 or len(seen) > 256:
+                if len(seen) > 256:
                     raise ValueError("too large")
-                archive.writestr(zipfile.ZipInfo(file.name), file.read_bytes(), zipfile.ZIP_DEFLATED)
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                data = read_source(file, remaining)
+                remaining -= len(data)
+                archive.writestr(zipfile.ZipInfo(file.name), data, zipfile.ZIP_DEFLATED)
         size = path.stat().st_size
+        if size > LIMIT:
+            raise ValueError("archive too large")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
         path.replace(out / f"{digest}.zip")
     return {"sha256": digest, "bytes": size}
 

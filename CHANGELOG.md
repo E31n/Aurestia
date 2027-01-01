@@ -7,6 +7,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Fixed
 
 - The theme installer now rejects CDN credentials before downloading a theme, even when the username is empty.
+- Theme, animation and dictionary pack builders now check both ZIP and expanded sizes against the installers' limits before saving an archive.
 
 ## [0.1.1] - 2027-01-01
 

@@ -31,11 +31,19 @@ def build(out):
     for theme, files in sorted(sources.items()):
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as archive:
+            remaining = LIMIT
             for name, file in files:
+                with file.open("rb") as source:
+                    data = source.read(remaining + 1)
+                if len(data) > remaining:
+                    raise ValueError("Theme too large")
+                remaining -= len(data)
                 info = zipfile.ZipInfo(name)
                 info.create_system = 3
-                archive.writestr(info, file.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+                archive.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
         raw = output.getvalue()
+        if len(raw) > LIMIT:
+            raise ValueError("Theme archive too large")
         digest = hashlib.sha256(raw).hexdigest()
         filename = f"{theme}-{digest[:16]}.zip"
         (out / filename).write_bytes(raw)

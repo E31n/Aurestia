@@ -10,6 +10,23 @@ from tools import theme_bundle
 
 
 class ThemeBundleTest(unittest.TestCase):
+    def test_build_checks_expanded_and_compressed_sizes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skins = Path(tmp) / "skins"
+            demo = skins / "demo"
+            demo.mkdir(parents=True)
+            out = Path(tmp) / "out"
+            (demo / "skin.json").write_bytes(b"{}")
+            with patch.object(theme_bundle, "SKINS", skins), patch.object(theme_bundle, "LIMIT", 64):
+                (demo / "art").write_bytes(b"x" * 63)
+                with self.assertRaisesRegex(ValueError, "Theme too large"):
+                    theme_bundle.build(out)
+                (demo / "art").write_bytes(b"x")
+                with self.assertRaisesRegex(ValueError, "Theme archive too large"):
+                    theme_bundle.build(out)
+            self.assertFalse((out / "catalog.json").exists())
+            self.assertEqual(list(out.glob("*.zip")), [])
+
     def test_rejects_cdn_credentials_before_download(self):
         with tempfile.TemporaryDirectory() as tmp:
             catalog = Path(tmp) / "catalog.json"
