@@ -50,6 +50,7 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
+- Updated the desktop visual checks for album selection, the embedded visualizer and both sizes of the Sources page.
 - Workspace checks now cover visualizer and plugin fixtures under strict linting and verify routing for plugin catalogs and source likes. Lyrics restart tests keep their simulated clock independent of the outer task scheduler.
 - Linux CI installs native build dependencies and FFmpeg, opens a virtual audio output on headless runners and saves screenshot differences for review.
 - The workflow check now requires both package jobs to depend on their stable-release guard.
