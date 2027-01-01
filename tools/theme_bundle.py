@@ -76,10 +76,9 @@ def theme_sources():
     return sources
 
 
-def build(out):
-    out.mkdir(parents=True, exist_ok=True)
+def stage_archives(stage, sources):
     catalog = {}
-    for theme, files in sorted(theme_sources().items()):
+    for theme, files in sorted(sources.items()):
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as archive:
             remaining = LIMIT
@@ -97,9 +96,23 @@ def build(out):
             raise ValueError("Theme archive too large")
         digest = hashlib.sha256(raw).hexdigest()
         filename = f"{theme}-{digest[:16]}.zip"
-        (out / filename).write_bytes(raw)
+        (stage / filename).write_bytes(raw)
         catalog[theme] = dict(file=filename, size=len(raw), sha256=digest)
-    (out / "catalog.json").write_text(json.dumps(catalog, indent=2), encoding="utf8")
+    (stage / "catalog.json").write_text(json.dumps(catalog, indent=2), encoding="utf8")
+    return catalog
+
+
+def build(out):
+    sources = theme_sources()
+    out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        stage = Path(tmp)
+        catalog = stage_archives(stage, sources)
+        # Replace the catalog only after all the archives it names are in place.
+        for entry in catalog.values():
+            filename = entry["file"]
+            (stage / filename).replace(out / filename)
+        (stage / "catalog.json").replace(out / "catalog.json")
     print(f"{len(catalog)} archives, {sum(e['size'] for e in catalog.values())} bytes")
 
 

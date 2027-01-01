@@ -17,9 +17,10 @@ class ThemeBuildTest(unittest.TestCase):
         self.out = root / "out"
         self.demo = root / "skins" / "demo"
         self.demo.mkdir(parents=True)
-        (root / "presets").mkdir()
+        self.presets = root / "presets"
+        self.presets.mkdir()
         for layout in ("night", "shelf"):
-            (root / "presets" / f"{layout}.json").write_text("{}")
+            (self.presets / f"{layout}.json").write_text("{}")
         skins = patch.object(theme_bundle, "SKINS", root / "skins")
         skins.start()
         self.addCleanup(skins.stop)
@@ -38,6 +39,18 @@ class ThemeBuildTest(unittest.TestCase):
         self.demo.rename(self.demo.with_name("night"))
         with self.assertRaisesRegex(ValueError, "Duplicate theme name"):
             theme_bundle.build(self.out)
+
+    def test_late_build_failure_preserves_previous_output(self):
+        (self.demo / "skin.json").write_bytes(b"{}")
+        self.out.mkdir()
+        catalog = self.out / "catalog.json"
+        catalog.write_bytes(b"previous catalog")
+        (self.presets / "shelf.json").write_bytes(b"x" * 513)
+        with patch.object(theme_bundle, "LIMIT", 512):
+            with self.assertRaisesRegex(ValueError, "Theme too large"):
+                theme_bundle.build(self.out)
+        self.assertEqual(list(self.out.iterdir()), [catalog])
+        self.assertEqual(catalog.read_bytes(), b"previous catalog")
 
     def test_build_rejects_linked_assets(self):
         (self.demo / "skin.json").write_text("{}")
