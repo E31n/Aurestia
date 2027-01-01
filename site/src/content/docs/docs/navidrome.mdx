@@ -17,9 +17,9 @@ Aurestia is a free, open-source client for **Navidrome** and other Subsonic serv
 3. Enter the server address, such as `https://music.example.com`, with your user name and password. Aurestia assumes HTTPS if you leave out the scheme.
 4. Test the connection, then save it. The first scan copies track details into a local library. Your audio stays on the server.
 
-If the server has several music libraries, choose the ones you want on that source. Selecting all of them includes libraries you add later.
+If the server has several music libraries, you can choose which ones to include on desktop. This needs a server that supports music folder filtering. Selecting all of them includes libraries you add later.
 
-Aurestia signs in with a salted token or an API key, and never puts your password in a request. If the server uses its own certificate, the desktop app asks you to check the SHA-256 fingerprint before trusting it.
+With a user name and password, Aurestia sends a salted token in place of the password. It can also sign in with an API key. If the server uses its own certificate, the desktop app asks you to check the SHA-256 fingerprint before trusting it.
 
 <Aside type="note" title="Android needs HTTPS">
 Android streams only from an `https://` address. Put a reverse proxy with a certificate in front of Navidrome if it currently answers over plain HTTP.
@@ -37,7 +37,7 @@ Android streams only from an `https://` address. Put a reverse proxy with a cert
 | Play counts | Reports a completed listen once |
 | Similar songs | Uses the server’s similarity results |
 
-Live playback status is off by default. Turn on **Share playback status with music servers** to show the current song and position on the server.
+Live playback status is off by default. Turn on **Share playback status with music servers** to show the current song on the server. Position and pauses appear only on servers with the OpenSubsonic `playbackReport` extension.
 
 ## Other Subsonic servers
 
@@ -45,11 +45,13 @@ Aurestia uses the Subsonic API and checks which OpenSubsonic extensions the serv
 
 ## Mix your server with local files
 
-Add a music folder beside the server and browse them together. When both have the same recording, the version picker shows each source so you can choose which copy to play. A playlist can combine songs from different servers and folders. A mixed playlist stays on your device and does not sync.
+Add a music folder beside the server and browse them together. When both have the same recording, the version picker shows each source so you can choose which copy to play. The web client can open folders only if the person hosting it allows that.
+
+A playlist can combine songs from different sources. If it needs more than one server, it stays on your device and does not sync. If it belongs to one server and you add local songs, the server’s songs keep syncing and the local ones stay on your device.
 
 ## Listen offline
 
-Use **Downloads** to keep songs, and set policies for favourites and playlists. You choose the download quality separately from Wi-Fi and metered streaming quality. See [downloads and privacy](/docs/features/#downloads-privacy-and-integrations).
+Download songs, albums, artists or playlists to keep them on your device. You choose the download quality separately from Wi-Fi and metered streaming quality. See [downloads and privacy](/docs/features/#downloads-privacy-and-integrations).
 
 ## Use it in a browser
 

@@ -12,13 +12,15 @@ Aurestia is a free, open-source music player for **Jellyfin**. It gives your mus
 
 ## Connect your server
 
+You need **Jellyfin 10.11 or newer**.
+
 1. [Install Aurestia](/docs/install/) and open **Sources**.
 2. Choose **Add source**, then **Jellyfin**.
 3. Enter the server address, such as `https://jellyfin.example.com`, with your user name and password.
 4. Test the connection, then save it.
 5. Choose the music libraries you want if your server has more than one.
 
-The first scan copies track details into a local library so browsing stays quick. Aurestia signs in once and keeps the access token that Jellyfin returns.
+The first scan copies track details into a local library so browsing stays quick. Aurestia saves your login on the device, and uses it to get an access token from Jellyfin for each session.
 
 <Aside type="note" title="Android needs HTTPS">
 Android streams only from an `https://` address. Use a reverse proxy with a certificate if your Jellyfin server currently answers over plain HTTP.
@@ -33,7 +35,7 @@ Android streams only from an `https://` address. Use a reverse proxy with a cert
 | Star ratings | Jellyfin has no star ratings for music, so Aurestia cannot save them there |
 | Playlists | Reads, creates and edits playlists that your account can change |
 | Lyrics | Loads the lyrics stored on the server, including word timing where available |
-| Streaming quality | Plays the original file when it fits your quality limit, or asks Jellyfin to transcode it |
+| Streaming quality | Plays the original file when Jellyfin allows it, your device supports the format and it fits your quality limit. Otherwise it asks Jellyfin to transcode |
 | Play counts | Marks a completed listen once, without counting every start |
 | Similar songs | Uses Jellyfin’s similar items |
 
@@ -41,11 +43,11 @@ Live playback status is off by default. Turn on **Share playback status with mus
 
 ## Combine Jellyfin with other music
 
-Jellyfin, [Navidrome](/docs/navidrome/) and local folders can all feed one library. Switch a source off to hide it without removing it. If you have the same recording in two places, the version picker lets you choose which copy plays.
+Jellyfin, [Navidrome](/docs/navidrome/) and local folders can all feed one library. The web client can open folders only if the person hosting it allows that. Switch a source off to hide it without removing it. If you have the same recording in two places, the version picker lets you choose which copy plays.
 
 ## Listen offline
 
-Use **Downloads** to keep songs on your device. Set the download quality, decide whether metered networks are allowed, and keep favourites or whole playlists up to date. See [downloads and privacy](/docs/features/#downloads-privacy-and-integrations).
+Download songs, albums, artists or playlists to keep them on your device. Set the download quality and decide whether metered networks are allowed. See [downloads and privacy](/docs/features/#downloads-privacy-and-integrations).
 
 ## Next steps
 
