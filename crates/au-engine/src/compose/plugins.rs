@@ -16,7 +16,7 @@ use au_contracts::ids::{SourceId, WidgetId};
 use au_contracts::platform::{Secret, Service};
 use au_contracts::provider::{MediaProvider as _, SourceConfig, SourceKind};
 use au_contracts::rt::{BoxFut, TaskHandle};
-use au_platform::plugins::{Book, Found, Kind, Manifest, free_port, scan};
+use au_platform::plugins::{Book, Found, Kind, Manifest, reserve_port, scan};
 #[cfg(not(target_os = "android"))]
 use au_platform::plugins::{Launch, Process, last_words, listens};
 use au_provider_http::HttpPluginProvider;
@@ -477,10 +477,9 @@ impl Job {
         let said = |error: CoreError| error.message;
         let token = self.token().await.map_err(said)?;
         let settings = self.settings().await.map_err(said)?;
-        let port = self.port().await.map_err(|error| error.to_string())?;
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
-            .await
-            .map_err(|error| error.to_string())?;
+        let (port, socket) = self.reserve_address().await.map_err(|error| error.to_string())?;
+        socket.set_nonblocking(true).map_err(|error| error.to_string())?;
+        let listener = tokio::net::TcpListener::from_std(socket).map_err(|error| error.to_string())?;
         let net = self.cx.net().map_err(said)?;
         let load = |manifest: &Manifest, source: String| {
             let world = World {
@@ -571,8 +570,10 @@ impl Job {
         let said = |error: CoreError| error.message;
         let token = self.token().await.map_err(said)?;
         let settings = self.settings().await.map_err(said)?;
-        let port = self.port().await.map_err(|error| error.to_string())?;
+        let (port, socket) = self.reserve_address().await.map_err(|error| error.to_string())?;
         let log = self.shared.logs.join(format!("{id}.log"));
+        // External programs bind their own listener after launch.
+        drop(socket);
         let mut process = Process::start(&Launch {
             folder: &self.folder,
             run: &self.manifest.run,
@@ -695,15 +696,17 @@ impl Job {
     }
 
     /// The one of last time if possible: at another address the source would have to be read anew.
-    async fn port(&self) -> std::io::Result<u16> {
+    async fn reserve_address(&self) -> std::io::Result<(u16, std::net::TcpListener)> {
         let id = &self.manifest.id;
         let wanted = self.shared.now().book.0.get(id).and_then(|choice| choice.port);
         let begun = self.cx.rt.mono_ms();
-        let port = loop {
-            let port = free_port(wanted)?;
+        let (port, socket) = loop {
+            let socket = reserve_port(wanted)?;
+            let port = socket.local_addr()?.port();
             if wanted.is_none_or(|wanted| wanted == port) || self.cx.rt.mono_ms().saturating_sub(begun) > PORT_WAIT_MS {
-                break port;
+                break (port, socket);
             }
+            drop(socket);
             self.cx.rt.sleep_ms(100).await;
         };
         if wanted != Some(port) {
@@ -711,7 +714,7 @@ impl Job {
             now.book.0.entry(id.clone()).or_default().port = Some(port);
             let _ = self.shared.save(&now);
         }
-        Ok(port)
+        Ok((port, socket))
     }
 
     async fn connect(&self, port: u16, token: Secret) -> Result<(), CoreError> {

@@ -116,3 +116,15 @@ fn a_port_stays_when_it_is_free() {
     assert_ne!(free_port(Some(port)).expect("a port"), port);
     drop(taken);
 }
+
+#[test]
+fn a_reserved_plugin_address_stays_bound_until_handoff() -> std::io::Result<()> {
+    let listener = reserve_port(None)?;
+    let address = listener.local_addr()?;
+    assert!(address.ip().is_loopback());
+    let other = reserve_port(Some(address.port()))?;
+    assert_ne!(other.local_addr()?, address);
+    drop(listener);
+    assert_eq!(reserve_port(Some(address.port()))?.local_addr()?, address);
+    Ok(())
+}

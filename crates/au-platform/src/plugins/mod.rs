@@ -30,14 +30,19 @@ pub use self::process::{Launch, Process, last_words, listens};
 
 /// Prefer the previous address so stored sources keep working after a restart.
 pub fn free_port(wanted: Option<u16>) -> std::io::Result<u16> {
+    Ok(reserve_port(wanted)?.local_addr()?.port())
+}
+
+/// Keep the socket bound from address selection until the script starts serving.
+pub fn reserve_port(wanted: Option<u16>) -> std::io::Result<std::net::TcpListener> {
     use std::net::{Ipv4Addr, TcpListener};
 
     if let Some(port) = wanted.filter(|port| *port >= 1024)
-        && TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok()
+        && let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, port))
     {
-        return Ok(port);
+        return Ok(listener);
     }
-    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?.local_addr()?.port())
+    TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
 }
 
 const FILE: &str = "plugin.json";
