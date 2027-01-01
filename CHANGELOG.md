@@ -4,6 +4,14 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Fixed
+
+- The local check runner keeps the encoded environment out of error messages when shell setup fails.
+- Local checks now preserve spaces, quotes and line breaks in Git filenames when selecting affected crates.
+- The theme installer now checks catalog digests and byte counts before opening an archive, and rejects CDN credentials even when the username is empty.
+- Theme, animation and dictionary pack builders now check both ZIP and expanded sizes against the installers' limits before saving an archive.
+- The theme packager rejects linked assets, missing skin documents, layout name conflicts and paths that the installer cannot use. It stages complete archives before replacing the catalog so a failed build leaves the previous catalog intact.
+
 ## [0.1.1] - 2027-01-01
 
 See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upgrade instructions.

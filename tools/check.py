@@ -188,7 +188,10 @@ def load_enter_environment(root: Path) -> dict[str, str]:
             stdin=subprocess.DEVNULL,
         )
     if result.returncode != 0:
-        detail = (result.stderr or result.stdout).strip()
+        # The marker introduces a reversible copy of the entire child environment.
+        detail = (result.stderr or result.stdout).partition(ENV_MARKER)[0].strip()
+        if not detail:
+            detail = f"exit code {result.returncode}"
         raise RuntimeError(f"loading tools/enter failed: {detail}")
     for line in result.stdout.splitlines():
         if not line.startswith(ENV_MARKER):

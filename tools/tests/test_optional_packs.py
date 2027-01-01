@@ -4,6 +4,7 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from tools import optional_packs as packs
 
@@ -50,6 +51,18 @@ class OptionalPacks(unittest.TestCase):
         with zipfile.ZipFile(next(self.out.glob("*.zip"))) as archive:
             self.assertIn("NOTICE.txt", archive.namelist())
             self.assertEqual(set(archive.namelist()), set(packs.DICTIONARY))
+
+    def test_rejects_oversized_pack_contents_and_zip(self):
+        for name in packs.DICTIONARY:
+            (self.root / name).write_bytes(b"x")
+        with patch.object(packs, "LIMIT", len(packs.DICTIONARY) - 1):
+            with self.assertRaisesRegex(ValueError, "pack contents too large"):
+                packs.build(self.out, dictionary=self.root)
+        with patch.object(packs, "LIMIT", len(packs.DICTIONARY)):
+            with self.assertRaisesRegex(ValueError, "archive too large"):
+                packs.build(self.out, dictionary=self.root)
+        self.assertFalse((self.out / "catalog.json").exists())
+        self.assertEqual(list(self.out.glob("*.zip")), [])
 
     def test_reject_paths_and_bad_bases(self):
         for base in ("http://example.invalid/", "https://u:p@example.invalid/", "https://example.invalid"):

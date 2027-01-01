@@ -4,10 +4,12 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 CI_DIR = Path(__file__).resolve().parent
 ROOT = CI_DIR.parents[1]
@@ -43,6 +45,27 @@ def metadata_for(packages: list[dict]) -> dict:
 
 
 class Checks(unittest.TestCase):
+    def test_changed_paths_keep_whitespace_and_git_special_characters(self):
+        paths = ["crates/demo/one\ttwo.rs", 'crates/demo/a"b.rs', "crates/demo/three\nfour.rs", " spaced "]
+        outputs = ["abc123\n", "\0".join(paths) + "\0", paths[0] + "\0new file\0"]
+        with patch.object(changed_crates, "_git", side_effect=outputs) as git:
+            self.assertEqual(changed_crates.changed_files_from_git("base"), [*paths, "new file"])
+        for call in git.call_args_list[1:]:
+            self.assertIn("-z", call.args)
+
+    def test_failed_setup_omits_encoded_environment(self):
+        payload = check_tool.ENV_MARKER + "c3ludGhldGlj"
+        for stdout, stderr, expected in (
+            ("setup warning\n" + payload, "", "setup warning"),
+            ("", "setup failed\n" + payload, "setup failed"),
+            (payload, "", "exit code 7"),
+        ):
+            result = subprocess.CompletedProcess([], 7, stdout, stderr)
+            with self.subTest(expected=expected), patch.object(subprocess, "run", return_value=result):
+                with self.assertRaises(RuntimeError) as error:
+                    check_tool.load_enter_environment(ROOT)
+                self.assertEqual(str(error.exception), f"loading tools/enter failed: {expected}")
+
     def test_benchmark_dependency_is_development_only(self):
         table = (ROOT / "plan" / "architecture.md").read_text(encoding="utf-8")
         for kind in ("dev", "build", None):
