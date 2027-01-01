@@ -19,7 +19,7 @@ Aurestia is a free, open-source client for **Navidrome** and other Subsonic serv
 
 If the server has several music libraries, save the source, then use **Choose libraries** on desktop or Android. This needs a server that supports music folder filtering (`musicFolderId`). Selecting all of them includes libraries you add later.
 
-Aurestia has two ways to sign in. With a user name and password, it sends a salted token in place of the password. With an API key, it sends the key itself. It treats a secret that starts with `nds_` as an API key, even if you also enter a user name. If the server uses its own certificate, the desktop app asks you to check the SHA-256 fingerprint before trusting it.
+Aurestia has two ways to sign in. With a user name and password, it sends a salted token in place of the password. With an API key, it sends the key itself. Aurestia recognises a secret starting with `nds_` as an API key, even if you enter a user name. If the server reports no API key support and you supplied a user name, Aurestia uses the secret to generate a salted token instead. If the server uses its own certificate, the desktop app asks you to check the SHA-256 fingerprint before trusting it.
 
 <Aside type="note" title="Android needs HTTPS">
 Android streams only from an `https://` address. Put a reverse proxy with a certificate in front of Navidrome if it currently answers over plain HTTP.
