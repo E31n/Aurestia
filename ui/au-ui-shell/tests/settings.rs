@@ -1269,7 +1269,11 @@ fn settings_looks_right() {
         },
     );
     shot(
-        "settings/settings-compact",
+        if cfg!(target_os = "linux") {
+            "settings/settings-compact-linux"
+        } else {
+            "settings/settings-compact"
+        },
         gpui_kit::size(gpui_kit::px(390.), gpui_kit::px(844.)),
         ThemeMode::Dark,
         |window, cx| {

@@ -50,6 +50,7 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
+- Updated zgvariant and its derive crate to 2.1.0 for RUSTSEC-2026-0751. Compact Settings now has a Linux reference for its native scrollbars.
 - The About and Shortcuts visual tests compare Linux window controls, scrollbars and platform labels against reviewed Linux renders.
 - Script plugins now keep their local listening socket open across startup, preventing intermittent address conflicts when changing settings or restarting.
 - Updated the desktop visual checks for album selection, the embedded visualizer and both sizes of the Sources page.
