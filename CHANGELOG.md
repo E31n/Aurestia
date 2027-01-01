@@ -6,7 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Added
 
-- The website has guides for Navidrome and other Subsonic servers, Jellyfin, and synced lyrics with romaji and translation. They name the server versions and platforms each feature needs, and the landing page links to them.
+- The website has guides for Navidrome and other Subsonic servers, Jellyfin, and synced lyrics with romaji and translation. They name the server versions, sign-in methods and platforms each feature needs, and the landing page links to them.
 - Shared links to the website show a preview card with the landing page's record illustration. Each page also tells search engines its title, summary, place in the site and last change. Google Search Console can verify the website.
 
 ### Changed
