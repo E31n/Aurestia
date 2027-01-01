@@ -45,6 +45,14 @@ def metadata_for(packages: list[dict]) -> dict:
 
 
 class Checks(unittest.TestCase):
+    def test_changed_paths_keep_whitespace_and_git_special_characters(self):
+        paths = ["crates/demo/one\ttwo.rs", 'crates/demo/a"b.rs', "crates/demo/three\nfour.rs", " spaced "]
+        outputs = ["abc123\n", "\0".join(paths) + "\0", paths[0] + "\0new file\0"]
+        with patch.object(changed_crates, "_git", side_effect=outputs) as git:
+            self.assertEqual(changed_crates.changed_files_from_git("base"), [*paths, "new file"])
+        for call in git.call_args_list[1:]:
+            self.assertIn("-z", call.args)
+
     def test_failed_setup_omits_encoded_environment(self):
         payload = check_tool.ENV_MARKER + "c3ludGhldGlj"
         for stdout, stderr, expected in (

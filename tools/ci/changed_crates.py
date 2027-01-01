@@ -29,17 +29,14 @@ GLOBAL_PREFIXES = (".cargo/",)
 
 def _git(root: Path, *args: str) -> str:
     result = subprocess.run(
-        ["git", "-c", "core.quotePath=false", *args],
+        ["git", *args],
         cwd=root,
         capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
     )
     if result.returncode != 0:
-        message = result.stderr.strip() or f"git {' '.join(args)} failed"
+        message = result.stderr.decode("utf-8", errors="replace").strip() or f"git {' '.join(args)} failed"
         raise RuntimeError(message)
-    return result.stdout
+    return result.stdout.decode("utf-8", errors="surrogateescape")
 
 
 def changed_files_from_git(base: str, root: Path = ROOT) -> list[str]:
@@ -47,16 +44,10 @@ def changed_files_from_git(base: str, root: Path = ROOT) -> list[str]:
     merge_base = _git(root, "merge-base", base, "HEAD").strip()
     if not merge_base:
         raise RuntimeError(f"no merge base between {base} and HEAD")
-    names = _git(root, "diff", "--name-only", "--no-renames", merge_base).splitlines()
-    names += _git(root, "ls-files", "--others", "--exclude-standard").splitlines()
-    cleaned: list[str] = []
-    for name in names:
-        path = posix(name.strip())
-        while path.startswith("./"):
-            path = path[2:]
-        if path and path not in cleaned:
-            cleaned.append(path)
-    return cleaned
+    # Git quotes some names in line-oriented output, even with core.quotePath disabled.
+    names = _git(root, "diff", "--name-only", "--no-renames", "-z", merge_base, "--").split("\0")
+    names += _git(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0")
+    return list(dict.fromkeys(name for name in names if name))
 
 
 def selected_crates(metadata: dict, changed_files: list[str]) -> list[str]:
