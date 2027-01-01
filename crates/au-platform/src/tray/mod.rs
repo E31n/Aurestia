@@ -119,11 +119,8 @@ fn icon(engine: &Arc<dyn EngineApi>, labels: Labels) -> Option<TrayIcon> {
         menu.append(&MenuItem::with_id(id, label, true, None)).ok()?;
     }
 
-    // The logo, white on nothing.
-    let rgba = include_bytes!("../../../../assets/brand/star-32.mask")
-        .iter()
-        .flat_map(|&cover| [255, 255, 255, cover])
-        .collect();
+    // The logo on a dark purple squircle, so that it shows on light and dark taskbars.
+    let rgba = include_bytes!("../../../../assets/brand/tray-32.rgba").to_vec();
     let icon = TrayIconBuilder::new()
         .with_icon(Icon::from_rgba(rgba, 32, 32).ok()?)
         .with_tooltip("Aurestia")

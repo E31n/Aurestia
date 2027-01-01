@@ -1,6 +1,6 @@
 # Brand
 
-`aurestia.svg` is the logo of Aurestia, drawn for the project by its owner. The icon `aurestia-star` of the app and the launcher icon of Android are made from it:
+`aurestia.svg` is the logo of Aurestia, drawn for the project by its owner. The icon `aurestia-star` of the app, the launcher icon of Android and every icon on a dark purple squircle are made from it:
 
 ```sh
 python tools/brand.py

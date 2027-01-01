@@ -261,7 +261,7 @@ def pack(target, out, binary):
                     marker = folder / "Aurestia.app/Contents/Resources/aurestia.updates"
                     marker.parent.mkdir(parents=True)
                 marker.write_bytes(b"1\n")
-                shutil.copy2(ROOT / "assets/brand/aurestia.svg", folder)
+                shutil.copy2(ROOT / "assets/brand/aurestia-icon.svg", folder / "aurestia.svg")
             if target == "windows-x86_64-portable":
                 (folder / "portable.txt").write_text(
                     "Keep this file beside aurestia-desktop.exe to store your profile here.\n", encoding="utf-8")

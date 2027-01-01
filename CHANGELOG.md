@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Changed
+
+- The app, installer, tray, web app and website icons sit on a dark purple squircle, so the white logo no longer disappears on light backgrounds.
+
 ### Fixed
 
 - The features guide now links to Android script plugin imports as released rather than as an upcoming alpha.

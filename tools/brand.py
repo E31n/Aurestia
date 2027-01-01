@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parent.parent
 BRAND = ROOT / "assets" / "brand"
 ANDROID = ROOT / "android" / "app" / "src" / "main" / "res"
 SIDE = 1254
+SITE = ROOT / "site" / "public"
+# A dark purple squircle keeps the white logo visible on any background.
+GROUND = "#14112c"
+SQUIRCLE = "M0 627C0 88 88 0 627 0C1166 0 1254 88 1254 627C1254 1166 1166 1254 627 1254C88 1254 0 1166 0 627Z"
+# How much of the squircle's side the logo takes, and the same for icons of 48 pixels or less.
+INSET = 0.72
+SMALL_INSET = 0.84
 ARGUMENTS = {"M": 2, "L": 2, "Q": 4, "C": 6, "Z": 0}
 
 
@@ -81,14 +88,31 @@ def mask(side, margin=0.0):
     return whole.convert("L").resize((side, side), Image.LANCZOS)
 
 
-def star(side):
-    """The logo in white on nothing. Thin lines get a little body where there are few pixels."""
-    cover = mask(side, 0.02)
+def tile(side, squircle=True):
+    """The logo on dark purple: a squircle, or a full square for systems that cut their own shape."""
+    fine = side * 8
+    ground = Image.new("L", (fine, fine), 0 if squircle else 255)
+    if squircle:
+        for line in outlines(list(commands(SQUIRCLE))):
+            ImageDraw.Draw(ground).polygon([(x * fine / SIDE, y * fine / SIDE) for x, y in line], fill=255)
+    out = Image.new("RGBA", (side, side), GROUND)
+    out.putalpha(ground.resize((side, side), Image.LANCZOS))
+    cover = mask(side, (1 - (SMALL_INSET if side <= 48 else INSET)) / 2)
     if side <= 48:
         cover = cover.point(lambda v: min(255, round(v * 1.45)))
-    out = Image.new("RGBA", (side, side), "white")
-    out.putalpha(cover)
+    out.paste("white", (0, 0), cover)
     return out
+
+
+def tile_svg():
+    place = SIDE * (1 - INSET) / 2
+    paths = "".join(f'    <path d="{moved(shape, INSET, place, place)}"/>\n' for shape in shapes())
+    return (
+        "<!-- Made by tools/brand.py. -->\n"
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIDE}" height="{SIDE}" viewBox="0 0 {SIDE} {SIDE}"'
+        ' role="img" aria-labelledby="title">\n  <title id="title">Aurestia</title>\n'
+        f'  <path fill="{GROUND}" d="{SQUIRCLE}"/>\n  <g fill="#fff" fill-rule="evenodd">\n{paths}  </g>\n</svg>\n'
+    )
 
 
 def write(path, text):
@@ -112,12 +136,15 @@ def vector(name, scale, place):
 
 def main():
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-    pictures = {side: star(side) for side in sizes}
-    pictures[256].save(
-        BRAND / "aurestia.ico", sizes=[(s, s) for s in sizes], append_images=[pictures[s] for s in sizes[:-1]]
-    )
-    # One byte per pixel: how much of it the star covers.
-    (BRAND / "star-32.mask").write_bytes(star(32).getchannel("A").tobytes())
+    pictures = {side: tile(side) for side in sizes}
+    for path in (BRAND / "aurestia.ico", SITE / "favicon.ico"):
+        pictures[256].save(path, sizes=[(s, s) for s in sizes], append_images=[pictures[s] for s in sizes[:-1]])
+    for path in (BRAND / "aurestia-icon.svg", ROOT / "docs" / "icon.svg", SITE / "favicon.svg"):
+        write(path, tile_svg())
+    # iOS rounds the corners itself and shows transparent pixels as black.
+    tile(180, squircle=False).convert("RGB").save(SITE / "apple-touch-icon.png", optimize=True)
+    # Four bytes per pixel, as the system tray takes them.
+    (BRAND / "tray-32.rgba").write_bytes(pictures[32].tobytes())
 
     small = "".join(f'<path fill-rule="evenodd" d="{moved(shape, 24 / SIDE)}"/>' for shape in shapes())
     icons = ROOT / "ui" / "au-ui-kit" / "icons" / "own.txt"

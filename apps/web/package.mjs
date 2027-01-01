@@ -33,11 +33,10 @@ for (const file of ["page.js", "worker.js"]) {
     .replace("IPADIC_FILES", JSON.stringify(dictionary)));
 }
 
-// Use the same logo as the desktop splash and the original 256px PNG from its icon.
+// Use the same logo as the desktop splash. The app icons put it on a dark purple squircle.
 const brand = join(root, "assets/brand");
-const star = readFileSync(join(brand, "aurestia.svg"), "utf8");
-write("aurestia.svg", star);
-write("icon.svg", star.replace(/<title>/, '<rect width="1254" height="1254" fill="#202127"/><title>'));
+copyFileSync(join(brand, "aurestia.svg"), output("aurestia.svg"));
+copyFileSync(join(brand, "aurestia-icon.svg"), output("icon.svg"));
 const ico = readFileSync(join(brand, "aurestia.ico"));
 for (let i = 0; i < ico.readUInt16LE(4); i++) {
   const entry = 6 + i * 16;

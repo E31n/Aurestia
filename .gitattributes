@@ -3,7 +3,7 @@
 
 *.png binary
 *.ico binary
-*.mask binary
+*.rgba binary
 *.jpg binary
 *.webp binary
 *.gif binary
