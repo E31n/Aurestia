@@ -31,6 +31,7 @@ impl Transport for Offline {
 struct Kit {
     rt: Arc<FakeRuntime>,
     files: Arc<FakeFiles>,
+    platform: Arc<FakePlatform>,
     db: Db,
     repo: SettingsRepo,
 }
@@ -50,6 +51,7 @@ impl Kit {
         Self {
             rt,
             files: FakeFiles::new(),
+            platform: FakePlatform::new(),
             repo: SettingsRepo::new(db.clone()),
             db,
         }
@@ -58,7 +60,7 @@ impl Kit {
     fn start(&self) -> Engine {
         let engine = EngineBuilder {
             rt: self.rt.clone(),
-            platform: FakePlatform::new(),
+            platform: self.platform.clone(),
             files: self.files.clone(),
             db: Some(self.db.clone()),
             net: Some(Net::new(
@@ -395,6 +397,34 @@ fn blob_reads_only_our_files() {
         link: "https://art.test/image".into(),
     }));
     assert_eq!(preview.unwrap(), QueryResult::ArtPreview(Err(ArtProblem::Offline)));
+}
+
+/// The app's own storage holds nothing outside its folders, so a picked file comes through the platform.
+#[test]
+fn a_picture_or_video_picked_from_any_folder_is_loaded_and_kept() {
+    const PICKED: &str = "D:/Videos/warm up/idle.gif";
+    let frame = b"!\xf9\x04\0\x0a\0\0\0,\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0";
+    let mut gif = b"GIF89a\x01\0\x01\0\x80\0\0\0\0\0\xff\xff\xff".to_vec();
+    gif.extend_from_slice(frame);
+    gif.extend_from_slice(frame);
+    gif.push(b';');
+    let kit = Kit::new();
+    kit.platform.choose(PICKED, gif.clone());
+    let engine = kit.start();
+    let file = json!({"kind": "file", "path": PICKED});
+    let hero = serde_json::from_value(json!({
+        "art": file,
+        "reactions": [{"when": "playing", "clip": file}],
+    }))
+    .unwrap();
+    kit.edit(&engine, EditOp::SetHero { hero: Some(hero) });
+    let home = home(&engine);
+    for art in [&home.hero, &home.pictures["hero/0"]] {
+        let ArtState::Ready { path, moving: true, .. } = art else {
+            panic!("the picked file did not load");
+        };
+        assert_eq!(kit.rt.block_on(kit.files.read(path)).unwrap(), gif);
+    }
 }
 
 #[test]
