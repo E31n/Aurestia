@@ -6,6 +6,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- The features guide now links to Android script plugin imports as released rather than as an upcoming alpha.
 - The local check runner keeps the encoded environment out of error messages when shell setup fails.
 - Local checks now preserve spaces, quotes and line breaks in Git filenames when selecting affected crates.
 - The theme installer now checks catalog digests and byte counts before opening an archive, and rejects CDN credentials even when the username is empty.
