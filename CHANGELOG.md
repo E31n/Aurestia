@@ -8,6 +8,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 - The theme installer now checks catalog digests and byte counts before opening an archive, and rejects CDN credentials even when the username is empty.
 - Theme, animation and dictionary pack builders now check both ZIP and expanded sizes against the installers' limits before saving an archive.
+- The theme packager rejects linked assets, missing skin documents, layout name conflicts and paths that the installer cannot use.
 
 ## [0.1.1] - 2027-01-01
 

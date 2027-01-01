@@ -21,14 +21,65 @@ SKINS = Path(__file__).resolve().parents[1] / "assets" / "skins"
 LIMIT = 8 * 1024 * 1024
 
 
+def check_theme_name(name):
+    if not re.fullmatch("[a-z0-9][a-z0-9-]*", name):
+        raise ValueError("Invalid theme name")
+
+
+def theme_parts(name):
+    parts = name.split("/")
+    if not all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", part) for part in parts):
+        raise ValueError("Invalid theme path")
+    return parts
+
+
+def reject_link(path):
+    if path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()):
+        raise ValueError(f"Linked theme input: {path.name}")
+
+
+def skin_files(root, directory):
+    for path in sorted(directory.iterdir()):
+        reject_link(path)
+        if path.is_dir():
+            yield from skin_files(root, path)
+        elif path.is_file():
+            name = path.relative_to(root).as_posix()
+            theme_parts(name)
+            yield name, path
+        else:
+            raise ValueError(f"Invalid theme input: {path.name}")
+
+
+def theme_sources():
+    sources = {}
+    reject_link(SKINS)
+    for folder in SKINS.iterdir():
+        if folder.name == "signal" or not folder.is_dir():
+            continue
+        reject_link(folder)
+        check_theme_name(folder.name)
+        files = list(skin_files(folder, folder))
+        if not any(name == "skin.json" for name, _ in files):
+            raise ValueError(f"Missing skin.json in {folder.name}")
+        sources[folder.name] = files
+    presets = SKINS.parent / "presets"
+    reject_link(presets)
+    for layout in ("shelf", "night"):
+        if layout in sources:
+            raise ValueError(f"Duplicate theme name: {layout}")
+        preset = presets / f"{layout}.json"
+        reject_link(preset)
+        if not preset.is_file():
+            raise ValueError(f"Missing layout file: {preset.name}")
+        sources[layout] = [("preset.json", preset)]
+    return sources
+
+
 def build(out):
     out.mkdir(parents=True, exist_ok=True)
     catalog = {}
-    sources = {d.name: [(p.relative_to(d).as_posix(), p) for p in sorted(d.rglob("*")) if p.is_file()]
-               for d in SKINS.iterdir() if d.is_dir() and d.name != "signal"}
-    for layout in ("shelf", "night"):
-        sources[layout] = [("preset.json", SKINS.parent / "presets" / f"{layout}.json")]
-    for theme, files in sorted(sources.items()):
+    for theme, files in sorted(theme_sources().items()):
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w") as archive:
             remaining = LIMIT
@@ -71,8 +122,7 @@ def catalog_entry(catalog, name):
 
 
 def install(catalog, name, data_dir, cdn):
-    if not re.fullmatch("[a-z0-9][a-z0-9-]*", name):
-        raise ValueError("Invalid theme name")
+    check_theme_name(name)
     digest, size = catalog_entry(catalog, name)
     filename = f"{name}-{digest[:16]}.zip"
     root = data_dir / "themes"
@@ -95,9 +145,7 @@ def install(catalog, name, data_dir, cdn):
         stage = Path(tmp) / name
         remaining = LIMIT
         for info in archive.infolist():
-            parts = info.filename.split("/")
-            if not all(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*", part) for part in parts):
-                raise ValueError("Invalid theme path")
+            parts = theme_parts(info.filename)
             remaining -= info.file_size
             if remaining < 0:
                 raise ValueError("Theme too large")

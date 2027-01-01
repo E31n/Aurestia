@@ -9,24 +9,57 @@ from unittest.mock import patch
 from tools import theme_bundle
 
 
-class ThemeBundleTest(unittest.TestCase):
-    def test_build_checks_expanded_and_compressed_sizes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            skins = Path(tmp) / "skins"
-            demo = skins / "demo"
-            demo.mkdir(parents=True)
-            out = Path(tmp) / "out"
-            (demo / "skin.json").write_bytes(b"{}")
-            with patch.object(theme_bundle, "SKINS", skins), patch.object(theme_bundle, "LIMIT", 64):
-                (demo / "art").write_bytes(b"x" * 63)
-                with self.assertRaisesRegex(ValueError, "Theme too large"):
-                    theme_bundle.build(out)
-                (demo / "art").write_bytes(b"x")
-                with self.assertRaisesRegex(ValueError, "Theme archive too large"):
-                    theme_bundle.build(out)
-            self.assertFalse((out / "catalog.json").exists())
-            self.assertEqual(list(out.glob("*.zip")), [])
+class ThemeBuildTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.out = root / "out"
+        self.demo = root / "skins" / "demo"
+        self.demo.mkdir(parents=True)
+        (root / "presets").mkdir()
+        for layout in ("night", "shelf"):
+            (root / "presets" / f"{layout}.json").write_text("{}")
+        skins = patch.object(theme_bundle, "SKINS", root / "skins")
+        skins.start()
+        self.addCleanup(skins.stop)
 
+    def test_build_rejects_incomplete_or_uninstallable_skins(self):
+        with self.assertRaisesRegex(ValueError, "Missing skin.json"):
+            theme_bundle.build(self.out)
+        (self.demo / "skin.json").write_text("{}")
+        (self.demo / "bad name.webp").write_bytes(b"image")
+        with self.assertRaisesRegex(ValueError, "Invalid theme path"):
+            theme_bundle.build(self.out)
+        self.assertFalse((self.out / "catalog.json").exists())
+
+    def test_skin_cannot_replace_a_layout(self):
+        (self.demo / "skin.json").write_text("{}")
+        self.demo.rename(self.demo.with_name("night"))
+        with self.assertRaisesRegex(ValueError, "Duplicate theme name"):
+            theme_bundle.build(self.out)
+
+    def test_build_rejects_linked_assets(self):
+        (self.demo / "skin.json").write_text("{}")
+        # Simulate a linked file even on Windows hosts without symlink privileges.
+        with patch.object(Path, "is_symlink", autospec=True, side_effect=lambda path: path.name == "skin.json"):
+            with self.assertRaisesRegex(ValueError, "Linked theme input"):
+                theme_bundle.build(self.out)
+
+    def test_build_checks_expanded_and_compressed_sizes(self):
+        (self.demo / "skin.json").write_bytes(b"{}")
+        with patch.object(theme_bundle, "LIMIT", 64):
+            (self.demo / "art").write_bytes(b"x" * 63)
+            with self.assertRaisesRegex(ValueError, "Theme too large"):
+                theme_bundle.build(self.out)
+            (self.demo / "art").write_bytes(b"x")
+            with self.assertRaisesRegex(ValueError, "Theme archive too large"):
+                theme_bundle.build(self.out)
+        self.assertFalse((self.out / "catalog.json").exists())
+        self.assertEqual(list(self.out.glob("*.zip")), [])
+
+
+class ThemeBundleTest(unittest.TestCase):
     def test_invalid_catalog_entries_fail_before_download(self):
         invalid = [
             [], {}, {"demo": None}, {"demo": {}},
