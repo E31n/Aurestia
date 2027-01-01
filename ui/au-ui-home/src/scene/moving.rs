@@ -70,9 +70,16 @@ pub(super) struct Screen<'a> {
 // Both the idle loop and an interrupting clip can have a 16 MiB WebP
 // canvas. Bound each decoded frame to 4 MiB so both queues can advance
 // inside the shared 64 MiB clip budget, including on high-DPI displays.
-fn reaction_size(w: u32, h: u32) -> (u32, u32) {
-    let pixels = f64::from(w) * f64::from(h);
-    let scale = (1_048_576. / pixels.max(1.)).sqrt().min(1.);
+const MOST_PIXELS: f64 = 1_048_576.;
+
+fn reaction_size((w, h): (u32, u32), source: (u32, u32)) -> (u32, u32) {
+    let pixels = |(w, h)| f64::from(w) * f64::from(h);
+    // The decoder picks the nearest pixel when it scales, and the renderer blends.
+    // Keep a clip at its own size unless it is much larger or smaller than shown.
+    if (1.0..=MOST_PIXELS).contains(&pixels(source)) && source.1 <= h * 2 && h <= source.1 * 2 {
+        return source;
+    }
+    let scale = (MOST_PIXELS / pixels((w, h)).max(1.)).sqrt().min(1.);
     let side = |n| ((f64::from(n) * scale) as u32).max(1);
     (side(w), side(h))
 }
@@ -84,11 +91,16 @@ impl Movie {
         cue: Option<Cue>,
         looping: bool,
         bounds: Bounds<Pixels>,
+        source: (u32, u32),
         screen: &mut Screen<'_>,
     ) -> Result<Option<Image>, ArtProblem> {
         let side = |n: Pixels| (n.as_f32() * screen.scale).round() as u32;
         let (w, h) = (side(bounds.size.width), side(bounds.size.height));
-        let size = if cue.is_some() { reaction_size(w, h) } else { (w, h) };
+        let size = if cue.is_some() {
+            reaction_size((w, h), source)
+        } else {
+            (w, h)
+        };
         // Playing and Paused may select the same idle file. Only a one-shot
         // needs to start over when the same file is triggered again.
         if slot
@@ -189,7 +201,7 @@ impl Player {
         }
         let base = if hero { &home.hero } else { &home.scene };
         if let ArtState::Ready { path, moving: true, .. } = base {
-            Movie::sample(&mut self.base, path, None, true, *bounds, screen)
+            Movie::sample(&mut self.base, path, None, true, *bounds, (0, 0), screen)
                 .ok()
                 .flatten()
         } else {
@@ -220,6 +232,13 @@ impl Player {
         }
         if let Showing::Once(cue) = self.stage.showing() {
             if let Some(frame) = self.sample(home, hero, cue, false, bounds, screen) {
+                // An intro starts before the idle loop has loaded. Have the loop
+                // ready so that the still picture does not flash between them.
+                if self.idle.is_none()
+                    && let Some(next) = self.stage.lasting()
+                {
+                    self.sample(home, hero, next, true, &mut bounds.clone(), screen);
+                }
                 if let Some(idle) = &mut self.idle {
                     idle.clock.cover(screen.now);
                 }
@@ -265,7 +284,7 @@ impl Player {
                     area.origin.x += (area.size.width - wide) * 0.5;
                     area.size.width = wide;
                 }
-                Movie::sample(slot, path, Some(cue), looping, area, screen)
+                Movie::sample(slot, path, Some(cue), looping, area, (*width, *height), screen)
             }
             Some(ArtState::Fallback { reason, .. }) => Err(*reason),
             _ => {

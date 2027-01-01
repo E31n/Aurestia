@@ -7,11 +7,70 @@ use super::*;
 
 #[test]
 fn reaction_frames_leave_room_for_both_decoders() {
-    assert_eq!(reaction_size(400, 720), (400, 720));
-    assert_eq!(reaction_size(2048, 2048), (1024, 1024));
-    let (w, h) = reaction_size(2160, 3840);
+    let unknown = (0, 0);
+    assert_eq!(reaction_size((400, 720), unknown), (400, 720));
+    assert_eq!(reaction_size((2048, 2048), unknown), (1024, 1024));
+    let (w, h) = reaction_size((2160, 3840), unknown);
     assert!(w * h <= 1_048_576);
     assert!((w as f32 / h as f32 - 9. / 16.).abs() < 0.001);
+}
+
+#[test]
+fn a_clip_keeps_its_own_pixels_near_the_size_it_is_shown() {
+    for shown in [(694, 900), (832, 1080), (1109, 1440)] {
+        assert_eq!(reaction_size(shown, (832, 1080)), (832, 1080));
+    }
+    // Far from its own size, or too large for the budget.
+    assert_eq!(reaction_size((154, 200), (832, 1080)), (154, 200));
+    assert_eq!(reaction_size((400, 400), (16, 16)), (400, 400));
+    assert_eq!(reaction_size((1000, 1000), (1400, 1400)), (1000, 1000));
+}
+
+#[gpui_kit::test]
+fn the_idle_loop_is_ready_when_the_intro_ends(view: &mut TestAppContext) {
+    let dir = std::env::temp_dir().join(format!("aurestia-intro-{}", std::process::id()));
+    std::fs::create_dir(&dir).expect("private fixture directory");
+    let mut home = HomeSlice::default();
+    let mut paths = Vec::new();
+    for (index, name) in ["idle.gif", "idle.gif", "intro.gif"].iter().enumerate() {
+        let path = dir.join(name);
+        std::fs::write(&path, clip_bytes()).expect("clip");
+        let text = path.to_str().expect("path").to_owned();
+        home.pictures.insert(
+            format!("hero/{index}"),
+            ArtState::Ready {
+                path: text.clone(),
+                width: 4,
+                height: 4,
+                moving: true,
+                page: None,
+            },
+        );
+        paths.push(text);
+    }
+    let reactions: Vec<Reaction> = serde_json::from_value(json!([
+        {"when":"playing","clip":{"kind":"file","path":paths[0]}},
+        {"when":"paused","clip":{"kind":"file","path":paths[1]}},
+        {"when":"open","clip":{"kind":"file","path":paths[2]}}
+    ]))
+    .expect("reactions");
+    let mut player = Player::default();
+    player.stage.fire(&reactions, Trigger::Open, None);
+    player.stage.fire(&reactions, Trigger::Paused, None);
+    assert!(frame(&mut player, &home, view, 0).is_none());
+    view.run_until_parked();
+    let intro = frame(&mut player, &home, view, 0).expect("intro");
+    view.run_until_parked();
+    assert!(matches!(player.stage.showing(), Showing::Once(_)));
+    assert!(frame(&mut player, &home, view, 100).is_some());
+    view.run_until_parked();
+    let idle = frame(&mut player, &home, view, 200).expect("no gap after the intro");
+    assert!(!Arc::ptr_eq(&idle, &intro));
+    assert!(matches!(player.stage.showing(), Showing::Lasting(_)));
+    drop(player);
+    std::fs::remove_file(dir.join("idle.gif")).expect("remove idle");
+    std::fs::remove_file(dir.join("intro.gif")).expect("remove intro");
+    std::fs::remove_dir(dir).expect("empty fixture directory");
 }
 
 #[gpui_kit::test]
@@ -162,7 +221,7 @@ fn folder_pack_plays_without_image_loader_entries_and_reverts_on_failure(view: &
     fs::remove_dir(dir).expect("empty fixture directory");
 }
 
-fn movie(path: &str, cue: Option<Cue>) -> Movie {
+fn clip_bytes() -> Vec<u8> {
     let mut bytes = Vec::new();
     {
         let mut gif = GifEncoder::new(&mut bytes);
@@ -173,10 +232,14 @@ fn movie(path: &str, cue: Option<Cue>) -> Movie {
             assert!(result.is_ok(), "encode frame: {result:?}");
         }
     }
+    bytes
+}
+
+fn movie(path: &str, cue: Option<Cue>) -> Movie {
     Movie {
         path: path.to_owned(),
         cue,
-        clip: Clip::from_bytes(bytes, (4, 4)),
+        clip: Clip::from_bytes(clip_bytes(), (4, 4)),
         clock: Clock::default(),
     }
 }
