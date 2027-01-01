@@ -24,16 +24,13 @@ jobs:
   linux:
     if: github.event.inputs.job == 'linux'
     runs-on: ubuntu-latest
-    env:
-      # Keep the workspace test binaries and browser build within the runner's disk budget.
-      CARGO_INCREMENTAL: "0"
-      CARGO_PROFILE_DEV_DEBUG: "0"
-      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - name: Install desktop audio and windowing libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers libwayland-dev libfontconfig1-dev libclang-dev clang llvm
+          sudo apt-get install -y ffmpeg libasound2-dev libxkbcommon-x11-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers libwayland-dev libfontconfig1-dev libclang-dev clang llvm
+          # Exercise CPAL stream negotiation on hosts without a physical sound card.
+          echo 'pcm.!default { type null }' > "$HOME/.asoundrc"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -50,7 +47,19 @@ jobs:
       - name: Install cargo-deny
         run: cargo install cargo-deny --locked --version 0.22.3
       - name: Run all checks
+        env:
+          RUST_BACKTRACE: "1"
         run: python tools/check.py --all
+      - name: Keep changed UI snapshots for review
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-snapshot-differences
+          path: |
+            ui/*/tests/shots/**/*.new.png
+            ui/*/tests/shots/**/*.diff.png
+          if-no-files-found: ignore
+          retention-days: 3
 
   macos:
     if: github.event.inputs.job == 'macos'

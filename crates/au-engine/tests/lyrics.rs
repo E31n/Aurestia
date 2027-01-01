@@ -305,6 +305,17 @@ impl Kit {
         engine
     }
 
+    async fn restart(&self, engine: Engine, provider: Arc<TestProvider>) -> Engine {
+        // FakeRuntime drives shutdown and startup synchronously. A cooperative yield to
+        // the outer Tokio task cannot wake its inner executor in the middle of a restart.
+        tokio::task::unconstrained(async {
+            self.rt.block_on(engine.shutdown());
+            drop(engine);
+            self.engine(&[provider])
+        })
+        .await
+    }
+
     fn seed(&self, source: SourceId, item: &str, title: &str, duration_ms: u32, track_no: u16) -> Track {
         let remote = RemoteTrack {
             item: item.into(),
@@ -561,9 +572,7 @@ async fn readings_only_when_shown() {
         "a layer nobody can fill yet stays absent"
     );
 
-    kit.rt.block_on(engine.shutdown());
-    drop(engine);
-    let restarted = kit.engine(&[provider]);
+    let restarted = kit.restart(engine, provider).await;
     settle(&kit).await;
     assert_eq!(lyrics(&restarted).layers, chosen);
     dispatch(
@@ -618,9 +627,7 @@ async fn offset_is_remembered_per_song() {
     until(&kit, || lyrics(&engine).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&engine).offset_ms, 350);
 
-    kit.rt.block_on(engine.shutdown());
-    drop(engine);
-    let restarted = kit.engine(&[provider]);
+    let restarted = kit.restart(engine, provider).await;
     play(&kit, &restarted, Some(one)).await;
     until(&kit, || lyrics(&restarted).state == LyricsState::Ready).await;
     assert_eq!(lyrics(&restarted).offset_ms, 350);
@@ -859,9 +866,7 @@ async fn search_and_own_text() {
     let own = lyrics(&engine).doc.expect("own lyrics");
     assert_eq!(own.lines[1].text, "pasted made up line two");
 
-    kit.rt.block_on(engine.shutdown());
-    drop(engine);
-    let restarted = kit.engine(&[provider]);
+    let restarted = kit.restart(engine, provider).await;
     play(&kit, &restarted, Some(song)).await;
     until(&kit, || lyrics(&restarted).state == LyricsState::Ready).await;
     let again = lyrics(&restarted).doc.expect("own lyrics after restart");

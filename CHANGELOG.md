@@ -50,8 +50,8 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
-- Workspace checks now cover visualizer and plugin fixtures under strict linting, with smaller Linux test builds to leave room for the browser target.
-- Linux CI installs the desktop font, Wayland and compiler dependencies used by release builds so the native checks can compile.
+- Workspace checks now cover visualizer and plugin fixtures under strict linting and verify routing for plugin catalogs and source likes. Lyrics restart tests keep their simulated clock independent of the outer task scheduler.
+- Linux CI installs native build dependencies and FFmpeg, opens a virtual audio output on headless runners and saves screenshot differences for review.
 - The workflow check now requires both package jobs to depend on their stable-release guard.
 - Reopening the trim editor now checks the decoder’s active cut even after you save different markers. Sleep timers also follow the loaded end until the song reloads.
 - Updated the Linux D-Bus dependencies to patched versions of zbus and zvariant.

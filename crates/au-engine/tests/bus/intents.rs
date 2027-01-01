@@ -142,14 +142,15 @@ fn answerer(query: &str) -> &'static str {
         "exportPreferences" | "previewRestore" => "settings",
         "queue" => "queue",
         // The table forgets the first of these. It belongs to those who can talk to a source.
-        "testSource" | "searchSource" | "remoteCover" | "sourceLibraries" | "artistBio" => "sources",
+        "testSource" | "searchSource" | "remoteCover" | "sourceLibraries" | "artistBio" | "pluginCatalog" => "sources",
         "mixes" | "waveform" => "discovery",
         "headphones" => "sound",
         "artPreview" | "exportPack" | "blob" | "lobby" => "home",
         "widgetCatalog" | "widgetManifest" => "widgets",
         "canvas" => "canvas",
         "tracks" | "albums" | "artists" | "album" | "artist" | "playlists" | "playlistSources" | "playlistArtwork"
-        | "playlistItems" | "folder" | "search" | "recent" | "bookmarks" | "stats" | "cover" | "tracksByIds" => "query",
+        | "playlistItems" | "folder" | "search" | "recent" | "bookmarks" | "stats" | "cover" | "tracksByIds"
+        | "sourceLikes" => "query",
         _ => panic!("nobody has decided who answers {query}"),
     }
 }
