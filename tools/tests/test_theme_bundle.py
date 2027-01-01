@@ -27,6 +27,24 @@ class ThemeBundleTest(unittest.TestCase):
             self.assertFalse((out / "catalog.json").exists())
             self.assertEqual(list(out.glob("*.zip")), [])
 
+    def test_invalid_catalog_entries_fail_before_download(self):
+        invalid = [
+            [], {}, {"demo": None}, {"demo": {}},
+            {"demo": {"size": 1, "sha256": 42}},
+            {"demo": {"size": 1, "sha256": "short"}},
+        ]
+        for size in (None, True, 1.5, "1", 0, theme_bundle.LIMIT + 1):
+            invalid.append({"demo": {"sha256": "0" * 64, "size": size}})
+        with tempfile.TemporaryDirectory() as tmp, patch("urllib.request.build_opener") as opener:
+            catalog = Path(tmp) / "catalog.json"
+            for entries in invalid:
+                with self.subTest(entries=entries):
+                    catalog.write_text(json.dumps(entries), encoding="utf8")
+                    with self.assertRaisesRegex(ValueError, "Invalid theme catalog"):
+                        theme_bundle.install(catalog, "demo", Path(tmp), "https://example.invalid/")
+            opener.assert_not_called()
+            self.assertFalse((Path(tmp) / "themes").exists())
+
     def test_rejects_cdn_credentials_before_download(self):
         with tempfile.TemporaryDirectory() as tmp:
             catalog = Path(tmp) / "catalog.json"

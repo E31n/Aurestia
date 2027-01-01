@@ -57,13 +57,24 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+def catalog_entry(catalog, name):
+    entries = json.loads(catalog.read_text(encoding="utf8"))
+    if not isinstance(entries, dict) or not isinstance(entries.get(name), dict):
+        raise ValueError("Invalid theme catalog")
+    entry = entries[name]
+    digest, size = entry.get("sha256"), entry.get("size")
+    if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest):
+        raise ValueError("Invalid theme catalog digest")
+    if type(size) is not int or not 0 < size <= LIMIT:
+        raise ValueError("Invalid theme catalog size")
+    return digest, size
+
+
 def install(catalog, name, data_dir, cdn):
     if not re.fullmatch("[a-z0-9][a-z0-9-]*", name):
         raise ValueError("Invalid theme name")
-    entry = json.loads(catalog.read_text(encoding="utf8"))[name]
-    filename = f"{name}-{entry['sha256'][:16]}.zip"
-    if not re.fullmatch("[a-f0-9]{64}", entry["sha256"]) or not 0 < entry["size"] <= LIMIT:
-        raise ValueError("Invalid theme catalog")
+    digest, size = catalog_entry(catalog, name)
+    filename = f"{name}-{digest[:16]}.zip"
     root = data_dir / "themes"
     dest = root / name
     if dest.exists():
@@ -73,11 +84,11 @@ def install(catalog, name, data_dir, cdn):
         if url.scheme != "https" or not url.hostname or url.username is not None or url.query or url.fragment:
             raise ValueError("Expected an HTTPS directory URL")
         with urllib.request.build_opener(NoRedirect).open(cdn.rstrip("/") + "/" + filename, timeout=20) as remote:
-            raw = remote.read(entry["size"] + 1)
+            raw = remote.read(size + 1)
     else:
         with (catalog.parent / filename).open("rb") as local:
-            raw = local.read(entry["size"] + 1)
-    if len(raw) != entry["size"] or hashlib.sha256(raw).hexdigest() != entry["sha256"]:
+            raw = local.read(size + 1)
+    if len(raw) != size or hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError("Theme does not match the catalog")
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root) as tmp, zipfile.ZipFile(io.BytesIO(raw)) as archive:
