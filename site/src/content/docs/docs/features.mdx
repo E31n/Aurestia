@@ -1,6 +1,9 @@
 ---
 title: Features Guide
-description: Complete guide to Aurestia's lobby, widgets, themes, characters, library, queues, lyrics, EQ, 18 visualizers, and privacy controls.
+description: Learn every part of Aurestia, from lobby themes and widgets to plugins, queues, smart playlists, lyrics, a ten-band equalizer and 18 visualizers.
+head:
+  - tag: title
+    content: "Aurestia Features: Lobby, Lyrics, EQ & 18 Visualizers"
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -76,7 +79,7 @@ Open **Lobby** and select the sliders in the control strip. The edit toolbar let
 
 ## Bring in music
 
-Open a file directly, add a music folder, or enter the address and credentials of a **Navidrome**, **OpenSubsonic**, or **Jellyfin** server under **Sources**. Test the connection before saving it. Use **Both** during setup if your library spans a local collection and a server.
+Open a file directly, add a music folder, or enter the address and credentials of a **Navidrome**, **OpenSubsonic**, or **Jellyfin** server under **Sources**. The [Navidrome](/docs/navidrome/) and [Jellyfin](/docs/jellyfin/) guides cover each step. Test the connection before saving it. Use **Both** during setup if your library spans a local collection and a server.
 
 A source owns its files and remote IDs. Temporarily disable it to leave it out of the library without removing it. Server permissions determine whether Aurestia can write favourites and playlists. Adding music never transfers ownership or gives another server access to it.
 
@@ -98,6 +101,8 @@ Open the queue beside **Now Playing**. Played tracks, the current song, explicit
 - **Smart playlists** store live rules (for example: match a genre, require 4+ stars, sort by least played, limit to 30 tracks) with a live match preview before saving. Tempo and key rules omit tracks whose values are unknown.
 
 ## Lyrics, bookmarks, and practice
+
+For romaji, pinyin and translation setup, read the [synced lyrics guide](/docs/lyrics/).
 
 Aurestia checks lyrics in order:
 

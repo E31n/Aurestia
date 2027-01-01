@@ -52,7 +52,22 @@ Because the output is pure static HTML/CSS/JS in `dist/`, it also deploys cleanl
 - `src/components/` — Kando-inspired landing showcase components, interactive `LobbyShowcase`, `Lightbox`, `Hero`, and `Footer`.
 - `src/styles/custom.css` — Signal frosted-glass dark/light palette with warm gold accent (`#E9B44C`).
 - `src/assets/screenshots/` — Optimized real desktop screenshots copied from `docs/screenshots/`.
-- `public/favicon.svg`, `public/favicon.ico` — Aurestia brand icon and favicon.
+- `src/routeData.ts` — Share tags and structured data for every page.
+- `src/og/OgCard.astro` — The share card, served only by the dev server.
+- `public/og.png` — The photographed share card.
+- `public/favicon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png` — Made by `python tools/brand.py` from the repository root.
+
+## Search and sharing
+
+Give each page one topic. Set `description` in its frontmatter to one or two sentences of at most 160 characters. Add a `head` title when searchers would use different words from the heading. Link new guides from a related page and the sidebar.
+
+After changing the hero illustration, start `npm run dev` and photograph the share card again:
+
+```sh
+chrome --headless=new --hide-scrollbars --force-prefers-reduced-motion --window-size=1200,630 --virtual-time-budget=6000 --screenshot=public/og.png http://localhost:4321/og-card
+```
+
+Google reads `robots.txt`, the site name and the favicon only from the root of a host. They apply once the site has its own domain. Until then, submit `https://e31n.github.io/Aurestia/sitemap-index.xml` in Google Search Console.
 
 ## Updating downloads
 

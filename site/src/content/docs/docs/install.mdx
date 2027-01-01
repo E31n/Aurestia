@@ -1,6 +1,9 @@
 ---
 title: Installation & Downloads
-description: Download, verify, install, and build Aurestia on Windows, Linux, macOS, Android, and Web.
+description: Download the free Aurestia music player for Windows, Linux, Arch (AUR), macOS and Android. Verify the package, or build it from source.
+head:
+  - tag: title
+    content: "Download Aurestia for Windows, Linux, macOS & Android"
 ---
 
 import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
@@ -69,7 +72,13 @@ To diagnose missing shared libraries:
 ldd ./aurestia/aurestia-desktop
 ```
 
-For Arch Linux, see the [AUR packaging notes](/docs/aur/). Until an AUR listing is live, use the Linux archive or build the package locally from the generated recipe.
+On Arch Linux, install [`aurestia-bin` from the AUR](https://aur.archlinux.org/packages/aurestia-bin) with your AUR helper:
+
+```sh
+yay -S aurestia-bin
+```
+
+To build it with `makepkg` or maintain the recipe, see [Arch Linux & AUR](/docs/aur/).
 
 ## macOS
 

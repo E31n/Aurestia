@@ -1,14 +1,14 @@
 ---
 title: Aurestia
-description: A music player with a completely rebuildable home screen.
+description: Free, open-source music player for Windows, Linux, macOS, Android and the web. Play local files, Navidrome and Jellyfin from a home screen you design.
 template: splash
 editUrl: false
 head:
   - tag: title
-    content: Aurestia — A music player with a rebuildable home screen
+    content: "Aurestia: Open-Source Music Player for Desktop, Android & Web"
 hero:
   title: Aurestia
-  tagline: A music player with a home screen you can rebuild completely — local files, OpenSubsonic, Navidrome, and Jellyfin in one calm window.
+  tagline: A free, open-source music player with a home screen you can rebuild completely. Local files, Navidrome, OpenSubsonic and Jellyfin in one calm window.
 ---
 
 import { Icon } from 'astro-icon/components';
@@ -152,6 +152,40 @@ import pluginsImg from '../../assets/screenshots/plugins.webp';
       alt="Plugins settings listing optional disabled plugins beside their permitted domains"
       caption="Sandboxed optional plugins shown disabled alongside their allowed sites."
     />
+  </div>
+</ShowCaseItem>
+
+<ShowCaseItem type="centered">
+  <span slot="title">
+    One player for <span class="accent-text">your library.</span>
+  </span>
+  <div slot="description">
+    <p>
+      Connect the music server you already run, or open a folder. Every source shares one library, one search and one queue.
+    </p>
+    <div class="au-dl-grid">
+      <a class="au-dl-card" href="/docs/navidrome/">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:server-bold" size="46" />
+        </span>
+        <strong>Navidrome &amp; Subsonic</strong>
+        <span>Ratings, playlists and transcoding</span>
+      </a>
+      <a class="au-dl-card" href="/docs/jellyfin/">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:library-bold" size="46" />
+        </span>
+        <strong>Jellyfin music</strong>
+        <span>Favourites, lyrics and downloads</span>
+      </a>
+      <a class="au-dl-card" href="/docs/lyrics/">
+        <span class="au-dl-icon" aria-hidden="true">
+          <Icon name="solar:subtitles-bold" size="46" />
+        </span>
+        <strong>Synced lyrics</strong>
+        <span>Romaji, pinyin and translation</span>
+      </a>
+    </div>
   </div>
 </ShowCaseItem>
 

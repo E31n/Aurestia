@@ -1,0 +1,57 @@
+---
+title: Synced Lyrics, Romaji & Translation
+description: Follow synced lyrics with romaji, furigana, pinyin, Korean romanization and translation. Use embedded lyrics, LRC files, your music server or LRCLIB.
+head:
+  - tag: title
+    content: Music Player with Synced Lyrics, Romaji & Translation | Aurestia
+---
+
+import { Image } from 'astro:assets';
+import lyrics from '../../../assets/screenshots/lyrics.webp';
+
+Aurestia shows synced lyrics beside the song, with the original text, a romanized reading and a translation on separate layers. Click a timed line to jump to it, or loop a passage to practise it.
+
+<Image src={lyrics} alt="Aurestia showing Japanese lyrics with romaji and an English translation beside the album cover" widths={[800, 1400]} sizes="(max-width: 900px) 95vw, 820px" loading="eager" fetchpriority="high" />
+
+## Where lyrics come from
+
+1. Lyrics embedded in the audio file.
+2. An LRC file beside the song. Name it after the track, so `Butterflies.mp3` uses `Butterflies.lrc`.
+3. Your [Navidrome](/docs/navidrome/) or [Jellyfin](/docs/jellyfin/) server.
+4. **LRCLIB**, if you allow online lookups.
+
+Turn on **Settings → Lyrics → Prefer online lyrics** to check online even when the file has its own. If nothing matches, search by artist and title yourself, or open **Paste your own** and add plain text, LRC or enhanced LRC. Pasted lyrics work offline.
+
+## Show romaji, pinyin and Korean romanization
+
+Turn on **Romanization** in the lyrics menu. Aurestia keeps any reading supplied with the lyrics. On desktop it can also fill in missing ones on your own computer:
+
+| Language | Reading | Example | Setup |
+| --- | --- | --- | --- |
+| Japanese | Hepburn romaji and furigana | 東京 → tōkyō | Install the IPADIC or SudachiDict dictionary for kanji |
+| Chinese | Pinyin with tone marks | 音乐 → yīnyuè | None |
+| Korean | Revised Romanization | 같이 → gachi | None |
+
+Install a Japanese dictionary under **Settings → Lyrics → Japanese readings**. IPADIC is the smaller download and SudachiDict has the larger vocabulary. Both work offline once installed.
+
+If a Japanese line written only in kanji gets a Chinese reading, add `[lang:ja]` at the top of the LRC file. Use `[lang:zh]` for Chinese.
+
+## Translate lyrics
+
+Choose **MyMemory** or your own **LibreTranslate** server to add a translation under each line. The lyric text is sent to the service you choose. Lyrics that already include a translation need no service.
+
+## Fix lyrics that are out of sync
+
+Open **Adjust timing** to shift every line by a fixed delay. If the lyrics drift further out as the song plays, change how quickly they progress instead. Aurestia remembers the adjustment for that version of the song and leaves the audio speed alone. **Reset** brings back the original timestamps.
+
+Word-by-word highlighting needs lyrics with word timestamps. Plain text stays readable without any timing.
+
+## Practise a difficult passage
+
+Set **From here** and **Up to here** to loop a section. Change speed with <kbd>[</kbd> and <kbd>]</kbd>, or pitch with <kbd>-</kbd> and <kbd>=</kbd>. Save a bookmark with a note to come back to the same place later.
+
+## Next steps
+
+- [Download Aurestia](/docs/install/)
+- [Read the full features guide](/docs/features/#lyrics-bookmarks-and-practice)
+- [See which services receive song details](/privacy/#optional-user-controlled-network-features)

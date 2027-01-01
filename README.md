@@ -12,7 +12,7 @@
 [![GPL](https://img.shields.io/badge/license-GPL--3.0--only-694e80?style=flat-square)](LICENSE)
 [![Support ThunderBlaze on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20ThunderBlaze-ff5e5b?style=flat-square&logo=kofi&logoColor=white)](https://ko-fi.com/thunderblaze)
 
-[Download](https://github.com/E31n/Aurestia/releases) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
+[Website](https://e31n.github.io/Aurestia/) · [Download](https://github.com/E31n/Aurestia/releases) · [Install](docs/INSTALL.md) · [Changelog](CHANGELOG.md) · [Features](docs/FEATURES.md) · [Screenshots](docs/SCREENSHOTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Self-host](deploy/README.md)
 
 </div>
 

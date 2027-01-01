@@ -1,0 +1,55 @@
+---
+title: Use Aurestia with Jellyfin
+description: Play your Jellyfin music library in a free music player for Windows, Linux, macOS, Android and the web, with synced lyrics, favourites and playlists.
+head:
+  - tag: title
+    content: Jellyfin Music Player for Desktop & Android | Aurestia
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Aurestia is a free, open-source music player for **Jellyfin**. It gives your music library its own app on Windows, Linux, macOS, Android and the web, with a queue, lyrics and visualizers made for listening.
+
+## Connect your server
+
+1. [Install Aurestia](/docs/install/) and open **Sources**.
+2. Choose **Add source**, then **Jellyfin**.
+3. Enter the server address, such as `https://jellyfin.example.com`, with your user name and password.
+4. Test the connection, then save it.
+5. Choose the music libraries you want if your server has more than one.
+
+The first scan copies track details into a local library so browsing stays quick. Aurestia signs in once and keeps the access token that Jellyfin returns.
+
+<Aside type="note" title="Android needs HTTPS">
+Android streams only from an `https://` address. Use a reverse proxy with a certificate if your Jellyfin server currently answers over plain HTTP.
+</Aside>
+
+## What works with Jellyfin
+
+| Feature | What Aurestia does |
+| --- | --- |
+| Library | Scans the music libraries you choose, with live search |
+| Favourites | Writes hearts back to Jellyfin |
+| Star ratings | Jellyfin has no star ratings for music, so Aurestia cannot save them there |
+| Playlists | Reads, creates and edits playlists that your account can change |
+| Lyrics | Loads the lyrics stored on the server, including word timing where available |
+| Streaming quality | Plays the original file when it fits your quality limit, or asks Jellyfin to transcode it |
+| Play counts | Marks a completed listen once, without counting every start |
+| Similar songs | Uses Jellyfin’s similar items |
+
+Live playback status is off by default. Turn on **Share playback status with music servers** to show the current song and position on the server.
+
+## Combine Jellyfin with other music
+
+Jellyfin, [Navidrome](/docs/navidrome/) and local folders can all feed one library. Switch a source off to hide it without removing it. If you have the same recording in two places, the version picker lets you choose which copy plays.
+
+## Listen offline
+
+Use **Downloads** to keep songs on your device. Set the download quality, decide whether metered networks are allowed, and keep favourites or whole playlists up to date. See [downloads and privacy](/docs/features/#downloads-privacy-and-integrations).
+
+## Next steps
+
+- [Download Aurestia for your platform](/docs/install/)
+- [Follow synced lyrics with romaji and translation](/docs/lyrics/)
+- [See the lobby themes and visualizers](/docs/screenshots/)
+- [Run the player in a browser](/docs/deploy/)

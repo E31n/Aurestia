@@ -1,0 +1,63 @@
+---
+title: Use Aurestia with Navidrome
+description: Connect Navidrome, Gonic or any OpenSubsonic server to a free desktop, Android and web client with synced lyrics, ratings, playlists and offline music.
+head:
+  - tag: title
+    content: Navidrome Client for Windows, Linux, macOS & Android | Aurestia
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Aurestia is a free, open-source client for **Navidrome** and other Subsonic servers. It runs on Windows, Linux, macOS, Android and in a browser. Your server’s music sits in the same library as your local folders, so one search covers both.
+
+## Connect your server
+
+1. [Install Aurestia](/docs/install/) and open **Sources**.
+2. Choose **Add source**, then **Navidrome / Subsonic**.
+3. Enter the server address, such as `https://music.example.com`, with your user name and password. Aurestia assumes HTTPS if you leave out the scheme.
+4. Test the connection, then save it. The first scan copies track details into a local library. Your audio stays on the server.
+
+If the server has several music libraries, choose the ones you want on that source. Selecting all of them includes libraries you add later.
+
+Aurestia signs in with a salted token or an API key, and never puts your password in a request. If the server uses its own certificate, the desktop app asks you to check the SHA-256 fingerprint before trusting it.
+
+<Aside type="note" title="Android needs HTTPS">
+Android streams only from an `https://` address. Put a reverse proxy with a certificate in front of Navidrome if it currently answers over plain HTTP.
+</Aside>
+
+## What works with Navidrome
+
+| Feature | What Aurestia does |
+| --- | --- |
+| Library | Scans the server into a local library, with live search |
+| Likes and ratings | Writes hearts and one to five stars back to the server |
+| Playlists | Reads, creates and edits playlists that your account can change |
+| Lyrics | Loads lyrics from servers with the OpenSubsonic `songLyrics` extension, including word timing where available |
+| Streaming quality | Plays the original file, or asks the server to transcode to 320, 256, 192, 128 or 96 kbps |
+| Play counts | Reports a completed listen once |
+| Similar songs | Uses the server’s similarity results |
+
+Live playback status is off by default. Turn on **Share playback status with music servers** to show the current song and position on the server.
+
+## Other Subsonic servers
+
+Aurestia uses the Subsonic API and checks which OpenSubsonic extensions the server offers. **Gonic** and other compatible servers use the same **Navidrome / Subsonic** option. Features such as word-timed lyrics depend on the server.
+
+## Mix your server with local files
+
+Add a music folder beside the server and browse them together. When both have the same recording, the version picker shows each source so you can choose which copy to play. A playlist can combine songs from different servers and folders. A mixed playlist stays on your device and does not sync.
+
+## Listen offline
+
+Use **Downloads** to keep songs, and set policies for favourites and playlists. You choose the download quality separately from Wi-Fi and metered streaming quality. See [downloads and privacy](/docs/features/#downloads-privacy-and-integrations).
+
+## Use it in a browser
+
+The web client runs beside Navidrome in Docker. The [self-hosting guide](/docs/deploy/#connect-a-navidrome-or-music-server) covers the Compose file, HTTPS and the relay’s security limits. Read it before opening the relay to other devices, because it has no login of its own.
+
+## Next steps
+
+- [Download Aurestia for your platform](/docs/install/)
+- [Show romaji, pinyin and translations beside your lyrics](/docs/lyrics/)
+- [Rebuild the home screen](/docs/features/#build-a-lobby)
+- [Connect Jellyfin as well](/docs/jellyfin/)

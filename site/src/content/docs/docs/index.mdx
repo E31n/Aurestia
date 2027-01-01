@@ -1,6 +1,9 @@
 ---
 title: Aurestia Wiki
-description: Documentation for installing, customizing, self-hosting, and building Aurestia.
+description: Guides for the free, open-source Aurestia music player. Install it, connect Navidrome or Jellyfin, rebuild the home screen and host the web player yourself.
+head:
+  - tag: title
+    content: "Aurestia Docs: Install, Customize & Self-Host the Music Player"
 ---
 
 import { Card, CardGrid, Aside } from '@astrojs/starlight/components';
@@ -16,6 +19,12 @@ Read the [v0.1.1 stable release notes](/docs/release-v0-1-1/) and check [GitHub 
 <CardGrid>
   <Card title="Installation & Downloads" icon="rocket">
     Choose an available package, verify `SHA256SUMS`, or build from source. [Go to Install &rarr;](/docs/install/)
+  </Card>
+  <Card title="Navidrome, Subsonic & Jellyfin" icon="seti:audio">
+    Play your server’s library beside your local files. Set up [Navidrome or another Subsonic server](/docs/navidrome/), or connect [Jellyfin](/docs/jellyfin/).
+  </Card>
+  <Card title="Synced Lyrics & Romaji" icon="comment">
+    Add readings and translations, fix timing and loop a passage. [Read the lyrics guide &rarr;](/docs/lyrics/)
   </Card>
   <Card title="Features Guide" icon="star">
     Customize your lobby, [browse plugins](/docs/features/#browse-plugins), build smart playlists and explore synced lyrics, EQ and 18 visualizers. [Read Features &rarr;](/docs/features/)

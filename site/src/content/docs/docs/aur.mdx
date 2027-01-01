@@ -1,7 +1,30 @@
 ---
 title: Arch Linux & AUR Packaging
-description: Prepare, test, and publish the aurestia-bin Arch Linux package from release artifacts.
+description: Install the aurestia-bin music player package from the AUR on Arch Linux, or prepare, test and publish the package recipe from release files.
+head:
+  - tag: title
+    content: "Aurestia on Arch Linux: aurestia-bin AUR Package"
 ---
+
+## Install from the AUR
+
+[`aurestia-bin`](https://aur.archlinux.org/packages/aurestia-bin) is published for `x86_64`. Install it with an AUR helper such as `yay`:
+
+```sh
+yay -S aurestia-bin
+```
+
+Or build it with `makepkg`. Read the `PKGBUILD` first, as you would for any AUR package:
+
+```sh
+git clone https://aur.archlinux.org/aurestia-bin.git
+cd aurestia-bin
+makepkg -si
+```
+
+The rest of this page is for people who maintain the package.
+
+## What the package contains
 
 The release workflow prepares **`aurestia-bin`** for `x86_64`, packaging the upstream Linux executable, relay binary, desktop entry, icon, and notices. Templates live in `packaging/aur/` in the repository; the generated `PKGBUILD` fills in the real version and checksums.
 

@@ -4,12 +4,18 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Added
+
+- The website has guides for Navidrome and other Subsonic servers, Jellyfin, and synced lyrics with romaji and translation. The landing page links to them.
+- Shared links to the website show a preview card with the landing page's record illustration. Each page also tells search engines its title, summary, place in the site and last change.
+
 ### Changed
 
 - The app, installer, tray, web app and website icons sit on a dark purple squircle, so the white logo no longer disappears on light backgrounds.
 
 ### Fixed
 
+- The installation guide covers the published `aurestia-bin` package instead of saying that the AUR has no listing.
 - The features guide now links to Android script plugin imports as released rather than as an upcoming alpha.
 - The local check runner keeps the encoded environment out of error messages when shell setup fails.
 - Local checks now preserve spaces, quotes and line breaks in Git filenames when selecting affected crates.

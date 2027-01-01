@@ -1,0 +1,121 @@
+---
+// The 1200 x 630 share card. Dev server only. See "Share image" in the README to photograph it again.
+import { readFileSync } from 'node:fs';
+import HeroIllustration from '../components/HeroIllustration.astro';
+import logoImg from '../assets/brand/aurestia.svg';
+import backdrop from '../assets/kando/bg-dark.webp';
+
+// The app's own Inter sits outside the site folder, where the dev server refuses to serve files.
+const inter = readFileSync('../ui/au-ui-kit/fonts/InterVariable.ttf', 'base64');
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <title>Aurestia share card</title>
+    <style is:inline set:html={`@font-face{font-family:"Inter Card";src:url("data:font/ttf;base64,${inter}");font-weight:100 900}`}></style>
+  </head>
+  <body style={`background-image:url("${backdrop.src}")`}>
+    <main>
+      <div class="copy">
+        <p class="wordmark"><span>Aurestia</span><img src={logoImg.src} alt="" /></p>
+        <p class="tagline">The open-source music player with a home screen you can rebuild.</p>
+        <p class="platforms">Windows, Linux, macOS, Android and web</p>
+      </div>
+      <div class="art"><HeroIllustration /></div>
+    </main>
+  </body>
+</html>
+
+<style is:global>
+  :root {
+    --sl-font-mono: Consolas, ui-monospace, monospace;
+  }
+
+  body {
+    width: 1200px;
+    height: 630px;
+    margin: 0;
+    overflow: hidden;
+    background: #000 top center / cover no-repeat;
+    font-family: 'Inter Card', sans-serif;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 560px 1fr;
+    align-items: center;
+    height: 100%;
+    padding-left: 72px;
+    box-sizing: border-box;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .wordmark {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    color: #f6f6ff;
+    font-size: 116px;
+    font-weight: 300;
+    letter-spacing: -0.045em;
+    line-height: 0.96;
+  }
+
+  .wordmark img {
+    width: 60px;
+    height: 60px;
+    filter: drop-shadow(0 0 18px rgba(159, 160, 255, 0.55));
+  }
+
+  .tagline {
+    margin-top: 30px;
+    max-width: 500px;
+    color: #e2e0f5;
+    font-size: 34px;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  astro-dev-toolbar {
+    display: none;
+  }
+
+  .platforms {
+    margin-top: 30px;
+    color: #b9baff;
+    font-size: 23px;
+  }
+
+  .art {
+    width: 550px;
+  }
+
+  .au-astrolabe {
+    max-width: none !important;
+  }
+
+  /* One chosen moment of the landing animation, with the ripples open. */
+  .au-tag {
+    display: none !important;
+  }
+
+  .au-ripple-1 {
+    transform: scale(1.8);
+    opacity: 0.7;
+  }
+
+  .au-ripple-2 {
+    transform: scale(3.1);
+    opacity: 0.42;
+  }
+
+  .au-ripple-3 {
+    transform: scale(4.5);
+    opacity: 0.18;
+  }
+</style>
