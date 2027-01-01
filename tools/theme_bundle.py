@@ -62,7 +62,7 @@ def install(catalog, name, data_dir, cdn):
         raise FileExistsError(f"Theme already present at {dest}")
     if cdn:
         url = urllib.parse.urlsplit(cdn)
-        if url.scheme != "https" or not url.hostname or url.username or url.query or url.fragment:
+        if url.scheme != "https" or not url.hostname or url.username is not None or url.query or url.fragment:
             raise ValueError("Expected an HTTPS directory URL")
         with urllib.request.build_opener(NoRedirect).open(cdn.rstrip("/") + "/" + filename, timeout=20) as remote:
             raw = remote.read(entry["size"] + 1)

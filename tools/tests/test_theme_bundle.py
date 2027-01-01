@@ -4,11 +4,26 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from tools import theme_bundle
 
 
 class ThemeBundleTest(unittest.TestCase):
+    def test_rejects_cdn_credentials_before_download(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog = Path(tmp) / "catalog.json"
+            entry = {"sha256": "0" * 64, "size": 1}
+            catalog.write_text(json.dumps({"demo": entry}), encoding="utf8")
+            with patch("urllib.request.build_opener") as opener:
+                for userinfo in ("user:pass", ":pass", ""):
+                    cdn = f"https://{userinfo}@example.invalid/themes/"
+                    with self.subTest(userinfo=userinfo), self.assertRaisesRegex(
+                        ValueError, "Expected an HTTPS directory URL"
+                    ):
+                        theme_bundle.install(catalog, "demo", Path(tmp), cdn)
+                opener.assert_not_called()
+
     def test_install_is_selective_and_rejects_changes(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "packs"

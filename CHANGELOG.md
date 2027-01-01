@@ -4,6 +4,10 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ## [Unreleased]
 
+### Fixed
+
+- The theme installer now rejects CDN credentials before downloading a theme, even when the username is empty.
+
 ## [0.1.1] - 2027-01-01
 
 See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upgrade instructions.
