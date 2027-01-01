@@ -1392,7 +1392,13 @@ fn library_and_shortcuts_in_the_desktop_frame() {
     use au_contracts::engine::{SourceState, SourceStatus, SourcesSlice};
     use au_contracts::ids::SourceId;
     use au_contracts::provider::{Capabilities, SourceConfig, SourceKind};
-    for (name, kind) in [("sources", RouteKind::Sources), ("shortcuts", RouteKind::Settings)] {
+    // The desktop frame uses the host's window controls and scrollbar placement.
+    let shortcuts = if cfg!(target_os = "linux") {
+        "shortcuts-linux"
+    } else {
+        "shortcuts"
+    };
+    for (name, kind) in [("sources", RouteKind::Sources), (shortcuts, RouteKind::Settings)] {
         shot(&format!("shell/{name}"), DESKTOP, ThemeMode::Dark, move |_, cx| {
             let engine = FakeEngine::new();
             engine.set_playback(paused_slice());

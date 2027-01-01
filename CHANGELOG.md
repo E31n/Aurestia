@@ -50,6 +50,7 @@ See the [release notes](docs/releases/v0.1.1.md) for platform highlights and upg
 
 ### Fixed
 
+- The About and Shortcuts visual tests compare Linux window controls, scrollbars and platform labels against reviewed Linux renders.
 - Script plugins now keep their local listening socket open across startup, preventing intermittent address conflicts when changing settings or restarting.
 - Updated the desktop visual checks for album selection, the embedded visualizer and both sizes of the Sources page.
 - Workspace checks now cover visualizer and plugin fixtures under strict linting and verify routing for plugin catalogs and source likes. Lyrics restart tests keep their simulated clock independent of the outer task scheduler.

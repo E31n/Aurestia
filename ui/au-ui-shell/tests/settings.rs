@@ -1232,7 +1232,12 @@ fn every_setting_appears_once() {
 #[test]
 fn settings_looks_right() {
     au_ui_kit::testing::shot_after(
-        "settings/updates",
+        // About includes the host OS and architecture in the version line.
+        if cfg!(target_os = "linux") {
+            "settings/updates-linux"
+        } else {
+            "settings/updates"
+        },
         DESKTOP,
         ThemeMode::Dark,
         |window, cx| {
