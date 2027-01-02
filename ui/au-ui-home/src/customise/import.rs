@@ -1,18 +1,46 @@
 //! A file selection starts inspection only. The engine checks the review id again at import.
 use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
 
 use au_contracts::engine::{FileInput, HomeIntent, Intent};
-use au_contracts::home::PackReview;
+use au_contracts::home::{ArtRef, PackReview};
+use au_contracts::nav::{Route, RouteKind};
 use au_contracts::widget::Permission;
-use au_ui_kit::controls::{ButtonVariants as _, button, switch_only};
-use au_ui_kit::{Tokens, t};
+use au_home::pack::EXTENSION;
+use au_ui_kit::controls::{ButtonVariants as _, Sizable as _, button, switch_only};
+use au_ui_kit::{Tokens, UiCx, t};
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::{
-    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Task, div, px, text,
+    AnyElement, App, Context, FontWeight, Global, InteractiveElement as _, IntoElement, ParentElement as _,
+    PathPromptOptions, SharedString, StatefulInteractiveElement as _, Styled as _, Task, div, px, text,
 };
 
 use super::Lobbies;
+
+/// A shared lobby that was opened from outside, until the page has taken it.
+#[derive(Default)]
+pub(super) struct Opened(Option<PathBuf>);
+
+impl Global for Opened {}
+
+/// Whether this is a shared lobby and not music.
+pub fn is_lobby(path: &Path) -> bool {
+    path.extension().is_some_and(|end| end.eq_ignore_ascii_case(EXTENSION))
+}
+
+/// Shows the review of a shared lobby, as if it had been picked on the page of the lobbies.
+pub fn open_lobby(path: PathBuf, cx: &mut App) {
+    let Some(ui) = UiCx::shared(cx).cloned() else { return };
+    cx.set_global(Opened(Some(path)));
+    if ui.nav.current(cx).kind != RouteKind::Customise {
+        let route = Route {
+            kind: RouteKind::Customise,
+            id: None,
+            text: None,
+        };
+        ui.nav.go(route, cx);
+    }
+}
 
 #[derive(Default)]
 pub(super) struct Import {
@@ -20,6 +48,23 @@ pub(super) struct Import {
     waiting: bool,
     review: Option<String>,
     selected: BTreeSet<Access>,
+    file: Option<PathBuf>,
+    /// The name of a lobby that was confirmed and is not there yet.
+    confirmed: Option<String>,
+    /// The name of the lobby that was just installed. Its file is still there.
+    installed: Option<String>,
+}
+
+/// Hosts that the lobbies of the app load their pictures from anyway.
+fn known_hosts() -> BTreeSet<String> {
+    let docs = au_home::presets::builtin_presets().unwrap_or_default();
+    docs.iter()
+        .flat_map(|doc| [Some(&doc.scene.art), doc.hero.as_ref().map(|hero| &hero.art)])
+        .filter_map(|art| match art? {
+            ArtRef::Link { url, .. } => Some(url.split('/').nth(2)?.to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect()
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -48,7 +93,24 @@ impl Import {
         {
             self.review = Some(pack.id.clone());
             self.waiting = false;
-            self.selected.clear();
+            let known = known_hosts();
+            self.selected = pack
+                .art_hosts
+                .iter()
+                .filter(|host| known.contains(&host.to_ascii_lowercase()))
+                .cloned()
+                .map(Access::Media)
+                .collect();
+        }
+        // The engine lets go of a review only when its lobby is there.
+        if pending.is_none()
+            && let Some(name) = self.confirmed.take()
+            && self
+                .file
+                .as_deref()
+                .is_some_and(|file| is_lobby(file) && file.is_file())
+        {
+            self.installed = Some(name);
         }
         if self.review.as_deref() != pending.map(|pack| pack.id.as_str()) {
             self.review = None;
@@ -73,16 +135,82 @@ impl Lobbies {
                     Ok(Ok(None)) => return,
                     _ => return page.set_notice(t!("customise.picker-failed"), cx),
                 };
-                let Some(path) = paths.first().and_then(|path| path.to_str()) else {
-                    return page.set_notice(t!("customise.picker-failed"), cx);
-                };
-                page.notice = None;
-                page.import.waiting = true;
-                page.ui.engine.dispatch(Intent::Home(HomeIntent::ImportPack {
-                    file: FileInput::Path(path.to_owned()),
-                }));
+                match paths.into_iter().next() {
+                    Some(path) => page.read_pack(path, cx),
+                    None => page.set_notice(t!("customise.picker-failed"), cx),
+                }
             });
         }));
+    }
+
+    fn read_pack(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let Some(text) = path.to_str() else {
+            return self.set_notice(t!("customise.picker-failed"), cx);
+        };
+        let file = FileInput::Path(text.to_owned());
+        self.notice = None;
+        self.import = Import {
+            _picker: self.import._picker.take(),
+            waiting: true,
+            file: Some(path),
+            ..Import::default()
+        };
+        self.ui.engine.dispatch(Intent::Home(HomeIntent::ImportPack { file }));
+        cx.notify();
+    }
+
+    /// Takes a file that was opened from outside.
+    pub(super) fn take_opened(&mut self, cx: &mut Context<Self>) {
+        if let Some(path) = cx.default_global::<Opened>().0.take() {
+            self.read_pack(path, cx);
+        }
+    }
+
+    fn delete_file(&mut self, cx: &mut Context<Self>) {
+        self.import.installed = None;
+        let Some(path) = self.import.file.take() else { return };
+        let delete = cx
+            .background_executor()
+            .spawn(async move { std::fs::remove_file(path) });
+        self.import._picker = Some(cx.spawn(async move |view, cx| {
+            if delete.await.is_err() {
+                let _ = view.update(cx, |page, cx| page.set_notice(t!("customise.file-stays"), cx));
+            }
+        }));
+        cx.notify();
+    }
+
+    /// What happens to the file of a lobby that was just installed.
+    pub(super) fn leftover(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let name = self.import.installed.as_ref()?;
+        let file = self.import.file.as_ref()?.file_name()?.to_string_lossy();
+        let tokens = *Tokens::get(cx);
+        let choice = |id: &'static str, label| {
+            let button = button(id, label).ghost().small().rounded(px(12.));
+            (div().flex_shrink_0().debug_selector(move || id.to_owned()), button)
+        };
+        let (keep, keep_button) = choice("lobby-file-keep", t!("customise.keep-file"));
+        let (delete, delete_button) = choice("lobby-file-delete", t!("customise.delete-file"));
+        Some(
+            h_flex()
+                .id("lobby-file")
+                .items_center()
+                .gap_3()
+                .px(px(16.))
+                .py(px(8.))
+                .rounded(px(12.))
+                .bg(tokens.sheet_strong)
+                .child(div().min_w_0().text_size(px(13.)).text_color(tokens.ink).child(text!(
+                    id = "lobby-file-text",
+                    t!("customise.installed", name = name.as_str(), file = file.as_ref())
+                )))
+                .child(keep.child(keep_button.on_click(cx.listener(|page, _, _, cx| {
+                    page.import = Import::default();
+                    cx.notify();
+                }))))
+                .child(delete.child(delete_button.on_click(cx.listener(|page, _, _, cx| page.delete_file(cx)))))
+                .into_any_element(),
+        )
     }
 
     fn confirm(&mut self, shown: &str, cx: &mut Context<Self>) {
@@ -98,6 +226,8 @@ impl Lobbies {
             }
         }
         self.import.review = None;
+        let home = self.ui.engine.slices().home.borrow().clone();
+        self.import.confirmed = home.pending_import.as_ref().map(|pack| pack.name.clone());
         self.ui.engine.dispatch(Intent::Home(HomeIntent::ConfirmImport {
             review: shown.to_owned(),
             grants,

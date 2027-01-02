@@ -279,16 +279,19 @@ impl Documents {
         Ok(())
     }
 
-    pub(super) async fn delete(&mut self, id: PresetId) -> Result<(), CoreError> {
+    /// Gives back what was deleted.
+    pub(super) async fn delete(&mut self, id: PresetId) -> Result<HomeDoc, CoreError> {
         if self.find(id)?.builtin || id == self.active {
             return Err(CoreError::new(
                 ErrorCode::Conflict,
                 "cannot delete the active or a built-in preset",
             ));
         }
+        // One that cannot be read can still be deleted.
+        let doc = self.repo.preset(id).await.unwrap_or_default();
         self.repo.delete_preset(id).await?;
         self.presets.retain(|row| row.id != id);
-        Ok(())
+        Ok(doc)
     }
 }
 

@@ -5,12 +5,13 @@ use std::io::{Cursor, Read, Write};
 
 use zip::unstable::read::ZipIterable;
 use zip::write::SimpleFileOptions;
-use zip::{ZipReadOptions, ZipWriter};
+use zip::{CompressionMethod, ZipReadOptions, ZipWriter};
 
 use super::{Folder, PackError};
 
 const MAX_FILES: usize = 500;
-const MAX_BYTES: u64 = 64 * 1024 * 1024;
+/// Enough for a character with a few long videos.
+pub const MAX_BYTES: u64 = 256 * 1024 * 1024;
 
 pub(super) fn path(name: &str) -> Result<(), PackError> {
     if name.len() > 200
@@ -140,8 +141,14 @@ pub(super) fn write(files: Folder) -> Result<Vec<u8>, PackError> {
     check(&files)?;
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, data) in files {
+        // Pictures, videos and sounds are compressed already.
+        let method = if name.starts_with("media/") {
+            CompressionMethod::Stored
+        } else {
+            CompressionMethod::Deflated
+        };
         writer
-            .start_file(name, SimpleFileOptions::default())
+            .start_file(name, SimpleFileOptions::default().compression_method(method))
             .map_err(|_| PackError::InvalidZip)?;
         writer.write_all(&data).map_err(|_| PackError::InvalidZip)?;
     }

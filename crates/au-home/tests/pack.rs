@@ -7,7 +7,9 @@ use std::io::{Cursor, Read, Write};
 use au_contracts::home::{ArtRef, HomeDoc, Skin};
 use au_contracts::platform::Files;
 use au_contracts::widget::{Permission, WidgetOrigin};
-use au_home::pack::{Folder, ImportedPack, PackError, export, export_with_files, inspect, unpack};
+use au_home::pack::{
+    Folder, ImportedPack, Local, PackError, export, export_with_files, inspect, local_files, open, seal, unpack,
+};
 use au_testkit::{FakeFiles, FakeRuntime};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -20,7 +22,20 @@ fn stored() -> SimpleFileOptions {
     SimpleFileOptions::default().compression_method(CompressionMethod::Stored)
 }
 
+/// The first bytes of a PNG, which is all that is looked at here.
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n picture";
+const FONT: &[u8] = b"\0\x01\0\0 font";
+
+fn lock(zip: Vec<u8>) -> Vec<u8> {
+    seal(zip).expect("lock")
+}
+
+/// A pack by somebody who has the key as well, since it is in the source.
 fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    lock(plain(entries))
+}
+
+fn plain(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     for (name, data) in entries {
         writer.start_file(name, stored()).expect("start file");
@@ -30,10 +45,14 @@ fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 fn packed(bytes: &[u8], path: &str) -> Vec<u8> {
-    let mut zip = ZipArchive::new(Cursor::new(bytes)).expect("archive");
+    let mut zip = unlocked(bytes);
     let mut data = Vec::new();
     zip.by_name(path).expect("entry").read_to_end(&mut data).expect("body");
     data
+}
+
+fn unlocked(bytes: &[u8]) -> ZipArchive<Cursor<Vec<u8>>> {
+    ZipArchive::new(Cursor::new(open(bytes).expect("locked by the app"))).expect("archive")
 }
 
 fn import(bytes: &[u8], grants: &[Permission], hosts: &[String]) -> ImportedPack {
@@ -213,7 +232,7 @@ fn own_widgets_and_skin_travel_along() {
     };
     let folder = Folder::from([
         ("skin.json".into(), serde_json::to_vec(&skin).expect("skin")),
-        ("fonts/new.ttf".into(), vec![7, 8]),
+        ("fonts/new.ttf".into(), FONT.to_vec()),
     ]);
     let bytes = export(&lobby(), Some(&folder), &widgets()).expect("export");
     let review = inspect(&bytes).expect("review");
@@ -228,18 +247,22 @@ fn own_widgets_and_skin_travel_along() {
     assert_eq!(result.skin, Some(skin));
     assert_eq!(result.widgets[0].origin, WidgetOrigin::Installed);
     assert_eq!(result.widgets[0].grants, [permission("do:queue")]);
-    assert_eq!(packed(&bytes, "skin/fonts/new.ttf"), [7, 8]);
+    assert_eq!(packed(&bytes, "skin/fonts/new.ttf"), FONT);
 }
 
 #[test]
 fn cached_art_is_never_packed() {
     let mut doc = lobby();
-    let local = Folder::from([
-        ("/private/pic.png".into(), vec![1, 2, 3]),
-        ("/cache/art.png".into(), vec![4]),
+    let picture = || Local {
+        bytes: PNG.to_vec(),
+        ..Local::default()
+    };
+    let local = BTreeMap::from([
+        ("/private/pic.png".into(), picture()),
+        ("/cache/art.png".into(), picture()),
     ]);
     let bytes = export_with_files(&doc, None, &widgets(), &local).expect("export links");
-    assert_eq!(ZipArchive::new(Cursor::new(&bytes)).expect("zip").len(), 2);
+    assert_eq!(unlocked(&bytes).len(), 2);
     assert!(
         String::from_utf8(packed(&bytes, "pack.json"))
             .expect("json")
@@ -249,7 +272,8 @@ fn cached_art_is_never_packed() {
         path: "/cache/art.png".into(),
     };
     let cached = export_with_files(&doc, None, &widgets(), &local).expect("refuse cached copy");
-    assert_eq!(ZipArchive::new(Cursor::new(cached)).expect("zip").len(), 2);
+    assert_eq!(unlocked(&cached).len(), 2);
+    assert!(local_files(&doc).expect("files").is_empty());
     doc.scene.art = ArtRef::File {
         path: "/private/pic.png".into(),
     };
@@ -259,15 +283,19 @@ fn cached_art_is_never_packed() {
             .expect("json")
             .contains("/private")
     );
-    assert_eq!(ZipArchive::new(Cursor::new(denied)).expect("zip").len(), 2);
+    assert_eq!(unlocked(&denied).len(), 2);
+    assert_eq!(
+        local_files(&doc).expect("files"),
+        ["/private/pic.png".to_owned()].into()
+    );
     let allowed = export_with_files(&doc, None, &widgets(), &local).expect("local file confirmed");
-    assert_eq!(ZipArchive::new(Cursor::new(&allowed)).expect("zip").len(), 3);
+    assert_eq!(unlocked(&allowed).len(), 3);
     let ArtRef::File { path } = import(&allowed, &[], &[]).doc.scene.art else {
         panic!("missing local file")
     };
     assert_eq!(
         packed(&allowed, path.strip_prefix("/data/packs/first/").expect("inside pack")),
-        [1, 2, 3]
+        PNG
     );
 }
 
@@ -297,7 +325,7 @@ fn reject(bytes: &[u8], reason: PackError) {
 
 fn bomb() -> Vec<u8> {
     // Introduce a ZIP64 uncompressed size in the central directory of a one-byte entry.
-    let mut bytes = archive(&[("x", b"x")]);
+    let mut bytes = plain(&[("x", b"x")]);
     let start = bytes.windows(4).position(|w| w == b"PK\x01\x02").expect("header");
     bytes[start + 24..start + 28].copy_from_slice(&u32::MAX.to_le_bytes());
     bytes[start + 30..start + 32].copy_from_slice(&12_u16.to_le_bytes());
@@ -324,28 +352,28 @@ fn hostile_zips() {
     }
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     writer.add_symlink("pointer", "../x", stored()).expect("link");
-    reject(&writer.finish().expect("zip").into_inner(), PackError::Symlink);
+    reject(&lock(writer.finish().expect("zip").into_inner()), PackError::Symlink);
     for other in ["skin/ART", "skin/art/sub"] {
         reject(&archive(&[("skin/art", b"1"), (other, b"2")]), PackError::Duplicate);
     }
-    let mut duplicate = archive(&[("skin/X", b"1"), ("skin/Y", b"2")]);
+    let mut duplicate = plain(&[("skin/X", b"1"), ("skin/Y", b"2")]);
     for i in 0..=duplicate.len() - 6 {
         if &duplicate[i..i + 6] == b"skin/Y" {
             duplicate[i + 5] = b'X';
         }
     }
-    reject(&duplicate, PackError::Duplicate);
-    reject(&bomb(), PackError::TooLarge);
+    reject(&lock(duplicate), PackError::Duplicate);
+    reject(&lock(bomb()), PackError::TooLarge);
     let mut over = ZipWriter::new(Cursor::new(Vec::new()));
     for n in 0..501 {
         over.start_file(format!("media/{n}"), stored()).expect("entry");
     }
-    reject(&over.finish().expect("zip").into_inner(), PackError::TooManyFiles);
+    reject(&lock(over.finish().expect("zip").into_inner()), PackError::TooManyFiles);
     let mut many = ZipWriter::new(Cursor::new(Vec::new()));
     for n in 0..100_000 {
         many.start_file(format!("media/{n}"), stored()).expect("entry");
     }
-    reject(&many.finish().expect("zip").into_inner(), PackError::TooManyFiles);
+    reject(&lock(many.finish().expect("zip").into_inner()), PackError::TooManyFiles);
 }
 
 #[test]
@@ -374,6 +402,84 @@ fn rejects_builtin_ids_and_external_file_references() {
 }
 
 #[test]
+fn only_files_of_this_app_are_read() {
+    let good = untrusted();
+    inspect(&good).expect("exported by the app");
+    // An ordinary archive with the same contents, and one that is no archive at all.
+    reject(&open(&good).expect("archive"), PackError::NotLocked);
+    reject(b"", PackError::NotLocked);
+    for at in [5, good.len() / 2, good.len() - 1] {
+        let mut edited = good.clone();
+        edited[at] ^= 1;
+        reject(&edited, PackError::Damaged);
+    }
+    reject(&good[..good.len() - 1], PackError::Damaged);
+    reject(&good[..9], PackError::Damaged);
+    let mut later = good;
+    later[4] += 1;
+    reject(&later, PackError::Newer);
+}
+
+#[test]
+fn nothing_but_what_a_lobby_uses_comes_in() {
+    let manifest = br#"{"schema":1,"name":"A","author":"","license":"","home":{}}"#;
+    let with = |name: &str, data: &[u8]| archive(&[("pack.json", manifest), (name, data)]);
+    for (name, data) in [
+        ("media/a.webp", b"RIFF\x04\0\0\0WEBP".as_slice()),
+        ("media/rig/a.json", b"{}"),
+        ("media/rig/a.atlas", b"a.png\nsize: 1,1"),
+        ("preview.webp", b"RIFF\x04\0\0\0WEBP"),
+    ] {
+        inspect(&with(name, data)).expect(name);
+    }
+    for (name, data) in [
+        // A program, by its name and behind the name of a picture.
+        ("media/run.exe", b"MZ\x90\0".as_slice()),
+        ("media/a.png", b"MZ\x90\0"),
+        ("media/a.skel", b"MZ\x90\0"),
+        ("media/a.png.lnk", PNG),
+        ("media/a", PNG),
+        ("media/a.webp", PNG.split_at(4).0),
+        ("media/a.js", b"1"),
+        ("media/a.json", b"[1]"),
+        ("media/a.ttf", FONT),
+    ] {
+        reject(&with(name, data), PackError::Forbidden(name.into()));
+    }
+}
+
+#[test]
+fn skeletons_keep_the_files_beside_them() {
+    let mut doc = lobby();
+    let path = "C:\\Rigs\\amiya\\amiya.json";
+    doc.hero.as_mut().expect("hero").art = ArtRef::File { path: path.into() };
+    let local = BTreeMap::from([(
+        path.to_owned(),
+        Local {
+            bytes: b"{}".to_vec(),
+            beside: Folder::from([
+                ("amiya.atlas".into(), b"page.png\nsize: 1,1".to_vec()),
+                ("page.png".into(), PNG.to_vec()),
+            ]),
+        },
+    )]);
+    let bytes = export_with_files(&doc, None, &widgets(), &local).expect("export");
+    let files = FakeFiles::new();
+    let rt = FakeRuntime::new();
+    let imported = rt
+        .block_on(unpack(&bytes, files.as_ref(), DEST, &[], &[]))
+        .expect("import");
+    let ArtRef::File { path } = imported.doc.hero.expect("hero").art else {
+        panic!("the skeleton is gone")
+    };
+    let folder = path.strip_suffix("/amiya.json").expect("its own name");
+    assert!(folder.starts_with(DEST));
+    for name in ["amiya.json", "amiya.atlas", "page.png"] {
+        assert!(files.paths().contains(&format!("{folder}/{name}")), "{name}");
+    }
+}
+
+#[test]
 fn import_never_merges_with_an_existing_folder() {
     let files = FakeFiles::new();
     let rt = FakeRuntime::new();
@@ -387,7 +493,8 @@ fn import_never_merges_with_an_existing_folder() {
 
 #[test]
 fn fuzzed_inputs_leave_no_stray_files() {
-    let original = untrusted();
+    // Damage behind the lock, as somebody with the key could do it.
+    let original = open(&untrusted()).expect("archive");
     let mut seed = 0x5eed_0042_u32;
     let mut next = || {
         seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -401,7 +508,7 @@ fn fuzzed_inputs_leave_no_stray_files() {
             1 => bytes = (0..next() % 1024).map(|_| next() as u8).collect(),
             2 => {
                 let invalid: Vec<_> = (0..next() % 256).map(|_| next() as u8).collect();
-                bytes = archive(&[("pack.json", &invalid)]);
+                bytes = plain(&[("pack.json", &invalid)]);
             }
             _ => {
                 for _ in 0..1 + next() % 8 {
@@ -409,6 +516,7 @@ fn fuzzed_inputs_leave_no_stray_files() {
                 }
             }
         }
+        let bytes = lock(bytes);
         let files = FakeFiles::new();
         let reviewed = inspect(&bytes);
         let result = rt.block_on(unpack(&bytes, files.as_ref(), DEST, &[], &[]));

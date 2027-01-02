@@ -1,4 +1,4 @@
-//! Exporting a saved lobby pack through the engine and the platform save dialog.
+//! Exporting a saved lobby with everything it shows through the engine and the platform save dialog.
 
 #[cfg(not(target_family = "wasm"))]
 mod native {
@@ -18,7 +18,7 @@ mod native {
         name: String,
         cx: &mut Context<Lobbies>,
     ) -> Task<()> {
-        let suggested = format!("{}.aurepack", file_stem(&name));
+        let suggested = format!("{}.{}", file_stem(&name), au_home::pack::EXTENSION);
         let directory = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
         cx.spawn(async move |view, cx| {
             let bytes = match engine.query(Query::ExportPack { preset }).await {
@@ -51,11 +51,11 @@ mod native {
             let write = cx
                 .background_executor()
                 .spawn(async move { std::fs::write(&target, &bytes) });
-            if let Err(error) = write.await {
-                let _ = view.update(cx, |this, cx| {
-                    this.set_notice(t!("customise.share-failed", reason = error.to_string()), cx);
-                });
-            }
+            let message = match write.await {
+                Ok(()) => t!("customise.shared"),
+                Err(error) => t!("customise.share-failed", reason = error.to_string()),
+            };
+            let _ = view.update(cx, |this, cx| this.set_notice(message, cx));
         })
     }
 

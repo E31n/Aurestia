@@ -19,6 +19,7 @@ use au_engine::compose::desktop::{Desktop, desktop, install_crypto_provider};
 use au_platform::media_controls::ShellEvent;
 use au_platform::runtime::TokioRuntime;
 use au_platform::tray;
+use au_ui_home::customise::{is_lobby, open_lobby};
 use au_ui_kit::Assets;
 use au_ui_shell::window::window_options;
 use gpui_kit::{AnyWindowHandle, App, AsyncApp, QuitMode, application, open_window};
@@ -208,6 +209,13 @@ async fn requests(
         if let Request::Open(paths) = request
             && !paths.is_empty()
         {
+            let (lobbies, paths): (Vec<_>, Vec<_>) = paths.into_iter().partition(|path| is_lobby(path));
+            if let Some(lobby) = lobbies.into_iter().next() {
+                cx.update(|cx| open_lobby(lobby, cx));
+            }
+            if paths.is_empty() {
+                continue;
+            }
             let player = app.clone();
             app.runtime()
                 .spawn("open files", Box::pin(async move { player.open_files(paths).await }))

@@ -1,23 +1,26 @@
-//! A review owns its bytes. Only confirmation may unpack them, install packages and switch presets.
+//! Shared lobbies. A review owns its bytes. Only confirmation may unpack them, install packages and switch presets.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use au_contracts::engine::FileInput;
+use au_contracts::engine::{FileInput, NoticeLevel};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::home::{HomeDoc, PackReview, Skin};
 use au_contracts::ids::PresetId;
 use au_contracts::widget::{Permission, WidgetOrigin, WidgetSource};
-use au_home::pack::{self, Folder, ImportedPack, PackError};
+use au_home::pack::{self, Folder, ImportedPack, Local, PackError};
 use au_store::settings::SettingsRepo;
 use au_widgets::install::{Installer, sha256_hex};
 use serde_json::Value;
 
 use super::Change;
 use super::packages::{Packages, chosen, installer, register};
-use crate::spine::{EngineCx, unfilled};
+use crate::spine::{EngineCx, notice, unfilled};
+
+/// Beside `widgets`, `skins` and `plugins` in the data folder.
+const FOLDER: &str = "lobbies";
 
 fn invalid() -> CoreError {
-    CoreError::new(ErrorCode::InvalidInput, "invalid theme pack")
+    CoreError::new(ErrorCode::InvalidInput, "this lobby cannot be read")
 }
 
 fn failure(error: PackError) -> CoreError {
@@ -27,15 +30,53 @@ fn failure(error: PackError) -> CoreError {
     }
 }
 
+/// What the user hears about a file that is not taken.
+fn refusal(error: &PackError) -> &'static str {
+    match error {
+        PackError::NotLocked => "widgets.lobby-not-ours",
+        PackError::Damaged => "widgets.lobby-damaged",
+        PackError::Newer => "widgets.lobby-newer",
+        PackError::TooLarge | PackError::TooManyFiles => "widgets.lobby-too-large",
+        _ => "widgets.lobby-refused",
+    }
+}
+
 impl EngineCx {
-    pub(crate) async fn review_pack(&self, file: FileInput) -> Result<(PackReview, Vec<u8>), CoreError> {
+    /// Nothing when the file is refused. The user has heard why by then.
+    pub(crate) async fn review_pack(&self, file: FileInput) -> Result<Option<(PackReview, Vec<u8>)>, CoreError> {
         let bytes = match file {
             FileInput::Bytes(bytes) => bytes,
-            FileInput::Path(path) => chosen(self, &path, 68 * 1024 * 1024).await?,
+            // The lock and the names of the files need a little room as well.
+            FileInput::Path(path) => chosen(self, &path, pack::MAX_BYTES as u32 + (1 << 20)).await?,
             _ => return unfilled(),
         };
-        let review = pack::inspect(&bytes).map_err(failure)?;
-        Ok((review, bytes))
+        match pack::inspect(&bytes) {
+            Ok(review) => Ok(Some((review, bytes))),
+            Err(error) => {
+                tracing::warn!("a shared lobby was refused: {error}");
+                self.notice(notice(NoticeLevel::Error, refusal(&error)));
+                Ok(None)
+            }
+        }
+    }
+
+    /// Removes the files that came with a lobby, unless another lobby still shows them.
+    pub(crate) async fn forget_lobby_files(&self, doc: &HomeDoc) -> Result<(), CoreError> {
+        let parent = format!("{}/{FOLDER}", self.platform.dirs().data);
+        let paths = pack::local_files(doc).unwrap_or_default();
+        let folders: BTreeSet<_> = paths
+            .iter()
+            .filter_map(|path| path.strip_prefix(&parent)?.strip_prefix('/')?.split('/').next())
+            .collect();
+        for folder in folders {
+            let used = SettingsRepo::new(self.db()?.clone())
+                .presets_mention(format!("/{FOLDER}/{folder}/"))
+                .await?;
+            if !used {
+                self.files.remove(&format!("{parent}/{folder}")).await?;
+            }
+        }
+        Ok(())
     }
 
     pub(crate) async fn confirm_pack(
@@ -48,7 +89,7 @@ impl EngineCx {
         let _guard = packages.get(self).lock().await;
         let (review, bytes) = snapshot;
         let data = self.platform.dirs().data;
-        let parent = format!("{data}/packs");
+        let parent = format!("{data}/{FOLDER}");
         let mut serial = 0u64;
         let (root, mut pack) = loop {
             let root = format!("{parent}/{}-{serial}", review.id);
@@ -148,9 +189,68 @@ impl EngineCx {
                 widgets.insert(tile.widget.clone(), files);
             }
         }
-        // ExportPack gives no permission to embed private media or linked-art caches.
-        pack::export(&doc, skin.as_ref(), &widgets)
+        // Pictures behind a link stay links. Only files of this computer have to travel along.
+        let mut local = BTreeMap::new();
+        for path in pack::local_files(&doc).map_err(failure)? {
+            match local_file(self, &path).await {
+                Ok(file) => {
+                    local.insert(path, file);
+                }
+                // The lobby shows its fallback for a file that is gone, here and there.
+                Err(error) if error.code == ErrorCode::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+        pack::export_with_files(&doc, skin.as_ref(), &widgets, &local)
     }
+}
+
+/// The most one picture, video or sound may have. The screens refuse larger ones.
+const LARGEST: u32 = 64 * 1024 * 1024;
+
+async fn local_file(cx: &EngineCx, path: &str) -> Result<Local, CoreError> {
+    let mut file = Local {
+        bytes: chosen(cx, path, LARGEST).await?,
+        beside: Folder::new(),
+    };
+    if !pack::is_skeleton(path) {
+        return Ok(file);
+    }
+    let split = path.rfind(['/', '\\']).map_or(0, |at| at + 1);
+    let (folder, own) = path.split_at(split);
+    let atlas_of = |skeleton: &str| skeleton.rsplit_once('.').map(|(stem, _)| format!("{stem}.atlas"));
+    let mut names: Vec<String> = atlas_of(own).into_iter().collect();
+    // The description of a whole model lies under a fixed name beside its skeleton.
+    if let Ok(model) = chosen(cx, &format!("{folder}model.json"), LARGEST).await
+        && serde_json::from_slice::<Value>(&model).is_ok_and(|model| model["skeleton"]["file"] == own)
+    {
+        names.extend(["model.json", "layers.json", "layerParticles.json"].map(str::to_owned));
+    }
+    let mut seen = BTreeSet::from([own.to_owned()]);
+    while let Some(name) = names.pop() {
+        if seen.len() > 400 || !seen.insert(name.clone()) {
+            continue;
+        }
+        let Ok(bytes) = chosen(cx, &format!("{folder}{name}"), LARGEST).await else {
+            continue;
+        };
+        if name.ends_with(".atlas") {
+            names.extend(pack::atlas_pages(&String::from_utf8_lossy(&bytes)));
+        } else if matches!(name.as_str(), "model.json" | "layers.json" | "layerParticles.json") {
+            let described = serde_json::from_slice(&bytes).unwrap_or_default();
+            names.extend(pack::named_files(&described));
+        } else if pack::is_skeleton(&name) {
+            names.extend(atlas_of(&name));
+        }
+        file.beside.insert(name, bytes);
+    }
+    if !file.beside.keys().any(|name| name.ends_with(".atlas")) {
+        return Err(CoreError::new(
+            ErrorCode::InvalidInput,
+            format!("the atlas of {own} is missing, it must have the same name"),
+        ));
+    }
+    Ok(file)
 }
 
 struct Staged {

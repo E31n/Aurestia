@@ -3,10 +3,9 @@
 use au_contracts::home::{Action, ArtRef, PackReview, Reaction, SoundRef, Tile};
 use au_contracts::widget::{FieldKind, Permission};
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use url::Url;
 
-use super::{Folder, PackError, Policy, Stage, archive, hex};
+use super::{Folder, PackError, Policy, Stage, archive, media};
 
 fn area(name: &str) -> Option<&'static str> {
     // The command palette decides the permission of each individual command.
@@ -21,6 +20,13 @@ fn area(name: &str) -> Option<&'static str> {
         "home" | "theme" | "app" | "web" => Some("app"),
         _ => None,
     }
+}
+
+// The art store separates link downloads in cache/ from originals in picked/.
+fn cached(path: &str) -> bool {
+    path.rsplit(['/', '\\'])
+        .nth(1)
+        .is_some_and(|dir| dir.eq_ignore_ascii_case("cache"))
 }
 
 impl Policy<'_> {
@@ -64,18 +70,15 @@ impl Policy<'_> {
 
     fn local(self, path: &mut String, files: &mut Folder) -> Result<bool, PackError> {
         if let Self::Export { local } = self {
-            // The art store separates link downloads in cache/ from originals in picked/.
-            if path
-                .rsplit(['/', '\\'])
-                .nth(1)
-                .is_some_and(|dir| dir.eq_ignore_ascii_case("cache"))
-            {
+            if cached(path) {
                 return Ok(false);
             }
             let Some(data) = local.get(path) else { return Ok(false) };
-            let name = format!("media/{}", hex(Sha256::new().chain_update(data)));
-            files.entry(name.clone()).or_insert_with(|| data.clone());
-            *path = name;
+            *path = media::store(path, data, files)?;
+        } else if let Self::List { found } = self {
+            if !cached(path) {
+                found.borrow_mut().insert(path.clone());
+            }
         } else {
             archive::path(path)?;
             if !path.starts_with("media/") || !files.contains_key(path) {

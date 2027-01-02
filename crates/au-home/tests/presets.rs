@@ -151,7 +151,12 @@ fn tiles_do_not_cover_each_other() {
 #[test]
 fn characters_stand_still() {
     for doc in presets() {
-        assert_eq!(doc.hero.as_ref().expect("a character").idle, Idle::Still, "{}", doc.name);
+        assert_eq!(
+            doc.hero.as_ref().expect("a character").idle,
+            Idle::Still,
+            "{}",
+            doc.name
+        );
     }
 }
 

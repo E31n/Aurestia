@@ -4,8 +4,12 @@
 mod archive;
 mod consent;
 mod contents;
+mod media;
+mod seal;
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use au_contracts::error::{CoreError, ErrorCode};
@@ -17,11 +21,23 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
+pub use self::archive::MAX_BYTES;
+pub use self::media::{Local, atlas_pages, is_skeleton, local_files, named_files};
+pub use self::seal::{EXTENSION, open, seal};
+
 /// Relative file names and their contents, supplied by the caller on every platform.
 pub type Folder = BTreeMap<String, Vec<u8>>;
 
 #[derive(Debug, PartialEq)]
 pub enum PackError {
+    /// Not a file that Aurestia has made.
+    NotLocked,
+    /// Made by Aurestia, but changed or cut off since.
+    Damaged,
+    /// A later format.
+    Newer,
+    /// Something in it that a lobby cannot use.
+    Forbidden(String),
     InvalidZip,
     UnsafePath,
     Symlink,
@@ -34,6 +50,23 @@ pub enum PackError {
     Builtin,
     Occupied,
     Storage(CoreError),
+}
+
+impl fmt::Display for PackError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotLocked => "this is not a lobby that Aurestia has exported",
+            Self::Damaged => "this file was changed or damaged after it was exported, ask for a new copy",
+            Self::Newer => "this lobby needs a newer version of Aurestia",
+            Self::Forbidden(name) => return write!(f, "a lobby cannot use this file: {name}"),
+            Self::TooLarge | Self::TooManyFiles => {
+                "the pictures, videos and sounds of this lobby are too large together"
+            }
+            Self::Storage(error) => &error.message,
+            Self::Occupied => "this lobby is already there",
+            _ => "this lobby cannot be read",
+        })
+    }
 }
 
 impl From<serde_json::Error> for PackError {
@@ -77,7 +110,11 @@ struct Stage {
 #[derive(Clone, Copy)]
 enum Policy<'a> {
     Export {
-        local: &'a Folder,
+        local: &'a BTreeMap<String, Local>,
+    },
+    /// Only says which files of the user the lobby needs.
+    List {
+        found: &'a RefCell<BTreeSet<String>>,
     },
     Inspect,
     Import {
@@ -98,16 +135,16 @@ pub fn export(
     skin_dir: Option<&Folder>,
     widgets: &BTreeMap<String, Folder>,
 ) -> Result<Vec<u8>, CoreError> {
-    export_with_files(doc, skin_dir, widgets, &Folder::new())
+    export_with_files(doc, skin_dir, widgets, &BTreeMap::new())
 }
 
-/// Supply only the user's files individually approved for sharing, keyed by original
-/// path. Never supply an art cache. Unreferenced bytes are ignored.
+/// `local` holds the files of [`local_files`], keyed by the path in the document. Never supply an art cache.
+/// Unreferenced bytes are ignored. The result is locked.
 pub fn export_with_files(
     doc: &HomeDoc,
     skin_dir: Option<&Folder>,
     widgets: &BTreeMap<String, Folder>,
-    local: &Folder,
+    local: &BTreeMap<String, Local>,
 ) -> Result<Vec<u8>, CoreError> {
     let mut files = Folder::new();
     if let Some(skin) = skin_dir {
@@ -135,9 +172,9 @@ pub fn export_with_files(
         let mut stage = Stage::new(files, doc.clone(), String::new());
         stage.review.name.clone_from(&doc.name);
         stage.prepare(Policy::Export { local })?;
-        archive::write(stage.files)
+        seal::seal(archive::write(stage.files)?)
     })();
-    result.map_err(|error| CoreError::new(ErrorCode::InvalidInput, format!("cannot export theme pack: {error:?}")))
+    result.map_err(|error| CoreError::new(ErrorCode::InvalidInput, error.to_string()))
 }
 
 /// No file port, network client or widget runtime participates in review.
@@ -167,7 +204,8 @@ impl Stage {
     }
 
     fn read(bytes: &[u8], policy: Policy<'_>) -> Result<Self, PackError> {
-        let files = archive::read(bytes)?;
+        let files = archive::read(&seal::open(bytes)?)?;
+        media::check(&files)?;
         let raw = files.get("pack.json").ok_or(PackError::InvalidManifest)?;
         let manifest: Manifest = serde_json::from_slice(raw)?;
         if manifest.schema != 1 || !manifest.home.is_object() {
@@ -205,6 +243,7 @@ impl Stage {
             };
             self.files.insert("pack.json".into(), serde_json::to_vec(&manifest)?);
             archive::check(&self.files)?;
+            media::check(&self.files)?;
         }
         Ok(())
     }

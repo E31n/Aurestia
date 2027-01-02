@@ -26,6 +26,8 @@ use gpui_kit::{
 };
 
 use self::card::{Card, columns_for};
+#[cfg(not(target_family = "wasm"))]
+pub use self::import::{is_lobby, open_lobby};
 
 const UNDO_WINDOW: Duration = Duration::from_secs(6);
 
@@ -113,6 +115,12 @@ impl Lobbies {
             }
         })
         .detach();
+
+        #[cfg(not(target_family = "wasm"))]
+        {
+            cx.observe_global::<import::Opened>(Self::take_opened).detach();
+            cx.defer_in(window, |view, _, cx| view.take_opened(cx));
+        }
 
         Self {
             ui,
@@ -461,6 +469,11 @@ impl Render for Lobbies {
             })
             .child(div().relative().w_full().child(header))
             .child(div().relative().flex_1().min_h_0().w_full().child(body));
+
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(leftover) = self.leftover(cx) {
+            page = page.child(div().relative().w_full().flex().justify_center().child(leftover));
+        }
 
         if let Some(pending) = &self.pending_delete {
             let message = t!("customise.deleted", name = pending.name.as_str());

@@ -65,6 +65,21 @@ impl SettingsRepo {
         })
     }
 
+    /// Whether any saved lobby contains this text.
+    pub fn presets_mention(&self, text: String) -> BoxFut<'static, Result<bool, CoreError>> {
+        let db = self.db.clone();
+        Box::pin(async move {
+            db.read(move |conn| {
+                conn.query_row(
+                    "SELECT EXISTS (SELECT 1 FROM home_presets WHERE instr(doc_json, ?1) > 0)",
+                    [text],
+                    |row| row.get(0),
+                )
+            })
+            .await
+        })
+    }
+
     /// Original bytes for tolerant reading and recovery, before any unknown fields can be lost.
     pub fn preset_json(&self, id: PresetId) -> BoxFut<'static, Result<String, CoreError>> {
         let db = self.db.clone();

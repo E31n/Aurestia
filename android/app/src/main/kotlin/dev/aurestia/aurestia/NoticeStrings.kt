@@ -51,5 +51,10 @@ internal fun noticeString(key: String): Int? = when (key) {
     "sources.preferences-restored" -> R.string.notice_preferences_restored
     "sources.insecure" -> R.string.notice_sources_insecure
     "widgets.review-replaced" -> R.string.notice_widgets_review_replaced
+    "widgets.lobby-not-ours" -> R.string.notice_widgets_lobby_not_ours
+    "widgets.lobby-damaged" -> R.string.notice_widgets_lobby_damaged
+    "widgets.lobby-newer" -> R.string.notice_widgets_lobby_newer
+    "widgets.lobby-too-large" -> R.string.notice_widgets_lobby_too_large
+    "widgets.lobby-refused" -> R.string.notice_widgets_lobby_refused
     else -> null
 }

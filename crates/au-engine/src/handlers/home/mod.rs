@@ -159,7 +159,10 @@ impl Lobby {
             HomeIntent::Apply { preset } => self.docs.select(cx, preset).await?,
             HomeIntent::SaveAs { name } => self.docs.save_as(cx, name).await?,
             HomeIntent::Rename { preset, name } => self.docs.rename(preset, name).await?,
-            HomeIntent::Delete { preset } => self.docs.delete(preset).await?,
+            HomeIntent::Delete { preset } => {
+                let doc = self.docs.delete(preset).await?;
+                cx.forget_lobby_files(&doc).await?;
+            }
             HomeIntent::SaveSkin { skin } => {
                 let id = skins::save(cx, &mut self.skins, skin).await?;
                 self.choose_skin(cx, id)?;
@@ -172,7 +175,7 @@ impl Lobby {
             }
             HomeIntent::ImportPack { file } => {
                 self.pending = None;
-                self.pending = Some(cx.review_pack(file).await?);
+                self.pending = cx.review_pack(file).await?;
                 return Ok(());
             }
             HomeIntent::ConfirmImport {

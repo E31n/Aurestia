@@ -180,10 +180,13 @@ pub struct PackReview { pub id: String, pub name: String, pub author: String, pu
 - `apply(&HomeDoc, &EditOp) -> Result<HomeDoc, EditError>` is pure. Undo keeps 100 documents. A drag is one undo step.
 - Snapping: 1 unit grid, plus the edges and centres of tiles within 1.5 units, plus equal gaps.
 
-## Theme pack (`.aurepack`)
+## Shared lobby (`.aurx`)
 
-- Zip: `pack.json` (`schema`, `name`, `author`, `license`, `home`), optional `skin/`, `widgets/<id>/`, `preview.webp`. It contains every own or installed widget the lobby uses.
-- Import never writes outside its own folder: reject absolute paths, `..`, symlinks, more than 500 files, more than 64 MiB unpacked.
+- A locked archive: `AURX`, one byte for the version (1), a nonce of 24 bytes, then the zip, encrypted with XChaCha20-Poly1305. Every copy of the app has the same key, and the source is open, so the lock is no secret and no proof of an author. It refuses ordinary zips and files that were edited or damaged. **What keeps people safe are the checks below.** The user never sees a password.
+- The zip: `pack.json` (`schema`, `name`, `author`, `license`, `home`), optional `skin/`, `widgets/<id>/`, `media/`, `preview.webp`. It contains every own or installed widget the lobby uses, and every picture, video, sound and skeleton (with its atlas, pages and layers) from this computer. What is behind a link stays a link, and no picture from the cache of links travels.
+- Every file must be of a kind that a lobby uses, by its name and by its first bytes: pictures, sounds, fonts, JSON, skeletons, atlases, texts, and scripts inside `widgets/` only. Anything else refuses the whole file.
+- Installed files go to `lobbies/<review id>-<number>/` in the data folder, and the paths in the lobby point there. Deleting the last lobby that uses them deletes them as well. Afterwards the user chooses whether the `.aurx` file stays.
+- Import never writes outside its own folder: reject absolute paths, `..`, symlinks, more than 500 files, more than 256 MiB unpacked.
 - Import shows a review first (`PackReview`): what it contains, which hosts its art links use, which permissions its widgets want, and what its tiles and pictures do when touched. Nothing is fetched or run before the user confirms.
 - **Actions from a pack are not the user's own.** What is confirmed holds for the pack's widgets, each as far as it asks for it, and for its actions. Import writes it into `grants` of every action in the document: tiles, reactions and settings of kind `action`, whatever stood there before. Such an action may do only that, and nothing at all when nothing was confirmed. Links to hosts that were not allowed do not come along: a picture shows its fallback, a sound is gone. An action set in the app has no `grants` and may do everything. Export leaves `grants` out.
 - Export refuses to embed cached copies of linked art. It keeps the link.

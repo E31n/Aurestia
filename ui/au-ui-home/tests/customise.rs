@@ -272,12 +272,12 @@ fn inspect_before_import_and_grant_only_selected_access(cx: &mut TestAppContext)
     let (_, view) = open(cx, fake.clone());
     let at = bounds(view, "lobbies-import").center();
     click(view, at);
-    view.simulate_path_prompt_response(|_| Some(vec!["dusk.aurepack".into()]));
+    view.simulate_path_prompt_response(|_| Some(vec!["dusk.aurx".into()]));
     paint(view);
     assert_eq!(
         fake.intents(),
         [Intent::Home(HomeIntent::ImportPack {
-            file: FileInput::Path("dusk.aurepack".into()),
+            file: FileInput::Path("dusk.aurx".into()),
         })]
     );
     let mut home = (**fake.slices().home.borrow()).clone();
@@ -308,6 +308,51 @@ fn inspect_before_import_and_grant_only_selected_access(cx: &mut TestAppContext)
             allow_hosts: vec![],
         }))
     );
+}
+
+#[gpui_kit::test]
+fn the_file_of_an_installed_lobby_is_kept_or_deleted(cx: &mut TestAppContext) {
+    use au_contracts::home::PackReview;
+    let fake = sample(ThemeMode::Dark);
+    let (_, view) = open(cx, fake.clone());
+    let file = std::env::temp_dir().join(format!("aurestia-lobby-{}.aurx", std::process::id()));
+    let review = PackReview {
+        id: "reviewed".into(),
+        name: "Dusk".into(),
+        author: String::new(),
+        license: String::new(),
+        art_hosts: vec!["cdn.jsdelivr.net".into(), "example.invalid".into()],
+        widgets: vec![],
+        actions: vec![],
+        wants: vec![],
+        has_skin: false,
+        warnings: vec![],
+    };
+    for (choice, stays) in [("lobby-file-keep", true), ("lobby-file-delete", false)] {
+        std::fs::write(&file, "lobby").expect("file");
+        view.update(|_, cx| au_ui_home::customise::open_lobby(file.clone(), cx));
+        paint(view);
+        let empty = (**fake.slices().home.borrow()).clone();
+        let mut home = empty.clone();
+        home.pending_import = Some(review.clone());
+        fake.set_home(home);
+        paint(view);
+        let confirm = bounds(view, "pack-confirm").center();
+        click(view, confirm);
+        // Only the host that the lobbies of the app use as well is allowed without asking.
+        assert!(matches!(
+            fake.intents().last(),
+            Some(Intent::Home(HomeIntent::ConfirmImport { allow_hosts, .. })) if *allow_hosts == ["cdn.jsdelivr.net"]
+        ));
+        assert!(view.debug_bounds(choice).is_none(), "not before it is installed");
+        fake.set_home(empty);
+        paint(view);
+        let button = bounds(view, choice).center();
+        click(view, button);
+        paint(view);
+        assert_eq!(file.exists(), stays);
+        assert!(view.debug_bounds(choice).is_none());
+    }
 }
 
 #[gpui_kit::test]
