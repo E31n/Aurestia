@@ -313,6 +313,7 @@ fn inspect_before_import_and_grant_only_selected_access(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn the_file_of_an_installed_lobby_is_kept_or_deleted(cx: &mut TestAppContext) {
     use au_contracts::home::PackReview;
+    use au_contracts::widget::Permission;
     let fake = sample(ThemeMode::Dark);
     let (_, view) = open(cx, fake.clone());
     let file = std::env::temp_dir().join(format!("aurestia-lobby-{}.aurx", std::process::id()));
@@ -323,8 +324,8 @@ fn the_file_of_an_installed_lobby_is_kept_or_deleted(cx: &mut TestAppContext) {
         license: String::new(),
         art_hosts: vec!["cdn.jsdelivr.net".into(), "example.invalid".into()],
         widgets: vec![],
-        actions: vec![],
-        wants: vec![],
+        actions: vec![serde_json::from_value(json!({"name":"app.open","args":{"page":"queue"}})).expect("action")],
+        wants: vec![Permission::Do { area: "app".into() }],
         has_skin: false,
         warnings: vec![],
     };
@@ -339,11 +340,15 @@ fn the_file_of_an_installed_lobby_is_kept_or_deleted(cx: &mut TestAppContext) {
         paint(view);
         let confirm = bounds(view, "pack-confirm").center();
         click(view, confirm);
-        // Only the host that the lobbies of the app use as well is allowed without asking.
-        assert!(matches!(
+        // Its tiles may open pages, and only the host that the lobbies of the app use as well is allowed by itself.
+        assert_eq!(
             fake.intents().last(),
-            Some(Intent::Home(HomeIntent::ConfirmImport { allow_hosts, .. })) if *allow_hosts == ["cdn.jsdelivr.net"]
-        ));
+            Some(&Intent::Home(HomeIntent::ConfirmImport {
+                review: "reviewed".into(),
+                grants: vec![Permission::Do { area: "app".into() }],
+                allow_hosts: vec!["cdn.jsdelivr.net".into()],
+            }))
+        );
         assert!(view.debug_bounds(choice).is_none(), "not before it is installed");
         fake.set_home(empty);
         paint(view);

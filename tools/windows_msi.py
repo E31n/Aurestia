@@ -68,6 +68,7 @@ def build(stage, archive, version):
     subprocess.run([*wix, "build", "-arch", "x64", "-pdbtype", "none", "-ext", "WixToolset.UI.wixext",
                     "-d", f"AppVersion={version}", "-d", f"InputDir={stage}",
                     "-d", f"ProductCode={product_code(version)}",
+                    "-d", f"ArtDir={WXS.parent}",
                     "-d", f"AppIcon={ROOT / 'assets/brand/aurestia.ico'}",
                     "-o", str(archive.resolve()), str(source)], check=True)
     check_setup(archive)

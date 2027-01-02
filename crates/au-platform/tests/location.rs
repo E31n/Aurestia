@@ -158,3 +158,19 @@ fn a_missing_drive_is_no_empty_library() {
     assert_eq!(settled(&location), Paths::portable(&offer.folder));
     assert_eq!(location.current().expect("place"), Place::Folder(offer.folder));
 }
+
+#[cfg(windows)]
+#[test]
+fn a_move_waits_for_the_player_that_asked_for_it() {
+    let (dir, location, usual) = start();
+    let offer = location.check(dir.path(), false).expect("free");
+    location.plan(&offer).expect("planned");
+    let open = fs::File::open(usual.data.join("aurestia.db")).expect("library");
+    let ending = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        drop(open);
+    });
+    assert_eq!(settled(&location), Paths::portable(&offer.folder));
+    assert!(nothing_left(&usual), "all of it, at once");
+    ending.join().expect("ended");
+}

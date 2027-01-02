@@ -4,6 +4,8 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
+use std::time::{Duration, Instant};
 
 use au_contracts::error::{CoreError, ErrorCode};
 use serde::{Deserialize, Serialize};
@@ -209,7 +211,12 @@ impl Location {
             let (from, to) = (self.paths_of(&record.at), self.paths_of(&next));
             let adopt = std::mem::take(&mut record.adopt);
             let before = record.clone();
-            let result = if adopt { Ok(()) } else { transfer(&from, &to) }.and_then(|()| {
+            let moved = if adopt {
+                Ok(())
+            } else {
+                released(&from.data.join("aurestia.db")).and_then(|()| transfer(&from, &to))
+            };
+            let result = moved.and_then(|()| {
                 let old = std::mem::replace(&mut record.at, next);
                 // Nothing was copied from a place that was left for an older library.
                 record.left = (!adopt).then_some(old);
@@ -284,6 +291,32 @@ fn unfinished(dir: &Path) -> PathBuf {
     let mut name = dir.file_name().unwrap_or_default().to_owned();
     name.push(".moving");
     dir.with_file_name(name)
+}
+
+/// Waits until the app that has asked for the move has let go of its library. It ends right after it has started this one.
+fn released(file: &Path) -> io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let until = Instant::now() + Duration::from_secs(10);
+        loop {
+            match fs::OpenOptions::new().read(true).share_mode(0).open(file) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    if Instant::now() > until {
+                        return Err(error);
+                    }
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                _ => return Ok(()),
+            }
+        }
+    }
+    // Elsewhere an open file neither stops a move nor suffers from it.
+    #[cfg(not(windows))]
+    {
+        let _ = file;
+        Ok(())
+    }
 }
 
 /// Either renames a folder, which [`undo`] can take back, or copies it and leaves the old one alone.

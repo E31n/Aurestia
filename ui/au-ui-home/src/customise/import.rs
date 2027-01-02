@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use au_contracts::engine::{FileInput, HomeIntent, Intent};
-use au_contracts::home::{ArtRef, PackReview};
+use au_contracts::home::{Action, ArtRef, PackReview};
 use au_contracts::nav::{Route, RouteKind};
 use au_contracts::widget::Permission;
 use au_home::pack::EXTENSION;
@@ -55,6 +55,27 @@ pub(super) struct Import {
     installed: Option<String>,
 }
 
+/// What every lobby does when its tiles are pressed. Nobody has to read about it.
+fn ordinary(action: &Action) -> bool {
+    action.name == "app.open" || matches!(action.name.split_once('.'), Some(("playback" | "queue" | "sound", _)))
+}
+
+/// What is allowed before the user has looked. A lobby without widgets of its own and without unusual actions does only
+/// what somebody presses, so its tiles may work at once.
+fn suggested(pack: &PackReview) -> BTreeSet<Access> {
+    let known = known_hosts();
+    let hosts = pack
+        .art_hosts
+        .iter()
+        .filter(|host| known.contains(&host.to_ascii_lowercase()));
+    let mut access: BTreeSet<_> = hosts.cloned().map(Access::Media).collect();
+    if pack.widgets.is_empty() && pack.actions.iter().all(ordinary) {
+        let presses = pack.wants.iter().filter(|want| matches!(want, Permission::Do { .. }));
+        access.extend(presses.cloned().map(Access::Grant));
+    }
+    access
+}
+
 /// Hosts that the lobbies of the app load their pictures from anyway.
 fn known_hosts() -> BTreeSet<String> {
     let docs = au_home::presets::builtin_presets().unwrap_or_default();
@@ -77,7 +98,14 @@ impl Access {
     fn label(&self) -> SharedString {
         match self {
             Self::Grant(Permission::See { topic }) => t!("customise.read", topic = topic.as_str()),
-            Self::Grant(Permission::Do { area }) => t!("customise.control", area = area.as_str()),
+            Self::Grant(Permission::Do { area }) => match area.as_str() {
+                "app" => t!("customise.control-app"),
+                "playback" => t!("customise.control-playback"),
+                "queue" => t!("customise.control-queue"),
+                "library" => t!("customise.control-library"),
+                "sound" => t!("customise.control-sound"),
+                other => t!("customise.control", area = other),
+            },
             Self::Grant(Permission::Net { host }) => t!("customise.network", host = host.as_str()),
             Self::Grant(Permission::Storage) => t!("customise.storage"),
             Self::Grant(other) => String::from(other.clone()).into(),
@@ -93,14 +121,7 @@ impl Import {
         {
             self.review = Some(pack.id.clone());
             self.waiting = false;
-            let known = known_hosts();
-            self.selected = pack
-                .art_hosts
-                .iter()
-                .filter(|host| known.contains(&host.to_ascii_lowercase()))
-                .cloned()
-                .map(Access::Media)
-                .collect();
+            self.selected = suggested(pack);
         }
         // The engine lets go of a review only when its lobby is there.
         if pending.is_none()
@@ -161,7 +182,10 @@ impl Lobbies {
 
     /// Takes a file that was opened from outside.
     pub(super) fn take_opened(&mut self, cx: &mut Context<Self>) {
-        if let Some(path) = cx.default_global::<Opened>().0.take() {
+        // Changing it calls this again, so only touch it when there is something to take.
+        if cx.try_global::<Opened>().is_some_and(|opened| opened.0.is_some())
+            && let Some(path) = cx.global_mut::<Opened>().0.take()
+        {
             self.read_pack(path, cx);
         }
     }
@@ -254,8 +278,15 @@ impl Lobbies {
             .child(
                 div()
                     .text_color(tokens.ink_muted)
-                    .child(text!(format!("{}  {}", pack.author, pack.license))),
+                    .child(text!(t!("customise.review-help"))),
             );
+        let by = [pack.author.as_str(), pack.license.as_str()]
+            .into_iter()
+            .filter(|word| !word.is_empty());
+        let by = by.collect::<Vec<_>>().join(" · ");
+        if !by.is_empty() {
+            body = body.child(div().text_color(tokens.ink_muted).child(text!(id = "pack-by", by)));
+        }
         if pack.has_skin {
             body = body.child(text!(t!("customise.skin")));
         }
@@ -283,7 +314,7 @@ impl Lobbies {
                 choices.insert(access);
             }
         }
-        for action in &pack.actions {
+        for action in pack.actions.iter().filter(|action| !ordinary(action)) {
             body = body.child(text!(id = name(), t!("customise.action", name = action.name.as_str())));
             if !action.args.as_object().is_some_and(|args| args.is_empty()) {
                 body = body.child(

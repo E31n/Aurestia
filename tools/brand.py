@@ -134,6 +134,20 @@ def vector(name, scale, place):
     )
 
 
+def installer(folder):
+    """The pictures of the Windows installer. It writes black words on the white parts."""
+    dialog = Image.new("RGB", (493, 312), "white")
+    dark = tile(312, squircle=False).convert("RGB").getpixel((156, 4))
+    dialog.paste(Image.new("RGB", (164, 312), dark), (0, 0))
+    star = tile(132)
+    dialog.paste(star, (16, 90), star)
+    dialog.save(folder / "dialog.jpg", quality=92)
+    banner = Image.new("RGB", (493, 58), "white")
+    star = tile(44)
+    banner.paste(star, (440, 7), star)
+    banner.save(folder / "banner.jpg", quality=92)
+
+
 def main():
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
     pictures = {side: tile(side) for side in sizes}
@@ -147,6 +161,7 @@ def main():
     (BRAND / "tray-32.rgba").write_bytes(pictures[32].tobytes())
 
     small = "".join(f'<path fill-rule="evenodd" d="{moved(shape, 24 / SIDE)}"/>' for shape in shapes())
+    installer(ROOT / "packaging" / "windows")
     icons = ROOT / "ui" / "au-ui-kit" / "icons" / "own.txt"
     lines = [line for line in icons.read_text(encoding="utf-8").splitlines() if not line.startswith("aurestia-star ")]
     write(icons, "\n".join([*lines, f"aurestia-star {small}"]) + "\n")
