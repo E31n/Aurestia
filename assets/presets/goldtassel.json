@@ -53,7 +53,7 @@
         {"id": "sources", "widget": "sources", "rect": [114, 69.3, 25, 15.5], "style": {"variant": "tile", "accent": "#1457D9"}, "actions": {"tap": {"name": "app.open", "args": {"page": "sources"}}}},
         {"id": "downloads", "widget": "downloads", "rect": [140.5, 69.3, 15, 15.5], "style": {"variant": "tile", "accent": "#1457D9"}, "actions": {"tap": {"name": "app.open", "args": {"page": "downloads"}}}},
         {"id": "recent", "widget": "recent", "rect": [3, 57.5, 38, 11], "style": {"variant": "bubble", "accent": "#FFC91F"}},
-        {"id": "news", "widget": "news", "rect": [3, 70, 34.5, 17], "style": {"variant": "tile", "accent": "#1457D9", "pad": 2}},
+        {"id": "news", "widget": "news", "rect": [3, 70, 34.5, 17], "style": {"variant": "tile", "accent": "#1457D9", "pad": 1.5}},
         {"id": "favourites", "widget": "favourites", "rect": [39, 70, 18.5, 8], "style": {"variant": "quiet", "accent": "#1457D9"}},
         {"id": "bookmarks", "widget": "bookmarks", "rect": [39, 79, 18.5, 8], "style": {"variant": "quiet", "accent": "#1457D9"}}
       ]

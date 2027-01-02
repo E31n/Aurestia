@@ -93,9 +93,14 @@ fn every_link_is_checked_art_with_a_fallback() {
     // Only hosts that answer quickly and never change what is behind an address.
     let check = |name: &str, url: &str| {
         assert!(
-            ["https://assets.arkpedia.net/", "https://cdn.jsdelivr.net/gh/arkpedia/"]
-                .iter()
-                .any(|host| url.starts_with(host)),
+            [
+                "https://assets.arkpedia.net/",
+                "https://cdn.jsdelivr.net/gh/arkpedia/",
+                // The official site. These file names contain a hash of the picture.
+                "https://web-static.hg-cdn.com/endfield/official-v4/_next/static/media/",
+            ]
+            .iter()
+            .any(|host| url.starts_with(host)),
             "{name}: {url}"
         );
     };
