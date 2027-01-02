@@ -11,31 +11,31 @@ use gpui_kit::{
 
 #[derive(Clone, Copy)]
 pub struct MotionState {
-    playing: bool,
+    moving: bool,
     idle: f32,
 }
 
 impl MotionState {
-    pub fn new(visible: bool, reduced: bool, playing: bool, idle: f32) -> Self {
+    pub fn new(visible: bool, reduced: bool, idle: f32) -> Self {
         Self {
-            playing: visible && !reduced && playing,
+            moving: visible && !reduced,
             idle: idle.clamp(0., 4.),
         }
     }
 
     pub fn active(self, kind: EffectKind) -> bool {
-        self.playing && (kind == EffectKind::Strings || self.idle > 0.)
+        self.moving && (kind == EffectKind::Strings || self.idle > 0.)
     }
 
     pub(super) fn idle_active(self) -> bool {
-        self.playing && self.idle > 0.
+        self.moving && self.idle > 0.
     }
 
     pub(super) fn hero(self, idle: Idle, height: Pixels, scale: f32, flip: bool) -> TimedTransformation {
         let x = if flip { -scale } else { scale };
         let rest = Transformation::scale(size(x, scale));
         let still = TimedTransformation::new(Duration::ZERO).from(rest);
-        if !self.playing || self.idle == 0. {
+        if !self.moving || self.idle == 0. {
             return still;
         }
         let half = height * 0.5;

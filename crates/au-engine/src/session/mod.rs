@@ -206,12 +206,15 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold, mut re
     }
     queues::refresh(&cx);
     drop(hold);
-    if !cfg!(any(target_os = "android", target_family = "wasm"))
+    let unfinished =
+        last_play.position_ms > 0 && (last_play.duration_ms == 0 || last_play.position_ms < last_play.duration_ms);
+    // A phone never starts to play by itself. It only loads the song, so that play is heard at once.
+    let only_loads = cfg!(target_os = "android");
+    if !cfg!(target_family = "wasm")
         && applied
         && last_play.status == PlayStatus::Paused
         && last_play.track.is_some()
-        && last_play.position_ms > 0
-        && (last_play.duration_ms == 0 || last_play.position_ms < last_play.duration_ms)
+        && (unfinished || only_loads)
     {
         let owner = cx.clone();
         let play = last_play.play;
@@ -222,7 +225,7 @@ async fn keep(cx: EngineCx, db: Db, seed: u64, applied: bool, hold: Hold, mut re
                 () = owner.stopping() => {}
                 () = owner.startup_complete() => {
                     if !owner.controls_another() {
-                        playback::resume_restored(&owner, play, ms);
+                        playback::restored(&owner, play, ms, !only_loads);
                     }
                 }
             }

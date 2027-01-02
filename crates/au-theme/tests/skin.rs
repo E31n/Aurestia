@@ -176,6 +176,8 @@ fn walls_of_cards_keep_the_inks_they_were_given() {
         "orrery",
         "remnant",
         "flaming-dome",
+        "sanguine",
+        "goldtassel",
     ] {
         let id = format!("aurestia.{name}");
         let skin = skins.iter().find(|skin| skin.id == id).expect(name);

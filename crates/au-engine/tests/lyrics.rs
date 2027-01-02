@@ -306,14 +306,9 @@ impl Kit {
     }
 
     async fn restart(&self, engine: Engine, provider: Arc<TestProvider>) -> Engine {
-        // FakeRuntime drives shutdown and startup synchronously. A cooperative yield to
-        // the outer Tokio task cannot wake its inner executor in the middle of a restart.
-        tokio::task::unconstrained(async {
-            self.rt.block_on(engine.shutdown());
-            drop(engine);
-            self.engine(&[provider])
-        })
-        .await
+        self.rt.block_on(engine.shutdown());
+        drop(engine);
+        self.engine(&[provider])
     }
 
     fn seed(&self, source: SourceId, item: &str, title: &str, duration_ms: u32, track_no: u16) -> Track {

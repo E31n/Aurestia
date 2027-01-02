@@ -73,17 +73,23 @@ impl FakeRuntime {
 
     /// Runs all tasks until each of them waits for something. No time passes.
     pub fn run_until_idle(&self) {
-        let mut turns = 0;
-        while let Some(task) = self.inner.next_ready() {
-            self.inner.run(task);
-            turns += 1;
-            assert!(turns < 1_000_000, "these tasks never rest: {:?}", self.tasks());
-        }
+        without_budget(|| {
+            let mut turns = 0;
+            while let Some(task) = self.inner.next_ready() {
+                self.inner.run(task);
+                turns += 1;
+                assert!(turns < 1_000_000, "these tasks never rest: {:?}", self.tasks());
+            }
+        });
     }
 
     /// Runs `future` to its end, and the tasks along with it. Whenever everybody waits, time jumps to the next moment
     /// somebody waits for.
     pub fn block_on<T>(&self, future: impl Future<Output = T>) -> T {
+        without_budget(|| self.drive(future))
+    }
+
+    fn drive<T>(&self, future: impl Future<Output = T>) -> T {
         let mut future = pin!(future);
         let waker = self.inner.waker(TEST);
         loop {
@@ -106,6 +112,16 @@ impl FakeRuntime {
     /// The names of all tasks that are still there, oldest first.
     pub fn tasks(&self) -> Vec<&'static str> {
         lock(&self.inner.state).tasks.values().map(|task| task.name).collect()
+    }
+}
+
+/// In a `#[tokio::test]` Tokio lets one task do 128 things in a row, then makes it yield and wakes it later. That is
+/// after the test has given control back, which it never does in the middle of these loops. So they have no limit.
+fn without_budget<T>(work: impl FnOnce() -> T) -> T {
+    let work = pin!(tokio::task::unconstrained(async move { work() }));
+    match work.poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(value) => value,
+        Poll::Pending => unreachable!("it waits for nothing"),
     }
 }
 

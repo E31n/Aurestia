@@ -7,19 +7,28 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Added
 
 - The website has guides for Navidrome and other Subsonic servers, Jellyfin, and synced lyrics with romaji and translation. They name the server versions, sign-in methods, API key fallback and platforms each feature needs, and the landing page links to them.
+- Two new lobby themes from Arknights: Endfield. **Sanguine** shows Warfarin over black and crimson glass, with the tiles on the left. **Goldtassel** shows Namtch over a golden canyon with cream cards and turning suns. The art is linked from the official site, not bundled.
 - **Add video…** in the desktop character picker accepts one transparent WebP, GIF or APNG, and touch and special clips are now optional. A new intro clip plays when the lobby opens and leads straight into the idle loop.
 - Shared links to the website show a preview card with the landing page's record illustration. Each page also tells search engines its title, summary, place in the site and last change. Google Search Console can verify the website.
 
 ### Changed
 
+- The desktop app shows its startup logo only when loading takes longer than half a second, and fills it quickly once everything is there.
+- Android keeps its launch screen with the logo until the app and the lobby's pictures are ready, instead of switching to a white “Aurestia is opening” page.
+- Lobby signs, particles and idle motion keep moving while the music is paused, as long as the window is visible. Reduced motion still stops them.
 - Character videos are drawn from their own pixels instead of being resized first, so they look smoother in the lobby.
 - The app, installer, tray, web app and website icons sit on a dark purple squircle, so the white logo no longer disappears on light backgrounds.
 
 ### Fixed
 
+- The lobby editor and reduced motion show the character of your own video, standing still, instead of switching back to the character of the theme.
+- A background you choose, or reset to the default, is no longer blurred because the theme blurs its own, as Signal does with the cover.
+- A character's intro, opening sound and the tile entrance now start when the startup screen clears instead of playing unseen behind it.
+- Android loads the last song as soon as the app opens, paused at its saved position, so Play no longer starts by downloading it.
 - Lobby pictures, character videos and sounds picked from a folder on the computer load again instead of leaving the old character or the fallback in place.
 - The installation guide covers the published `aurestia-bin` package instead of saying that the AUR has no listing.
 - The features guide now links to Android script plugin imports as released rather than as an upcoming alpha.
+- The fake test runtime no longer stalls when a test takes more than 128 steps in a row, which made lyrics and translation tests fail only in full workspace runs.
 - The local check runner keeps the encoded environment out of error messages when shell setup fails.
 - Local checks now preserve spaces, quotes and line breaks in Git filenames when selecting affected crates.
 - The theme installer now checks catalog digests and byte counts before opening an archive, and rejects CDN credentials even when the username is empty.

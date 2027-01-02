@@ -576,3 +576,26 @@ fn a_lookup_error_is_different_from_no_recipients() {
     assert_eq!(runtime.block_on(outgoing()).unwrap_err().code, ErrorCode::Internal);
     assert_eq!(runtime.block_on(outgoing()).unwrap(), []);
 }
+
+/// Tokio makes a task yield after 128 steps. Inside the fake runtime nobody could wake it again.
+#[tokio::test]
+async fn a_long_way_inside_a_tokio_test_reaches_its_end() {
+    let runtime = FakeRuntime::new();
+    let steps = || async {
+        for step in 0..1_000 {
+            let (send, receive) = oneshot::channel();
+            send.send(step).unwrap();
+            assert_eq!(receive.await, Ok(step));
+        }
+    };
+    runtime.block_on(steps());
+    let done = Arc::new(AtomicBool::new(false));
+    let seen = done.clone();
+    let task = async move {
+        steps().await;
+        seen.store(true, Ordering::SeqCst);
+    };
+    runtime.spawn("long", Box::pin(task)).detach();
+    runtime.run_until_idle();
+    assert!(done.load(Ordering::SeqCst));
+}

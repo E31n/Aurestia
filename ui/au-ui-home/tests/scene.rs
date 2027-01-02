@@ -210,19 +210,15 @@ fn drag_and_zoom_keep_the_grabbed_pixel() {
 }
 
 #[test]
-fn effects_rest_when_paused() {
+fn effects_rest_only_when_nobody_sees_them_or_wants_them() {
     use EffectKind::*;
     let kinds = [
         Embers, Snow, Rain, Petals, Dust, Sparks, Shards, Scanlines, Grain, Strings,
     ];
-    let live = MotionState::new(true, false, true, 1.);
+    let live = MotionState::new(true, false, 1.);
     for kind in kinds {
         assert!(live.active(kind));
-        for state in [
-            MotionState::new(false, false, true, 1.),
-            MotionState::new(true, true, true, 1.),
-            MotionState::new(true, false, false, 1.),
-        ] {
+        for state in [MotionState::new(false, false, 1.), MotionState::new(true, true, 1.)] {
             assert!(!state.active(kind));
         }
     }

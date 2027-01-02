@@ -9,6 +9,7 @@ pub mod backdrop;
 pub mod clip;
 pub mod controls;
 pub mod cover;
+mod curtain;
 pub mod drawing;
 mod follow;
 pub mod grid;
@@ -38,6 +39,7 @@ use std::borrow::Cow;
 
 use gpui_kit::App;
 
+pub use self::curtain::{cover_windows, windows_covered};
 pub use self::follow::{follow, follow_when};
 pub use self::icons::{Assets, IconName};
 pub use self::nav::{History, LONGEST, Nav, home};

@@ -7,7 +7,7 @@ use std::time::Duration;
 use au_contracts::engine::{HomeIntent, HomeSlice, Intent, PlayStatus, PlaybackSlice};
 use au_contracts::home::{ArtProblem, HomeDoc, Point, Reaction, Trigger};
 use au_home::react::{Press, pick};
-use au_ui_kit::UiCx;
+use au_ui_kit::{UiCx, windows_covered};
 use gpui_kit::{App, FocusHandle, MouseButton, MouseDownEvent, Pixels, Point as Position, Task, Window, px};
 
 use super::feedback::Feedback;
@@ -63,6 +63,9 @@ pub(super) struct Living {
     wake: Option<(u64, Task<()>)>,
     contact: Option<Contact>,
     held: bool,
+    covered: bool,
+    /// What wants to sound, move or speak while something covers the lobby. Its clip loads already.
+    unseen: Vec<(bool, Reaction)>,
     #[cfg(not(target_family = "wasm"))]
     auto_hero: bool,
     pub focus: Option<FocusHandle>,
@@ -85,25 +88,33 @@ impl Living {
         let Some(doc) = self.doc.as_deref() else { return false };
         let player = if hero { &mut self.muse } else { &mut self.sky };
         let at = contact.and_then(|c| if hero { c.hero } else { c.scene });
-        let Some(answer) = player.stage.fire(list(doc, hero), when, at) else {
+        let Some(answer) = player.stage.fire(list(doc, hero), when, at).cloned() else {
             return false;
         };
+        if answer.clip.is_some() {
+            player.problem = None;
+        }
+        if self.covered {
+            self.unseen.push((hero, answer));
+            return true;
+        }
+        self.respond(hero, &answer, contact, ui);
+        if matches!(when, Trigger::Tap | Trigger::Double | Trigger::Hold)
+            && let Some(action) = answer.action
+        {
+            ui.engine.dispatch(Intent::Home(HomeIntent::Act { action }));
+        }
+        true
+    }
+
+    /// Everything but its clip and its action.
+    fn respond(&mut self, hero: bool, answer: &Reaction, contact: Option<Contact>, ui: &UiCx) {
         if let Some(sound) = &answer.sound {
             ui.engine
                 .dispatch(Intent::Home(HomeIntent::Sound { sound: sound.clone() }));
         }
-        if matches!(when, Trigger::Tap | Trigger::Double | Trigger::Hold)
-            && let Some(action) = &answer.action
-        {
-            ui.engine
-                .dispatch(Intent::Home(HomeIntent::Act { action: action.clone() }));
-        }
-        if answer.clip.is_some() {
-            player.problem = None;
-        }
         self.feedback
             .start(hero, answer, contact.map(|c| c.position), ui.engine.mono_ms());
-        true
     }
 
     fn automatic(&mut self, when: Trigger, ui: &UiCx) {
@@ -148,7 +159,14 @@ impl Living {
     }
 
     pub fn update(&mut self, home: &HomeSlice, ui: &UiCx, cx: &App) {
-        if self.set_document(&home.doc) {
+        let opened = self.set_document(&home.doc);
+        self.covered = windows_covered(cx);
+        if !self.covered {
+            for (hero, answer) in std::mem::take(&mut self.unseen) {
+                self.respond(hero, &answer, None, ui);
+            }
+        }
+        if opened {
             self.automatic(Trigger::Open, ui);
         }
         let next = playback(&ui.engine.slices().playback.borrow());

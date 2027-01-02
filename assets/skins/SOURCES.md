@@ -6,6 +6,7 @@
 | `velvet/display.ttf` | IM Fell English SC | [Google Fonts](https://fonts.google.com/specimen/IM+Fell+English+SC) | OFL 1.1, `velvet/OFL.txt` |
 | `harvest/display.ttf` | Federo | [Google Fonts](https://fonts.google.com/specimen/Federo) | OFL 1.1, `harvest/OFL.txt` |
 | `samizdat/poster.ttf` | Russo One, renamed Au Poster | [Google Fonts](https://fonts.google.com/specimen/Russo+One) | OFL 1.1, `samizdat/OFL.txt` |
+| `sanguine/display.ttf` | The same file as `samizdat/gazette.ttf` | [Google Fonts](https://fonts.google.com/specimen/Playfair+Display) | OFL 1.1, `sanguine/OFL.txt` |
 | `samizdat/placard.ttf` | Oswald Bold, renamed Au Placard | [Google Fonts](https://fonts.google.com/specimen/Oswald) | OFL 1.1, `samizdat/OFL.txt` |
 | `samizdat/slab.ttf` | Bevan, renamed Au Slab | [Google Fonts](https://fonts.google.com/specimen/Bevan) | OFL 1.1, `samizdat/OFL.txt` |
 | `samizdat/gazette.ttf` | Playfair Display Black, renamed Au Gazette | [Google Fonts](https://fonts.google.com/specimen/Playfair+Display) | OFL 1.1, `samizdat/OFL.txt` |

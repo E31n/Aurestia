@@ -591,6 +591,8 @@ fn background_only_changes_the_scene_picture(cx: &mut TestAppContext) {
     doc.hero = Some(hero);
     doc.scene.dim = 0.12;
     doc.scene.focal.x = 0.3;
+    // Meant for the cover that the theme shows, not for a picture that somebody chose.
+    doc.scene.blur = 40.;
     let fake = sample(doc.clone(), false);
     let (_, v) = open(cx, fake.clone());
     key(v, "e");
@@ -617,6 +619,7 @@ fn background_only_changes_the_scene_picture(cx: &mut TestAppContext) {
         url: link.into(),
         fallback: "dawn-relay".into(),
     };
+    doc.scene.blur = 0.;
     assert_eq!(*changed, doc);
 
     press(v, "editor-background");

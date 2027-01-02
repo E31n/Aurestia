@@ -88,9 +88,7 @@ pub(crate) struct Spec {
     pub broken: bool,
     pub name: String,
     pub tempo: Tempo,
-    /// What loops by itself, only while music plays.
-    pub animate: bool,
-    /// What answers a change or a hand, also while the music is paused.
+    /// What loops by itself and what answers a change or a hand, also while the music is paused.
     pub moves: bool,
     pub editing: bool,
 }
@@ -429,7 +427,7 @@ impl Render for TileBody {
                 spec.bounds,
                 &self.ui,
                 "tile-picture",
-                spec.animate,
+                spec.moves,
             )
         {
             body = body.child(div().absolute().inset_0().overflow_hidden().child(image));
@@ -450,7 +448,7 @@ impl Render for TileBody {
             body = body.child(bar);
         }
         if sign > 0. {
-            let art = if let Some(image) = scene::sign_picture(spec.sign_picture(), spec.animate) {
+            let art = if let Some(image) = scene::sign_picture(spec.sign_picture(), spec.moves) {
                 div().absolute().size(px(sign)).child(image)
             } else {
                 decor::layers(&spec.emblem, sign, sign, spec.tempo, accent, window, cx)

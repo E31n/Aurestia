@@ -10,7 +10,7 @@ use au_contracts::nav::{Route, RouteKind};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
 use au_ui_kit::testing::{shot, theme};
-use au_ui_kit::{Nav, Tokens, UiCx, set_theme};
+use au_ui_kit::{Nav, Tokens, UiCx, set_theme, windows_covered};
 use au_ui_shell::window::{Pour, Splash, Water, logo};
 use gpui_kit::component::Root;
 use gpui_kit::{
@@ -87,6 +87,40 @@ fn stays_until_the_lobby_is_there(cx: &mut TestAppContext) {
     assert!(!run(&engine, &splash, cx, 0, 2_000), "the scene is still loading");
     engine.set_home(arrived());
     assert!(run(&engine, &splash, cx, 2_040, 2_000));
+}
+
+#[gpui_kit::test]
+fn a_quick_start_shows_no_logo(cx: &mut TestAppContext) {
+    let (engine, splash, cx) = open(cx, RouteKind::Home, false);
+    assert!(!run(&engine, &splash, cx, 0, 200));
+    assert!(cx.update(|_, cx| windows_covered(cx)), "the lobby waits behind it");
+    engine.set_home(arrived());
+    assert!(!run(&engine, &splash, cx, 240, 40), "it fades");
+    assert!(
+        cx.update(|_, cx| !windows_covered(cx)),
+        "the lobby begins as soon as somebody sees it"
+    );
+    assert!(run(&engine, &splash, cx, 320, 400));
+
+    let mut pour = Pour::default();
+    for step in 0..60 {
+        pour.step(1.0 / 60.0, step > 20, false);
+        assert_eq!(pour.shown(), 0.0);
+    }
+    assert!(pour.done());
+}
+
+#[test]
+fn a_late_lobby_does_not_wait_for_the_logo() {
+    let mut pour = Pour::default();
+    while pour.time < 1.0 {
+        pour.step(1.0 / 60.0, false, false);
+    }
+    assert_eq!(pour.shown(), 1.0);
+    for _ in 0..55 {
+        pour.step(1.0 / 60.0, true, false);
+    }
+    assert!(pour.done(), "{pour:?}");
 }
 
 #[gpui_kit::test]
@@ -190,7 +224,11 @@ fn pictures() {
             size(px(480.0), px(480.0)),
             ThemeMode::Dark,
             |_, cx| {
-                let pour = Pour { time, level, full: 0.0 };
+                let pour = Pour {
+                    time,
+                    level,
+                    ..Pour::default()
+                };
                 let mut water = Water::default();
                 water.push(0.4, push);
                 water.step(0.1);

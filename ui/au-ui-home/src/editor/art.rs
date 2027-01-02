@@ -361,6 +361,7 @@ impl Stage {
         let home = self.ui.engine.slices().home.borrow().clone();
         let scene = Scene {
             art: Scene::default().art,
+            blur: Scene::default().blur,
             ..home.doc.scene.clone()
         };
         self.edit_art(EditOp::SetScene { scene }, t!("editor.background-reset"), cx);
@@ -392,8 +393,14 @@ impl Stage {
         } else {
             let old = &home.doc.scene;
             let scene = Scene {
-                art,
                 dim: if inferred { old.dim.max(0.25) } else { old.dim },
+                // A theme blurs what it came with, such as the cover of the song. A chosen picture is meant to be seen.
+                blur: if old.art == art {
+                    old.blur
+                } else {
+                    Scene::default().blur
+                },
+                art,
                 ..old.clone()
             };
             (EditOp::SetScene { scene }, t!("editor.new-background"))
