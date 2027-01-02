@@ -29,6 +29,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - A background you choose, or reset to the default, is no longer blurred because the theme blurs its own, as Signal does with the cover.
 - Lobby cards cast a dark shadow in light mode too, instead of a white glow.
 - Themes that were imported or copied show their own fonts and paper again on the desktop.
+- The strip under the words on a cover is dark on dark lobby cards in light mode too, so the words stay readable.
 - Transparent pictures in lobby widgets no longer get a light box behind them.
 - Sanguine and Goldtassel no longer redraw their large character pictures in eight layers 30 times a second. They run smoothly and the pictures are sharper.
 - A character's intro, opening sound and the tile entrance now start when the startup screen clears instead of playing unseen behind it.

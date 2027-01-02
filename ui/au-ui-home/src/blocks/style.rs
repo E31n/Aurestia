@@ -47,6 +47,12 @@ impl Appearance {
         c
     }
 
+    /// Words in the tile's ink stand on it, and a dark tile keeps its light ink in a light app.
+    fn under_ink(&self, mut scrim: Hsla) -> Hsla {
+        scrim.l = if colour(self.look.ink).l < 0.5 { 1. } else { 0. };
+        scrim
+    }
+
     pub fn color(&self, value: &Color, window: &mut Window, cx: &mut App) -> Hsla {
         let t = self.tokens;
         match value {
@@ -59,7 +65,7 @@ impl Appearance {
                 "surface" => t.surface,
                 "surfaceRaised" => t.surface_raised,
                 "overlay" => t.overlay,
-                "scrim" => t.scrim,
+                "scrim" => self.under_ink(t.scrim),
                 "border" => t.border,
                 "borderStrong" => t.border_strong,
                 "accentInk" => colour(self.look.accent_ink),

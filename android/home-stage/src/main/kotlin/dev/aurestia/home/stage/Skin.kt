@@ -78,6 +78,8 @@ class TileContext(
     fun color(name: String) = when (name) {
         "ink" -> ink
         "inkMuted" -> muted
+        // Words in the tile's ink stand on it, and a dark tile keeps its light ink in a light app.
+        "scrim" -> (if (ink.luminance() > .18f) Color.Black else Color.White).copy(alpha = palette.scrim.alpha)
         else -> when {
             name.startsWith("coverInk:") -> token("accentInk", accent)
             name.startsWith("cover:") -> accent
