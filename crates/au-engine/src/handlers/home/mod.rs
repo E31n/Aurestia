@@ -222,6 +222,7 @@ async fn run(cx: &EngineCx, mut commands: mpsc::UnboundedReceiver<Command>, hold
     };
     lobby.pictures.sync(cx, lobby.docs.current(), false, false);
     cx.first_frames(lobby.docs.current()).await;
+    cx.show_skin(&lobby.docs.current().skin.id).await;
     lobby.publish(cx);
     drop(hold);
 
@@ -237,6 +238,7 @@ async fn run(cx: &EngineCx, mut commands: mpsc::UnboundedReceiver<Command>, hold
             }
             Some(command) = commands.recv() => {
                 let result = lobby.command(cx, command.intent).await;
+                cx.show_skin(&lobby.docs.current().skin.id).await;
                 lobby.publish(cx);
                 let _ = command.reply.send(result);
                 continue;

@@ -39,9 +39,10 @@ pub(super) fn emblem(skin: &Appearance, side: Pixels, window: &mut Window, cx: &
 }
 
 pub(super) fn image(art: &ArtState, fit: Fit, skin: &Appearance, turn: f32, radius: Pixels) -> AnyElement {
-    let base = div().size_full().overflow_hidden().bg(skin.tokens.surface_raised);
+    let base = div().size_full().overflow_hidden();
     let ArtState::Ready { path, moving, .. } = art else {
         return base
+            .bg(skin.tokens.surface_raised)
             .flex()
             .items_center()
             .justify_center()

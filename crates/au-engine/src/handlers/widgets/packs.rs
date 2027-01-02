@@ -327,6 +327,19 @@ async fn prepare(cx: &EngineCx, root: &str, key: &str, pack: &mut ImportedPack) 
     Ok(staged)
 }
 
+impl EngineCx {
+    /// Gives the screens the fonts and textures of a skin from the data folder.
+    pub(crate) async fn show_skin(&self, id: &str) {
+        if !id.starts_with("user.") || au_theme::skin::skin_files(id).is_some() {
+            return;
+        }
+        match folder(self, &format!("{}/skins/{id}", self.platform.dirs().data), None).await {
+            Ok(files) => au_theme::skin::show_skin(id, files.into_iter().collect()),
+            Err(error) => tracing::warn!(code = ?error.code, "cannot read the files of a skin"),
+        }
+    }
+}
+
 // Enumerate the active version only. Storage, previous versions and permission metadata never travel.
 async fn folder(cx: &EngineCx, root: &str, widget: Option<(&Installer, &str)>) -> Result<Folder, CoreError> {
     let mut stack = vec![String::new()];

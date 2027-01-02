@@ -7,13 +7,13 @@ use std::sync::Arc;
 
 use au_contracts::home::{Corner, Edge, FontRef};
 use au_contracts::theme::Rgba;
-use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, packed_skins};
+use au_theme::skin::{DrawnPaint, DrawnTile, ResolvedSkin, skin_files};
 use au_ui_kit::drawing::drawing;
 use au_ui_kit::visualizer::{DisplayFrame, Style, widget_spectrum};
-use au_ui_kit::{Tokens, colour, font_family, packed_picture};
+use au_ui_kit::{colour, font_family, packed_picture};
 use gpui_kit::{
     App, Bounds, BoxShadow, Div, Global, Image, ImageFormat, ObjectFit, ParentElement as _, Pixels, Styled as _,
-    StyledImage as _, Window, canvas, div, img, linear_color_stop, linear_gradient, point, px, size,
+    StyledImage as _, Window, black, canvas, div, img, linear_color_stop, linear_gradient, point, px, size,
 };
 
 use crate::card;
@@ -27,7 +27,7 @@ pub(crate) fn family(font: &FontRef, folder: Option<&str>, cx: &mut App) -> Stri
     let Some(file) = &font.file else {
         return font_family().into();
     };
-    if let Some(skin) = packed_skins().iter().find(|s| Some(s.folder) == folder)
+    if let Some(skin) = folder.and_then(skin_files)
         && let Some(bytes) = skin.file(file)
         && cx.default_global::<Fonts>().0.insert((skin.folder, file.clone()))
         && let Err(error) = cx.text_system().add_fonts(vec![Cow::Borrowed(bytes)])
@@ -101,7 +101,7 @@ fn vector(look: &DrawnTile, bounds: Bounds<Pixels>, unit: f32) -> Arc<Image> {
 /// The material of a card with a shape of its own.
 fn texture<'a>(look: &'a DrawnTile, folder: Option<&str>) -> Option<card::Texture<'a>> {
     let texture = look.texture.as_ref()?;
-    let skin = packed_skins().iter().find(|skin| Some(skin.folder) == folder)?;
+    let skin = skin_files(folder?)?;
     Some(card::Texture {
         bytes: skin.file(&texture.file)?,
         mime: match texture.file.rsplit('.').next() {
@@ -135,7 +135,7 @@ pub(crate) fn surface(
     let mut base = div().absolute().inset_0().rounded(radius);
     if look.shadow > 0. {
         let depth = px(look.shadow * unit);
-        let mut shadow = BoxShadow::new(px(0.), depth, Tokens::get(cx).scrim);
+        let mut shadow = BoxShadow::new(px(0.), depth, black().opacity(0.45));
         shadow.blur_radius = depth * 2.;
         base = base.shadow(vec![shadow]);
     }
@@ -167,9 +167,7 @@ pub(crate) fn surface(
     }
     base = base.child(face);
     if let Some(texture) = &look.texture
-        && let Some(bytes) = folder
-            .and_then(|dir| packed_skins().iter().find(|s| s.folder == dir))
-            .and_then(|skin| skin.file(&texture.file))
+        && let Some(bytes) = folder.and_then(skin_files).and_then(|skin| skin.file(&texture.file))
     {
         let name = format!("skins/{}/{}", folder.unwrap_or_default(), texture.file);
         let picture = packed_picture(name, bytes, window, cx);

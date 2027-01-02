@@ -129,7 +129,7 @@ impl<'a> BlockCx<'a> {
             fonts: skin.fonts.clone(),
             cutout: None,
             override_font: false,
-            folder: home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
+            folder: au_theme::skin::folder_of(&home.skin.id).map(str::to_owned),
             emblem: skin.emblem(widget, own),
             sign_picture: None,
             gauge: skin.gauge.clone(),

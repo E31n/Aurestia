@@ -394,7 +394,7 @@ impl Sheet {
             let home = slices.home.borrow();
             (
                 ResolvedSkin::new(&home.skin, &slices.theme.borrow().tokens),
-                home.skin.id.strip_prefix("aurestia.").map(str::to_owned),
+                au_theme::skin::folder_of(&home.skin.id).map(str::to_owned),
             )
         };
         let look = skin.tile(&TileStyle::default());

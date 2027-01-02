@@ -73,6 +73,7 @@ pub(super) async fn save(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, skin: Skin) 
     let value = serde_json::to_value(skin).map_err(|_| invalid())?;
     let opened = skin::open(value).map_err(|_| invalid())?;
     let mut skin = opened.skin;
+    let source = skin.id.clone();
     if opened.copy_on_edit || !user_id(&skin.id) {
         let stem: String = skin.name.chars().filter(char::is_ascii_alphanumeric).take(64).collect();
         let stem = if stem.is_empty() {
@@ -88,6 +89,16 @@ pub(super) async fn save(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, skin: Skin) 
         }
     }
     let id = skin.id.clone();
+    // A copy needs the fonts and textures of its original.
+    if source != id
+        && let Some(files) = skin::folder_of(&source).and_then(skin::skin_files)
+    {
+        for (name, data) in files.files().into_iter().filter(|(name, _)| *name != "skin.json") {
+            cx.files
+                .write(&format!("{}/{id}/{name}", folder(cx)), data.to_vec())
+                .await?;
+        }
+    }
     let path = format!("{}/{id}/skin.json", folder(cx));
     cx.files
         .write(&path, serde_json::to_vec(&skin).map_err(|_| invalid())?)
@@ -108,7 +119,7 @@ pub(super) async fn delete(cx: &EngineCx, skins: &mut Arc<Vec<Skin>>, id: &str) 
             "only a user skin can be deleted",
         ));
     }
-    cx.files.remove(&format!("{}/{id}/skin.json", folder(cx))).await?;
+    cx.files.remove(&format!("{}/{id}", folder(cx))).await?;
     Arc::make_mut(skins).retain(|skin| skin.id != id);
     Ok(())
 }

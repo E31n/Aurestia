@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::{self, Write};
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, PoisonError, RwLock};
 
 use super::{Opened, Skin, SkinProblem, problem, read, variant_name};
 
@@ -27,6 +27,14 @@ impl PackedSkin {
                 .iter()
                 .find(|(path, _)| *path == name)
                 .map(|(_, data)| data.as_slice()),
+        }
+    }
+
+    /// Every file with its name.
+    pub fn files(&self) -> Vec<(&str, &[u8])> {
+        match &self.files {
+            Files::Embedded(files) => files.iter().map(|(name, data)| (*name, *data)).collect(),
+            Files::Installed(files) => files.iter().map(|(name, data)| (*name, data.as_slice())).collect(),
         }
     }
 
@@ -112,6 +120,41 @@ impl Spec {
 
 pub fn packed_skins() -> &'static [PackedSkin] {
     &current().skins
+}
+
+/// Skins of the user that were shown since the start, by their id.
+static SHOWN: RwLock<Vec<&'static PackedSkin>> = RwLock::new(Vec::new());
+
+/// The name under which [`skin_files`] finds the fonts and textures of a skin.
+pub fn folder_of(id: &str) -> Option<&str> {
+    id.strip_prefix("aurestia.")
+        .or_else(|| id.starts_with("user.").then_some(id))
+}
+
+/// The files of a skin that came with the app, or of one that [`show_skin`] was called for.
+pub fn skin_files(folder: &str) -> Option<&'static PackedSkin> {
+    packed_skins().iter().find(|skin| skin.folder == folder).or_else(|| {
+        let shown = SHOWN.read().unwrap_or_else(PoisonError::into_inner);
+        shown.iter().copied().find(|skin| skin.folder == folder)
+    })
+}
+
+/// Hands over the files of a user's skin when it is shown for the first time. The text system keeps fonts until the app
+/// ends, and so does this.
+pub fn show_skin(id: &str, files: Vec<(String, Vec<u8>)>) {
+    if skin_files(id).is_some() {
+        return;
+    }
+    let files = files
+        .into_iter()
+        .map(|(name, data)| (&*name.leak(), data))
+        .collect::<Vec<(&'static str, _)>>();
+    let skin = PackedSkin {
+        folder: id.to_owned().leak(),
+        files: Files::Installed(files),
+    };
+    let mut shown = SHOWN.write().unwrap_or_else(PoisonError::into_inner);
+    shown.push(Box::leak(Box::new(skin)));
 }
 
 /// None means the full catalog. Never restrict user-created layouts.

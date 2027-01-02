@@ -16,7 +16,8 @@ pub use au_contracts::home::Skin;
 pub use au_contracts::json::Problem as SkinProblem;
 pub use color::{DrawnPaint, DrawnStop};
 pub use files::{
-    PackedSkin, SkinIo, builtin_skins, bundled_presets, load_theme_directory, packed_skins, readable_skins,
+    PackedSkin, SkinIo, builtin_skins, bundled_presets, folder_of, load_theme_directory, packed_skins, readable_skins,
+    show_skin, skin_files,
 };
 pub use resolve::{DrawnBadge, DrawnGauge, DrawnLayer, DrawnOrnament, DrawnStroke, DrawnTile, ResolvedSkin};
 pub use shape::{DrawnCutout, DrawnPiece};

@@ -286,7 +286,7 @@ impl Stage {
         } else {
             let skin = Rc::new(resolve(home, &theme));
             self.scene
-                .skin(skin.clone(), source.id.strip_prefix("aurestia.").map(str::to_owned));
+                .skin(skin.clone(), au_theme::skin::folder_of(&source.id).map(str::to_owned));
             self.resolved = Some(skin.clone());
             skin
         };
@@ -347,7 +347,7 @@ impl Stage {
                 content_unit: area.content_unit(),
                 rank: placed.reading_order,
                 skin: skin.clone(),
-                folder: source.id.strip_prefix("aurestia.").map(str::to_owned),
+                folder: au_theme::skin::folder_of(&source.id).map(str::to_owned),
                 picture: home.pictures.get(&tile.id).cloned(),
                 emblem: crate::tile::layers(
                     &tile,
