@@ -28,6 +28,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 - Lobby pictures, character videos and sounds picked from a folder on the computer load again instead of leaving the old character or the fallback in place.
 - The installation guide covers the published `aurestia-bin` package instead of saying that the AUR has no listing.
 - The features guide now links to Android script plugin imports as released rather than as an upcoming alpha.
+- The fake test runtime no longer stalls when a test takes more than 128 steps in a row, which made lyrics and translation tests fail only in full workspace runs.
 - The local check runner keeps the encoded environment out of error messages when shell setup fails.
 - Local checks now preserve spaces, quotes and line breaks in Git filenames when selecting affected crates.
 - The theme installer now checks catalog digests and byte counts before opening an archive, and rejects CDN credentials even when the username is empty.
