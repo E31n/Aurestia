@@ -25,7 +25,7 @@
     "anchor": [0.37, 1.05],
     "height": 1.19,
     "parallax": 0.04,
-    "idle": "breathe",
+    "idle": "still",
     "reactions": [{"when": "like", "gesture": "notes"}]
   },
   "skin": {

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use au_contracts::home::{ArtRef, HomeDoc, Tile};
+use au_contracts::home::{ArtRef, HomeDoc, Idle, Tile};
 use au_home::doc::validate;
 use au_home::presets::{builtin_presets, edition};
 
@@ -143,6 +143,15 @@ fn tiles_do_not_cover_each_other() {
                 }
             }
         }
+    }
+}
+
+/// A computer draws a breathing or swaying picture as eight planes over each other, thirty times a second. That is too
+/// much for the large pictures of these lobbies, and it makes them soft.
+#[test]
+fn characters_stand_still() {
+    for doc in presets() {
+        assert_eq!(doc.hero.as_ref().expect("a character").idle, Idle::Still, "{}", doc.name);
     }
 }
 
