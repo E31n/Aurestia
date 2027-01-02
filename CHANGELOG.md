@@ -12,12 +12,16 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- The desktop app shows its startup logo only when loading takes longer than half a second, and fills it quickly once everything is there.
 - Android keeps its launch screen with the logo until the app and the lobby's pictures are ready, instead of switching to a white “Aurestia is opening” page.
+- Lobby signs, particles and idle motion keep moving while the music is paused, as long as the window is visible. Reduced motion still stops them.
 - Character videos are drawn from their own pixels instead of being resized first, so they look smoother in the lobby.
 - The app, installer, tray, web app and website icons sit on a dark purple squircle, so the white logo no longer disappears on light backgrounds.
 
 ### Fixed
 
+- The lobby editor and reduced motion show the character of your own video, standing still, instead of switching back to the character of the theme.
+- A character's intro, opening sound and the tile entrance now start when the startup screen clears instead of playing unseen behind it.
 - Android loads the last song as soon as the app opens, paused at its saved position, so Play no longer starts by downloading it.
 - Lobby pictures, character videos and sounds picked from a folder on the computer load again instead of leaving the old character or the fallback in place.
 - The installation guide covers the published `aurestia-bin` package instead of saying that the AUR has no listing.

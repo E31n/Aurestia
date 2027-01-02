@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use au_contracts::engine::HomeSlice;
-use au_contracts::home::{ArtProblem, ArtState};
+use au_contracts::home::{ArtProblem, ArtRef, ArtState};
 use au_home::react::{Cue, Showing, Stage};
 use au_ui_kit::clip::Clip;
 use gpui_kit::{App, Bounds, Pixels, RenderImage};
@@ -36,7 +36,7 @@ struct Movie {
 
 /// A covered loop must not hurry through all its missed frames on the way back.
 #[derive(Default)]
-struct Clock {
+pub(super) struct Clock {
     covered: Option<u64>,
     skipped: u64,
 }
@@ -44,6 +44,15 @@ struct Clock {
 impl Clock {
     fn cover(&mut self, now: u64) {
         self.covered.get_or_insert(now);
+    }
+
+    /// The time goes on from where it was when `waits` ends.
+    pub fn time(&mut self, now: u64, waits: bool) -> u64 {
+        let time = self.resume(now);
+        if waits {
+            self.cover(now);
+        }
+        time
     }
 
     fn resume(&mut self, now: u64) -> u64 {
@@ -117,7 +126,11 @@ impl Movie {
         });
         movie.cue = cue;
         let clip = &mut movie.clip;
-        clip.set_still(screen.still);
+        // What plays already stops where it is, so entering and leaving the editor neither jumps nor flickers.
+        let held = screen.still && clip.ready();
+        if !held {
+            clip.set_still(screen.still);
+        }
         clip.set_looping(looping);
         // Resizing a decoder rewinds it. Let a short response finish at the
         // resolution it started at, even during a sidebar transition.
@@ -132,7 +145,7 @@ impl Movie {
             // The decoder refreshes the app on the first frame or error.
             return Ok(None);
         }
-        let image = clip.frame(movie.clock.resume(screen.now));
+        let image = clip.frame(movie.clock.time(screen.now, held));
         Ok((!clip.finished()).then_some(image))
     }
 }
@@ -173,6 +186,19 @@ impl Player {
         return self.rig.as_ref().is_some_and(rig::Pack::replaces_portrait);
         #[cfg(target_family = "wasm")]
         false
+    }
+
+    /// Whether a video from the user's own files takes the place of the portrait as soon as it is open.
+    pub fn awaits_file(&self, home: &HomeSlice) -> bool {
+        let Some(cue) = self.stage.lasting() else { return false };
+        let reactions = home.doc.hero.as_ref().map_or(&[][..], |hero| &hero.reactions);
+        reactions
+            .get(cue.index)
+            .is_some_and(|reaction| matches!(reaction.clip, Some(ArtRef::File { .. })))
+            && matches!(
+                home.pictures.get(&format!("hero/{}", cue.index)),
+                Some(ArtState::Loading { .. } | ArtState::Ready { .. })
+            )
     }
 
     pub fn animating(&self) -> bool {
@@ -221,14 +247,18 @@ impl Player {
         if hero && let Some(frame) = self.skeleton(home, bounds, screen) {
             return frame;
         }
-        // Reduced motion preserves the first frame of the regular picture.
+        // Nothing moves with reduced motion or in the editor. It is still the same character, so its idle loop
+        // stands on one frame instead of giving way to the picture of the theme.
         if screen.still {
             self.answer = None;
-            self.idle = None;
             if let Showing::Once(cue) = self.stage.showing() {
                 self.stage.finish(cue);
             }
-            return None;
+            let Some(cue) = self.stage.lasting() else {
+                self.idle = None;
+                return None;
+            };
+            return self.sample(home, hero, cue, true, bounds, screen);
         }
         if let Showing::Once(cue) = self.stage.showing() {
             if let Some(frame) = self.sample(home, hero, cue, false, bounds, screen) {

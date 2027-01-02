@@ -245,11 +245,15 @@ fn movie(path: &str, cue: Option<Cue>) -> Movie {
 }
 
 fn frame(player: &mut Player, home: &HomeSlice, view: &TestAppContext, now: u64) -> Option<Image> {
+    frame_in(player, home, view, now, false)
+}
+
+fn frame_in(player: &mut Player, home: &HomeSlice, view: &TestAppContext, now: u64, still: bool) -> Option<Image> {
     view.update(|cx| {
         let mut bounds = Bounds::new(point(px(2.), px(0.)), size(px(2.), px(4.)));
         let mut screen = Screen {
             now,
-            still: false,
+            still,
             view: None,
             rig_still: false,
             auto_rig: None,
@@ -263,6 +267,61 @@ fn frame(player: &mut Player, home: &HomeSlice, view: &TestAppContext, now: u64)
         }
         image
     })
+}
+
+#[gpui_kit::test]
+fn the_editor_shows_the_character_of_the_video_standing_still(view: &mut TestAppContext) {
+    let reactions: Vec<Reaction> = serde_json::from_value(json!([
+        {"when":"paused","clip":{"kind":"file","path":"idle"}},
+        {"when":"open","clip":{"kind":"file","path":"intro"}}
+    ]))
+    .expect("reactions");
+    let mut home = HomeSlice::default();
+    Arc::make_mut(&mut home.doc).hero = Some(
+        serde_json::from_value(json!({"art":{"kind":"builtin","id":"muse-01"},"reactions":reactions})).expect("hero"),
+    );
+    let mut player = Player {
+        idle: Some(movie("idle", None)),
+        ..Player::default()
+    };
+    player.stage.fire(&reactions, Trigger::Paused, None);
+    player.stage.fire(&reactions, Trigger::Open, None);
+    assert!(
+        !player.awaits_file(&home),
+        "nobody has the file yet, so the portrait stands in"
+    );
+    home.pictures.insert(
+        "hero/0".into(),
+        ArtState::Ready {
+            path: "idle".into(),
+            width: 4,
+            height: 4,
+            moving: true,
+            page: None,
+        },
+    );
+    assert!(player.awaits_file(&home), "no other character in the meantime");
+    assert!(frame_in(&mut player, &home, view, 0, true).is_none());
+    view.run_until_parked();
+    let first = frame_in(&mut player, &home, view, 10, true).expect("the character of the video");
+    let later = frame_in(&mut player, &home, view, 900, true).expect("it stays");
+    assert!(Arc::ptr_eq(&first, &later), "nothing moves");
+
+    // Into the editor in the middle of the loop, and back.
+    frame_in(&mut player, &home, view, 1_000, false);
+    view.run_until_parked();
+    frame_in(&mut player, &home, view, 1_010, false).expect("the lobby");
+    view.run_until_parked();
+    let held = frame_in(&mut player, &home, view, 1_050, true).expect("the editor");
+    for now in [1_300, 5_000] {
+        view.run_until_parked();
+        let later = frame_in(&mut player, &home, view, now, true).expect("no gap");
+        assert!(Arc::ptr_eq(&held, &later), "it stops where it was");
+    }
+    let back = frame_in(&mut player, &home, view, 5_010, false).expect("no gap on the way back");
+    assert!(Arc::ptr_eq(&held, &back));
+    let next = frame_in(&mut player, &home, view, 5_200, false).expect("it goes on");
+    assert!(!Arc::ptr_eq(&held, &next));
 }
 
 #[gpui_kit::test]

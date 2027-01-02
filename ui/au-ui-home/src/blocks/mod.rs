@@ -168,7 +168,7 @@ impl<'a> BlockCx<'a> {
             gauge: spec.skin.gauge.clone(),
             tokens: *Tokens::get(cx),
             tempo: spec.tempo,
-            animate: spec.animate,
+            animate: spec.moves,
             moves: spec.moves,
         };
         Self {

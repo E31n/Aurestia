@@ -148,6 +148,8 @@ pub(crate) fn hero_hit(
 #[derive(Default)]
 pub struct State {
     living: Living,
+    /// The time of the moving pictures. They wait until nothing covers the window any more.
+    clock: moving::Clock,
     bubble: Option<(Rc<au_theme::skin::ResolvedSkin>, Option<String>)>,
     sky: Slot,
     muse: Slot,
@@ -305,8 +307,7 @@ pub fn layer(
     let doc = &home.doc;
     let scene = &doc.scene;
     let status = ui.engine.slices().playback.borrow().status;
-    let awake = matches!(status, PlayStatus::Playing | PlayStatus::Idle);
-    let motion = MotionState::new(visible, reduced, awake, doc.motion.idle);
+    let motion = MotionState::new(visible, reduced, doc.motion.idle);
     // Also while paused. It costs nothing until the mouse moves.
     state.follow = visible && !reduced && doc.motion.pointer > 0. && scene.parallax > 0.;
     let now = ui.engine.mono_ms();
@@ -345,7 +346,7 @@ pub fn layer(
             cx,
         );
         let mut screen = Screen {
-            now,
+            now: state.clock.time(now, au_ui_kit::windows_covered(cx)),
             still: reduced,
             #[cfg(not(target_family = "wasm"))]
             rig_still: reduce_motion,
@@ -412,9 +413,9 @@ pub fn layer(
     if hero_frame.is_some() {
         state.muse.end_blend(window, cx);
     }
-    // Never flash the theme portrait while the first rig frame is being prepared.
-    let preparing_rig = hero_frame.is_none() && state.living.muse.has_rig();
-    area.hero_image = if preparing_rig {
+    // Never flash the theme portrait while the first frame of a rig or a character video is being prepared.
+    let preparing = hero_frame.is_none() && (state.living.muse.has_rig() || state.living.muse.awaits_file(home));
+    area.hero_image = if preparing {
         None
     } else if let Some(mask) = state.living.muse.rig_mask(doc.hero.as_ref().is_some_and(|h| h.flip)) {
         Some(mask)
@@ -499,7 +500,7 @@ pub fn layer(
                 .absolute()
                 .inset_0()
                 .child(at(bounds, area.bounds).child(raster(&frame)))
-        } else if preparing_rig {
+        } else if preparing {
             div()
         } else {
             character(&state.muse, hero, area, bounds, motion, reduced)

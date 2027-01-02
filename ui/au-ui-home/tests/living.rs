@@ -13,8 +13,8 @@ use au_contracts::home::{ArtState, Reaction, SoundRef};
 use au_contracts::theme::ThemeMode;
 use au_testkit::FakeEngine;
 use au_ui_kit::clip::decoded_bytes;
-use au_ui_kit::set_theme;
 use au_ui_kit::testing::{shot, theme};
+use au_ui_kit::{cover_windows, set_theme};
 use gpui_kit::component::Root;
 use gpui_kit::{Modifiers, TestAppContext, VisualTestContext, WindowVisibility, point, px, size};
 use image::{Delay, Frame, Rgba, RgbaImage, codecs::gif::GifEncoder};
@@ -138,6 +138,41 @@ fn clips_wait_until_needed(cx: &mut TestAppContext) {
     paint(view);
     paint(view);
     assert_eq!(bytes(view), 0, "release a finished one-shot");
+}
+
+#[gpui_kit::test]
+fn the_intro_waits_behind_the_startup_screen(cx: &mut TestAppContext) {
+    let movie = Movie::new();
+    let mut slice = lobby(vec![json!({"when":"open","clip":{"kind":"file","path":"intro.gif"},
+        "sound":{"kind":"skin","name":"press"}})]);
+    slice.pictures.insert("hero/0".into(), movie.ready());
+    let engine = engine(slice);
+    cx.update(|cx| cover_windows(true, cx));
+    let view = open(cx, engine.clone(), false);
+    let sounds = || {
+        let sent = engine.intents();
+        sent.iter()
+            .filter(|i| matches!(i, Intent::Home(HomeIntent::Sound { .. })))
+            .count()
+    };
+    for now in [100, 1_000, 5_000] {
+        engine.set_mono_ms(now);
+        paint(view);
+        assert!(bytes(view) > 0, "its first picture is ready at {now}");
+        assert_eq!(sounds(), 0);
+    }
+    view.update(|_, cx| cover_windows(false, cx));
+    for now in [5_020, 5_090] {
+        engine.set_mono_ms(now);
+        paint(view);
+        assert!(bytes(view) > 0, "it begins now, not five seconds ago");
+        assert_eq!(sounds(), 1);
+    }
+    for now in [5_150, 5_300, 5_310] {
+        engine.set_mono_ms(now);
+        paint(view);
+    }
+    assert_eq!(bytes(view), 0, "it ends");
 }
 
 #[gpui_kit::test]

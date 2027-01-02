@@ -17,7 +17,7 @@ use au_theme::palette::BRAND_SEED;
 use au_theme::skin::{ResolvedSkin, Skin, readable_skins};
 use au_theme::tokens::{NEUTRAL_SEED, ResolvedMode, tokens as palette, words_on};
 use au_ui_kit::controls::{ButtonVariants as _, button, empty_state};
-use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, Zoomed, follow, t};
+use au_ui_kit::{Command, IconName, Registry, Tokens, UiCx, Zoomed, follow, t, windows_covered};
 use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, AppContext as _, AvailableSpace, Bounds, Context, Entity,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Render, SpringConfig, Styled as _, Subscription,
@@ -294,8 +294,7 @@ impl Stage {
         let playing = status == PlayStatus::Playing;
         let motion = &home.doc.motion;
         let reduced = theme.reduce_motion || cx.reduce_motion();
-        let animate = visible && !reduced && matches!(status, PlayStatus::Playing | PlayStatus::Idle);
-        let mut tempo = Tempo::new(animate, reduced, playing, motion.idle, bpm.unwrap_or(120.));
+        let mut tempo = Tempo::new(visible, reduced, playing, motion.idle, bpm.unwrap_or(120.));
         tempo.pulse = motion.beat * skin.motion.beat;
         let layout = if area.kind == LayoutKind::Portrait {
             &home.doc.layouts.portrait
@@ -362,7 +361,6 @@ impl Stage {
                 tempo,
                 editing: self.editor.loose,
                 moves: visible && !reduced,
-                animate,
             };
             if let Some(body) = self.tiles.get(&placed.id) {
                 body.update(cx, |body, cx| body.configure(spec, cx));
@@ -587,7 +585,8 @@ impl Stage {
                         area,
                         body.read(cx).entrance(),
                         self.returning,
-                        animate && !self.editor.loose,
+                        // It would be over before the startup screen is gone.
+                        animate && !self.editor.loose && !windows_covered(cx),
                     ));
                 }
             }

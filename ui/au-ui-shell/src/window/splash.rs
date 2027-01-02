@@ -1,4 +1,5 @@
-//! What covers the window until the first page is there: the logo, which slowly fills with the accent colour.
+//! What covers the window until the first page is there. When that takes longer than a moment, it is the logo, which
+//! slowly fills with the accent colour.
 
 use std::f32::consts::TAU;
 use std::time::Duration;
@@ -7,7 +8,7 @@ use super::water::Water;
 use au_contracts::home::{ArtState, HomeDoc, Tile};
 use au_contracts::nav::RouteKind;
 use au_contracts::widget::WidgetState;
-use au_ui_kit::{Tokens, UiCx, follow, t};
+use au_ui_kit::{Tokens, UiCx, cover_windows, follow, t};
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Context, Hsla, InteractiveElement as _, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, ParentElement as _, Pixels, Point, Render, Rgba, Role,
@@ -20,13 +21,21 @@ const LOGO: &str = "icons/aurestia-star.svg";
 const TOP: f32 = 33.0 / 1254.0;
 const BOTTOM: f32 = 1205.0 / 1254.0;
 
+/// Most of the time the first page is there before this, and nobody has to see a logo at all.
+const GRACE: f32 = 0.5;
+/// Seconds in which the logo appears after that.
+const APPEAR: f32 = 0.2;
 /// How much of the logo fills in a second.
 const SPEED: f32 = 0.5;
+/// The same once nothing is missing any more.
+const RUSH: f32 = 2.5;
 /// The level waits here while something still loads.
 const WAITS_AT: f32 = 0.84;
 /// Whatever is missing after this time comes later, on the open lobby.
 const PATIENCE: f32 = 3.0;
 const FADE: f32 = 0.3;
+/// Seconds for which the full logo stands still before that.
+const HOLD: f32 = 0.12;
 /// Seconds in which white becomes the colour of the song.
 const TINT: f32 = 0.35;
 
@@ -39,6 +48,8 @@ pub struct Pour {
     pub level: f32,
     /// Seconds since it was full.
     pub full: f32,
+    /// Seconds since the logo began to appear. 0: nobody has had to wait for so long yet.
+    pub logo: f32,
 }
 
 impl Pour {
@@ -50,16 +61,24 @@ impl Pour {
             self.full = 1.0;
             return;
         }
+        let waits = self.time >= GRACE;
         if still {
+            self.logo = if waits { APPEAR } else { 0.0 };
             return;
         }
         let seconds = seconds.clamp(0.0, 0.05);
         if self.level >= 1.0 {
             self.full += seconds;
+        } else if !waits {
+            if ready {
+                self.level = 1.0;
+                self.full = HOLD;
+            }
         } else {
+            self.logo += seconds;
             let ready = ready || self.time > PATIENCE;
             let speed = if ready {
-                SPEED
+                RUSH
             } else {
                 SPEED * (1.0 - self.level / WAITS_AT).max(0.0)
             };
@@ -74,7 +93,12 @@ impl Pour {
 
     /// How much of the splash is left to see.
     pub fn cover(&self) -> f32 {
-        1.0 - ((self.full - 0.12) / FADE).clamp(0.0, 1.0)
+        1.0 - ((self.full - HOLD) / FADE).clamp(0.0, 1.0)
+    }
+
+    /// How much of the logo is there to see.
+    pub fn shown(&self) -> f32 {
+        (self.logo / APPEAR).clamp(0.0, 1.0)
     }
 
     pub fn done(&self) -> bool {
@@ -96,6 +120,7 @@ pub struct Splash {
 impl Splash {
     pub fn new(ui: UiCx, cx: &mut Context<Self>) -> Self {
         follow(&ui.engine.slices().home, cx, |_: &mut Self, _, _| {});
+        cover_windows(true, cx);
         Self {
             ui,
             pour: Pour::default(),
@@ -177,6 +202,9 @@ impl Render for Splash {
         let passed = now.saturating_sub(self.last_ms.replace(now).unwrap_or(now)) as f32 / 1000.0;
         let ready = self.pour.level >= 1.0 || self.pour.time >= PATIENCE || ready(&self.ui, window, cx);
         self.pour.step(passed, ready, still);
+        if self.pour.cover() < 1.0 {
+            cover_windows(false, cx);
+        }
         if self.pour.done() {
             // The desktop host drops this view when it receives the completion notification.
             cx.notify();
@@ -205,7 +233,7 @@ impl Render for Splash {
             let step = if still { 1.0 } else { passed.min(0.05) / TINT };
             self.tint = (self.tint + step).min(1.0);
         }
-        let ink = tinted(mark(&tokens), Tokens::from(&*theme.tokens).accent, self.tint);
+        let ink = tinted(mark(&tokens), Tokens::from(&*theme.tokens).accent, self.tint).opacity(self.pour.shown());
         let surface = div()
             .id("splash")
             .role(Role::ProgressIndicator)
