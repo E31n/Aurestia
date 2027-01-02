@@ -21,6 +21,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Fixed
 
 - The lobby editor and reduced motion show the character of your own video, standing still, instead of switching back to the character of the theme.
+- A background you choose, or reset to the default, is no longer blurred because the theme blurs its own, as Signal does with the cover.
 - A character's intro, opening sound and the tile entrance now start when the startup screen clears instead of playing unseen behind it.
 - Android loads the last song as soon as the app opens, paused at its saved position, so Play no longer starts by downloading it.
 - Lobby pictures, character videos and sounds picked from a folder on the computer load again instead of leaving the old character or the fallback in place.
