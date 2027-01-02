@@ -96,7 +96,7 @@ Open the queue beside Now Playing. Played tracks, the current song, explicit req
 - The Statistics view summarizes listening history. Enable library analysis when you want features based on tempo, musical key or similarity. A first analysis can consume CPU and takes time on a large collection.
 - A **smart playlist** stores rules. For example, match a genre, require four stars or more, sort by least played and limit the result to 30 tracks. Preview the matches before saving. Tempo and key rules omit tracks whose values are unknown.
 
-On desktop, reopening Aurestia resumes an unfinished song at its saved position, even if you paused before closing. A queue with no current song or a position of zero stays silent.
+On desktop, reopening Aurestia resumes an unfinished song at its saved position, even if you paused before closing. A queue with no current song or a position of zero stays silent. On Android the song stays paused. Aurestia loads it when the app opens, so Play starts without a new download.
 
 In **Settings → Appearance**, turn off **Show sidebar details** to hide playlist song counts and album artists. Now Playing shows the Visualiser shortcut by default. Change it under **More → Customise**.
 

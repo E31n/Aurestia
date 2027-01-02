@@ -108,8 +108,10 @@ pub async fn bring_back(cx: &EngineCx, saved: Saved, plays: bool) -> Result<(), 
     shown.await.unwrap_or_else(overtaken)
 }
 
-pub(crate) fn resume_restored(cx: &EngineCx, play: u64, ms: u32) {
-    let _ = Desk::of(cx).send(Input::ResumeRestored { play, ms });
+/// Goes on with what [`bring_back`] has brought, or only loads it when `plays` is false, so that the next press on play
+/// is heard at once. Nothing happens when the user has done something in the meantime.
+pub fn restored(cx: &EngineCx, play: u64, ms: u32, plays: bool) {
+    let _ = Desk::of(cx).send(Input::Restored { play, ms, plays });
 }
 
 /// Apply an edited profile to whichever device is current when the player receives it.

@@ -152,7 +152,7 @@ impl Player {
                 self.ahead.forget_song();
             }
             Input::RefreshSound => self.apply_profile(),
-            Input::ResumeRestored { play, ms } => {
+            Input::Restored { play, ms, plays } => {
                 // A user action during startup takes precedence over the saved session.
                 if self.last_play == play
                     && self.wish == Wish::Pause
@@ -161,7 +161,12 @@ impl Player {
                     && self.line.is_empty()
                     && !self.parking
                 {
-                    self.wish = Wish::Play;
+                    if plays {
+                        self.wish = Wish::Play;
+                    } else {
+                        // Without a wish to play, a failure leaves the song as it was and says nothing.
+                        self.find();
+                    }
                 }
             }
             Input::BringBack { mut saved, plays, done } => {

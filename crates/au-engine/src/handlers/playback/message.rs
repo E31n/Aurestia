@@ -37,9 +37,11 @@ pub enum Input {
     },
     LookAgain,
     RefreshSound,
-    ResumeRestored {
+    /// The song from last time is still the current one: go on with it, or only load it.
+    Restored {
         play: u64,
         ms: u32,
+        plays: bool,
     },
     BringBack {
         saved: Box<Saved>,

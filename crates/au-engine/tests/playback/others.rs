@@ -70,6 +70,53 @@ fn comes_back_as_it_was() {
 }
 
 #[test]
+fn the_song_from_last_time_loads_before_anybody_presses_play() {
+    let world = World::new();
+    world.play([1, 2, 3]);
+    world.wait(42_000);
+    let saved = world.close();
+    let restart = || {
+        let again = World::new();
+        let cx = again.cx();
+        let back = playback::bring_back(&cx, saved.clone(), false);
+        assert_eq!(again.rt.block_on(back), Ok(()));
+        again.asked();
+        again
+    };
+
+    let again = restart();
+    let play = again.now().play;
+    playback::restored(&again.cx(), play, 42_000, false);
+    again.rest();
+    assert_eq!(again.asked(), ["load 1a at 42000, paused", "next 2a"]);
+    again.wait(5 * 60_000);
+    assert_eq!(again.stands(), (PlayStatus::Paused, 1, 42_000), "it stays silent");
+    assert_eq!(again.told(), NOTHING);
+    again.press(PlaybackIntent::Play);
+    assert_eq!(again.asked(), ["play"], "it is there already");
+    assert_eq!(again.stands(), (PlayStatus::Playing, 1, 42_000));
+
+    // Without its source the song waits as before, and the user reads nothing about it.
+    let again = restart();
+    for server in &again.servers {
+        server.go_offline(true);
+    }
+    playback::restored(&again.cx(), again.now().play, 42_000, false);
+    again.rest();
+    assert_eq!(again.stands(), (PlayStatus::Paused, 1, 42_000));
+    assert_eq!(again.notices(), NOTHING);
+
+    // The user was faster.
+    let again = restart();
+    let play = again.now().play;
+    again.play([5]);
+    again.asked();
+    playback::restored(&again.cx(), play, 42_000, false);
+    again.rest();
+    assert_eq!(again.asked(), NOTHING);
+}
+
+#[test]
 fn the_end_can_be_saved() {
     let world = World::new();
     world.play([1, 2, 3]);

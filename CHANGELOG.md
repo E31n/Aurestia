@@ -17,6 +17,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Fixed
 
+- Android loads the last song as soon as the app opens, paused at its saved position, so Play no longer starts by downloading it.
 - Lobby pictures, character videos and sounds picked from a folder on the computer load again instead of leaving the old character or the fallback in place.
 - The installation guide covers the published `aurestia-bin` package instead of saying that the AUR has no listing.
 - The features guide now links to Android script plugin imports as released rather than as an upcoming alpha.
