@@ -11,7 +11,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use au_contracts::home::{ArtPreview, ArtProblem, ArtRef, ArtState, SoundRef};
-use au_contracts::platform::{Files, Network};
+use au_contracts::platform::{Files, Network, Platform};
 use au_contracts::rt::Runtime;
 use au_store::media::MediaRepo;
 use futures_util::future::{Either, select};
@@ -69,6 +69,7 @@ impl Kind {
 pub struct ArtLoader {
     net: Arc<Net>,
     files: Arc<dyn Files>,
+    platform: Option<Arc<dyn Platform>>,
     repo: MediaRepo,
     rt: Arc<dyn Runtime>,
     network: watch::Receiver<Network>,
@@ -91,6 +92,7 @@ impl ArtLoader {
         Self {
             net,
             files,
+            platform: None,
             repo,
             rt,
             network,
@@ -99,6 +101,13 @@ impl ArtLoader {
             pins: Arc::default(),
             writer: Arc::default(),
         }
+    }
+
+    /// Where files that somebody picked outside the app's folders are read.
+    #[must_use]
+    pub fn with_platform(mut self, platform: Arc<dyn Platform>) -> Self {
+        self.platform = Some(platform);
+        self
     }
 
     /// Replace the set of extra pins. The repository always protects saved presets too.

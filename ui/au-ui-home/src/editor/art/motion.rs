@@ -1,60 +1,86 @@
 //! A local animation set belongs to one portrait. Keep its original art as
-//! the fallback and use the document's existing reactions for all three clips.
+//! the fallback and use the document's existing reactions for its clips.
 use std::path::Path;
 
-use au_contracts::home::{Hero, Trigger};
+use au_contracts::home::{Hero, Reaction, Trigger};
 use au_ui_kit::t;
 use gpui_kit::Context;
 
 use super::{ArtRef, Stage};
 
-const TRIGGERS: [Trigger; 4] = [Trigger::Playing, Trigger::Paused, Trigger::Tap, Trigger::Hold];
+/// Position in a set: idle, touch, special, intro. Only idle is required.
+const IDLE: usize = 0;
+const TOUCH: usize = 1;
+const SPECIAL: usize = 2;
+const INTRO: usize = 3;
+/// The reactions of a set in the order they are saved.
+const PARTS: [(Trigger, usize); 5] = [
+    (Trigger::Playing, IDLE),
+    (Trigger::Paused, IDLE),
+    (Trigger::Tap, TOUCH),
+    (Trigger::Hold, SPECIAL),
+    (Trigger::Open, INTRO),
+];
 
 fn role(path: &Path) -> Option<usize> {
     match path.file_stem()?.to_str()?.to_ascii_lowercase().as_str() {
-        "idle" => Some(0),
-        "touch" | "interact" => Some(1),
-        "special" => Some(2),
+        "idle" => Some(IDLE),
+        "touch" | "interact" => Some(TOUCH),
+        "special" => Some(SPECIAL),
+        "intro" | "enter" => Some(INTRO),
+        _ => None,
+    }
+}
+
+fn file(reaction: &Reaction) -> Option<&Path> {
+    let plain = reaction.spot.is_none()
+        && reaction.gesture.is_none()
+        && reaction.say.is_none()
+        && reaction.sound.is_none()
+        && reaction.action.is_none();
+    match &reaction.clip {
+        Some(ArtRef::File { path }) if plain => Some(Path::new(path)),
         _ => None,
     }
 }
 
 // Only detach an intact group created by this picker. Never clear a user's
 // individual actions, gesture regions or other reactions on a character swap.
-pub(in crate::editor) fn attached(hero: &Hero) -> bool {
-    let [.., playing, paused, touch, special] = hero.reactions.as_slice() else {
-        return false;
-    };
-    let Some(ArtRef::File { path: idle }) = &playing.clip else {
-        return false;
-    };
-    let spine = playing.clip.as_ref().and_then(au_home::react::spine_path).is_some();
-    if playing.clip != paused.clip {
-        return false;
+fn group(hero: &Hero) -> Option<usize> {
+    let start = hero.reactions.iter().rposition(|r| r.when == Trigger::Playing)?;
+    let set = &hero.reactions[start..];
+    let idle = file(set.first()?)?;
+    if set.get(1)?.when != Trigger::Paused || set[0].clip != set[1].clip {
+        return None;
     }
-    [playing, paused, touch, special]
-        .into_iter()
-        .zip(TRIGGERS)
-        .zip([0, 0, 1, 2])
-        .all(|((r, when), index)| {
-            r.when == when
-                && r.spot.is_none()
-                && r.gesture.is_none()
-                && r.say.is_none()
-                && r.sound.is_none()
-                && r.action.is_none()
-                && if spine {
-                    r.clip == playing.clip
-                } else {
-                    matches!(&r.clip, Some(ArtRef::File { path })
-                        if role(Path::new(path)) == Some(index) && Path::new(path).parent() == Path::new(idle).parent())
-                }
+    let spine = set[0].clip.as_ref().and_then(au_home::react::spine_path).is_some();
+    if spine && set.len() != 4 {
+        return None;
+    }
+    let mut parts = PARTS.iter();
+    let intact = set.iter().all(|reaction| {
+        let Some((_, part)) = parts.find(|(when, _)| *when == reaction.when) else {
+            return false;
+        };
+        file(reaction).is_some_and(|path| {
+            if spine {
+                path == idle
+            } else {
+                // A single clip may have any name. A set is told apart by its names.
+                (set.len() == 2 || role(path) == Some(*part)) && path.parent() == idle.parent()
+            }
         })
+    });
+    intact.then_some(set.len())
+}
+
+pub(in crate::editor) fn attached(hero: &Hero) -> bool {
+    group(hero).is_some()
 }
 
 pub(super) fn detach(hero: &mut Hero) {
-    if attached(hero) {
-        hero.reactions.truncate(hero.reactions.len() - TRIGGERS.len());
+    if let Some(count) = group(hero) {
+        hero.reactions.truncate(hero.reactions.len() - count);
     }
 }
 
@@ -83,19 +109,22 @@ mod local {
     use std::io::Read as _;
     use std::path::PathBuf;
 
-    use au_contracts::home::{ArtProblem, Reaction};
+    use au_contracts::home::ArtProblem;
 
     use super::*;
 
-    fn ordered(paths: &[PathBuf]) -> Option<[&Path; 3]> {
-        let mut clips = [None; 3];
+    fn ordered(paths: &[PathBuf]) -> Option<[Option<&Path>; 4]> {
+        let mut clips = [None; 4];
+        if let [only] = paths {
+            clips[IDLE] = Some(only.as_path());
+            return Some(clips);
+        }
         for path in paths {
             if path.parent() != paths.first()?.parent() || clips[role(path)?].replace(path.as_path()).is_some() {
                 return None;
             }
         }
-        let [idle, touch, special] = clips;
-        Some([idle?, touch?, special?])
+        clips[IDLE].is_some().then_some(clips)
     }
 
     fn probe(path: &Path) -> Result<ArtRef, ArtProblem> {
@@ -118,18 +147,22 @@ mod local {
         })
     }
 
-    fn attach(hero: &mut Hero, [idle, touch, special]: [ArtRef; 3]) -> bool {
+    fn attach(hero: &mut Hero, clips: [Option<ArtRef>; 4]) -> bool {
         detach(hero);
+        let added: Vec<_> = PARTS
+            .into_iter()
+            .filter_map(|(when, part)| Some((when, clips[part].clone()?)))
+            .collect();
         // Avoid truncating the document or masking a custom whole-portrait action.
-        if hero.reactions.len() + TRIGGERS.len() > 24
+        if hero.reactions.len() + added.len() > 24
             || hero
                 .reactions
                 .iter()
-                .any(|r| r.spot.is_none() && TRIGGERS.contains(&r.when))
+                .any(|r| r.spot.is_none() && added.iter().any(|(when, _)| *when == r.when))
         {
             return false;
         }
-        for (when, clip) in TRIGGERS.into_iter().zip([idle.clone(), idle, touch, special]) {
+        for (when, clip) in added {
             hero.reactions.push(Reaction {
                 when,
                 clip: Some(clip),
@@ -143,17 +176,21 @@ mod local {
         true
     }
 
-    fn inspect(import: Import, paths: &[PathBuf]) -> Result<[ArtRef; 3], ArtProblem> {
+    fn inspect(import: Import, paths: &[PathBuf]) -> Result<[Option<ArtRef>; 4], ArtProblem> {
         if matches!(import, Import::Clips) {
-            let [idle, touch, special] = ordered(paths).ok_or(ArtProblem::NotFound)?;
-            return Ok([probe(idle)?, probe(touch)?, probe(special)?]);
+            let mut clips = [const { None }; 4];
+            for (clip, path) in clips.iter_mut().zip(ordered(paths).ok_or(ArtProblem::NotFound)?) {
+                *clip = path.map(probe).transpose()?;
+            }
+            return Ok(clips);
         }
         let [selected] = paths else {
             return Err(ArtProblem::NotFound);
         };
         let file = crate::spine::probe(selected).ok_or(ArtProblem::NotAnImage)?;
         let path = file.into_os_string().into_string().map_err(|_| ArtProblem::NotFound)?;
-        Ok(std::array::from_fn(|_| ArtRef::File { path: path.clone() }))
+        let skeleton = ArtRef::File { path };
+        Ok(std::array::from_fn(|part| (part != INTRO).then(|| skeleton.clone())))
     }
 
     impl Stage {
@@ -212,14 +249,45 @@ mod local {
 
         #[test]
         fn a_set_is_one_character_and_does_not_depend_on_selection_order() {
-            let paths = ["a/Special.png", "a/idle.webp", "a/Interact.gif"].map(PathBuf::from);
-            assert_eq!(
-                ordered(&paths),
-                Some([paths[1].as_path(), paths[2].as_path(), paths[0].as_path()])
-            );
-            assert!(ordered(&paths[..2]).is_none());
+            let paths = ["a/Special.png", "a/idle.webp", "a/Interact.gif", "a/Enter.webp"].map(PathBuf::from);
+            let found = [&paths[1], &paths[2], &paths[0], &paths[3]].map(|p| Some(p.as_path()));
+            assert_eq!(ordered(&paths), Some(found));
             assert!(ordered(&["a/idle", "a/touch", "b/special"].map(PathBuf::from)).is_none());
             assert!(ordered(&["idle", "touch", "interact", "special"].map(PathBuf::from)).is_none());
+            assert!(ordered(&["a/intro", "a/touch"].map(PathBuf::from)).is_none());
+            assert!(ordered(&[]).is_none());
+        }
+
+        #[test]
+        fn one_video_of_any_name_is_enough_and_an_intro_is_optional() {
+            let only = ["a/Warm up.webp"].map(PathBuf::from);
+            assert_eq!(ordered(&only), Some([Some(only[0].as_path()), None, None, None]));
+            let pair = ["a/intro.webp", "a/idle.webp"].map(PathBuf::from);
+            let found = [Some(pair[1].as_path()), None, None, Some(pair[0].as_path())];
+            assert_eq!(ordered(&pair), Some(found));
+
+            let doc = au_home::presets::builtin_presets().expect("presets").remove(0);
+            let original = doc.hero.expect("portrait");
+            for paths in [&only[..], &pair[..]] {
+                let mut hero = original.clone();
+                let clips = ordered(paths).expect("set").map(|path| {
+                    path.map(|path| ArtRef::File {
+                        path: path.to_str().expect("name").to_owned(),
+                    })
+                });
+                assert!(attach(&mut hero, clips.clone()));
+                assert!(attached(&hero));
+                let clip = |when| {
+                    let index = au_home::react::pick(&hero.reactions, when, None)?;
+                    hero.reactions[index].clip.clone()
+                };
+                assert_eq!(clip(Trigger::Playing), clips[IDLE]);
+                assert_eq!(clip(Trigger::Paused), clips[IDLE]);
+                assert_eq!(clip(Trigger::Open), clips[INTRO]);
+                assert_eq!(hero.reactions.len(), original.reactions.len() + 1 + paths.len());
+                detach(&mut hero);
+                assert_eq!(hero, original);
+            }
         }
 
         #[test]
@@ -229,13 +297,14 @@ mod local {
             let mut hero = original.clone();
             for path in ["skin/hero.SKEL", "skin/rig.json"] {
                 let file = ArtRef::File { path: path.into() };
-                assert!(attach(&mut hero, [file.clone(), file.clone(), file.clone()]));
+                let clips = [Some(file.clone()), Some(file.clone()), Some(file.clone()), None];
+                assert!(attach(&mut hero, clips));
                 let data = serde_json::to_vec(&hero).expect("saved hero");
                 hero = serde_json::from_slice(&data).expect("restored hero");
                 assert!(attached(&hero));
                 assert_eq!(hero.art, original.art);
-                for when in TRIGGERS {
-                    let index = au_home::react::pick(&hero.reactions, when, None).expect("cue");
+                for (when, _) in &PARTS[..4] {
+                    let index = au_home::react::pick(&hero.reactions, *when, None).expect("cue");
                     assert_eq!(hero.reactions[index].clip.as_ref(), Some(&file));
                 }
             }
@@ -252,23 +321,26 @@ mod local {
             let mut hero = doc.hero.expect("portrait");
             let original = hero.clone();
             let clips = |dir: &str| {
-                ["idle", "touch", "special"].map(|name| ArtRef::File {
-                    path: format!("{dir}/{name}.webp"),
+                ["idle", "touch", "special", "intro"].map(|name| {
+                    Some(ArtRef::File {
+                        path: format!("{dir}/{name}.webp"),
+                    })
                 })
             };
             assert!(attach(&mut hero, clips("a")));
             assert!(attached(&hero));
             assert!(attach(&mut hero, clips("b")));
-            assert_eq!(hero.reactions.len(), original.reactions.len() + 4);
+            assert_eq!(hero.reactions.len(), original.reactions.len() + 5);
             let trigger = |when| {
                 let i = au_home::react::pick(&hero.reactions, when, None).expect("reaction");
                 hero.reactions[i].clip.clone()
             };
-            let [idle, touch, special] = clips("b");
-            assert_eq!(trigger(Trigger::Playing), Some(idle.clone()));
-            assert_eq!(trigger(Trigger::Paused), Some(idle));
-            assert_eq!(trigger(Trigger::Tap), Some(touch));
-            assert_eq!(trigger(Trigger::Hold), Some(special));
+            let [idle, touch, special, intro] = clips("b");
+            assert_eq!(trigger(Trigger::Playing), idle.clone());
+            assert_eq!(trigger(Trigger::Paused), idle);
+            assert_eq!(trigger(Trigger::Tap), touch);
+            assert_eq!(trigger(Trigger::Hold), special);
+            assert_eq!(trigger(Trigger::Open), intro);
             detach(&mut hero);
             assert_eq!(hero, original);
 

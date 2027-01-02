@@ -107,6 +107,11 @@ impl Stage {
         }
     }
 
+    /// What plays after the current one-shot.
+    pub fn lasting(&self) -> Option<Cue> {
+        self.lasting
+    }
+
     /// A one-shot ended, or either kind of clip failed. Ignore completions for replaced clips.
     pub fn finish(&mut self, cue: Cue) {
         if self.once == Some(cue) {

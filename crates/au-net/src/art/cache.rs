@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 
+use au_contracts::error::ErrorCode;
 use au_contracts::home::{ArtPreview, ArtProblem, ArtState};
 use au_contracts::ids::UnixMs;
 use au_store::media::ArtCacheEntry;
@@ -62,15 +63,28 @@ fn fingerprint(key: &str, bytes: &[u8]) -> String {
 
 impl ArtLoader {
     pub(super) async fn picked(&self, path: &str, kind: Kind) -> Result<Stored, ArtProblem> {
-        let bytes = self
-            .files
-            .read_at(path, 0, kind.limit() as u32 + 1)
-            .await
-            .map_err(|_| ArtProblem::NotFound)?;
+        // `Files` ends at the app's own folders. The platform reads what somebody picked elsewhere.
+        let bytes = match (
+            self.files.read_at(path, 0, kind.limit() as u32 + 1).await,
+            &self.platform,
+        ) {
+            (Ok(bytes), _) => bytes,
+            (Err(_), Some(platform)) => {
+                platform
+                    .read_chosen(path, kind.limit())
+                    .await
+                    .map_err(|error| match error.code {
+                        ErrorCode::InvalidInput => ArtProblem::TooLarge,
+                        _ => ArtProblem::NotFound,
+                    })?
+            }
+            (Err(_), None) => return Err(ArtProblem::NotFound),
+        };
         let media = kind.validate(bytes)?;
         // Imports are permanent user files, separate from expendable downloads.
         let copy = self.describe("", &media, None, None);
-        if copy.entry.path != path {
+        // The name holds the hash and writes are whole, so an existing copy is the same file.
+        if copy.entry.path != path && self.files.read_at(&copy.entry.path, 0, 1).await.is_err() {
             self.files
                 .write(&copy.entry.path, media.bytes)
                 .await

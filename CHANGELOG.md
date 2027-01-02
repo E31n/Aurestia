@@ -7,14 +7,17 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Added
 
 - The website has guides for Navidrome and other Subsonic servers, Jellyfin, and synced lyrics with romaji and translation. They name the server versions, sign-in methods, API key fallback and platforms each feature needs, and the landing page links to them.
+- **Add video…** in the desktop character picker accepts one transparent WebP, GIF or APNG, and touch and special clips are now optional. A new intro clip plays when the lobby opens and leads straight into the idle loop.
 - Shared links to the website show a preview card with the landing page's record illustration. Each page also tells search engines its title, summary, place in the site and last change. Google Search Console can verify the website.
 
 ### Changed
 
+- Character videos are drawn from their own pixels instead of being resized first, so they look smoother in the lobby.
 - The app, installer, tray, web app and website icons sit on a dark purple squircle, so the white logo no longer disappears on light backgrounds.
 
 ### Fixed
 
+- Lobby pictures, character videos and sounds picked from a folder on the computer load again instead of leaving the old character or the fallback in place.
 - The installation guide covers the published `aurestia-bin` package instead of saying that the AUR has no listing.
 - The features guide now links to Android script plugin imports as released rather than as an upcoming alpha.
 - The local check runner keeps the encoded environment out of error messages when shell setup fails.

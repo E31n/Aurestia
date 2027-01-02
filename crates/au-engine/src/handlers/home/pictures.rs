@@ -50,7 +50,7 @@ impl Choices {
             relay: Url::parse(&self.relay).ok(),
             ..ArtConfig::default()
         };
-        Some(ArtLoader::new(
+        let loader = ArtLoader::new(
             cx.net().ok()?.clone(),
             cx.files.clone(),
             MediaRepo::new(cx.db().ok()?.clone()),
@@ -58,7 +58,8 @@ impl Choices {
             network,
             format!("{}/art", cx.platform.dirs().data),
             config,
-        ))
+        );
+        Some(loader.with_platform(cx.platform.clone()))
     }
 }
 
