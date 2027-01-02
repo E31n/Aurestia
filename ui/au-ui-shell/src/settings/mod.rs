@@ -26,6 +26,8 @@ pub mod dictionaries;
 pub(crate) mod fonts;
 mod format;
 mod info;
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+pub mod location;
 mod login;
 mod pages;
 mod plugins;

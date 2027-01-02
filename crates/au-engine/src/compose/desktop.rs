@@ -97,6 +97,12 @@ async fn compose(
             tracing::warn!(code = ?error.code, "cannot open the library");
         })
         .ok();
+    if let Some(db) = &db {
+        let dirs = platform.dirs();
+        if let Err(error) = db.follow_folders(vec![dirs.data, dirs.cache]).await {
+            tracing::warn!(code = ?error.code, "the paths in the library do not follow its folder");
+        }
+    }
     let net = Net::new(NetConfig::new(), rt.clone());
     let packs = packs::Packs::open(paths.data.join("packs"), net.clone(), rt.clone());
     let readings = Arc::new(super::readings::Embedded::default());

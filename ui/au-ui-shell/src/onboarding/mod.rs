@@ -1,4 +1,4 @@
-//! First start: choose where your music lives, connect it, pick a skin and scene, and open the lobby.
+//! First start: choose where the app keeps its files and where your music lives, connect it, pick a skin and scene, and open the lobby.
 
 use au_contracts::engine::{HomeIntent, Intent};
 use au_contracts::ids::PresetId;
@@ -30,6 +30,12 @@ enum Way {
 }
 
 enum Step {
+    /// Where the app keeps its own files. Only an installed desktop app asks.
+    #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+    Place {
+        place: Entity<crate::settings::location::Place>,
+        _sub: Subscription,
+    },
     ChooseWay,
     Local {
         way: Way,
@@ -59,9 +65,29 @@ impl OnboardingView {
             follow(&ui.engine.slices().home, cx, |_: &mut Self, _, _| {});
             Self {
                 ui,
-                step: Step::ChooseWay,
+                step: Self::first_step(cx),
             }
         })
+    }
+
+    #[cfg(any(target_family = "wasm", target_os = "android"))]
+    fn first_step(_: &mut Context<Self>) -> Step {
+        Step::ChooseWay
+    }
+
+    #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+    fn first_step(cx: &mut Context<Self>) -> Step {
+        use crate::settings::location::{Place, Stay, place, undecided};
+
+        if !undecided(cx) {
+            return Step::ChooseWay;
+        }
+        let place = place(true, cx);
+        let sub = cx.subscribe(&place, |view, _: Entity<Place>, _: &Stay, cx| {
+            view.step = Step::ChooseWay;
+            cx.notify();
+        });
+        Step::Place { place, _sub: sub }
     }
 
     fn choose_way(&mut self, way: Way, window: &mut Window, cx: &mut Context<Self>) {
@@ -531,6 +557,21 @@ impl Render for OnboardingView {
         let pad_x = if compact { px(16.0) } else { px(24.0) };
 
         let content = match &self.step {
+            #[cfg(not(any(target_family = "wasm", target_os = "android")))]
+            Step::Place { place, .. } => div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w_full()
+                .child(heading(
+                    "onboarding-place-title",
+                    t!("sources.onboarding-place-title"),
+                    "onboarding-place-subtitle",
+                    t!("sources.onboarding-place-subtitle"),
+                    tokens,
+                ))
+                .child(place.clone())
+                .into_any_element(),
             Step::ChooseWay => self.render_choose_way(tokens, cx),
             Step::Local { way, form, .. } => self.render_local_step(*way, form, tokens, cx),
             Step::Server { way, kind, form, .. } => self.render_server_step(*way, *kind, form, tokens, cx),

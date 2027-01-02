@@ -40,7 +40,7 @@ For the archived **v0.0.1 alpha** only, extract `aurestia-0.1.0-windows-x86_64.z
 
 Choose the package by its filename suffix.
 
-- **Setup** (`-windows-x86_64-setup.msi`) installs for your account in `%LOCALAPPDATA%\Programs\Aurestia` and adds a Start menu shortcut. Quit the app and uninstall an older EXE installation before switching to MSI. Your regular profile is kept.
+- **Setup** (`-windows-x86_64-setup.msi`) installs for your account. It asks for the folder, suggests `%LOCALAPPDATA%\Programs\Aurestia` and adds a Start menu shortcut. Choose a folder that your account can write to, so that Aurestia can update itself. Quit the app and uninstall an older EXE installation before switching to MSI. Your regular profile is kept.
 - **Portable** (`-windows-x86_64-portable.zip`) runs from a writable folder. Extract the whole ZIP and double-click `aurestia-desktop.exe`. The included `portable.txt` beside the executable makes Aurestia store its profile there automatically.
 - **Relay** (`-windows-x86_64-relay.zip`) contains `aurestia-relay.exe` for [web hosting](#web-and-relay). Neither desktop download includes it.
 
@@ -53,6 +53,8 @@ Aurestia runs one desktop player per user account. Launching it again brings the
 .\aurestia-desktop.exe --data-dir "D:\MusicProfile"
 .\aurestia-desktop.exe "D:\Music\Album\01.flac"
 ```
+
+The first start of an installed copy asks where Aurestia keeps its own files: the library, downloads, lobbies, plugins and cached covers. The standard folder is `%APPDATA%\Aurestia`, with the cache in `%LOCALAPPDATA%\Aurestia`. You can move everything later with **Settings → Downloads and storage → Data folder**. Aurestia then restarts and moves the files before it opens the library. If that drive is missing at a start, Aurestia says so instead of opening an empty library.
 
 Keep the portable folder when upgrading. Without the marker, Aurestia uses the system profile unless you pass `--portable`. An explicit `--data-dir` takes priority over both.
 

@@ -514,3 +514,66 @@ async fn portraits_and_collage_parts_stay_live_until_the_credit_changes() {
     repo.set_artist_pictures(source, vec![(artist, Some(a))]).await.unwrap();
     assert_eq!(repo.cover_usage().await.unwrap().unwrap().1, [a].into_iter().collect());
 }
+
+#[test]
+fn paths_follow_the_folders_of_the_app() {
+    let rt = FakeRuntime::new();
+    rt.block_on(async {
+        let db = open().await;
+        let (old, new) = ("C:\\Users\\me\\data", "D:\\Aurestia\\data");
+        let cache = "C:\\cache".to_owned();
+        db.follow_folders(vec![old.into(), cache.clone()]).await.unwrap();
+        let doc = |root: &str| {
+            serde_json::json!({
+                "art": format!("{root}/art/picked/a.webp"),
+                "other": format!("{root}2/art.webp"),
+                "slashes": format!("{}/downloads", root.replace('\\', "/")),
+            })
+            .to_string()
+        };
+        let text = doc(old);
+        db.write::<()>("seed", move |tx| {
+            for (key, path) in [
+                ("a", "C:\\Users\\me\\data/x"),
+                ("b", "C:/Users/me/data/x"),
+                ("c", "C:\\cache/x"),
+                ("d", "E:\\x"),
+            ] {
+                tx.execute(
+                    "INSERT INTO cache_entries(key, kind, path, bytes, last_used_at) VALUES (?1, 'song', ?2, 1, 0)",
+                    [key, path],
+                )?;
+            }
+            tx.execute(
+                "INSERT INTO home_presets(name, doc_json, active, updated_at) VALUES ('Mine', ?1, 1, 0)",
+                [text],
+            )?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+        // Twice, as at the next start.
+        for _ in 0..2 {
+            db.follow_folders(vec![new.into(), cache.clone()]).await.unwrap();
+        }
+        let (paths, text) = db
+            .read(|conn| {
+                let paths = conn
+                    .prepare("SELECT path FROM cache_entries ORDER BY key")?
+                    .query_map([], |row| row.get::<_, String>(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                let text: String = conn.query_row("SELECT doc_json FROM home_presets", [], |row| row.get(0))?;
+                Ok((paths, text))
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            paths,
+            ["D:\\Aurestia\\data/x", "D:/Aurestia/data/x", "C:\\cache/x", "E:\\x"]
+        );
+        let moved: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(moved["art"], "D:\\Aurestia\\data/art/picked/a.webp");
+        assert_eq!(moved["other"], "C:\\Users\\me\\data2/art.webp");
+        assert_eq!(moved["slashes"], "D:/Aurestia/data/downloads");
+    });
+}

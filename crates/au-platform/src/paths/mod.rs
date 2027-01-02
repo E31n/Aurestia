@@ -1,6 +1,8 @@
 //! Folders of the app.
 
 mod disk;
+#[cfg(not(any(target_family = "wasm", target_os = "android")))]
+pub mod location;
 pub mod logs;
 #[cfg(not(any(target_family = "wasm", target_os = "android")))]
 mod platform;
@@ -48,10 +50,13 @@ impl Paths {
         }
     }
 
-    /// Whether these are the folders the system expects, not those of a portable copy or a second profile.
+    /// Whether these are the folders of the installed app, wherever the user has moved them, and not those of a portable
+    /// copy or a second profile.
     #[cfg(not(any(target_family = "wasm", target_os = "android")))]
     pub(crate) fn are_usual(&self) -> bool {
-        Self::platform_defaults().is_ok_and(|usual| usual.config == self.config)
+        location::Location::system()
+            .and_then(|location| location.paths())
+            .is_ok_and(|usual| usual.config == self.config)
     }
 
     /// Everything beside `dir`, for a portable copy.

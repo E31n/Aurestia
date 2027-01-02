@@ -113,13 +113,20 @@ impl Pending {
         report.send_replace(Arc::new(Status::Idle));
     }
 
-    pub fn finish(self, args: Vec<std::ffi::OsString>) {
+    /// `again` starts the app once more even when there is nothing to update.
+    pub fn finish(self, args: Vec<std::ffi::OsString>, again: bool) {
         let stage = self.stage.lock().ok().and_then(|mut slot| slot.take());
         if let Some(stage) = stage {
-            let restart = self.restart.load(Ordering::Acquire);
-            if let Err(err) = stage.apply(restart, args) {
-                tracing::warn!(%err,"could not update Aurestia");
+            let restart = again || self.restart.load(Ordering::Acquire);
+            match stage.apply(restart, args.clone()) {
+                Ok(()) => return,
+                Err(err) => tracing::warn!(%err,"could not update Aurestia"),
             }
+        }
+        if again
+            && let Err(err) = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(args).spawn())
+        {
+            tracing::warn!(%err, "could not start Aurestia again");
         }
     }
 }

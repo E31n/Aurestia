@@ -56,6 +56,7 @@ def write_source(stage, output):
 
     notices(stage / "notices", directory)
     ET.register_namespace("", NS[1:-1])
+    ET.register_namespace("ui", NS[1:-1] + "/ui")
     tree.write(output, encoding="utf-8", xml_declaration=True)
 
 
@@ -64,7 +65,7 @@ def build(stage, archive, version):
     source = stage.parent / "installer.wxs"
     write_source(stage, source)
     wix = ["dotnet", os.environ["WIX_DLL"]] if os.environ.get("WIX_DLL") else ["wix"]
-    subprocess.run([*wix, "build", "-arch", "x64", "-pdbtype", "none",
+    subprocess.run([*wix, "build", "-arch", "x64", "-pdbtype", "none", "-ext", "WixToolset.UI.wixext",
                     "-d", f"AppVersion={version}", "-d", f"InputDir={stage}",
                     "-d", f"ProductCode={product_code(version)}",
                     "-d", f"AppIcon={ROOT / 'assets/brand/aurestia.ico'}",

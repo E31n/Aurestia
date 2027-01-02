@@ -1,4 +1,4 @@
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="Aurestia" Manufacturer="E31n" Version="$(AppVersion)" Language="1033"
            ProductCode="$(ProductCode)" UpgradeCode="4E63999E-F179-4BB7-9E48-E30FF4F1E9C2"
            Scope="perUser" InstallerVersion="500" Compressed="yes">
@@ -14,6 +14,18 @@
     </Property>
     <Launch Condition="Installed OR NOT LEGACYINSTALL"
             Message="Uninstall the old Aurestia EXE installation before installing the MSI. Your profile will be kept."/>
+    <!-- Setup asks for the folder. An update takes the one from before, and INSTALLFOLDER on the command line wins. -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER"/>
+    <UI>
+      <!-- The license comes with the program. There is nothing to accept. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="2"/>
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2"/>
+    </UI>
+    <Property Id="PREVIOUSFOLDER">
+      <RegistrySearch Id="PreviousFolder" Root="HKCU" Key="Software\E31n\Aurestia\Installer" Name="Folder" Type="raw"/>
+    </Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[PREVIOUSFOLDER]" After="AppSearch" Sequence="first"
+                 Condition="PREVIOUSFOLDER AND NOT INSTALLFOLDER"/>
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="Programs" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="Aurestia"/>
@@ -28,6 +40,15 @@
         <File Id="AurestiaExe" Source="$(InputDir)\aurestia-desktop.exe"/>
         <RegistryValue Root="HKCU" Key="Software\E31n\Aurestia\Installer" Name="Version" Type="string"
                        Value="[ProductVersion]" KeyPath="yes"/>
+        <RegistryValue Root="HKCU" Key="Software\E31n\Aurestia\Installer" Name="Folder" Type="string"
+                       Value="[INSTALLFOLDER]"/>
+        <!-- A shared lobby opens in Aurestia. -->
+        <RegistryValue Root="HKCU" Key="Software\Classes\.aurx" Type="string" Value="Aurestia.Lobby"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Aurestia.Lobby" Type="string" Value="Aurestia lobby"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Aurestia.Lobby\DefaultIcon" Type="string"
+                       Value="[#AurestiaExe],0"/>
+        <RegistryValue Root="HKCU" Key="Software\Classes\Aurestia.Lobby\shell\open\command" Type="string"
+                       Value="&quot;[#AurestiaExe]&quot; &quot;%1&quot;"/>
         <Shortcut Id="StartAurestia" Directory="ProgramMenuFolder" Name="Aurestia" WorkingDirectory="INSTALLFOLDER"
                   Target="[#AurestiaExe]" Icon="AurestiaIcon.ico"/>
       </Component>

@@ -17,6 +17,7 @@ use crate::db_web as backup;
 mod backup;
 pub(crate) mod error;
 pub(crate) mod executor;
+mod folders;
 mod migrate;
 #[cfg(not(target_family = "wasm"))]
 mod native;

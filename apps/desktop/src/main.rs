@@ -9,13 +9,16 @@ mod options;
 mod update;
 mod window;
 
+use std::cell::Cell;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::rt::Runtime;
 use au_engine::compose::desktop::{Desktop, desktop, install_crypto_provider};
+use au_platform::alert;
 use au_platform::media_controls::ShellEvent;
 use au_platform::runtime::TokioRuntime;
 use au_platform::tray;
@@ -39,13 +42,20 @@ fn main() -> Result<(), CoreError> {
     let mut options = Options::parse(std::env::args_os().skip(1))?;
     let (send, receive) = mpsc::unbounded_channel();
     let forward = send.clone();
-    let Some((instance, paths)) = options.start("aurestia-desktop", move |files| {
+    let started_as = options.start("aurestia-desktop", move |files| {
         // An empty file list still raises the window, including from the tray.
         let _ = forward.send(Request::Open(files));
+    });
+    let Some((instance, profile)) = started_as.inspect_err(|error| {
+        // Nobody sees the terminal of a desktop app, and there is no window yet.
+        if error.code != ErrorCode::InvalidInput {
+            alert::show(&error.message);
+        }
     })?
     else {
         return Ok(());
     };
+    let paths = profile.paths.clone();
     install_crypto_provider();
     if !options.files.is_empty() {
         let _ = send.send(Request::Open(std::mem::take(&mut options.files)));
@@ -76,6 +86,8 @@ fn main() -> Result<(), CoreError> {
     let quit = stop.clone();
     let pending = update::Pending::default();
     let updater = pending.clone();
+    let again = Rc::new(Cell::new(false));
+    let restart = again.clone();
     application()
         .with_assets(Assets)
         .with_quit_mode(QuitMode::Explicit)
@@ -89,6 +101,7 @@ fn main() -> Result<(), CoreError> {
                 let opening = cx.update(|cx| {
                     let ui = window::init(app.clone(), cx);
                     updater.start(&app, cx);
+                    window::location(profile, restart, cx);
                     let owner = app.clone();
                     open_window(window_options(&ui, cx), cx, move |window, cx| {
                         window::content(ui, owner, window, cx)
@@ -112,7 +125,7 @@ fn main() -> Result<(), CoreError> {
         .blocking_recv()
         .map_err(|_| CoreError::new(ErrorCode::Internal, "desktop task stopped"))??;
     drop(instance);
-    pending.finish(options.restart_args());
+    pending.finish(options.restart_args(), again.get());
     Ok(())
 }
 

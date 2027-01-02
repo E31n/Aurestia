@@ -52,6 +52,7 @@ impl SettingsView {
                             | "settings.dictionary-label"
                             | "settings.storage.backup-label"
                             | "settings.storage.database-label"
+                            | "settings.storage.location-label"
                             | "settings.about.version-label"
                             | "settings.about.licences-label"
                             | "settings.shortcuts.row-label"

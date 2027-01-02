@@ -181,6 +181,9 @@ error-blocked-by-browser-next = Enable CORS on the server, use HTTPS on an HTTPS
 error-unknown = The connection failed for an unexpected reason.
 error-unknown-next = Check the address and server status, then try again.
 
+onboarding-place-title = Where should Aurestia keep its files?
+onboarding-place-subtitle = The library, downloads, lobbies, plugins and cached covers go here. Pick a drive with enough space, or keep the standard folder. You can move it later in Settings.
+
 onboarding-title = Where is your music?
 onboarding-subtitle = You can always add or change sources later.
 onboarding-way-local = On this computer

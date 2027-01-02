@@ -1,5 +1,7 @@
 //! The window: the shell with every page, and a line for what the library is busy with.
 
+use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -7,15 +9,19 @@ use au_contracts::engine::{CloseAction, PlayStatus, SourceState, SystemWarning};
 use au_contracts::error::{CoreError, ErrorCode};
 use au_contracts::nav::{Route, RouteKind};
 use au_engine::compose::desktop::Desktop;
+use au_platform::paths::location::{Place, Refusal};
 use au_platform::zoom::Zoom;
 use au_platform::{awake, hotkeys, tray};
 use au_ui_kit::{Nav, Registry, Tokens, UiCx, follow, t};
 use au_ui_shell::mini;
+use au_ui_shell::settings::location as place;
 use au_ui_shell::window::{Shell, Splash, zoom};
 use gpui_kit::{
     AnyWindowHandle, App, AppContext, AsyncApp, Context, Entity, IntoElement, ParentElement, Render, SharedString,
     Styled, Task, Window, div, text,
 };
+
+use super::options::Profile;
 
 fn route(kind: RouteKind) -> Route {
     Route {
@@ -79,6 +85,55 @@ pub fn init(app: Arc<Desktop>, cx: &mut App) -> UiCx {
     };
     ui.share(cx);
     ui
+}
+
+/// Lets the user say where the files of an installed app are.
+pub fn location(profile: Profile, again: Rc<Cell<bool>>, cx: &mut App) {
+    let Some(location) = profile.location else { return };
+    let Ok(now) = location.current() else { return };
+    let (folder, decided) = (location.folder_of(&now), location.decided());
+    let finder = location.clone();
+    let look = move |picked: Option<PathBuf>, fresh: bool| {
+        let offer = match picked {
+            Some(folder) => finder.check(&folder, fresh),
+            None => finder.check_usual(),
+        };
+        match offer {
+            Ok(offer) => Ok(place::Target {
+                folder: offer.folder,
+                adopt: offer.adopt,
+                size: finder.size(),
+            }),
+            Err(Refusal::Same) => Err(place::Refusal::Same),
+            Err(Refusal::Inside) => Err(place::Refusal::Inside),
+            Err(Refusal::Taken) => Err(place::Refusal::Taken),
+            Err(Refusal::NotWritable) => Err(place::Refusal::NotWritable),
+        }
+    };
+    let go = move |target: place::Target, cx: &mut App| {
+        // Look again: the folder may have changed since it was shown.
+        let offer = location.check(&target.folder, target.adopt);
+        let Some(offer) = offer.ok().filter(|offer| offer.adopt == target.adopt) else {
+            return false;
+        };
+        if location.plan(&offer).is_err() {
+            return false;
+        }
+        again.set(true);
+        cx.quit();
+        true
+    };
+    place::init(
+        place::Host {
+            folder,
+            usual: now == Place::Usual,
+            decided,
+            problem: profile.problem,
+            look: Arc::new(look),
+            go: Rc::new(go),
+        },
+        cx,
+    );
 }
 
 pub fn content(ui: UiCx, app: Arc<Desktop>, window: &mut Window, cx: &mut App) -> Entity<Frame> {
