@@ -7,6 +7,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 ### Added
 
 - The website has guides for Navidrome and other Subsonic servers, Jellyfin, and synced lyrics with romaji and translation. They name the server versions, sign-in methods, API key fallback and platforms each feature needs, and the landing page links to them.
+- Two new lobby themes from Arknights: Endfield. **Sanguine** shows Warfarin over black and crimson glass, with the tiles on the left. **Goldtassel** shows Namtch over a golden canyon with cream cards and turning suns. The art is linked, not bundled.
 - **Add video…** in the desktop character picker accepts one transparent WebP, GIF or APNG, and touch and special clips are now optional. A new intro clip plays when the lobby opens and leads straight into the idle loop.
 - Shared links to the website show a preview card with the landing page's record illustration. Each page also tells search engines its title, summary, place in the site and last change. Google Search Console can verify the website.
 

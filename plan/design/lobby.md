@@ -118,6 +118,8 @@ The settings page "Lobby" has no layout controls. It holds what is not a thing o
 | Afterimage | White card with halftone and pencil, slate, one pure blue | Jost | A dark stage, very quiet |
 | Witching Hour | Night-blue linen, moons, one crimson banner, paper figures | Gloock | Midnight |
 | Orrery | Charcoal with orbit rings, three-coloured stripes, misprinted titles, cream cards | Outfit | Music of the spheres, a space programme of the seventies |
+| Sanguine | Black and crimson glass with cut corners, thorns, a gold star, ivory cards. The tiles stand on the left | Playfair Display Black | Warfarin: blood, glass and candlelight |
+| Goldtassel | Cream cards, yellow suns that turn, cobalt banners | Inter | Namtch: a golden canyon at noon |
 | Afterglow | Smoked glass, amber edge light | Saira Condensed | Late night |
 | Glacier | Frosted pale blue, hairlines | Exo 2 | Cold, clean |
 | Vinyl | Matte black, groove rings, paper labels | Oswald | Record shop |
@@ -130,6 +132,6 @@ Each skin restyles tiles, icons, badges, gauges and press feedback, not only col
 ## Default art
 
 - Every theme can replace the bundled static waterfall scene. If the selected background is absent or unreadable, use the bundled image. A theme-coloured gradient covers the brief wait for decoding. Never substitute the scene for a missing character.
-- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The eleven that come with the app show Amiya, Rosmontis, Phantom, SilverAsh, Lappland, Shu, Zima, Aphrissa, Virtuosa, Skadi and Dorothy, from arkpedia.net or its files on jsDelivr, always at a fixed revision.
+- Built-in presets may link official character art from the Arknights wiki or art from Zerochan (owner's choice). They hold the link and that backup. The eleven that come with the app show Amiya, Rosmontis, Phantom, SilverAsh, Lappland, Shu, Zima, Aphrissa, Virtuosa, Skadi and Dorothy, from arkpedia.net or its files on jsDelivr, always at a fixed revision. Sanguine and Goldtassel show Warfarin and Namtch from the official Endfield site, whose file names contain a hash of the picture.
 - Transparent character art suits the hero slot. Full illustrations suit the scene slot.
 - Only links that a person checked: the right character, safe for work, correct page.
