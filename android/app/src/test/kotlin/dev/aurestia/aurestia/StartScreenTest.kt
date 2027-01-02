@@ -10,10 +10,17 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import dev.aurestia.bridge.ArtProblem
+import dev.aurestia.bridge.ArtState
 import dev.aurestia.bridge.Intent
 import dev.aurestia.bridge.ThemeIntent
 import dev.aurestia.testing.FakeCore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +51,35 @@ class SystemAppearanceTest {
         ui.runOnIdle {
             assertEquals(listOf(false, true, false).map { Intent.Theme(ThemeIntent.SystemLooks(it)) }, core.intents)
         }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], application = TestApp::class)
+@OptIn(ExperimentalCoroutinesApi::class)
+class LaunchScreenTest {
+    @Test fun nothing_is_drawn_before_the_app_is_ready() {
+        val view = android.view.View(org.robolectric.RuntimeEnvironment.getApplication())
+        var ready = false
+        view.holdLaunchScreen { ready }
+        assertTrue("held", view.viewTreeObserver.dispatchOnPreDraw())
+        ready = true
+        assertFalse("drawn", view.viewTreeObserver.dispatchOnPreDraw())
+        ready = false
+        assertFalse("never held again", view.viewTreeObserver.dispatchOnPreDraw())
+    }
+
+    @Test fun waits_for_the_pictures_of_the_lobby_but_not_for_ever() = runTest {
+        val core = FakeCore()
+        core.home.value = core.home.value.copy(scene = ArtState.Loading("scene"))
+        val waiting = async { core.awaitLobby(); testScheduler.currentTime }
+        advanceTimeBy(300)
+        assertFalse(waiting.isCompleted)
+        core.home.value = core.home.value.copy(scene = ArtState.Fallback("scene", ArtProblem.Offline))
+        assertEquals(300L, waiting.await())
+        core.home.value = core.home.value.copy(scene = ArtState.Loading("scene"))
+        core.awaitLobby()
+        assertEquals(1800L, testScheduler.currentTime)
     }
 }
 

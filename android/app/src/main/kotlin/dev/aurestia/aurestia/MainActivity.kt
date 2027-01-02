@@ -3,6 +3,8 @@ package dev.aurestia.aurestia
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -12,15 +14,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.aurestia.feature.settings.SavedServerAccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import dev.aurestia.bridge.ArtState
 import dev.aurestia.bridge.CoreClient
 import dev.aurestia.bridge.Intent as CoreIntent
 import dev.aurestia.bridge.RouteKind
@@ -38,6 +44,24 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 /** Test applications can supply a client without starting the native playback service. */
 interface ScreenHost { val client: CoreClient }
 
+/** Nothing of the window is drawn before this, so Android keeps its launch screen with the logo. */
+internal fun View.holdLaunchScreen(until: () -> Boolean) {
+    viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+        override fun onPreDraw(): Boolean {
+            if (!until()) return false
+            viewTreeObserver.removeOnPreDrawListener(this)
+            return true
+        }
+    })
+}
+
+/** The lobby's pictures should be there when it opens. A slow one comes later. */
+internal suspend fun CoreClient.awaitLobby() {
+    withTimeoutOrNull(1500) {
+        home.first { it.scene !is ArtState.Loading && (it.doc.hero == null || it.hero !is ArtState.Loading) }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var pending by mutableStateOf<Uri?>(null)
 
@@ -46,6 +70,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         pending = if (savedInstanceState == null) incoming(intent)
             else savedInstanceState.getString("pending")?.let(Uri::parse)
+        var drawn = false
+        window.decorView.holdLaunchScreen { drawn }
         setContent {
             var client by remember { mutableStateOf((application as? ScreenHost)?.client) }
             var failed by remember { mutableStateOf(false) }
@@ -58,20 +84,24 @@ class MainActivity : ComponentActivity() {
                         // Media3 belongs to the main looper. Database setup and
                         // the initial UniFFI snapshots can then run off it.
                         app.backend
-                        client = withContext(Dispatchers.IO) { app.core }
+                        val opened = withContext(Dispatchers.IO) { app.core }
+                        if (pending == null) opened.awaitLobby()
+                        client = opened
                     } catch (cancel: CancellationException) {
                         throw cancel
                     } catch (_: Exception) {
                         failed = true
                     }
                 }
-                Surface(Modifier.fillMaxSize()) {
+                // The launch screen covers this until the app is there. Only a failure is ever shown, on the same black.
+                Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
                     Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
                         if (failed) {
+                            SideEffect { drawn = true }
                             Text(stringResource(R.string.shell_open_failed))
                             Button(onClick = { failed = false; attempt++ }) { Text(stringResource(R.string.shell_retry_open)) }
-                        } else {
+                        } else if (attempt > 0) {
                             CircularProgressIndicator()
                             Text(stringResource(R.string.shell_opening))
                         }
@@ -79,6 +109,7 @@ class MainActivity : ComponentActivity() {
                 }
                 return@setContent
             }
+            SideEffect { drawn = true }
             SystemAppearance(core)
             val theme by core.theme.collectAsStateWithLifecycle()
             val registry = remember { screens() }

@@ -12,6 +12,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- Android keeps its launch screen with the logo until the app and the lobby's pictures are ready, instead of switching to a white “Aurestia is opening” page.
 - Character videos are drawn from their own pixels instead of being resized first, so they look smoother in the lobby.
 - The app, installer, tray, web app and website icons sit on a dark purple squircle, so the white logo no longer disappears on light backgrounds.
 
