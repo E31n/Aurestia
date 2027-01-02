@@ -1,24 +1,30 @@
-//! One saved lobby card: a button holding the miniature, with its name and sibling action buttons underneath.
+//! One saved lobby card: a picture of the lobby set into it and, below, its name and the actions somebody sees once
+//! they point at the card.
 
 use au_contracts::home::PresetSummary;
-use au_contracts::ids::CoverId;
 use au_ui_kit::controls::{IconSized as _, field, icon_button};
 use au_ui_kit::{IconName, Tokens, t};
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::{ThemeStyled as _, h_flex, v_flex};
 use gpui_kit::{
     AnyElement, ClickEvent, Context, Entity, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    px, text,
+    KeyDownEvent, ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    div, px, text,
 };
 
 use super::mini::miniature;
 use super::{Lobbies, Preview};
 
+/// Between two cards, both ways.
+pub(super) const GAP: Pixels = px(20.);
+/// Around the picture. The corners of the card and of the picture share one centre.
+pub(super) const INSET: Pixels = px(8.);
+
 pub(super) struct Card<'a> {
     pub preset: &'a PresetSummary,
     pub preview: Option<&'a Preview>,
-    pub cover_id: Option<CoverId>,
+    /// Without a mouse nobody can point at a card, so its actions are always there.
+    pub touch: bool,
     pub can_delete: bool,
     pub renaming: bool,
     pub rename_input: &'a Entity<InputState>,
@@ -60,7 +66,7 @@ impl Lobbies {
             .aria_selected(active)
             .track_focus(&card.card_focus.clone().tab_stop(true))
             .w_full()
-            .rounded(px(12.0))
+            .rounded(super::mini::RADIUS)
             .cursor_pointer()
             .on_click(cx.listener(move |view, _: &ClickEvent, window, cx| {
                 window.focus(&open_focus, cx);
@@ -78,7 +84,7 @@ impl Lobbies {
                     cx.stop_propagation();
                 }
             }))
-            .child(miniature(id, preview, card.cover_id, error.is_some(), cx));
+            .child(miniature(id, preview, error.is_some(), cx));
         if card.card_focus.is_focused(window) && window.last_input_was_keyboard() {
             card_button = card_button.focus_ring_style(window, cx);
         }
@@ -103,7 +109,7 @@ impl Lobbies {
                 div()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(14.0))
+                    .text_size(px(15.0))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(tokens.ink)
                     .child(text!(id = ("lobby-name", key), name.clone())),
@@ -115,10 +121,10 @@ impl Lobbies {
                         .px(px(8.0))
                         .py(px(2.0))
                         .rounded(px(999.0))
-                        .bg(tokens.accent_soft_fill())
+                        .bg(tokens.accent)
                         .text_size(px(11.0))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(tokens.accent_soft_ink)
+                        .text_color(tokens.accent_ink)
                         .child(text!(id = ("lobby-active", key), t!("customise.in-use"))),
                 );
             }
@@ -214,21 +220,32 @@ impl Lobbies {
             }
         }
 
+        let focused = card.group_focus.contains_focused(window, cx) && window.last_input_was_keyboard();
+        let group = SharedString::from(format!("lobby-{key}"));
+        if !card.touch && !focused {
+            actions = actions
+                .opacity(0.)
+                .group_hover(group.clone(), |style| style.opacity(1.));
+        }
         let footer = h_flex()
             .w_full()
-            .min_h(px(32.0))
-            .items_center()
-            .justify_between()
+            .h(px(44.0))
+            .pl(px(8.0))
+            .pr(px(4.0))
             .gap_2()
             .child(footer_left)
             .child(actions);
-
         let mut cell = v_flex()
             .id(("lobby-cell", key))
+            .group(group)
             .relative()
             .flex_1()
             .min_w_0()
-            .gap_2()
+            .p(INSET)
+            .pb_0()
+            .rounded(super::mini::RADIUS + INSET)
+            .bg(tokens.surface)
+            .hover(|style| style.bg(tokens.surface_raised))
             .track_focus(&card.group_focus)
             .tab_stop(false)
             .child(card_button)
@@ -241,13 +258,15 @@ impl Lobbies {
             && let Some(id) = crate::spine::library::pack_id(&hero.art, cx)
             && let Some(action) = au_ui_kit::optional::install_button(id, cx)
         {
-            cell = cell.child(action);
+            cell = cell.child(div().px(px(8.0)).pb(px(10.0)).child(action));
         }
 
         if let Some(reason) = error {
             cell = cell.child(
                 div()
                     .w_full()
+                    .px(px(8.0))
+                    .pb(px(10.0))
                     .truncate()
                     .text_size(px(12.0))
                     .text_color(tokens.ink_subtle)
@@ -263,5 +282,5 @@ impl Lobbies {
 }
 
 pub(super) fn columns_for(width: gpui_kit::Pixels) -> usize {
-    (((width.as_f32() + 24.) / 384.).floor() as usize).clamp(1, 6)
+    (((width.as_f32() + GAP.as_f32()) / 360.).floor() as usize).clamp(1, 6)
 }

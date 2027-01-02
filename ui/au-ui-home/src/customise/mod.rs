@@ -1,4 +1,4 @@
-//! The All lobbies page: every saved lobby as a calm 16:10 miniature card.
+//! The All lobbies page: every saved lobby as a calm 16:10 card with its background and its character.
 
 mod card;
 #[cfg(not(target_family = "wasm"))]
@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use au_contracts::engine::{HomeIntent, HomeSlice, Intent, Query, QueryResult};
 use au_contracts::home::PresetSummary;
-use au_contracts::ids::{CoverId, PresetId};
+use au_contracts::ids::PresetId;
 use au_contracts::nav::{Route, RouteKind};
 use au_ui_kit::controls::{ButtonVariants as _, Sizable as _, button, empty_state, field_state};
 use au_ui_kit::{IconName, Registry, Tokens, UiCx, follow, t};
@@ -25,7 +25,7 @@ use gpui_kit::{
     Task, Window, div, px, text,
 };
 
-use self::card::{Card, columns_for};
+use self::card::{Card, GAP, INSET, columns_for};
 #[cfg(not(target_family = "wasm"))]
 pub use self::import::{is_lobby, open_lobby};
 
@@ -52,8 +52,6 @@ pub(super) struct Lobbies {
     pub(super) ui: UiCx,
     presets: Vec<PresetSummary>,
     columns: usize,
-    _playback: Task<()>,
-    cover: Option<CoverId>,
     previews: HashMap<PresetId, Preview>,
     queries: HashMap<PresetId, Task<()>>,
     focus_cards: HashMap<PresetId, FocusHandle>,
@@ -79,33 +77,7 @@ impl Lobbies {
         });
         let slices = ui.engine.slices();
         let initial_home = slices.home.borrow().clone();
-        let cover = slices.playback.borrow().track.as_ref().and_then(|t| t.cover);
         follow(&slices.home, cx, |view: &mut Self, slice, _| view.apply_home(&slice));
-        follow(&slices.theme, cx, |view: &mut Self, _, _| view.previews.clear());
-        let mut playback = slices.playback.clone();
-        let watch = cx.spawn(async move |view, cx| {
-            let mut last = cover;
-            while playback.changed().await.is_ok() {
-                let next = playback
-                    .borrow_and_update()
-                    .track
-                    .as_ref()
-                    .and_then(|track| track.cover);
-                if last == next {
-                    continue;
-                }
-                last = next;
-                if view
-                    .update(cx, |this: &mut Self, cx| {
-                        this.cover = next;
-                        cx.notify();
-                    })
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        });
 
         cx.on_release(|view: &mut Self, _| {
             if let Some(pending) = view.pending_delete.take() {
@@ -126,8 +98,6 @@ impl Lobbies {
             ui,
             presets: initial_home.presets.clone(),
             columns: columns_for(window.viewport_size().width),
-            _playback: watch,
-            cover,
             previews: HashMap::new(),
             queries: HashMap::new(),
             focus_cards: HashMap::new(),
@@ -180,8 +150,10 @@ impl Lobbies {
         }
         if self.presets.iter().any(|p| p.id == preset && p.active) {
             let home = self.ui.engine.slices().home.borrow().clone();
-            self.previews
-                .insert(preset, Preview::Ready(mini::Mini::new(home, &self.ui)));
+            self.previews.insert(
+                preset,
+                Preview::Ready(mini::Mini::new(home, &self.ui.engine.slices().theme.borrow())),
+            );
             cx.notify();
             return;
         }
@@ -195,10 +167,9 @@ impl Lobbies {
                             doc: Arc::new(preview.doc),
                             scene: preview.scene,
                             hero: preview.hero,
-                            skins: this.ui.engine.slices().home.borrow().skins.clone(),
                             ..HomeSlice::default()
                         };
-                        Preview::Ready(mini::Mini::new(Arc::new(home), &this.ui))
+                        Preview::Ready(mini::Mini::new(Arc::new(home), &this.ui.engine.slices().theme.borrow()))
                     }
                     Ok(_) => Preview::Failed(t!("customise.unavailable").to_string()),
                     Err(error) => Preview::Failed(error.message),
@@ -400,7 +371,7 @@ impl Render for Lobbies {
             )
             .into_any_element()
         } else {
-            let mut rows = v_flex().w_full().gap_4().flex_shrink_0();
+            let mut groups = v_flex().w_full().gap(px(32.0)).pb(px(8.0)).flex_shrink_0();
             for builtin in [false, true] {
                 let group: Vec<_> = visible.iter().filter(|p| p.builtin == builtin).collect();
                 if group.is_empty() {
@@ -411,7 +382,7 @@ impl Render for Lobbies {
                 } else {
                     t!("customise.yours")
                 };
-                rows = rows.child(
+                let mut rows = v_flex().w_full().gap(GAP).flex_shrink_0().child(
                     div()
                         .text_size(px(15.))
                         .font_weight(FontWeight::SEMIBOLD)
@@ -419,13 +390,13 @@ impl Render for Lobbies {
                         .child(text!(id = ("lobbies-group", usize::from(builtin)), title)),
                 );
                 for chunk in group.chunks(cols) {
-                    let mut row = h_flex().w_full().items_start().gap(px(24.0));
+                    let mut row = h_flex().w_full().items_start().gap(GAP);
                     for preset in chunk {
                         let (group_focus, card_focus) = self.focus_handles(preset.id, cx);
                         let card = Card {
                             preset,
                             preview: self.previews.get(&preset.id),
-                            cover_id: self.cover,
+                            touch: cols == 1,
                             can_delete: !preset.builtin && visible_count > 1,
                             renaming: self.renaming == Some(preset.id),
                             rename_input: &self.rename_input,
@@ -436,17 +407,18 @@ impl Render for Lobbies {
                         row = row.child(self.draw_card(card, window, cx));
                     }
                     for _ in chunk.len()..cols {
-                        row = row.child(div().flex_1().min_w_0());
+                        row = row.child(div().flex_1().min_w_0().p(INSET));
                     }
                     rows = rows.child(row.flex_shrink_0());
                 }
+                groups = groups.child(rows);
             }
             div()
                 .id("lobbies-scroll")
                 .size_full()
                 .overflow_y_scroll()
                 .pt(px(2.0))
-                .child(rows)
+                .child(groups)
                 .into_any_element()
         };
 

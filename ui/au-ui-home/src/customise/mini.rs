@@ -1,43 +1,34 @@
-//! Still previews keep the stage layout and materials, with built-in icons in place of tile artwork.
+//! What a card shows of a lobby: its background and, in the middle, its character. The tiles say nothing at this size.
 use std::rc::Rc;
 use std::sync::Arc;
 
-use au_contracts::engine::HomeSlice;
-use au_contracts::home::{ArtRef, ArtState, Tile};
-use au_contracts::ids::{CoverId, PresetId};
-use au_theme::skin::ResolvedSkin;
-use au_ui_kit::backdrop::veil;
-use au_ui_kit::cover::cover;
-use au_ui_kit::{IconName, Tokens, UiCx, colour, small_picture, t};
-use gpui_kit::component::{Icon, Sizable as _};
+use au_contracts::engine::{HomeSlice, ThemeSlice};
+use au_contracts::home::{ArtRef, ArtState, Trigger};
+use au_contracts::ids::PresetId;
+use au_ui_kit::{Tokens, colour, small_picture, t};
 use gpui_kit::{
-    AnyElement, App, AvailableSpace, Bounds, Context, InteractiveElement as _, IntoElement, ObjectFit,
-    ParentElement as _, Pixels, Styled as _, StyledImage as _, Window, black, canvas, div, px, text,
+    AnyElement, AvailableSpace, Context, Hsla, InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _,
+    Pixels, Styled as _, StyledImage as _, black, canvas, div, linear_color_stop, linear_gradient, px, relative, text,
 };
 
 use super::Lobbies;
-use crate::area::at;
-use crate::{StageArea, editor, material, stage};
+
+pub(super) const RADIUS: Pixels = px(12.);
 
 pub(super) struct Mini {
     pub(super) home: Arc<HomeSlice>,
-    skin: ResolvedSkin,
+    /// Behind the character of a lobby whose background is the cover of the song.
+    glow: Hsla,
 }
 
-pub(super) fn miniature(
-    id: PresetId,
-    preview: Option<Rc<Mini>>,
-    cover: Option<CoverId>,
-    failed: bool,
-    cx: &Context<Lobbies>,
-) -> AnyElement {
+pub(super) fn miniature(id: PresetId, preview: Option<Rc<Mini>>, failed: bool, cx: &Context<Lobbies>) -> AnyElement {
     let view = cx.weak_entity();
     let tokens = *Tokens::get(cx);
     let mut frame = div()
         .relative()
         .w_full()
         .aspect_ratio(16. / 10.)
-        .rounded(px(12.))
+        .rounded(RADIUS)
         .overflow_hidden()
         .bg(tokens.surface_raised);
     if failed {
@@ -58,7 +49,7 @@ pub(super) fn miniature(
                     if !visible {
                         return None;
                     }
-                    let mut element = preview.as_ref()?.draw(cover, bounds, window, cx);
+                    let mut element = preview.as_ref()?.draw();
                     element.prepaint_as_root(bounds.origin, bounds.size.map(AvailableSpace::Definite), window, cx);
                     Some(element)
                 },
@@ -75,128 +66,72 @@ pub(super) fn miniature(
 }
 
 impl Mini {
-    pub(super) fn new(home: Arc<HomeSlice>, ui: &UiCx) -> Rc<Self> {
-        let skin = stage::resolve(&home, &ui.engine.slices().theme.borrow());
-        Rc::new(Self { home, skin })
+    pub(super) fn new(home: Arc<HomeSlice>, theme: &ThemeSlice) -> Rc<Self> {
+        let glow = colour(crate::stage::resolve(&home, theme).gauge.fill);
+        Rc::new(Self { home, glow })
     }
 
-    fn draw(&self, cover_id: Option<CoverId>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) -> AnyElement {
-        let area = StageArea::new(&self.home, bounds);
-        let doc = &self.home.doc;
+    fn draw(&self) -> AnyElement {
+        let scene = &self.home.doc.scene;
         let mut root = div().relative().size_full().overflow_hidden();
-        if doc.scene.art == ArtRef::Cover {
-            root = root.child(veil());
+        if scene.art == ArtRef::Cover {
+            root = root.child(div().absolute().inset_0().rounded(RADIUS).bg(linear_gradient(
+                180.,
+                linear_color_stop(self.glow.opacity(0.1), 0.),
+                linear_color_stop(self.glow.opacity(0.5), 1.),
+            )));
         } else if let ArtState::Ready { path, .. } = &self.home.scene {
             root = root.child(
-                at(area.scene, bounds).child(small_picture(path.clone()).size_full().object_fit(ObjectFit::Cover)),
+                small_picture(path.clone())
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .rounded(RADIUS)
+                    .object_fit(ObjectFit::Cover),
             );
         }
-        if doc.scene.dim > 0. {
+        // Less than in the lobby, where tiles have to be read on it.
+        root = root.child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(RADIUS)
+                .bg(black().opacity(scene.dim.clamp(0., 0.4) * 0.6)),
+        );
+        if let Some(path) = self.character() {
             root = root.child(
                 div()
                     .absolute()
-                    .inset_0()
-                    .bg(black().opacity(doc.scene.dim.clamp(0., 1.))),
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(relative(0.96))
+                    .debug_selector(|| "lobby-character".into())
+                    .child(
+                        small_picture(path)
+                            .size_full()
+                            .rounded(RADIUS)
+                            .object_fit(ObjectFit::Contain),
+                    ),
             );
         }
-        let mut hero = match &self.home.hero {
-            ArtState::Ready { path, .. } => draw_hero(path, area.character, bounds),
+        root.into_any_element()
+    }
+
+    /// A video replaces the picture of the character, and its first moment stands for it.
+    fn character(&self) -> Option<String> {
+        let hero = self.home.doc.hero.as_ref()?;
+        let video = hero
+            .reactions
+            .iter()
+            .filter(|reaction| reaction.when == Trigger::Playing && reaction.spot.is_none())
+            .find_map(|reaction| match &reaction.clip {
+                Some(ArtRef::File { path }) if !au_home::pack::is_skeleton(path) => Some(path.clone()),
+                _ => None,
+            });
+        video.or_else(|| match &self.home.hero {
+            ArtState::Ready { path, .. } => Some(path.clone()),
             _ => None,
-        };
-        let layout = editor::layout(doc, area.kind);
-        for (index, placed) in area.tiles.iter().enumerate() {
-            if index == area.hero_index {
-                root = root.children(hero.take());
-            }
-            if let Some(tile) = layout.tiles.iter().find(|tile| tile.id == placed.id) {
-                root = root.child(self.draw_tile(placed.bounds, &area, tile, cover_id, window, cx));
-            }
-        }
-        root.children(hero).into_any_element()
-    }
-
-    fn draw_tile(
-        &self,
-        bounds: Bounds<Pixels>,
-        area: &StageArea,
-        tile: &Tile,
-        cover_id: Option<CoverId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
-        let look = self.skin.tile(&tile.style);
-        let folder = self.home.doc.skin.id.strip_prefix("aurestia.");
-        let side = bounds.size.width.min(bounds.size.height).as_f32();
-        let widget = tile.widget.as_str();
-        let cell = at(bounds, area.bounds).opacity(look.opacity).child(material::surface(
-            &look,
-            bounds,
-            area.solved.unit,
-            folder,
-            window,
-            cx,
-        ));
-        let mut content = div()
-            .absolute()
-            .inset_0()
-            .overflow_hidden()
-            .flex()
-            .items_center()
-            .justify_center();
-        if widget == "now-playing" {
-            content = content
-                .debug_selector(|| "lobby-cover".into())
-                .justify_start()
-                .child(cover(cover_id, px(side.max(6.))));
-        } else if side >= 12. {
-            let name = widget_icon(widget);
-            content = content.debug_selector(|| format!("lobby-icon-{}", name.name())).child(
-                Icon::new(name)
-                    .with_size(gpui_kit::component::Size::Size(px((side * 0.48).clamp(9., 24.))))
-                    .text_color(colour(look.ink)),
-            );
-        }
-        cell.child(content).into_any_element()
-    }
-}
-
-fn draw_hero(path: &str, bounds: Option<Bounds<Pixels>>, parent: Bounds<Pixels>) -> Option<AnyElement> {
-    let bounds = bounds?;
-    Some(
-        at(bounds, parent)
-            .child(
-                small_picture(path.to_owned())
-                    .size_full()
-                    .object_fit(ObjectFit::Contain),
-            )
-            .into_any_element(),
-    )
-}
-
-fn widget_icon(widget: &str) -> IconName {
-    match widget {
-        "library" | "albums" | "artists" | "tracks" => IconName::Library,
-        "queues" | "queue" | "playlists" | "playlist" => IconName::Playlist,
-        "mixes" => IconName::StarsMinimalistic,
-        "radio" => IconName::Radio,
-        "stats" | "ring" => IconName::Chart2,
-        "bookmarks" => IconName::Bookmark,
-        "downloads" => IconName::Download,
-        "sources" => IconName::Folder,
-        "news" | "recent" | "clock" => IconName::ClockCircle,
-        "picture" => IconName::Gallery,
-        "settings" => IconName::Settings,
-        "lyrics" => IconName::DocumentText,
-        "sound" | "visualizer" => IconName::Soundwave,
-        "search" => IconName::Search,
-        "favourites" => IconName::Heart,
-        "ambient" => IconName::CloudRain,
-        "greeting" => IconName::HomeSmile,
-        "hud-actions" => IconName::MenuDots,
-        "hud-status" => IconName::VolumeLoud,
-        "shortcut" => IconName::ArrowRight,
-        "sleep" => IconName::MoonSleep,
-        "top" => IconName::Repeat,
-        _ => IconName::Widget,
+        })
     }
 }

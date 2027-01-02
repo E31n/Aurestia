@@ -16,6 +16,7 @@ Aurestia follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [S
 
 ### Changed
 
+- The Lobbies page shows each lobby as a card with a picture of its background and character, without tiny tiles, and the name below. Its actions appear beside the name when you point at a card.
 - The desktop app shows its startup logo only when loading takes longer than half a second, and fills it quickly once everything is there.
 - Android keeps its launch screen with the logo until the app and the lobby's pictures are ready, instead of switching to a white “Aurestia is opening” page.
 - Lobby signs, particles and idle motion keep moving while the music is paused, as long as the window is visible. Reduced motion still stops them.

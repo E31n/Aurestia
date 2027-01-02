@@ -182,55 +182,23 @@ fn all_lobbies_are_there(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn gallery_uses_widget_icons_for_skin_emblems_and_picture_overrides(cx: &mut TestAppContext) {
-    let mut doc = calm_doc(
-        "active",
-        "Active",
-        json!([
-            { "id": "mix", "widget": "mixes", "rect": [12, 16, 34, 24] },
-            { "id": "fav", "widget": "favourites", "rect": [50, 16, 34, 24],
-              "config": { "aurestia.emblem": "@picture" } },
-            { "id": "custom", "widget": "custom", "rect": [88, 16, 34, 24] }
-        ]),
-    );
-    doc.skin.id = "aurestia.samizdat".into();
-    let mut home = fixture(doc);
-    home.pictures.insert(
-        "fav".into(),
-        ArtState::Ready {
-            path: String::new(),
-            width: 32,
-            height: 32,
-            moving: false,
-            page: None,
-        },
-    );
-    let mut other = preview_for(PresetId(2));
-    other.doc.skin.id = "aurestia.radiograph".into();
-    home.presets = presets();
-    home.presets.truncate(2);
-    home.presets[0].skin = home.doc.skin.id.clone();
-    home.presets[1].builtin = true;
-    home.presets[1].skin = other.doc.skin.id.clone();
-    let fake = engine(home);
-    fake.answer(
-        Query::Lobby { preset: PresetId(2) },
-        QueryResult::Lobby(Box::new(other)),
-    );
-
+fn a_card_shows_the_character_in_the_middle_and_no_tiles(cx: &mut TestAppContext) {
+    let ready = |path: &str| ArtState::Ready {
+        path: path.into(),
+        width: 32,
+        height: 32,
+        moving: false,
+        page: None,
+    };
+    let fake = sample(ThemeMode::Dark);
+    let mut home = (**fake.slices().home.borrow()).clone();
+    home.hero = ready("hero.webp");
+    home.presets.truncate(1);
+    fake.set_home(home);
     let (_, view) = open(cx, fake);
-    paint(view);
-    for selector in [
-        "lobby-icon-stars-minimalistic",
-        "lobby-icon-heart",
-        "lobby-icon-widget",
-        "lobby-icon-library",
-        "lobby-icon-playlist",
-        "lobby-icon-radio",
-        "lobby-cover",
-    ] {
-        assert!(view.debug_bounds(selector).is_some(), "missing {selector}");
-    }
+    let (card, character) = (bounds(view, "lobby-card-1"), bounds(view, "lobby-character"));
+    assert!((card.center().x - character.center().x).abs() <= px(1.));
+    assert!(view.debug_bounds("lobby-cover").is_none());
 }
 
 #[gpui_kit::test]
